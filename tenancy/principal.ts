@@ -1,12 +1,12 @@
-import type { AgentPrincipal, Principal, UserId } from "@parlor/core";
+import type { Principal, UserId } from "@parlor/core";
 
 import type { ApiKeyId, OrgId } from "./ids.js";
 import type { KeyRole } from "./roles.js";
+import { parseScope } from "./scope.js";
 
 /**
- * Who is calling, in Tallyo's terms. This is the one place that knows how an API key shows up as
- * a Parlor principal, so the D38 switch from the bridge below to a first-class `key` principal
- * changes this file and `auth-keys.ts`, and nothing that reads a `Caller`.
+ * Who is calling, in Tallyo's terms: the one place that reads Parlor principals, including the
+ * first-class `key` principal API keys arrive as (D38, `key-verifier.ts`).
  */
 export type Caller =
   | {
@@ -28,25 +28,26 @@ export type Caller =
 
 export type KeyCaller = Extract<Caller, { kind: "key" }>;
 
-/**
- * Bridge for Parlor 0.3.3, which has no key principal: `auth-keys.ts` authenticates a key as a
- * synthetic `agent` principal and records what it verified here, keyed by that principal object,
- * which Parlor hands unchanged to the scope resolver and to every action's `ctx.principal`.
- * Removed when Tallyo moves to the D38 release.
- */
-export const bridgedKeys = new WeakMap<AgentPrincipal, KeyCaller>();
-
 export function callerOf(principal: Principal): Caller {
   switch (principal.kind) {
     case "anonymous":
       return { kind: "anonymous" };
     case "user":
       return { kind: "member", userId: principal.userId, via: "ui" };
-    case "agent": {
-      const key = bridgedKeys.get(principal);
-      return key ?? { kind: "member", userId: principal.userId, via: "agent" };
-    }
+    case "agent":
     case "host":
       return { kind: "member", userId: principal.userId, via: "agent" };
+    case "key": {
+      const scope = parseScope(principal.scope);
+      if (scope.kind !== "org") throw new Error("A Tallyo key is always bound to an org");
+      return {
+        kind: "key",
+        keyId: principal.keyId as string as ApiKeyId,
+        orgId: scope.orgId,
+        role: principal.claims.role as KeyRole,
+        name: principal.name,
+        unattended: principal.claims.unattended === true,
+      };
+    }
   }
 }

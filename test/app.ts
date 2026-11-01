@@ -4,13 +4,14 @@ import { type ActionClient, createActionClient } from "@parlor/client";
 import { asId, type Principal } from "@parlor/core";
 import type { ActionsOf } from "@parlor/core/registry";
 import { createDatabase, type Database } from "@parlor/data";
-import { type AuthProvider, createServer } from "@parlor/server";
+import { AuthFailure, type AuthProvider, createServer } from "@parlor/server";
 
 import { registry } from "../actions/index.js";
 import { type EdgeStore, overridePlatform, type Platform } from "../platform/index.js";
 import { tallyoRoutes } from "../platform/routes.js";
 import * as schema from "../schema/index.js";
-import { createScopeResolver, withApiKeys } from "../tenancy/index.js";
+import { confirmationFor, visibleActions } from "../actions/policies.js";
+import { apiKeyVerifier, createScopeResolver } from "../tenancy/index.js";
 
 /**
  * The real Parlor server with Tallyo's registry, scope resolver and key bridge, on an in-memory
@@ -33,12 +34,19 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-function testAuth(): AuthProvider {
+function testAuth(db: () => Database): AuthProvider {
+  const keys = apiKeyVerifier(db);
   return {
     name: "test-auth",
     enforcing: true,
     setup: () => ({}),
     authenticate: async (request) => {
+      const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
+      if (bearer?.startsWith(keys.prefix)) {
+        const key = await keys.verify(bearer, request);
+        if (!key) throw new AuthFailure("invalid", "The API key is invalid or revoked.", { challenge: false });
+        return key;
+      }
       const user = request.headers.get("x-test-user");
       if (!user) return { kind: "anonymous" } satisfies Principal;
       return { kind: "user", userId: asId("user", user), sessionId: `session-${user}` };
@@ -76,8 +84,10 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
     actions: registry,
     database,
     scope: createScopeResolver(() => database.db),
-    auth: withApiKeys(testAuth(), () => database.db),
+    auth: testAuth(() => database.db),
     plugins: [tallyoRoutes()],
+    visible: (caller, request) => visibleActions(caller, request, () => database.db),
+    confirmation: confirmationFor,
   });
   const client = (headers: Record<string, string>): App =>
     createActionClient<ActionsOf<typeof registry>>({

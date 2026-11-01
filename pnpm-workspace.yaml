@@ -1,3 +1,12 @@
 allowBuilds:
   esbuild: true
   workerd: true
+overrides:
+  "@parlor/core": "file:../parlor-d38-pack/parlor-core-0.3.3.tgz"
+  "@parlor/auth": "file:../parlor-d38-pack/parlor-auth-0.3.3.tgz"
+  "@parlor/server": "file:../parlor-d38-pack/parlor-server-0.3.3.tgz"
+  "@parlor/client": "file:../parlor-d38-pack/parlor-client-0.3.3.tgz"
+  "@parlor/data": "file:../parlor-d38-pack/parlor-data-0.3.3.tgz"
+  "@parlor/chat": "file:../parlor-d38-pack/parlor-chat-0.3.3.tgz"
+  "@parlor/sync": "file:../parlor-d38-pack/parlor-sync-0.3.3.tgz"
+  "@parlor/agent-ui": "file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz"

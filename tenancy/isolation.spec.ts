@@ -70,12 +70,12 @@ describe("A12 one org can read nothing of another", () => {
 });
 
 describe("roles (D20) and keys (D21)", () => {
-  test("a viewer reads but cannot run admin actions", async () => {
+  test("a viewer reads, and admin actions are hidden from it (D38 visibility answers not_found)", async () => {
     const vera = app.as("vera", orgA);
     expect(await vera.call("listSites", {})).toHaveLength(1);
-    await expect(vera.call("createSite", { name: "x", domain: "x.example.com" })).rejects.toMatchObject({ code: "forbidden" });
-    await expect(vera.call("createGoal", { siteId: siteA, name: "g", match: { kind: "event", event: "x" } })).rejects.toMatchObject({ code: "forbidden" });
-    await expect(vera.call("listApiKeys", {})).rejects.toMatchObject({ code: "forbidden" });
+    await expect(vera.call("createSite", { name: "x", domain: "x.example.com" })).rejects.toMatchObject({ code: "not_found" });
+    await expect(vera.call("createGoal", { siteId: siteA, name: "g", match: { kind: "event", event: "x" } })).rejects.toMatchObject({ code: "not_found" });
+    await expect(vera.call("listApiKeys", {})).rejects.toMatchObject({ code: "not_found" });
   });
 
   test("an admin key works with admin rights, cannot mint keys, and confirm-gated actions wait for a person", async () => {
@@ -83,7 +83,7 @@ describe("roles (D20) and keys (D21)", () => {
     const site = await key.call("createSite", { name: "B shop", domain: "b.example.com" });
     expect(site).toMatchObject({ name: "B shop", timezone: "Asia/Taipei", currency: "TWD" });
     await expect(key.call("createApiKey", { name: "child", role: "viewer" })).rejects.toMatchObject({ code: "confirmation_unavailable" });
-    await expect(key.call("deleteSite", { siteId: site.id })).rejects.toMatchObject({ code: "confirmation_unavailable" });
+    await expect(key.call("deleteSite", { siteId: site.id })).rejects.toMatchObject({ code: "not_found" });
   });
 
   test("an admin cannot create an unattended key or invite an owner; the last owner cannot leave", async () => {
@@ -106,7 +106,7 @@ describe("roles (D20) and keys (D21)", () => {
   test("a user in no org gets a user scope where only user actions work", async () => {
     await addUsers(app.db, { id: "nobody", email: "nobody@x.test" });
     expect(await app.as("nobody").call("listMyOrgs", {})).toEqual([]);
-    await expect(app.as("nobody").call("listSites", {})).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(app.as("nobody").call("listSites", {})).rejects.toMatchObject({ code: "not_found" });
   });
 });
 
@@ -133,5 +133,37 @@ describe("the edge projection follows site and org changes", () => {
     const site = await app.as("bob", doomed.id).call("createSite", { name: "D", domain: "d.example.com" });
     await app.as("bob", doomed.id).call("deleteOrg", { confirmName: "Doomed" });
     expect(app.kv.has(`site:${site.publicKey}`)).toBe(false);
+  });
+});
+
+describe("D38: keys are first-class principals with visibility and a confirmation policy", () => {
+  async function mcpTools(secret: string): Promise<string[]> {
+    const headers = { authorization: `Bearer ${secret}`, "content-type": "application/json", accept: "application/json, text/event-stream" };
+    const call = (body: unknown) => app.fetch(new Request("http://app.test/_parlor/mcp", { method: "POST", headers, body: JSON.stringify(body) }));
+    await call({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "spec", version: "1" } } });
+    const text = await (await call({ jsonrpc: "2.0", id: 2, method: "tools/list" })).text();
+    const json = JSON.parse(text.split("\n").find((line) => line.startsWith("data: "))?.slice(6) ?? text) as { result: { tools: { name: string }[] } };
+    return json.result.tools.map((tool) => tool.name).sort();
+  }
+
+  test("a viewer key lists only what a viewer can run, and no screen tools", async () => {
+    const viewer = (await app.as("bob", orgB).call("createApiKey", { name: "reader", role: "viewer" })).secret;
+    const tools = await mcpTools(viewer);
+    expect(tools).toContain("query");
+    expect(tools).toContain("listSites");
+    expect(tools).not.toContain("createSite");
+    expect(tools).not.toContain("createApiKey");
+    expect(tools.filter((name) => name.startsWith("ui_"))).toEqual([]);
+    await expect(app.withKey(viewer).call("createSite", { name: "x", domain: "x.example.com" })).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  test("an unattended key runs confirm-gated actions; an attended one is refused at once", async () => {
+    const unattended = (await app.as("bob", orgB).call("createApiKey", { name: "robot", role: "admin", unattended: true })).secret;
+    const site = await app.withKey(unattended).call("createSite", { name: "Temp", domain: "temp.example.com" });
+    const goal = await app.withKey(unattended).call("createGoal", { siteId: site.id, name: "g", match: { kind: "event", event: "x" } });
+    expect(await app.withKey(unattended).call("deleteGoal", { siteId: site.id, goalId: goal.id })).toEqual({ deleted: goal.id });
+    const attended = (await app.as("bob", orgB).call("createApiKey", { name: "careful", role: "admin" })).secret;
+    const kept = await app.withKey(attended).call("createGoal", { siteId: site.id, name: "k", match: { kind: "event", event: "y" } });
+    await expect(app.withKey(attended).call("deleteGoal", { siteId: site.id, goalId: kept.id })).rejects.toMatchObject({ code: "confirmation_unavailable" });
   });
 });

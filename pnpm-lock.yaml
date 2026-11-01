@@ -4,28 +4,38 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
+  '@parlor/auth': file:../parlor-d38-pack/parlor-auth-0.3.3.tgz
+  '@parlor/server': file:../parlor-d38-pack/parlor-server-0.3.3.tgz
+  '@parlor/client': file:../parlor-d38-pack/parlor-client-0.3.3.tgz
+  '@parlor/data': file:../parlor-d38-pack/parlor-data-0.3.3.tgz
+  '@parlor/chat': file:../parlor-d38-pack/parlor-chat-0.3.3.tgz
+  '@parlor/sync': file:../parlor-d38-pack/parlor-sync-0.3.3.tgz
+  '@parlor/agent-ui': file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz
+
 importers:
 
   .:
     dependencies:
       '@parlor/auth':
-        specifier: 0.3.3
-        version: 0.3.3(b868dae4810d374483c65f2fa10fcf05)
+        specifier: file:../parlor-d38-pack/parlor-auth-0.3.3.tgz
+        version: link:../parlor-d38-combined/packages/auth
       '@parlor/chat':
-        specifier: 0.3.3
-        version: 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+        specifier: file:../parlor-d38-pack/parlor-chat-0.3.3.tgz
+        version: link:../parlor-d38-combined/packages/chat
       '@parlor/client':
-        specifier: 0.3.3
-        version: 0.3.3(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@electric-sql/pglite@0.5.14)(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+        specifier: file:../parlor-d38-pack/parlor-client-0.3.3.tgz
+        version: link:../parlor-d38-combined/packages/client
       '@parlor/core':
-        specifier: 0.3.3
-        version: 0.3.3
+        specifier: file:../parlor-d38-pack/parlor-core-0.3.3.tgz
+        version: link:../parlor-d38-combined/packages/core
       '@parlor/data':
-        specifier: 0.3.3
-        version: 0.3.3(kysely@0.29.7)
+        specifier: file:../parlor-d38-pack/parlor-data-0.3.3.tgz
+        version: link:../parlor-d38-combined/packages/data
       '@parlor/server':
-        specifier: 0.3.3
-        version: 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+        specifier: file:../parlor-d38-pack/parlor-server-0.3.3.tgz
+        version: link:../parlor-d38-combined/packages/server
       '@tanstack/react-query':
         specifier: ^5.104.1
         version: 5.105.0(@types/react@19.3.0)(react@19.3.1)
@@ -1679,8 +1689,9 @@ packages:
     resolution: {integrity: sha512-5It+OfSx15I/3Ox6EDTARQlGcW/neQZQvyyhjujJu/wUSVJtiubfQKRysQPdSzoNWET3jRG32t88ovAVBDBExA==}
     hasBin: true
 
-  '@parlor/agent-ui@0.3.3':
-    resolution: {integrity: sha512-V9MmcRWcHWjmfavfPYJMBut65knFZ4RJCaHRMWYtbKM8VuQvbQILVuc5YupjK40NixCxC7zL5kNgcqIft6bnTA==}
+  '@parlor/agent-ui@file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz':
+    resolution: {integrity: sha512-gzf89Q+6TOQPnLKv+c4j4exGftWtYLQhmKb9nlzs/xZ3NwKojAggkqjzgEBSW/EqtOsfBB1E1+20UxSYkLoi0g==, tarball: file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz}
+    version: 0.3.3
     peerDependencies:
       '@tanstack/router-core': '>=1.171'
       vite: '>=8'
@@ -1690,8 +1701,9 @@ packages:
       vite:
         optional: true
 
-  '@parlor/auth@0.3.3':
-    resolution: {integrity: sha512-HgE9cKiEkX9B7nn8wOWHSOS3Amk6c9DZptp2pLB6ymEbSTzmDYQ+i3OmgdO4VlTjjUs1mwI18RQz219pitJedg==}
+  '@parlor/auth@file:../parlor-d38-pack/parlor-auth-0.3.3.tgz':
+    resolution: {integrity: sha512-DIaZUuoHIY9tj0FmApR0Kz1e4AdS+mkObGtO6bW7HrsPdSGU6DKFLoG+Jwc9GV86zjCWcaFzMm106ADRzTy+SQ==, tarball: file:../parlor-d38-pack/parlor-auth-0.3.3.tgz}
+    version: 0.3.3
 
   '@parlor/capabilities@0.3.3':
     resolution: {integrity: sha512-R0Eac58ugVXGfj1/0gXrjfAwGdHpq6azF1NaaR61bMHD5vyUkwSJqJikcmmRXvjyCHEGk1jONWr7JTPmTHhy9g==}
@@ -1733,8 +1745,9 @@ packages:
     peerDependencies:
       '@capacitor/core': '>=8'
 
-  '@parlor/chat@0.3.3':
-    resolution: {integrity: sha512-+zaSczK2DgVl7VGMSocHAHDKarFbgMIpOg0sspsQK48XQpsdVlSbMf9c6HKkPxr/9aYZPDmkM4AnGX3hhEwzxw==}
+  '@parlor/chat@file:../parlor-d38-pack/parlor-chat-0.3.3.tgz':
+    resolution: {integrity: sha512-kNllb56acXUeEK6EU2BDLO17TCpYnrcXYSIghspTm8CebkMfQMyUowqOLi1lnVlrAU02LwQ1njqHJxhyFjenGg==, tarball: file:../parlor-d38-pack/parlor-chat-0.3.3.tgz}
+    version: 0.3.3
 
   '@parlor/cli@0.3.3':
     resolution: {integrity: sha512-Wy61AgjiO1ZgInKoYqqyBsVdDrOSGtJoxuVjdiXaHASkh4UsP9sknauaGFppypI5D6ZXkslISXMOJwwuYbds9A==}
@@ -1745,8 +1758,9 @@ packages:
       wrangler:
         optional: true
 
-  '@parlor/client@0.3.3':
-    resolution: {integrity: sha512-coywXcfpuvP27uFbWQNTM/z8lkuYkvX1UU4B7vcjEWWU/ugT9qgr7M8VRZB/LGaw1ANm+2S2gCciFYjlxkcmsg==}
+  '@parlor/client@file:../parlor-d38-pack/parlor-client-0.3.3.tgz':
+    resolution: {integrity: sha512-ENR/9X1nS90QKbxDiR+evVJzMJbT/KG4c+5vWGEdUu33/lakzM6QQULPGjh+TdsRnLyS4ChG9J6OmCyrFmh//w==, tarball: file:../parlor-d38-pack/parlor-client-0.3.3.tgz}
+    version: 0.3.3
     peerDependencies:
       '@tanstack/react-query': '>=5.102'
       '@tanstack/react-router': '>=1.170'
@@ -1764,11 +1778,13 @@ packages:
       vite:
         optional: true
 
-  '@parlor/core@0.3.3':
-    resolution: {integrity: sha512-jXtCfQvyCRcZm7O47rvDYBhPqJeXoMx+8LwMMqgjm1t2T59KHcF6tsxsOIX5WN7MXq0jjTnBmgK+brYOGKjzDw==}
+  '@parlor/core@file:../parlor-d38-pack/parlor-core-0.3.3.tgz':
+    resolution: {integrity: sha512-UeRSG3wvV//417mkckHO5mtphkZ0JE29d6jc9QP5UnKkezW8bXC7+mGJtRA1ciKWL6/dmP0fvCqhBxZD+r9sPQ==, tarball: file:../parlor-d38-pack/parlor-core-0.3.3.tgz}
+    version: 0.3.3
 
-  '@parlor/data@0.3.3':
-    resolution: {integrity: sha512-90ksSWEwg1rOyiH9gRhk0YWHiG1VH0tUv13Ha2D+c9zhLX8IWLO25NHl/04BLMBEXy7SYmyQsavcJlQAvvEbDQ==}
+  '@parlor/data@file:../parlor-d38-pack/parlor-data-0.3.3.tgz':
+    resolution: {integrity: sha512-90ksSWEwg1rOyiH9gRhk0YWHiG1VH0tUv13Ha2D+c9zhLX8IWLO25NHl/04BLMBEXy7SYmyQsavcJlQAvvEbDQ==, tarball: file:../parlor-d38-pack/parlor-data-0.3.3.tgz}
+    version: 0.3.3
 
   '@parlor/host@0.3.3':
     resolution: {integrity: sha512-RqbpW7ydrYnVGNEjP8pEq+/ftvcsZcTT17fJEoBmLXi2wM/DDvTL/yx8VsJ4H8Yr8yv+wqa1DYfZumB/sZTMkw==}
@@ -1777,8 +1793,9 @@ packages:
     resolution: {integrity: sha512-Jz/KTbu8SclOi5s2JWNFyKrd22vDFvMQvTFYkP9D71DQyUlbHgsqVT9qnFRw/R/FNKYCJ6NRqGQ/IlaHQ2DjSQ==}
     engines: {node: '>=24'}
 
-  '@parlor/server@0.3.3':
-    resolution: {integrity: sha512-e5Pi7bCrXvnsgOD5HAiMPTP/Pq6nMZM79BAMeUSAWYTSTJd2nCrHV2Ej62oF95zwwuolispt2qsVgSXqt4F8GA==}
+  '@parlor/server@file:../parlor-d38-pack/parlor-server-0.3.3.tgz':
+    resolution: {integrity: sha512-YLgrWEeBARon65SYk6mXlgOr8QbE8CWHp7K3+mtnAOv+P3MsAdeoUjsrVc7ADJ6ozjh7AkCdvdOxyu2YyVUn2w==, tarball: file:../parlor-d38-pack/parlor-server-0.3.3.tgz}
+    version: 0.3.3
 
   '@parlor/shell-desktop@0.3.3':
     resolution: {integrity: sha512-CcNZrSetwM+UwGKqQoB9ypoMQv4glJ3EL/K+063ExyrVHzAfh2py3Z0rRetYNUxDKW72JCGihbCDXJtN/4EobQ==}
@@ -1791,8 +1808,9 @@ packages:
     peerDependencies:
       vite: ^8.0.0
 
-  '@parlor/sync@0.3.3':
-    resolution: {integrity: sha512-BA4yFQcN42iL2csJbGy90D1wjD13bXDD8h+Ap1q6yEQC6GgV1TF6YVn+w82M+CLHvwnSpGLrSzbuVPB9/reqEw==}
+  '@parlor/sync@file:../parlor-d38-pack/parlor-sync-0.3.3.tgz':
+    resolution: {integrity: sha512-qHAunA9B2ETeOdcR8uYnHK89cTMjYdiNUCidOEl5Sdtk0uAZWF9GdClAsFNA5Pq1mVEZHkOM8I3f1cYY0u2EvA==, tarball: file:../parlor-d38-pack/parlor-sync-0.3.3.tgz}
+    version: 0.3.3
 
   '@poppinss/colors@4.1.6':
     resolution: {integrity: sha512-H9xkIdFswbS8n1d6vmRd8+c10t2Qe+rZITbbDHHkQixH5+2x1FDGmi/0K+WgWiqQFKPSlIYB7jlH6Kpfn6Fleg==}
@@ -5910,13 +5928,13 @@ snapshots:
   '@parlor/agent-host@0.3.3(188635203710a37056c0d4dc982e2d03)':
     dependencies:
       '@agentclientprotocol/sdk': 1.9.0(zod@4.6.7)
-      '@parlor/auth': 0.3.3(b868dae4810d374483c65f2fa10fcf05)
+      '@parlor/auth': file:../parlor-d38-pack/parlor-auth-0.3.3.tgz(b868dae4810d374483c65f2fa10fcf05)
       '@parlor/capabilities': 0.3.3(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)
-      '@parlor/chat': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/client': 0.3.3(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@electric-sql/pglite@0.5.14)(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/core': 0.3.3
-      '@parlor/server': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/sync': 0.3.3(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
+      '@parlor/chat': file:../parlor-d38-pack/parlor-chat-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/client': file:../parlor-d38-pack/parlor-client-0.3.3.tgz(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@electric-sql/pglite@0.5.14)(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
+      '@parlor/server': file:../parlor-d38-pack/parlor-server-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/sync': file:../parlor-d38-pack/parlor-sync-0.3.3.tgz(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
       citty: 0.2.2
       tsx: 4.23.15
     transitivePeerDependencies:
@@ -5985,10 +6003,10 @@ snapshots:
       - vue
       - zod
 
-  '@parlor/agent-ui@0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
+  '@parlor/agent-ui@file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
     dependencies:
-      '@parlor/core': 0.3.3
-      '@parlor/sync': 0.3.3(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
+      '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
+      '@parlor/sync': file:../parlor-d38-pack/parlor-sync-0.3.3.tgz(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
       '@standard-schema/spec': 1.1.0
       h3: 2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1)
       zod: 4.6.7
@@ -6029,16 +6047,16 @@ snapshots:
       - sql.js
       - sqlite3
 
-  '@parlor/auth@0.3.3(b868dae4810d374483c65f2fa10fcf05)':
+  '@parlor/auth@file:../parlor-d38-pack/parlor-auth-0.3.3.tgz(b868dae4810d374483c65f2fa10fcf05)':
     dependencies:
       '@better-auth/cimd': 1.7.7(fd99617dc14976843747f03260b720ac)
       '@better-auth/mcp': 1.7.7(@better-auth/core@1.7.7(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-call@1.4.0(zod@4.6.7))(jose@6.2.14)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-auth@1.7.7(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))))(better-call@1.4.0(zod@4.6.7))
       '@better-auth/oauth-provider': 1.7.7(@better-auth/core@1.7.7(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-call@1.4.0(zod@4.6.7))(jose@6.2.14)(kysely@0.29.7)(nanostores@1.5.5))(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-auth@1.7.7(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))))(better-call@1.4.0(zod@4.6.7))
       '@parlor/capabilities': 0.3.3(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)
-      '@parlor/chat': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/client': 0.3.3(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@electric-sql/pglite@0.5.14)(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/core': 0.3.3
-      '@parlor/server': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/chat': file:../parlor-d38-pack/parlor-chat-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/client': file:../parlor-d38-pack/parlor-client-0.3.3.tgz(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@electric-sql/pglite@0.5.14)(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
+      '@parlor/server': file:../parlor-d38-pack/parlor-server-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       better-auth: 1.7.7(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)))
       drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1)
       jose: 6.2.14
@@ -6125,12 +6143,12 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.6.0
 
-  '@parlor/chat@0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
+  '@parlor/chat@file:../parlor-d38-pack/parlor-chat-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
     dependencies:
-      '@parlor/agent-ui': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/core': 0.3.3
-      '@parlor/server': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/sync': 0.3.3(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
+      '@parlor/agent-ui': file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
+      '@parlor/server': file:../parlor-d38-pack/parlor-server-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/sync': file:../parlor-d38-pack/parlor-sync-0.3.3.tgz(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
       drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1)
       zod: 4.6.7
     transitivePeerDependencies:
@@ -6172,9 +6190,9 @@ snapshots:
   '@parlor/cli@0.3.3(4987ae01c8709d88313f58f29a4b390d)':
     dependencies:
       '@parlor/agent-host': 0.3.3(188635203710a37056c0d4dc982e2d03)
-      '@parlor/agent-ui': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/agent-ui': file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       '@parlor/config': 0.3.3(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/data': 0.3.3(kysely@0.29.7)
+      '@parlor/data': file:../parlor-d38-pack/parlor-data-0.3.3.tgz(kysely@0.29.7)
       '@parlor/host': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(esbuild@0.27.0)(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(rolldown@1.2.16)(rollup@4.67.2)(supports-color@10.2.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       '@parlor/scaffold': 0.3.3
       '@parlor/shell-desktop': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(esbuild@0.27.0)(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(rolldown@1.2.16)(rollup@4.67.2)(supports-color@10.2.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
@@ -6269,13 +6287,13 @@ snapshots:
       - webpack
       - zod
 
-  '@parlor/client@0.3.3(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@electric-sql/pglite@0.5.14)(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
+  '@parlor/client@file:../parlor-d38-pack/parlor-client-0.3.3.tgz(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@electric-sql/pglite@0.5.14)(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
     dependencies:
-      '@parlor/agent-ui': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/agent-ui': file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       '@parlor/capabilities': 0.3.3(@capacitor/app@8.1.2(@capacitor/core@8.6.0))(@capacitor/filesystem@8.1.5(@capacitor/core@8.6.0))(@capacitor/local-notifications@8.3.1(@capacitor/core@8.6.0))(@capacitor/share@8.0.3(@capacitor/core@8.6.0))(@parlor/capacitor-device-key@0.3.3(@capacitor/core@8.6.0))(@tauri-apps/api@2.12.4)(@tauri-apps/plugin-deep-link@2.6.3)(@tauri-apps/plugin-dialog@2.8.4)(@tauri-apps/plugin-fs@2.7.1)(@tauri-apps/plugin-notification@2.8.0)
-      '@parlor/chat': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/core': 0.3.3
-      '@parlor/sync': 0.3.3(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
+      '@parlor/chat': file:../parlor-d38-pack/parlor-chat-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
+      '@parlor/sync': file:../parlor-d38-pack/parlor-sync-0.3.3.tgz(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
       '@tanstack/react-query': 5.105.0(@types/react@19.3.0)(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -6336,14 +6354,14 @@ snapshots:
     transitivePeerDependencies:
       - magicast
 
-  '@parlor/core@0.3.3':
+  '@parlor/core@file:../parlor-d38-pack/parlor-core-0.3.3.tgz':
     dependencies:
       zod: 4.6.7
 
-  '@parlor/data@0.3.3(kysely@0.29.7)':
+  '@parlor/data@file:../parlor-d38-pack/parlor-data-0.3.3.tgz(kysely@0.29.7)':
     dependencies:
       '@electric-sql/pglite': 0.5.14
-      '@parlor/core': 0.3.3
+      '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
       drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1)
       pg: 8.23.1
     transitivePeerDependencies:
@@ -6379,7 +6397,7 @@ snapshots:
 
   '@parlor/host@0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(esbuild@0.27.0)(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(rolldown@1.2.16)(rollup@4.67.2)(supports-color@10.2.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
     dependencies:
-      '@parlor/agent-ui': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/agent-ui': file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       '@parlor/config': 0.3.3(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       '@parlor/shell-web': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(esbuild@0.27.0)(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(rolldown@1.2.16)(rollup@4.67.2)(supports-color@10.2.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1)
@@ -6442,12 +6460,12 @@ snapshots:
     dependencies:
       '@babel/parser': 7.29.12
 
-  '@parlor/server@0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
+  '@parlor/server@file:../parlor-d38-pack/parlor-server-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
     dependencies:
       '@modelcontextprotocol/server': 2.4.0
-      '@parlor/agent-ui': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
-      '@parlor/core': 0.3.3
-      '@parlor/sync': 0.3.3(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
+      '@parlor/agent-ui': file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
+      '@parlor/sync': file:../parlor-d38-pack/parlor-sync-0.3.3.tgz(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)
       drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1)
       h3: 2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1)
       zod: 4.6.7
@@ -6622,7 +6640,7 @@ snapshots:
 
   '@parlor/shell-web@0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(esbuild@0.27.0)(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(rolldown@1.2.16)(rollup@4.67.2)(supports-color@10.2.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))':
     dependencies:
-      '@parlor/agent-ui': 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
+      '@parlor/agent-ui': file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       '@parlor/config': 0.3.3(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       '@tanstack/router-plugin': 1.168.48(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.27.0)(rolldown@1.2.16)(rollup@4.67.2)(supports-color@10.2.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
       '@vitejs/plugin-react': 6.1.2(vite@8.3.5(@types/node@24.19.2)(esbuild@0.27.0)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
@@ -6683,9 +6701,9 @@ snapshots:
       - vite-plugin-solid
       - webpack
 
-  '@parlor/sync@0.3.3(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)':
+  '@parlor/sync@file:../parlor-d38-pack/parlor-sync-0.3.3.tgz(@electric-sql/pglite@0.5.14)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)':
     dependencies:
-      '@parlor/core': 0.3.3
+      '@parlor/core': file:../parlor-d38-pack/parlor-core-0.3.3.tgz
       drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1)
       h3: 2.0.8(crossws@0.4.17(srvx@1.0.8))(ocache@0.3.1)
     transitivePeerDependencies:
