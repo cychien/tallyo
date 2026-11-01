@@ -1,126 +1,58 @@
-import { ensureActionQueryData, useActionSuspenseQuery } from "@parlor/client/react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useActionSuspenseQuery } from "@parlor/client/react";
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 
-import type { QueryInput, QueryResult } from "../../analytics/index.js";
 import { t } from "../i18n/index.js";
+import { reportSearchSchema } from "../report-view.js";
+import { Badge } from "../ui.js";
 
-/** The overview's two reports; the agent's `query` tool takes exactly these arguments. */
-const trend = (siteId: string): QueryInput => ({
-  siteId,
-  range: { last: "30d" },
-  report: {
-    kind: "trend",
-    interval: "day",
-    metrics: ["visitors", "sessions", "revenue", "revenue_rate", "revenue_per_visitor"],
-  },
-});
-
-const channels = (siteId: string): QueryInput => ({
-  siteId,
-  range: { last: "30d" },
-  attribution: "last_non_direct",
-  report: {
-    kind: "ranking",
-    dimension: "channel",
-    metrics: ["visitors", "paying_visitors", "revenue", "revenue_rate"],
-    sort: "revenue",
-  },
-});
-
+/**
+ * A site's pages share its header, its tabs and the report state in the URL (range, attribution,
+ * filters), so moving between overview and rankings keeps the same view.
+ */
 export const Route = createFileRoute("/sites/$siteId")({
   staticData: {
-    description:
-      "A site's overview: the last 30 days' visitors, sessions and revenue, and channels ranked by revenue under last non-direct attribution.",
+    description: "A site's pages: overview, rankings, goals, saved reports and settings, under one header.",
   },
-  loader: ({ context, params }) =>
-    Promise.all([
-      ensureActionQueryData(context, "getSite", { siteId: params.siteId }),
-      ensureActionQueryData(context, "query", trend(params.siteId)),
-      ensureActionQueryData(context, "query", channels(params.siteId)),
-    ]),
-  component: Overview,
+  validateSearch: reportSearchSchema,
+  component: SiteLayout,
 });
 
-function Overview() {
+const TABS = [
+  { to: "/sites/$siteId", label: "nav.overview", exact: true },
+  { to: "/sites/$siteId/rankings", label: "nav.rankings", exact: false },
+  { to: "/sites/$siteId/goals", label: "nav.goals", exact: false },
+  { to: "/sites/$siteId/reports", label: "nav.reports", exact: false },
+  { to: "/sites/$siteId/settings", label: "nav.settings", exact: false },
+] as const;
+
+function SiteLayout() {
   const { siteId } = Route.useParams();
   const { data: site } = useActionSuspenseQuery("getSite", { siteId });
-  const { data: totals } = useActionSuspenseQuery("query", trend(siteId));
-  const { data: ranking } = useActionSuspenseQuery("query", channels(siteId));
-  // TODO: pinned goals' rates in the trend metrics (site.pinnedGoals), a range picker and filter
-  // bar shared by both reports, refetchInterval 30 s while the range is live (A2), the
-  // collection-stopped banner from getBilling.
   return (
-    <section className="space-y-8">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {site.name} · {t("overview.title")}
-      </h1>
-      <Totals result={totals} />
-      <h2 className="text-lg font-medium">{t("overview.channels")}</h2>
-      <Ranking result={ranking} />
-    </section>
-  );
-}
-
-function Totals({ result }: { readonly result: QueryResult }) {
-  if (result.kind !== "trend") return null;
-  return (
-    <dl className="grid grid-cols-5 gap-4">
-      {result.metrics.map((metric) => (
-        <div key={metric} className="rounded-lg border border-zinc-200 bg-white p-4">
-          <dt className="text-sm text-zinc-500">{t(`metric.${metric}`)}</dt>
-          <dd className="text-xl font-semibold tabular-nums">{result.totals[metric] ?? "-"}</dd>
+    <div className="space-y-6">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{site.name}</h1>
+          <span className="text-sm text-zinc-500">{site.domain}</span>
+          {!site.collecting ? <Badge tone="amber">{t("sites.stopped")}</Badge> : null}
         </div>
-      ))}
-    </dl>
-  );
-}
-
-function Ranking({ result }: { readonly result: QueryResult }) {
-  if (result.kind !== "ranking") return null;
-  const { attribution, lookbackDays, direct } = result.meta;
-  return (
-    <figure className="space-y-2">
-      <table className="w-full rounded-lg border border-zinc-200 bg-white text-sm">
-        <caption className="px-4 py-2 text-left text-zinc-500">
-          {attribution && t(`attribution.${attribution}`)}
-          {lookbackDays !== undefined && ` · ${t("attribution.lookback", { days: lookbackDays })}`}
-        </caption>
-        <thead>
-          <tr>
-            <th className="px-4 py-2 text-left">{t(`dimension.${result.dimension}`)}</th>
-            {result.metrics.map((metric) => (
-              <th key={metric} className="px-4 py-2 text-right">
-                {t(`metric.${metric}`)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {result.rows.map((row) => (
-            <tr key={row.value} className="border-t border-zinc-100">
-              <td className="px-4 py-2">{row.value}</td>
-              {result.metrics.map((metric) => (
-                <td key={metric} className="px-4 py-2 text-right tabular-nums">
-                  {row.values[metric] ?? "-"}
-                </td>
-              ))}
-            </tr>
+        <nav className="-mb-px flex gap-1 overflow-x-auto border-b border-zinc-200" aria-label="網站頁面">
+          {TABS.map((tab) => (
+            <Link
+              key={tab.to}
+              to={tab.to}
+              params={{ siteId }}
+              search={(previous) => previous}
+              activeOptions={{ exact: tab.exact, includeSearch: false }}
+              className="whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-zinc-600 hover:text-zinc-900"
+              activeProps={{ className: "border-zinc-900 font-medium text-zinc-900" }}
+            >
+              {t(tab.label)}
+            </Link>
           ))}
-        </tbody>
-      </table>
-      {direct && lookbackDays !== undefined && (
-        <figcaption className="text-sm text-zinc-500">
-          {t("attribution.direct_share", {
-            days: lookbackDays,
-            onlyDirect: percent(direct.onlyDirect),
-            fromEarlierSource: percent(direct.fromEarlierSource),
-          })}
-        </figcaption>
-      )}
-    </figure>
+        </nav>
+      </div>
+      <Outlet />
+    </div>
   );
-}
-
-function percent(share: number | null): string {
-  return share === null ? "-" : `${Math.round(share * 100)}%`;
 }

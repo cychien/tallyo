@@ -72,6 +72,8 @@ GRANT dictGet ON site_policy_dict TO tallyo_pipeline;
 GRANT SYSTEM RELOAD DICTIONARY ON *.* TO tallyo_pipeline;
 -- The squash skips a run while a mutation it started is still going.
 GRANT SELECT ON system.mutations TO tallyo_pipeline;
+-- Retention drops whole monthly partitions past the longest retention (DROP PARTITION needs ALTER DELETE).
+GRANT SELECT ON system.parts TO tallyo_pipeline;
 
 -- Per-user limits so one tenant's query cannot starve or OOM the box (section 9.2, 9.5).
 CREATE SETTINGS PROFILE IF NOT EXISTS tallyo_analytics_profile SETTINGS

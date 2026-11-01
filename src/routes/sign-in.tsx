@@ -46,7 +46,7 @@ function SignIn() {
       if (!resumesAuthorization()) await navigate({ to: "/" });
     } catch (failure) {
       setError(
-        failure instanceof AuthClientError ? failure.message : "Something went wrong.",
+        failure instanceof AuthClientError ? failure.message : "發生錯誤，請再試一次。",
       );
     } finally {
       setBusy(false);
@@ -56,7 +56,7 @@ function SignIn() {
   return (
     <main className="mx-auto mt-24 max-w-sm space-y-6 px-6">
       <h1 className="text-2xl font-semibold tracking-tight">
-        {signingUp ? "Create your account" : "Sign in"}
+        {signingUp ? "建立帳號" : "登入 Tallyo"}
       </h1>
       <form
         onSubmit={(event) => void submit(event)}
@@ -66,8 +66,8 @@ function SignIn() {
         {signingUp ? (
           <input
             name="name"
-            aria-label="Name"
-            placeholder="Name"
+            aria-label="名字"
+            placeholder="名字"
             autoComplete="name"
             required
             className={FIELD}
@@ -85,8 +85,8 @@ function SignIn() {
         <input
           name="password"
           type="password"
-          aria-label="Password"
-          placeholder="Password"
+          aria-label="密碼"
+          placeholder="密碼（至少 8 個字元）"
           autoComplete={signingUp ? "new-password" : "current-password"}
           minLength={8}
           required
@@ -102,7 +102,7 @@ function SignIn() {
           disabled={busy}
           className="w-full rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-50"
         >
-          {signingUp ? "Create account" : "Sign in"}
+          {signingUp ? "建立帳號" : "登入"}
         </button>
       </form>
       <button
@@ -110,7 +110,7 @@ function SignIn() {
         onClick={() => setSigningUp(!signingUp)}
         className="text-sm text-zinc-600 underline"
       >
-        {signingUp ? "I have an account" : "Create an account"}
+        {signingUp ? "已經有帳號了" : "建立新帳號"}
       </button>
     </main>
   );

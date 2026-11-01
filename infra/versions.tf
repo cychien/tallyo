@@ -5,6 +5,7 @@ terraform {
     cloudflare = { source = "cloudflare/cloudflare", version = "~> 5.0" }
     random     = { source = "hashicorp/random", version = "~> 3.6" }
     tls        = { source = "hashicorp/tls", version = "~> 4.0" }
+    neon       = { source = "kislerdm/neon", version = "~> 0.9" }
   }
   # State holds generated passwords: the bucket is encrypted, versioned and private (spec 9).
   # `init -backend-config=backend.hcl` supplies bucket, key and region; S3-native locking.
@@ -19,3 +20,6 @@ provider "aws" {
 }
 
 provider "cloudflare" {}
+
+# NEON_API_KEY from the environment.
+provider "neon" {}

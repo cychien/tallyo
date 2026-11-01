@@ -1,32 +1,57 @@
 # Tallyo
 
-A [Parlor](https://cychien.github.io/parlor) app. Everything the UI does goes through actions, so your coding agent
-can do it too: from the sidebar, over MCP, or over HTTP.
+Web analytics for sites in Taiwan: visitors, sessions, goals, revenue and channel attribution,
+from the dashboard and from any agent over MCP. Built on [Parlor](https://cychien.github.io/parlor):
+every page goes through actions, so an agent can do everything the UI does.
+
+## Pieces
+
+| Deployable | Code | Runs |
+| --- | --- | --- |
+| The app (dashboard, actions, MCP) | `server.ts`, `actions/`, `src/` | Parlor on Cloudflare (`cloudflare-durable`), Neon Postgres |
+| `tallyo-collect` | `workers/collect/` | Cloudflare edge: `t.js`, `POST /e`, `POST /v1/events` |
+| `tallyo-pipeline` | `workers/pipeline/` | Queue consumer and crons, the only writer of ClickHouse event data |
+| `t.js` | `script/src/` | Customers' pages |
+
+Infrastructure that outlives a deployable (ClickHouse host, queues, KV, Neon) is Terraform in `infra/`.
 
 ## Develop
 
+A local ClickHouse (the tests start their own; this one is for `pnpm dev`):
+
 ```sh
-pnpm dev
+nix build nixpkgs#clickhouse -o .local/ch            # or set CLICKHOUSE_BIN
+.local/ch/bin/clickhouse server --config-file=.local/chdev/config.xml
+CLICKHOUSE_URL=http://127.0.0.1:18123 CLICKHOUSE_PIPELINE_PASSWORD=dev-pipeline \
+  CLICKHOUSE_ANALYTICS_PASSWORD=dev-analytics CLICKHOUSE_CONTROL_PASSWORD=dev-control pnpm ch:migrate
 ```
 
-Open http://localhost:5173 and press **Agent** to chat with the coding agent on this computer
-(Claude Code or Codex). Ask it to add a todo.
+`.dev.vars` at the root (the app) and in `workers/pipeline/` (the pipeline) hold the local URLs and
+passwords. Then the app, and both Workers sharing the app's local KV:
+
+```sh
+pnpm dev
+mkdir -p .local/shared-state && ln -sfn ../../.parlor/cloudflare/state .local/shared-state/v3
+pnpm build:script && npx wrangler dev -c workers/collect/wrangler.jsonc -c workers/pipeline/wrangler.jsonc \
+  --port 8787 --persist-to .local/shared-state
+```
+
+`fixtures/demo-shop/index.html` is a page that sends events to the local collector.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev` | App, API and agent host with hot reload |
-| `pnpm typecheck` | Regenerate the route tree, then `tsc` |
-| `pnpm test` | Vitest |
-| `pnpm db:generate` | A SQL migration from `schema/` |
-| `pnpm build` | Production build in `.parlor/` |
-| `pnpm parlor add auth` | Sign-in, so each user sees only their own data |
-| `pnpm parlor dev --target mac` | The same app as a macOS window |
+| `pnpm typecheck` | Route tree, then `tsc` for the app, the Workers and the script |
+| `pnpm test` | Vitest; ClickHouse specs start a throwaway server |
+| `pnpm ch:migrate` | ClickHouse migrations and role users |
+| `pnpm query --ch-id 1 '<definition>'` | Run a report against ClickHouse as the analytics user |
+| `pnpm seed:site` | Put a site's config into the collector's KV (before the app existed) |
+| `pnpm db:generate` | A Drizzle migration from `schema/` |
 
 ## Layout
 
-- `actions/`: every piece of business logic, as `defineAction`. The UI, agents, HTTP and MCP all call these.
-- `schema/`: the Drizzle tables; `migrations/` is generated from them.
-- `src/routes/`: pages. `src/agent/`: the agent sidebar, yours to change.
-- `parlor.config.ts`: app name, id, ports, and Vite options under `vite`.
-
-Learn more at https://cychien.github.io/parlor/getting-started/.
+- `ingest/`: wire contracts and the pure rules (screening, channels, sessions, identity, email hashing).
+- `analytics/`: the query model, compiler and reference oracle; `runQuery` is the one entry.
+- `tenancy/`: orgs as scopes, roles, sites, API keys. `edge/`: the KV and `site_policies` projection.
+- `billing/`: plans, trial, Polar. `platform/`: adapters and the app's job routes.
+- `actions/`: every action, defined with `userAction`, `orgAction` or `siteAction`.
+- `clickhouse/`: HTTP client, migrations, column spec. `schema/`, `migrations/`: Postgres.

@@ -86,3 +86,29 @@ test("overrides younger than the grace period stay pending", async () => {
   const report = await squash(pipeline, new Date());
   expect(report).toEqual({ merges: 0, partitions: [] });
 });
+
+test("retention deletes a site's events past its policy, all of a deleted site's, and keeps sites with no policy", async () => {
+  const { enforceRetention } = await import("./maintenance.js");
+  const seed = new Seed(61);
+  seed.visit({ who: "old", at: "2026-01-10T10:00:00+08:00" });
+  seed.visit({ who: "new", at: "2026-10-30T10:00:00+08:00" });
+  const gone = new Seed(62);
+  gone.visit({ who: "any", at: "2026-10-30T10:00:00+08:00" });
+  const kept = new Seed(63);
+  kept.visit({ who: "ancient", at: "2026-01-02T10:00:00+08:00" });
+  for (const s of [seed, gone, kept]) await s.write(pipeline);
+  await ch.owner.insert("site_policies", [
+    { site_id: 61, org_id: "org_a", retention_days: 180, period_start: "2026-10-01 00:00:00", version: "1" },
+    { site_id: 62, org_id: "org_b", retention_days: 0, period_start: "2026-10-01 00:00:00", version: "1" },
+  ]);
+  const report = await enforceRetention(pipeline, new Date("2026-11-01T00:00:00Z"), 1125);
+  expect(report).toEqual({ sites: 2, partitions: [] });
+  const left = await ch.owner.select<{ site_id: number; n: string }>(
+    "SELECT site_id, count() AS n FROM events WHERE site_id IN (61, 62, 63) GROUP BY site_id ORDER BY site_id",
+    new Map(),
+  );
+  expect(left).toEqual([
+    { site_id: 61, n: "1" },
+    { site_id: 63, n: "1" },
+  ]);
+});

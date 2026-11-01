@@ -1,8 +1,11 @@
+import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
+import { eq } from "drizzle-orm";
 
-import type { OrgId, OrgScope } from "../tenancy/index.js";
+import { billingAccounts } from "../schema/billing.js";
+import { formatScope, type OrgId, type OrgScope } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
-import { type PaidPlanId, type PlanId, TRIAL_DAYS } from "./plans.js";
+import { type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
 import type { BillingStatus, StopReason, SubscriptionSnapshot } from "./state.js";
 
 /** What the billing page and the `getBilling` tool show. */
@@ -20,19 +23,37 @@ export interface BillingSummary {
 
 /** Called in `createOrg`'s transaction: every org starts on the 14-day trial (D4). */
 export async function openTrial(tx: Database, org: OrgScope, now: Date): Promise<void> {
-  // TODO: insert billing_accounts { scope, status: trialing, planId: trial, trialEndsAt: now + 14 d,
-  // periodStart: now, periodEnd: trialEndsAt, collecting: true }.
-  void tx;
-  void org;
-  void now;
-  void TRIAL_DAYS;
-  throw new Error("not implemented");
+  const trialEndsAt = new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
+  await tx.insert(billingAccounts).values({
+    scope: formatScope(org),
+    status: "trialing",
+    planId: "trial",
+    trialEndsAt,
+    periodStart: now,
+    periodEnd: trialEndsAt,
+    collecting: true,
+  });
 }
 
 export async function billingSummary(db: Database, org: OrgScope): Promise<BillingSummary> {
-  void db;
-  void org;
-  throw new Error("not implemented");
+  const [account] = await db.select().from(billingAccounts).where(eq(billingAccounts.scope, formatScope(org))).limit(1);
+  if (!account) throw new ActionError("not_found", "This organization has no billing account.");
+  const plan = PLANS[account.planId];
+  return {
+    status: account.status,
+    plan: { id: account.planId, label: plan.label, monthlyEvents: plan.monthlyEvents },
+    trialEndsAt: account.trialEndsAt?.toISOString() ?? null,
+    period: { start: account.periodStart.toISOString(), end: account.periodEnd.toISOString() },
+    usage: {
+      events: account.usageEvents,
+      asOf: account.usageAt?.toISOString() ?? null,
+      percent: Math.min(100, Math.round((account.usageEvents / plan.monthlyEvents) * 1000) / 10),
+    },
+    collecting: account.collecting,
+    stopReason: account.stopReason,
+    cancelAtPeriodEnd: account.cancelAtPeriodEnd,
+    canManageInPortal: account.polarCustomerId !== null,
+  };
 }
 
 /** A Polar checkout for `planId`, with the org as the customer's external id (A13 upgrade). */

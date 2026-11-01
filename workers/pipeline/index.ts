@@ -15,6 +15,7 @@ interface PipelineEnv {
   readonly APP_ORIGIN: string;
   readonly JOBS_SECRET: string;
   readonly FX_API_KEY: string;
+  readonly MAX_RETENTION_DAYS: string;
 }
 
 export default {
@@ -59,7 +60,8 @@ async function run(job: JobName, env: PipelineEnv): Promise<void> {
     case "fxRates":
       return refreshFxRates(ch, fxSource(env));
     case "retention":
-      return enforceRetention(ch, new Date());
+      await enforceRetention(ch, new Date(), Number(env.MAX_RETENTION_DAYS));
+      return;
   }
 }
 

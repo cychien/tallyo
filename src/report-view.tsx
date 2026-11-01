@@ -1,0 +1,326 @@
+import { useActionQuery } from "@parlor/client/react";
+import { useId, useState } from "react";
+import * as z from "zod";
+
+import {
+  ATTRIBUTION_MODELS,
+  type AttributionModel,
+  DIMENSIONS,
+  type DimensionName,
+  type Filter,
+  type MetricKey,
+  OPERATORS,
+  type Operator,
+  type QueryResult,
+  type Range,
+} from "../analytics/index.js";
+import { t } from "./i18n/index.js";
+import { Button, cx, formatMoney, formatNumber, formatPercent, Input, Select } from "./ui.js";
+
+/**
+ * What every site page shares: the range, the attribution model and the filters, kept in the URL
+ * so a view can be linked, reloaded or opened by an agent. Every report on the page reads them.
+ */
+export const RANGE_KEYS = ["today", "yesterday", "7d", "30d", "90d", "this_month", "last_month", "12mo"] as const;
+export type RangeKey = (typeof RANGE_KEYS)[number];
+
+export function rangeOf(key: RangeKey): Range {
+  switch (key) {
+    case "today":
+    case "yesterday":
+    case "this_month":
+    case "last_month":
+      return { preset: key };
+    default:
+      return { last: key };
+  }
+}
+
+const filterSearch = z.object({
+  dimension: z.union([z.enum(Object.keys(DIMENSIONS) as [DimensionName, ...DimensionName[]]), z.object({ property: z.string() })]),
+  op: z.enum(OPERATORS),
+  values: z.array(z.string()).min(1),
+});
+
+export const reportSearchSchema = z.object({
+  range: z.enum(RANGE_KEYS).catch("30d").default("30d"),
+  attribution: z.enum(ATTRIBUTION_MODELS).catch("last_non_direct").default("last_non_direct"),
+  filters: z.array(filterSearch).catch([]).default([]),
+});
+
+export type ReportSearch = z.output<typeof reportSearchSchema>;
+
+export function dimensionLabel(dimension: Filter["dimension"]): string {
+  return typeof dimension === "string" ? t(`dimension.${dimension}`) : `屬性 ${dimension.property}`;
+}
+
+export interface MetricLabelContext {
+  readonly goalNames: ReadonlyMap<string, string>;
+}
+
+export function metricLabel(key: MetricKey, context: MetricLabelContext): string {
+  const goal = /^goal:([^:]+):(conversions|rate)$/.exec(key);
+  if (goal) return t(`goal.${goal[2]}`, { name: context.goalNames.get(goal[1]!) ?? "已刪除的目標" });
+  return t(`metric.${key}`);
+}
+
+export function formatMetric(key: MetricKey, value: number | null | undefined, currency: string): string {
+  if (key === "revenue" || key === "revenue_per_visitor") return formatMoney(value, currency);
+  if (key === "revenue_rate" || key.endsWith(":rate")) return formatPercent(value);
+  return formatNumber(value);
+}
+
+/** The bar above a site's reports: range, attribution and filters. */
+export function ReportToolbar({
+  siteId,
+  search,
+  onChange,
+  showAttribution = true,
+}: {
+  readonly siteId: string;
+  readonly search: ReportSearch;
+  readonly onChange: (next: Partial<ReportSearch>) => void;
+  readonly showAttribution?: boolean;
+}) {
+  return (
+    <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select aria-label="期間" className="w-auto" value={search.range} onChange={(event) => onChange({ range: event.target.value as RangeKey })}>
+          {RANGE_KEYS.map((key) => (
+            <option key={key} value={key}>
+              {t(`range.${key}`)}
+            </option>
+          ))}
+        </Select>
+        {showAttribution ? (
+          <Select
+            aria-label="歸因模型"
+            className="w-auto"
+            value={search.attribution}
+            onChange={(event) => onChange({ attribution: event.target.value as AttributionModel })}
+          >
+            {ATTRIBUTION_MODELS.map((model) => (
+              <option key={model} value={model}>
+                {t(`attribution.${model}`)}
+              </option>
+            ))}
+          </Select>
+        ) : null}
+        <FilterAdder siteId={siteId} range={rangeOf(search.range)} onAdd={(filter) => onChange({ filters: [...search.filters, filter] })} />
+      </div>
+      {search.filters.length > 0 ? (
+        <ul className="flex flex-wrap gap-2" aria-label="篩選">
+          {search.filters.map((filter, index) => (
+            <li key={index} className="inline-flex items-center gap-1 rounded-full border border-zinc-300 bg-zinc-50 py-0.5 pl-2.5 pr-1 text-xs text-zinc-800">
+              <span>
+                {dimensionLabel(filter.dimension)} {t(`op.${filter.op}`)} {filter.values.join(" 或 ")}
+              </span>
+              <button
+                type="button"
+                aria-label="移除篩選"
+                className="rounded-full px-1.5 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900"
+                onClick={() => onChange({ filters: search.filters.filter((_, i) => i !== index) })}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function FilterAdder({ siteId, range, onAdd }: { readonly siteId: string; readonly range: Range; readonly onAdd: (filter: Filter) => void }) {
+  const [open, setOpen] = useState(false);
+  const [dimension, setDimension] = useState<DimensionName | "property">("channel");
+  const [property, setProperty] = useState("");
+  const [op, setOp] = useState<Operator>("is");
+  const [value, setValue] = useState("");
+  const listId = useId();
+  const ref = dimension === "property" ? (property ? { property } : undefined) : dimension;
+  const suggestions = useActionQuery(
+    "suggestValues",
+    { siteId, dimension: ref ?? "channel", range, prefix: op === "is" || op === "is_not" ? value : "" },
+    { enabled: open && ref !== undefined },
+  );
+  if (!open) {
+    return (
+      <Button onClick={() => setOpen(true)} className="ml-auto">
+        + {t("filters.add")}
+      </Button>
+    );
+  }
+  const submit = () => {
+    if (!ref || value.trim() === "") return;
+    onAdd({ dimension: ref, op, values: [value.trim()] });
+    setValue("");
+    setOpen(false);
+  };
+  return (
+    <form
+      className="flex w-full flex-wrap items-center gap-2 border-t border-zinc-100 pt-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <Select aria-label="篩選的維度" className="w-auto" value={dimension} onChange={(event) => setDimension(event.target.value as DimensionName | "property")}>
+        {(Object.keys(DIMENSIONS) as DimensionName[]).map((name) => (
+          <option key={name} value={name}>
+            {t(`dimension.${name}`)}
+          </option>
+        ))}
+        <option value="property">自訂屬性</option>
+      </Select>
+      {dimension === "property" ? (
+        <Input aria-label="屬性名稱" className="w-32" placeholder="屬性名稱" value={property} onChange={(event) => setProperty(event.target.value)} />
+      ) : null}
+      <Select aria-label="條件" className="w-auto" value={op} onChange={(event) => setOp(event.target.value as Operator)}>
+        {OPERATORS.map((operator) => (
+          <option key={operator} value={operator}>
+            {t(`op.${operator}`)}
+          </option>
+        ))}
+      </Select>
+      <Input aria-label="值" className="w-48 flex-1" list={listId} placeholder="值" value={value} onChange={(event) => setValue(event.target.value)} autoFocus />
+      <datalist id={listId}>
+        {(suggestions.data ?? []).map((suggestion) => (
+          <option key={suggestion.name} value={suggestion.name} />
+        ))}
+      </datalist>
+      <Button tone="primary" type="submit" disabled={!ref || value.trim() === ""}>
+        加入
+      </Button>
+      <Button tone="ghost" onClick={() => setOpen(false)}>
+        取消
+      </Button>
+    </form>
+  );
+}
+
+/** The model named on every attributed number (D49), and the Direct share line under rankings. */
+export function AttributionCaption({ result }: { readonly result: QueryResult }) {
+  const { attribution, lookbackDays } = result.meta;
+  if (!attribution) return null;
+  return (
+    <span>
+      {t(`attribution.${attribution}`)}
+      {lookbackDays !== undefined ? ` · ${t("attribution.lookback", { days: lookbackDays })}` : ""}
+    </span>
+  );
+}
+
+export function DirectShareLine({ result }: { readonly result: QueryResult }) {
+  if (result.kind !== "ranking" || !result.meta.direct || result.meta.lookbackDays === undefined) return null;
+  const { onlyDirect, fromEarlierSource } = result.meta.direct;
+  if (onlyDirect === null || fromEarlierSource === null) return null;
+  return (
+    <p className="text-xs leading-relaxed text-zinc-500">
+      {t("attribution.direct_share", {
+        days: result.meta.lookbackDays,
+        onlyDirect: formatPercent(onlyDirect),
+        fromEarlierSource: formatPercent(fromEarlierSource),
+      })}
+    </p>
+  );
+}
+
+/** A ranking as a table; clicking a metric header sorts by it. */
+export function RankingTable({
+  result,
+  currency,
+  labels,
+  sort,
+  onSort,
+  valueLabel,
+}: {
+  readonly result: QueryResult;
+  readonly currency: string;
+  readonly labels: MetricLabelContext;
+  readonly sort?: MetricKey | undefined;
+  readonly onSort?: ((key: MetricKey) => void) | undefined;
+  readonly valueLabel?: string | undefined;
+}) {
+  if (result.kind !== "ranking") return null;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-zinc-200 text-xs text-zinc-500">
+            <th scope="col" className="py-2 pr-4 text-left font-medium">
+              {valueLabel ?? (result.dimension.startsWith("property:") ? `屬性 ${result.dimension.slice(9)}` : t(`dimension.${result.dimension}`))}
+            </th>
+            {result.metrics.map((key) => (
+              <th key={key} scope="col" className="whitespace-nowrap py-2 pl-4 text-right font-medium">
+                {onSort ? (
+                  <button type="button" className={cx("hover:text-zinc-900", sort === key && "text-zinc-900")} onClick={() => onSort(key)}>
+                    {metricLabel(key, labels)}
+                    {sort === key ? " ↓" : ""}
+                  </button>
+                ) : (
+                  metricLabel(key, labels)
+                )}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {result.rows.length === 0 ? (
+            <tr>
+              <td colSpan={result.metrics.length + 1} className="py-6 text-center text-sm text-zinc-500">
+                這段期間沒有資料。
+              </td>
+            </tr>
+          ) : (
+            result.rows.map((row) => (
+              <tr key={row.value} className="border-b border-zinc-100 last:border-0">
+                <td className="max-w-xs truncate py-2 pr-4 text-zinc-900" title={row.value}>
+                  {row.value === "" ? <span className="text-zinc-400">（無）</span> : row.value}
+                </td>
+                {result.metrics.map((key) => (
+                  <td key={key} className="whitespace-nowrap py-2 pl-4 text-right tabular-nums text-zinc-800">
+                    {formatMetric(key, row.values[key], currency)}
+                  </td>
+                ))}
+              </tr>
+            ))
+          )}
+        </tbody>
+      </table>
+      {result.truncated ? <p className="pt-2 text-xs text-zinc-500">只列出前 {result.rows.length} 個。</p> : null}
+    </div>
+  );
+}
+
+/** A small line chart of one metric over the trend's buckets, in plain SVG. */
+export function TrendChart({ result, metric, currency }: { readonly result: QueryResult; readonly metric: MetricKey; readonly currency: string }) {
+  if (result.kind !== "trend" || result.series.length === 0) return null;
+  const values = result.series.map((point) => point.values[metric] ?? 0);
+  const max = Math.max(1, ...values);
+  const width = 800;
+  const height = 160;
+  const step = values.length > 1 ? width / (values.length - 1) : width;
+  const points = values.map((value, index) => `${(index * step).toFixed(1)},${(height - (value / max) * (height - 8) - 4).toFixed(1)}`);
+  const first = result.series[0]!.start;
+  const last = result.series.at(-1)!.start;
+  return (
+    <figure className="space-y-2">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" preserveAspectRatio="none" role="img" aria-label={`${t(`metric.${metric}`)}趨勢`}>
+        <line x1="0" x2={width} y1={height - 4} y2={height - 4} stroke="#e4e4e7" strokeWidth="1" />
+        {values.length === 1 ? (
+          <line x1={width / 2} x2={width / 2} y1={height - 4} y2={points[0]!.split(",")[1]} stroke="#18181b" strokeWidth="8" vectorEffect="non-scaling-stroke" />
+        ) : (
+          <polyline points={points.join(" ")} fill="none" stroke="#18181b" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        )}
+      </svg>
+      <figcaption className="flex justify-between text-xs text-zinc-500">
+        <span>{first}</span>
+        <span>
+          最高 {formatMetric(metric, max === 1 && values.every((value) => value === 0) ? 0 : max, currency)}
+        </span>
+        <span>{last}</span>
+      </figcaption>
+    </figure>
+  );
+}

@@ -54,11 +54,49 @@ export function exchangeRateApi(apiKey: string, fetchImpl: typeof fetch = fetch)
 
 /**
  * D23 retention, daily: lightweight-deletes each site's events older than its plan's retention
- * (`site_policy_dict.retention_days`; a deleted site's policy says 0), and drops whole monthly
- * partitions older than the longest plan's retention. Sites with no policy keep their data.
+ * (`site_policies.retention_days`, projected by the app; a deleted site's policy says 0), and drops
+ * whole monthly partitions older than the longest plan's retention (`MAX_RETENTION_DAYS`, checked
+ * against billing/plans.ts by schedule.spec.ts). Sites with no policy keep their data until then.
  */
-export async function enforceRetention(ch: ClickHouseHttp, now: Date): Promise<void> {
-  void ch;
-  void now;
-  throw new Error("not implemented");
+export async function enforceRetention(
+  ch: ClickHouseHttp,
+  now: Date,
+  maxRetentionDays: number,
+): Promise<{ readonly sites: number; readonly partitions: readonly string[] }> {
+  const policies = await ch.select<{ site_id: number; retention_days: number }>(
+    "SELECT site_id, retention_days FROM site_policies FINAL",
+    new Map(),
+  );
+  let sites = 0;
+  for (const policy of policies) {
+    const cutoff = new Date(now.getTime() - policy.retention_days * DAY_MS);
+    const params = new Map([
+      ["site", String(policy.site_id)],
+      ["cutoff", cutoff.toISOString().replace("T", " ").replace("Z", "")],
+    ]);
+    const [stale] = await ch.select<{ n: string }>(
+      "SELECT count() AS n FROM events WHERE site_id = {site:UInt32} AND timestamp < {cutoff:DateTime64(3, 'UTC')}",
+      params,
+    );
+    if (Number(stale?.n ?? 0) === 0) continue;
+    await ch.command(
+      `DELETE FROM events WHERE site_id = ${Number(policy.site_id)} AND timestamp < toDateTime64('${params.get("cutoff")}', 3, 'UTC')`,
+    );
+    sites++;
+  }
+  const horizon = new Date(now.getTime() - maxRetentionDays * DAY_MS);
+  const partitions = (
+    await ch.select<{ partition: string }>(
+      `SELECT partition_id AS partition FROM system.parts
+       WHERE database = currentDatabase() AND table = 'events' AND active
+       GROUP BY partition_id HAVING max(max_time) < toDateTime('${horizon.toISOString().slice(0, 19).replace("T", " ")}', 'UTC')`,
+      new Map(),
+    )
+  ).map((row) => row.partition);
+  for (const partition of partitions) {
+    await ch.command(`ALTER TABLE events DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
+  }
+  return { sites, partitions };
 }
+
+const DAY_MS = 86_400_000;

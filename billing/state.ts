@@ -1,5 +1,5 @@
 import type { OrgId } from "../tenancy/index.js";
-import type { PlanId } from "./plans.js";
+import { type PlanId, PLANS } from "./plans.js";
 
 /**
  * - trialing: the app's own 14-day trial, no card, no Polar subscription (D4).
@@ -33,15 +33,12 @@ export interface Verdict {
  * `periodStart`, by time of receipt, exact from the period's first instant (usage.ts).
  */
 export function decide(account: BillingAccount, usage: number, now: Date): Verdict {
-  // TODO:
-  // canceled                                   -> { false, "no_plan" }
-  // trialing && now >= trialEndsAt             -> { false, "trial_ended" }
-  // usage >= PLANS[planId].monthlyEvents       -> { false, "over_quota" }
-  // otherwise                                  -> { true, null }
-  void account;
-  void usage;
-  void now;
-  throw new Error("not implemented");
+  if (account.status === "canceled") return { collecting: false, stopReason: "no_plan" };
+  if (account.status === "trialing" && account.trialEndsAt !== null && now >= account.trialEndsAt) {
+    return { collecting: false, stopReason: "trial_ended" };
+  }
+  if (usage >= PLANS[account.planId].monthlyEvents) return { collecting: false, stopReason: "over_quota" };
+  return { collecting: true, stopReason: null };
 }
 
 /** What Polar says about a subscription, parsed from a webhook payload into Tallyo's terms. */

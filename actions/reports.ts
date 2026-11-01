@@ -1,17 +1,24 @@
+import { ActionError } from "@parlor/core";
+import type { Database } from "@parlor/data";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   type QueryResult,
   type Range,
+  type ReportDefinition,
   type ReportDefinitionInput,
   rangeSchema,
   reportDefinitionSchema,
   runQuery,
 } from "../analytics/index.js";
+import { platform } from "../platform/index.js";
 import { dashboards, goals, reports } from "../schema/index.js";
 import {
   type DashboardId,
   dashboardIdSchema,
+  formatScope,
+  newId,
   type ReportId,
   reportIdSchema,
   type SiteId,
@@ -46,15 +53,57 @@ export interface DashboardDetail extends DashboardSummary {
 
 const name = z.string().trim().min(1).max(80);
 
+type ReportRow = typeof reports.$inferSelect;
+
+function savedOf(row: ReportRow): SavedReport {
+  return { id: row.id as ReportId, siteId: row.siteId as SiteId, name: row.name, definition: row.definition, updatedAt: row.updatedAt.toISOString() };
+}
+
+async function reportRow(db: Database, scope: string, siteId: SiteId, reportId: ReportId): Promise<ReportRow> {
+  const [row] = await db.select().from(reports).where(and(eq(reports.id, reportId), eq(reports.scope, scope), eq(reports.siteId, siteId))).limit(1);
+  if (!row) throw new ActionError("not_found", `No saved report ${reportId} on this site.`);
+  return row;
+}
+
+async function dashboardOf(db: Database, scope: string, siteId: SiteId, dashboardId: DashboardId): Promise<DashboardDetail> {
+  const [row] = await db
+    .select()
+    .from(dashboards)
+    .where(and(eq(dashboards.id, dashboardId), eq(dashboards.scope, scope), eq(dashboards.siteId, siteId)))
+    .limit(1);
+  if (!row) throw new ActionError("not_found", `No dashboard ${dashboardId} on this site.`);
+  const ids = row.widgets.map((widget) => widget.reportId);
+  const saved = ids.length
+    ? await db.select().from(reports).where(and(eq(reports.scope, scope), eq(reports.siteId, siteId), inArray(reports.id, ids)))
+    : [];
+  const byId = new Map(saved.map((report) => [report.id, savedOf(report)]));
+  return {
+    id: row.id as DashboardId,
+    siteId: row.siteId as SiteId,
+    name: row.name,
+    range: row.range,
+    widgets: row.widgets.map((widget) => ({ reportId: widget.reportId as ReportId, size: widget.size, report: byId.get(widget.reportId) ?? null })),
+  };
+}
+
+/** What `reportDefinitionSchema` accepted, stored as written: relative ranges stay relative. */
+function storable(definition: ReportDefinition): ReportDefinitionInput {
+  return JSON.parse(JSON.stringify(definition)) as ReportDefinitionInput;
+}
+
 export const reportActions = {
   listReports: siteAction({
     description: "List a site's saved reports.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
     reads: [reports],
-    run: async (_input, ctx): Promise<readonly SavedReport[]> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId }, { db, org }): Promise<readonly SavedReport[]> => {
+      const rows = await db
+        .select()
+        .from(reports)
+        .where(and(eq(reports.scope, formatScope(org)), eq(reports.siteId, siteId)))
+        .orderBy(reports.name);
+      return rows.map(savedOf);
     },
   }),
 
@@ -65,10 +114,19 @@ export const reportActions = {
     role: "admin",
     input: z.object({ siteId: siteIdSchema, name, definition: reportDefinitionSchema }),
     writes: [reports],
-    run: async (_input, ctx): Promise<SavedReport> => {
-      // TODO: store the parsed definition: defaults filled, ranges still relative; runReport re-parses it.
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId, name: reportName, definition }, { db, org, access }): Promise<SavedReport> => {
+      const [row] = await db
+        .insert(reports)
+        .values({
+          id: newId("report"),
+          scope: formatScope(org),
+          siteId,
+          name: reportName,
+          definition: storable(definition),
+          createdBy: access.caller.kind === "member" ? access.caller.userId : `key:${access.caller.keyId}`,
+        })
+        .returning();
+      return savedOf(row!);
     },
   }),
 
@@ -82,9 +140,19 @@ export const reportActions = {
       definition: reportDefinitionSchema.optional(),
     }),
     writes: [reports],
-    run: async (_input, ctx): Promise<SavedReport> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId, reportId, name: reportName, definition }, { db, org }): Promise<SavedReport> => {
+      const scope = formatScope(org);
+      await reportRow(db, scope, siteId, reportId);
+      const [row] = await db
+        .update(reports)
+        .set({
+          ...(reportName !== undefined ? { name: reportName } : {}),
+          ...(definition !== undefined ? { definition: storable(definition) } : {}),
+          updatedAt: platform().now(),
+        })
+        .where(and(eq(reports.id, reportId), eq(reports.scope, scope)))
+        .returning();
+      return savedOf(row!);
     },
   }),
 
@@ -93,9 +161,13 @@ export const reportActions = {
     role: "admin",
     input: z.object({ siteId: siteIdSchema, reportId: reportIdSchema }),
     writes: [reports],
-    run: async (_input, ctx): Promise<{ readonly deleted: ReportId }> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId, reportId }, { db, org }): Promise<{ readonly deleted: ReportId }> => {
+      const deleted = await db
+        .delete(reports)
+        .where(and(eq(reports.id, reportId), eq(reports.scope, formatScope(org)), eq(reports.siteId, siteId)))
+        .returning({ id: reports.id });
+      if (deleted.length === 0) throw new ActionError("not_found", `No saved report ${reportId} on this site.`);
+      return { deleted: reportId };
     },
   }),
 
@@ -110,17 +182,16 @@ export const reportActions = {
       range: rangeSchema.optional(),
     }),
     reads: [reports, goals],
-    run: async ({ reportId, range }, { db, site, signal }): Promise<QueryResult> => {
-      // TODO: load the row (scope + site); definition = reportDefinitionSchema.safeParse({ ...row,
-      // ...(range && { range }) }); failure -> ActionError("invalid_input", "This saved report no
-      // longer fits the query model: <issue>; open it and save it again").
-      void reportId;
-      void range;
-      void runQuery;
-      void analyticsDeps(db);
-      void site;
-      void signal;
-      throw new Error("not implemented");
+    run: async ({ siteId, reportId, range }, { db, org, site, signal }): Promise<QueryResult> => {
+      const row = await reportRow(db, formatScope(org), siteId, reportId);
+      const parsed = reportDefinitionSchema.safeParse({ ...row.definition, ...(range ? { range } : {}) });
+      if (!parsed.success) {
+        throw new ActionError(
+          "invalid_input",
+          `This saved report no longer fits the query model: ${parsed.error.issues[0]?.message ?? "invalid"}; open it and save it again.`,
+        );
+      }
+      return runQuery(analyticsDeps(db), site, parsed.data, { signal });
     },
   }),
 
@@ -129,9 +200,13 @@ export const reportActions = {
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
     reads: [dashboards],
-    run: async (_input, ctx): Promise<readonly DashboardSummary[]> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId }, { db, org }): Promise<readonly DashboardSummary[]> => {
+      const rows = await db
+        .select({ id: dashboards.id, siteId: dashboards.siteId, name: dashboards.name })
+        .from(dashboards)
+        .where(and(eq(dashboards.scope, formatScope(org)), eq(dashboards.siteId, siteId)))
+        .orderBy(dashboards.name);
+      return rows.map((row) => ({ id: row.id as DashboardId, siteId: row.siteId as SiteId, name: row.name }));
     },
   }),
 
@@ -141,10 +216,7 @@ export const reportActions = {
     role: "viewer",
     input: z.object({ siteId: siteIdSchema, dashboardId: dashboardIdSchema }),
     reads: [dashboards, reports],
-    run: async (_input, ctx): Promise<DashboardDetail> => {
-      void ctx;
-      throw new Error("not implemented");
-    },
+    run: ({ siteId, dashboardId }, { db, org }): Promise<DashboardDetail> => dashboardOf(db, formatScope(org), siteId, dashboardId),
   }),
 
   saveDashboard: siteAction({
@@ -160,9 +232,34 @@ export const reportActions = {
         .max(24),
     }),
     writes: [dashboards],
-    run: async (_input, ctx): Promise<DashboardDetail> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId, dashboardId, name: dashboardName, range, widgets }, { db, org, access }): Promise<DashboardDetail> => {
+      const scope = formatScope(org);
+      const ids = [...new Set(widgets.map((widget) => widget.reportId))];
+      const known = ids.length
+        ? await db.select({ id: reports.id }).from(reports).where(and(eq(reports.scope, scope), eq(reports.siteId, siteId), inArray(reports.id, ids)))
+        : [];
+      const missing = ids.filter((id) => !known.some((report) => report.id === id));
+      if (missing.length > 0) throw new ActionError("invalid_input", `No saved report ${missing.join(", ")} on this site; call listReports.`);
+      const id = dashboardId ?? newId("dashboard");
+      if (dashboardId) {
+        const updated = await db
+          .update(dashboards)
+          .set({ name: dashboardName, range, widgets, updatedAt: platform().now() })
+          .where(and(eq(dashboards.id, dashboardId), eq(dashboards.scope, scope), eq(dashboards.siteId, siteId)))
+          .returning({ id: dashboards.id });
+        if (updated.length === 0) throw new ActionError("not_found", `No dashboard ${dashboardId} on this site.`);
+      } else {
+        await db.insert(dashboards).values({
+          id,
+          scope,
+          siteId,
+          name: dashboardName,
+          range,
+          widgets,
+          createdBy: access.caller.kind === "member" ? access.caller.userId : `key:${access.caller.keyId}`,
+        });
+      }
+      return dashboardOf(db, scope, siteId, id as DashboardId);
     },
   }),
 
@@ -171,9 +268,13 @@ export const reportActions = {
     role: "admin",
     input: z.object({ siteId: siteIdSchema, dashboardId: dashboardIdSchema }),
     writes: [dashboards],
-    run: async (_input, ctx): Promise<{ readonly deleted: DashboardId }> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId, dashboardId }, { db, org }): Promise<{ readonly deleted: DashboardId }> => {
+      const deleted = await db
+        .delete(dashboards)
+        .where(and(eq(dashboards.id, dashboardId), eq(dashboards.scope, formatScope(org)), eq(dashboards.siteId, siteId)))
+        .returning({ id: dashboards.id });
+      if (deleted.length === 0) throw new ActionError("not_found", `No dashboard ${dashboardId} on this site.`);
+      return { deleted: dashboardId };
     },
   }),
 };

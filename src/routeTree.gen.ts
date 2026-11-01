@@ -11,8 +11,15 @@
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as LinkRouteImport } from "./routes/link";
+import { Route as OrgRouteImport } from "./routes/org";
 import { Route as SignInRouteImport } from "./routes/sign-in";
+import { Route as InviteTokenRouteImport } from "./routes/invite.$token";
 import { Route as SitesSiteIdRouteImport } from "./routes/sites.$siteId";
+import { Route as SitesSiteIdIndexRouteImport } from "./routes/sites.$siteId.index";
+import { Route as SitesSiteIdGoalsRouteImport } from "./routes/sites.$siteId.goals";
+import { Route as SitesSiteIdRankingsRouteImport } from "./routes/sites.$siteId.rankings";
+import { Route as SitesSiteIdReportsRouteImport } from "./routes/sites.$siteId.reports";
+import { Route as SitesSiteIdSettingsRouteImport } from "./routes/sites.$siteId.settings";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -24,9 +31,19 @@ const LinkRoute = LinkRouteImport.update({
   path: "/link",
   getParentRoute: () => rootRouteImport,
 } as any);
+const OrgRoute = OrgRouteImport.update({
+  id: "/org",
+  path: "/org",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SignInRoute = SignInRouteImport.update({
   id: "/sign-in",
   path: "/sign-in",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: "/invite/$token",
+  path: "/invite/$token",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SitesSiteIdRoute = SitesSiteIdRouteImport.update({
@@ -34,39 +51,119 @@ const SitesSiteIdRoute = SitesSiteIdRouteImport.update({
   path: "/sites/$siteId",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SitesSiteIdIndexRoute = SitesSiteIdIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => SitesSiteIdRoute,
+} as any);
+const SitesSiteIdGoalsRoute = SitesSiteIdGoalsRouteImport.update({
+  id: "/goals",
+  path: "/goals",
+  getParentRoute: () => SitesSiteIdRoute,
+} as any);
+const SitesSiteIdRankingsRoute = SitesSiteIdRankingsRouteImport.update({
+  id: "/rankings",
+  path: "/rankings",
+  getParentRoute: () => SitesSiteIdRoute,
+} as any);
+const SitesSiteIdReportsRoute = SitesSiteIdReportsRouteImport.update({
+  id: "/reports",
+  path: "/reports",
+  getParentRoute: () => SitesSiteIdRoute,
+} as any);
+const SitesSiteIdSettingsRoute = SitesSiteIdSettingsRouteImport.update({
+  id: "/settings",
+  path: "/settings",
+  getParentRoute: () => SitesSiteIdRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/link": typeof LinkRoute;
+  "/org": typeof OrgRoute;
   "/sign-in": typeof SignInRoute;
-  "/sites/$siteId": typeof SitesSiteIdRoute;
+  "/invite/$token": typeof InviteTokenRoute;
+  "/sites/$siteId": typeof SitesSiteIdRouteWithChildren;
+  "/sites/$siteId/goals": typeof SitesSiteIdGoalsRoute;
+  "/sites/$siteId/rankings": typeof SitesSiteIdRankingsRoute;
+  "/sites/$siteId/reports": typeof SitesSiteIdReportsRoute;
+  "/sites/$siteId/settings": typeof SitesSiteIdSettingsRoute;
+  "/sites/$siteId/": typeof SitesSiteIdIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/link": typeof LinkRoute;
+  "/org": typeof OrgRoute;
   "/sign-in": typeof SignInRoute;
-  "/sites/$siteId": typeof SitesSiteIdRoute;
+  "/invite/$token": typeof InviteTokenRoute;
+  "/sites/$siteId/goals": typeof SitesSiteIdGoalsRoute;
+  "/sites/$siteId/rankings": typeof SitesSiteIdRankingsRoute;
+  "/sites/$siteId/reports": typeof SitesSiteIdReportsRoute;
+  "/sites/$siteId/settings": typeof SitesSiteIdSettingsRoute;
+  "/sites/$siteId": typeof SitesSiteIdIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/link": typeof LinkRoute;
+  "/org": typeof OrgRoute;
   "/sign-in": typeof SignInRoute;
-  "/sites/$siteId": typeof SitesSiteIdRoute;
+  "/invite/$token": typeof InviteTokenRoute;
+  "/sites/$siteId": typeof SitesSiteIdRouteWithChildren;
+  "/sites/$siteId/goals": typeof SitesSiteIdGoalsRoute;
+  "/sites/$siteId/rankings": typeof SitesSiteIdRankingsRoute;
+  "/sites/$siteId/reports": typeof SitesSiteIdReportsRoute;
+  "/sites/$siteId/settings": typeof SitesSiteIdSettingsRoute;
+  "/sites/$siteId/": typeof SitesSiteIdIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/link" | "/sign-in" | "/sites/$siteId";
+  fullPaths:
+    | "/"
+    | "/link"
+    | "/org"
+    | "/sign-in"
+    | "/invite/$token"
+    | "/sites/$siteId"
+    | "/sites/$siteId/goals"
+    | "/sites/$siteId/rankings"
+    | "/sites/$siteId/reports"
+    | "/sites/$siteId/settings"
+    | "/sites/$siteId/";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/link" | "/sign-in" | "/sites/$siteId";
-  id: "__root__" | "/" | "/link" | "/sign-in" | "/sites/$siteId";
+  to:
+    | "/"
+    | "/link"
+    | "/org"
+    | "/sign-in"
+    | "/invite/$token"
+    | "/sites/$siteId/goals"
+    | "/sites/$siteId/rankings"
+    | "/sites/$siteId/reports"
+    | "/sites/$siteId/settings"
+    | "/sites/$siteId";
+  id:
+    | "__root__"
+    | "/"
+    | "/link"
+    | "/org"
+    | "/sign-in"
+    | "/invite/$token"
+    | "/sites/$siteId"
+    | "/sites/$siteId/goals"
+    | "/sites/$siteId/rankings"
+    | "/sites/$siteId/reports"
+    | "/sites/$siteId/settings"
+    | "/sites/$siteId/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   LinkRoute: typeof LinkRoute;
+  OrgRoute: typeof OrgRoute;
   SignInRoute: typeof SignInRoute;
-  SitesSiteIdRoute: typeof SitesSiteIdRoute;
+  InviteTokenRoute: typeof InviteTokenRoute;
+  SitesSiteIdRoute: typeof SitesSiteIdRouteWithChildren;
 }
 
 declare module "@tanstack/react-router" {
@@ -85,11 +182,25 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof LinkRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/org": {
+      id: "/org";
+      path: "/org";
+      fullPath: "/org";
+      preLoaderRoute: typeof OrgRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/sign-in": {
       id: "/sign-in";
       path: "/sign-in";
       fullPath: "/sign-in";
       preLoaderRoute: typeof SignInRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/invite/$token": {
+      id: "/invite/$token";
+      path: "/invite/$token";
+      fullPath: "/invite/$token";
+      preLoaderRoute: typeof InviteTokenRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/sites/$siteId": {
@@ -99,14 +210,71 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SitesSiteIdRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/sites/$siteId/": {
+      id: "/sites/$siteId/";
+      path: "/";
+      fullPath: "/sites/$siteId/";
+      preLoaderRoute: typeof SitesSiteIdIndexRouteImport;
+      parentRoute: typeof SitesSiteIdRoute;
+    };
+    "/sites/$siteId/goals": {
+      id: "/sites/$siteId/goals";
+      path: "/goals";
+      fullPath: "/sites/$siteId/goals";
+      preLoaderRoute: typeof SitesSiteIdGoalsRouteImport;
+      parentRoute: typeof SitesSiteIdRoute;
+    };
+    "/sites/$siteId/rankings": {
+      id: "/sites/$siteId/rankings";
+      path: "/rankings";
+      fullPath: "/sites/$siteId/rankings";
+      preLoaderRoute: typeof SitesSiteIdRankingsRouteImport;
+      parentRoute: typeof SitesSiteIdRoute;
+    };
+    "/sites/$siteId/reports": {
+      id: "/sites/$siteId/reports";
+      path: "/reports";
+      fullPath: "/sites/$siteId/reports";
+      preLoaderRoute: typeof SitesSiteIdReportsRouteImport;
+      parentRoute: typeof SitesSiteIdRoute;
+    };
+    "/sites/$siteId/settings": {
+      id: "/sites/$siteId/settings";
+      path: "/settings";
+      fullPath: "/sites/$siteId/settings";
+      preLoaderRoute: typeof SitesSiteIdSettingsRouteImport;
+      parentRoute: typeof SitesSiteIdRoute;
+    };
   }
 }
+
+interface SitesSiteIdRouteChildren {
+  SitesSiteIdGoalsRoute: typeof SitesSiteIdGoalsRoute;
+  SitesSiteIdRankingsRoute: typeof SitesSiteIdRankingsRoute;
+  SitesSiteIdReportsRoute: typeof SitesSiteIdReportsRoute;
+  SitesSiteIdSettingsRoute: typeof SitesSiteIdSettingsRoute;
+  SitesSiteIdIndexRoute: typeof SitesSiteIdIndexRoute;
+}
+
+const SitesSiteIdRouteChildren: SitesSiteIdRouteChildren = {
+  SitesSiteIdGoalsRoute: SitesSiteIdGoalsRoute,
+  SitesSiteIdRankingsRoute: SitesSiteIdRankingsRoute,
+  SitesSiteIdReportsRoute: SitesSiteIdReportsRoute,
+  SitesSiteIdSettingsRoute: SitesSiteIdSettingsRoute,
+  SitesSiteIdIndexRoute: SitesSiteIdIndexRoute,
+};
+
+const SitesSiteIdRouteWithChildren = SitesSiteIdRoute._addFileChildren(
+  SitesSiteIdRouteChildren,
+);
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LinkRoute: LinkRoute,
+  OrgRoute: OrgRoute,
   SignInRoute: SignInRoute,
-  SitesSiteIdRoute: SitesSiteIdRoute,
+  InviteTokenRoute: InviteTokenRoute,
+  SitesSiteIdRoute: SitesSiteIdRouteWithChildren,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

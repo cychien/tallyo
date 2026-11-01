@@ -3,7 +3,7 @@
  * org owns. Orgs are Parlor scopes (`ctx.scope`), API keys are org-bound principals.
  */
 export { type OrgAccess, authorize, roleOf } from "./access.js";
-export { API_KEY_PREFIX, type IssuedKey, issueApiKey, verifyApiKey } from "./api-keys.js";
+export { API_KEY_PREFIX, type IssuedKey, issueApiKey, sha256Hex, verifyApiKey } from "./api-keys.js";
 export { withApiKeys } from "./auth-keys.js";
 export {
   type ApiKeyId,
@@ -18,6 +18,7 @@ export {
   type InvitationId,
   newId,
   type OrgId,
+  randomBase62,
   orgIdSchema,
   type ReportId,
   reportIdSchema,

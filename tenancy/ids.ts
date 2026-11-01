@@ -46,9 +46,21 @@ export const dashboardIdSchema = idSchema("dashboard");
 export const apiKeyIdSchema = idSchema("key");
 
 export function newId<K extends Kind>(kind: K): EntityId<K> {
-  // TODO: PREFIX[kind] + 16 chars of base62 from crypto.getRandomValues.
-  void kind;
-  throw new Error("not implemented");
+  return (PREFIX[kind] + randomBase62(16)) as EntityId<K>;
+}
+
+const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+/** Uniform base62 characters from Web Crypto (rejection sampling, no modulo bias). */
+export function randomBase62(length: number): string {
+  let out = "";
+  while (out.length < length) {
+    const bytes = crypto.getRandomValues(new Uint8Array(length * 2));
+    for (const byte of bytes) {
+      if (byte < 248 && out.length < length) out += BASE62[byte % 62];
+    }
+  }
+  return out;
 }
 
 /** For rows read from the database, whose ids were validated when written. */

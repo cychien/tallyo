@@ -11,7 +11,7 @@ export function SignOutButton() {
       onClick={() => void auth.signOut()}
       className="rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100"
     >
-      Sign out
+      登出
     </button>
   );
 }

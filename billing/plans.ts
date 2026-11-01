@@ -56,7 +56,5 @@ export const TRIAL_DAYS = 14;
 
 /** The plan whose Polar product is `productId` in this environment. */
 export function planForProduct(productId: string): PaidPlanId | undefined {
-  // TODO: PAID_PLAN_IDS.find(id => process.env[PLANS[id].polarProductEnv] === productId)
-  void productId;
-  throw new Error("not implemented");
+  return PAID_PLAN_IDS.find((id) => process.env[PLANS[id].polarProductEnv] === productId);
 }

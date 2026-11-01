@@ -1,9 +1,11 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
+import { and, eq, isNull } from "drizzle-orm";
 
+import { sites } from "../schema/sites.js";
 import type { Currency } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteId } from "./ids.js";
-import type { OrgScope } from "./scope.js";
+import { formatScope, type OrgScope, parseScope } from "./scope.js";
 
 declare const resolved: unique symbol;
 
@@ -20,7 +22,7 @@ export interface SiteHandle {
   readonly domain: string;
   /** IANA name; daily buckets and date ranges cut here (D13). */
   readonly timezone: string;
-  /** Reporting currency; fixed at creation (D12). */
+  /** Reporting currency; changing it re-expresses all history at query time (D12). */
   readonly currency: Currency;
   /** The goals the overview pins, at most three, in order (D9). */
   readonly pinnedGoals: readonly GoalId[];
@@ -36,11 +38,25 @@ export async function resolveSite(
   scope: OrgScope,
   siteId: SiteId,
 ): Promise<SiteHandle> {
-  // TODO: select from sites where id = siteId and scope = scope.orgId and deleted_at is null;
-  // map the row to a SiteHandle; none -> throw new ActionError("not_found", `No site ${siteId}`).
-  void db;
-  void scope;
-  void siteId;
-  void ActionError;
-  throw new Error("not implemented");
+  const [row] = await db
+    .select()
+    .from(sites)
+    .where(and(eq(sites.id, siteId), eq(sites.scope, formatScope(scope)), isNull(sites.deletedAt)))
+    .limit(1);
+  if (!row) throw new ActionError("not_found", `No site ${siteId} in this organization.`);
+  return siteHandleOf(row);
+}
+
+/** Internal to tenancy: the handle of a row `resolveSite` just loaded for the caller's org. */
+function siteHandleOf(row: typeof sites.$inferSelect): SiteHandle {
+  return {
+    id: row.id as SiteId,
+    orgId: (parseScope(row.scope) as OrgScope).orgId,
+    chId: row.chId as ChSiteId,
+    name: row.name,
+    domain: row.domain,
+    timezone: row.timezone,
+    currency: row.currency,
+    pinnedGoals: row.pinnedGoalIds as GoalId[],
+  } as unknown as SiteHandle;
 }

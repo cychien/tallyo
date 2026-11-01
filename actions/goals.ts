@@ -1,8 +1,11 @@
+import { ActionError } from "@parlor/core";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { type Matcher, matcherSchema } from "../analytics/index.js";
+import { platform } from "../platform/index.js";
 import { goals } from "../schema/index.js";
-import { type GoalId, goalIdSchema, siteIdSchema } from "../tenancy/index.js";
+import { formatScope, type GoalId, goalIdSchema, newId, siteIdSchema } from "../tenancy/index.js";
 import { siteAction } from "./define.js";
 
 export interface GoalSummary {
@@ -18,9 +21,13 @@ export const goalActions = {
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
     reads: [goals],
-    run: async (_input, ctx): Promise<readonly GoalSummary[]> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId }, { db, org }): Promise<readonly GoalSummary[]> => {
+      const rows = await db
+        .select()
+        .from(goals)
+        .where(and(eq(goals.scope, formatScope(org)), eq(goals.siteId, siteId), isNull(goals.deletedAt)))
+        .orderBy(goals.createdAt);
+      return rows.map((row) => ({ id: row.id as GoalId, name: row.name, match: row.matcher, createdAt: row.createdAt.toISOString() }));
     },
   }),
 
@@ -36,9 +43,19 @@ export const goalActions = {
       match: matcherSchema,
     }),
     writes: [goals],
-    run: async (_input, ctx): Promise<GoalSummary> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId, name, match }, { db, org, access }): Promise<GoalSummary> => {
+      const [row] = await db
+        .insert(goals)
+        .values({
+          id: newId("goal"),
+          scope: formatScope(org),
+          siteId,
+          name,
+          matcher: match,
+          createdBy: access.caller.kind === "member" ? access.caller.userId : `key:${access.caller.keyId}`,
+        })
+        .returning();
+      return { id: row!.id as GoalId, name: row!.name, match: row!.matcher, createdAt: row!.createdAt.toISOString() };
     },
   }),
 
@@ -49,11 +66,14 @@ export const goalActions = {
     input: z.object({ siteId: siteIdSchema, goalId: goalIdSchema }),
     writes: [goals],
     confirm: true,
-    run: async (_input, ctx): Promise<{ readonly deleted: GoalId }> => {
-      // TODO: set deleted_at (tombstone). sites.pinned_goal_ids is left alone: getSite and the
-      // overview read pinned goals joined to live goals, so a deleted goal drops out by derivation.
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId, goalId }, { db, org }): Promise<{ readonly deleted: GoalId }> => {
+      const updated = await db
+        .update(goals)
+        .set({ deletedAt: platform().now() })
+        .where(and(eq(goals.id, goalId), eq(goals.scope, formatScope(org)), eq(goals.siteId, siteId), isNull(goals.deletedAt)))
+        .returning({ id: goals.id });
+      if (updated.length === 0) throw new ActionError("not_found", `No goal ${goalId} on this site.`);
+      return { deleted: goalId };
     },
   }),
 };

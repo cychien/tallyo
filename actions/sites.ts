@@ -1,8 +1,23 @@
+import { ActionError } from "@parlor/core";
+import type { Database } from "@parlor/data";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 
+import { publishOrg } from "../edge/index.js";
 import { CURRENCIES, type Currency, UNWANTED_REFERRERS } from "../ingest/index.js";
-import { sites } from "../schema/index.js";
-import { type GoalId, goalIdSchema, type SiteId, siteIdSchema } from "../tenancy/index.js";
+import { platform } from "../platform/index.js";
+import { billingAccounts, goals, sites } from "../schema/index.js";
+import {
+  formatScope,
+  type GoalId,
+  goalIdSchema,
+  newId,
+  type OrgScope,
+  randomBase62,
+  sha256Hex,
+  type SiteId,
+  siteIdSchema,
+} from "../tenancy/index.js";
 import { orgAction, siteAction } from "./define.js";
 
 export interface SiteSummary {
@@ -24,6 +39,7 @@ export interface SiteDetail extends SiteSummary {
    * always applies; `added` is the site's own list, usually empty.
    */
   readonly unwantedReferrers: { readonly builtIn: readonly string[]; readonly added: readonly string[] };
+  /** Live goals among the pinned ones, in order; a deleted goal drops out (D9). */
   readonly pinnedGoals: readonly GoalId[];
   /** The script tag to paste, and the same-origin proxy variant for ad blockers (D26). */
   readonly install: { readonly snippet: string; readonly proxySnippet: string };
@@ -32,9 +48,19 @@ export interface SiteDetail extends SiteSummary {
 
 const timezone = z
   .string()
-  .refine((tz) => Intl.supportedValuesOf("timeZone").includes(tz), "Unknown IANA timezone");
-const cidr = z.string().max(64).describe("An IP or CIDR block, v4 or v6");
-const hostname = z.string().max(253);
+  .refine((tz) => Intl.supportedValuesOf("timeZone").includes(tz) || tz === "UTC", "Unknown IANA timezone");
+const cidr = z
+  .string()
+  .trim()
+  .max(64)
+  .regex(/^[0-9A-Fa-f:.]+(\/\d{1,3})?$/, "An IP address or CIDR block, v4 or v6")
+  .describe("An IP or CIDR block, v4 or v6");
+const hostname = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(/^[a-z0-9.-]+$/, "A hostname such as shop.example.com");
 
 const settings = {
   name: z.string().trim().min(1).max(80),
@@ -48,15 +74,78 @@ const settings = {
     .describe("Hosts (and their subdomains) whose visits never count as a source, added to the built-in gateways and logins"),
 };
 
+export const COLLECT_ORIGIN = "https://t.tallyo.app";
+
+function collectOrigin(): string {
+  return (process.env.COLLECT_ORIGIN ?? COLLECT_ORIGIN).replace(/\/+$/, "");
+}
+
+type SiteRow = typeof sites.$inferSelect;
+
+async function collectingOf(db: Database, scope: string): Promise<boolean> {
+  const [account] = await db.select({ collecting: billingAccounts.collecting }).from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1);
+  return account?.collecting ?? false;
+}
+
+function summaryOf(row: SiteRow, collecting: boolean): SiteSummary {
+  return {
+    id: row.id as SiteId,
+    name: row.name,
+    domain: row.domain,
+    timezone: row.timezone,
+    currency: row.currency,
+    publicKey: row.publicKey,
+    collecting,
+  };
+}
+
+async function detailOf(db: Database, row: SiteRow): Promise<SiteDetail> {
+  const pinned = row.pinnedGoalIds as GoalId[];
+  const live = pinned.length
+    ? await db
+        .select({ id: goals.id })
+        .from(goals)
+        .where(and(eq(goals.scope, row.scope), eq(goals.siteId, row.id), inArray(goals.id, pinned), isNull(goals.deletedAt)))
+    : [];
+  const liveIds = new Set(live.map((goal) => goal.id));
+  const origin = collectOrigin();
+  return {
+    ...summaryOf(row, await collectingOf(db, row.scope)),
+    excludedIps: row.excludedIps,
+    excludedHostnames: row.excludedHostnames,
+    unwantedReferrers: { builtIn: UNWANTED_REFERRERS, added: row.unwantedReferrers },
+    pinnedGoals: pinned.filter((id) => liveIds.has(id)),
+    install: {
+      snippet: `<script defer src="${origin}/t.js" data-site="${row.publicKey}"></script>`,
+      proxySnippet: `<script defer src="/tallyo/t.js" data-site="${row.publicKey}" data-api="/tallyo" data-cookie="true"></script>`,
+    },
+    serverApi: { endpoint: `${origin}/v1/events`, hasKey: row.ingestSecretHashes.length > 0 },
+  };
+}
+
+async function siteRow(db: Database, scope: string, siteId: SiteId): Promise<SiteRow> {
+  const [row] = await db.select().from(sites).where(and(eq(sites.id, siteId), eq(sites.scope, scope), isNull(sites.deletedAt))).limit(1);
+  if (!row) throw new ActionError("not_found", `No site ${siteId} in this organization.`);
+  return row;
+}
+
+async function republish(db: Database, org: OrgScope): Promise<void> {
+  await publishOrg(db, platform(), org.orgId);
+}
+
 export const siteActions = {
   listSites: orgAction({
     description: "List the sites of the current organization.",
     role: "viewer",
     input: z.object({}),
-    reads: [sites],
-    run: async (_input, ctx): Promise<readonly SiteSummary[]> => {
-      void ctx;
-      throw new Error("not implemented");
+    reads: [sites, billingAccounts],
+    run: async (_input, { db, org }): Promise<readonly SiteSummary[]> => {
+      const scope = formatScope(org);
+      const [rows, collecting] = await Promise.all([
+        db.select().from(sites).where(and(eq(sites.scope, scope), isNull(sites.deletedAt))).orderBy(sites.createdAt),
+        collectingOf(db, scope),
+      ]);
+      return rows.map((row) => summaryOf(row, collecting));
     },
   }),
 
@@ -64,16 +153,13 @@ export const siteActions = {
     description: "A site's settings, install snippet and server API endpoint.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
-    reads: [sites],
-    run: async (_input, ctx): Promise<SiteDetail> => {
-      void ctx;
-      throw new Error("not implemented");
-    },
+    reads: [sites, goals, billingAccounts],
+    run: async ({ siteId }, { db, org }): Promise<SiteDetail> => detailOf(db, await siteRow(db, formatScope(org), siteId)),
   }),
 
   createSite: orgAction({
     description:
-      "Add a site. Its reporting currency is fixed once created (D12); the timezone can change later.",
+      "Add a site and get its install snippet. Timezone and reporting currency default to Asia/Taipei and TWD; both can change later.",
     role: "admin",
     input: z.object({
       name: settings.name,
@@ -82,35 +168,46 @@ export const siteActions = {
       currency: z.enum(CURRENCIES).default("TWD"),
     }),
     writes: [sites],
-    run: async (_input, ctx): Promise<SiteDetail> => {
-      // TODO: insert (ch_id from the serial); after commit: edge.publishOrg so the collector
-      // accepts the site's events within KV's ~60 s.
-      void ctx;
-      throw new Error("not implemented");
+    run: async (input, { db, org }): Promise<SiteDetail> => {
+      const [row] = await db
+        .insert(sites)
+        .values({
+          id: newId("site"),
+          scope: formatScope(org),
+          publicKey: `pk_${randomBase62(16)}`,
+          name: input.name,
+          domain: input.domain,
+          timezone: input.timezone,
+          currency: input.currency,
+        })
+        .returning();
+      await republish(db, org);
+      return detailOf(db, row!);
     },
   }),
 
   updateSite: siteAction({
     description:
-      "Change a site's name, domain, timezone, excluded IPs and hostnames (D25), or the referrers " +
-      "that never count as a source (D51; payment gateways and login providers are built in).",
+      "Change a site's name, domain, timezone, reporting currency (past revenue is re-expressed at each day's rate, D12), " +
+      "excluded IPs and hostnames (D25), or the referrers that never count as a source (D51; payment gateways and login providers are built in).",
     role: "admin",
     input: z.object({
       siteId: siteIdSchema,
       name: settings.name.optional(),
       domain: settings.domain.optional(),
       timezone: settings.timezone.optional(),
+      currency: z.enum(CURRENCIES).optional(),
       excludedIps: settings.excludedIps.optional(),
       excludedHostnames: settings.excludedHostnames.optional(),
       unwantedReferrers: settings.unwantedReferrers.optional(),
     }),
     writes: [sites],
-    run: async (_input, ctx): Promise<SiteDetail> => {
-      // TODO: update; after commit: edge.publishOrg so the collector follows within KV's ~60 s.
-      // SiteDetail.unwantedReferrers = { builtIn: UNWANTED_REFERRERS, added: row.unwantedReferrers }
-      void ctx;
-      void UNWANTED_REFERRERS;
-      throw new Error("not implemented");
+    run: async ({ siteId, ...changes }, { db, org }): Promise<SiteDetail> => {
+      const scope = formatScope(org);
+      const set = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
+      if (Object.keys(set).length > 0) await db.update(sites).set(set).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
+      await republish(db, org);
+      return detailOf(db, await siteRow(db, scope, siteId));
     },
   }),
 
@@ -119,9 +216,16 @@ export const siteActions = {
     role: "admin",
     input: z.object({ siteId: siteIdSchema, goalIds: z.array(goalIdSchema).max(3) }),
     writes: [sites],
-    run: async (_input, ctx): Promise<SiteDetail> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId, goalIds }, { db, org }): Promise<SiteDetail> => {
+      const scope = formatScope(org);
+      const unique = [...new Set(goalIds)];
+      const live = unique.length
+        ? await db.select({ id: goals.id }).from(goals).where(and(eq(goals.scope, scope), eq(goals.siteId, siteId), inArray(goals.id, unique), isNull(goals.deletedAt)))
+        : [];
+      const missing = unique.filter((id) => !live.some((goal) => goal.id === id));
+      if (missing.length > 0) throw new ActionError("invalid_input", `No live goal ${missing.join(", ")} on this site; call listGoals.`);
+      await db.update(sites).set({ pinnedGoalIds: unique }).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
+      return detailOf(db, await siteRow(db, scope, siteId));
     },
   }),
 
@@ -133,9 +237,14 @@ export const siteActions = {
     input: z.object({ siteId: siteIdSchema }),
     writes: [sites],
     confirm: true,
-    run: async (_input, ctx): Promise<{ readonly key: string }> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId }, { db, org }): Promise<{ readonly key: string }> => {
+      const scope = formatScope(org);
+      const row = await siteRow(db, scope, siteId);
+      const secret = randomBase62(40);
+      const hashes = [await sha256Hex(secret), ...row.ingestSecretHashes].slice(0, 2);
+      await db.update(sites).set({ ingestSecretHashes: hashes }).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
+      await republish(db, org);
+      return { key: `sk_${row.publicKey}_${secret}` };
     },
   }),
 
@@ -147,9 +256,11 @@ export const siteActions = {
     input: z.object({ siteId: siteIdSchema }),
     writes: [sites],
     confirm: true,
-    run: async (_input, ctx): Promise<{ readonly deleted: SiteId }> => {
-      void ctx;
-      throw new Error("not implemented");
+    run: async ({ siteId }, { db, org }): Promise<{ readonly deleted: SiteId }> => {
+      const scope = formatScope(org);
+      await db.update(sites).set({ deletedAt: platform().now() }).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
+      await republish(db, org);
+      return { deleted: siteId };
     },
   }),
 };

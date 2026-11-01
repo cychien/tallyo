@@ -5,9 +5,18 @@
 const KEY = "tallyo:org";
 
 export function activeOrg(): string | null {
-  return localStorage.getItem(KEY);
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
 }
 
-export function setActiveOrg(orgId: string): void {
-  localStorage.setItem(KEY, orgId);
+export function setActiveOrg(orgId: string | null): void {
+  try {
+    if (orgId) localStorage.setItem(KEY, orgId);
+    else localStorage.removeItem(KEY);
+  } catch {
+    // storage blocked: the header falls back to the server's choice (the only org)
+  }
 }

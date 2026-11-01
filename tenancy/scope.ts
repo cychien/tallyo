@@ -1,6 +1,9 @@
 import { ActionError, type ActionContext, type Principal, type UserId } from "@parlor/core";
 import type { Database } from "@parlor/data";
 import type { ScopeResolver } from "@parlor/server";
+import { and, eq } from "drizzle-orm";
+
+import { memberships } from "../schema/orgs.js";
 
 import type { OrgId } from "./ids.js";
 import { callerOf } from "./principal.js";
@@ -38,9 +41,10 @@ export function formatScope(scope: Scope): string {
 }
 
 export function parseScope(value: string): Scope {
-  // TODO: inverse of formatScope; anything else is a bug upstream -> throw.
-  void value;
-  throw new Error("not implemented");
+  if (value === "anonymous") return { kind: "anonymous" };
+  if (value.startsWith("org:")) return { kind: "org", orgId: value.slice(4) as OrgId };
+  if (value.startsWith("user:")) return { kind: "user", userId: value.slice(5) as UserId };
+  throw new Error(`Not a Tallyo scope: ${value}`);
 }
 
 /**
@@ -48,12 +52,15 @@ export function parseScope(value: string): Scope {
  * picked one, worded for an agent: list the orgs, then set the header or `?org=`.
  */
 export function requireOrgScope(ctx: Pick<ActionContext, "scope">): OrgScope {
-  // TODO: parseScope(ctx.scope); kind org -> it; user -> ActionError("invalid_input",
-  // "Pick an organization: call listMyOrgs, then send x-tallyo-org (or ?org= on the MCP URL)");
-  // anonymous -> ActionError("unauthenticated").
-  void ctx;
-  void ActionError;
-  throw new Error("not implemented");
+  const scope = parseScope(ctx.scope);
+  if (scope.kind === "org") return scope;
+  if (scope.kind === "user") {
+    throw new ActionError(
+      "invalid_input",
+      "Pick an organization: call listMyOrgs, then send its id as the x-tallyo-org header (or ?org= on the MCP URL).",
+    );
+  }
+  throw new ActionError("unauthenticated", "Sign in first.");
 }
 
 export interface Membership {
@@ -70,19 +77,23 @@ export const membershipOfRequest = new WeakMap<Request, Membership>();
 
 export function createScopeResolver(db: () => Database): ScopeResolver {
   return async (request: Request, principal: Principal): Promise<string> => {
-    // TODO:
-    // const caller = callerOf(principal)
-    // key       -> formatScope({ kind: "org", orgId: caller.orgId })   (a key is bound to its org;
-    //              after D38 the framework asserts the resolver returns principal.scope)
-    // anonymous -> "anonymous"
-    // member    -> orgId = header ORG_HEADER ?? url searchParams ORG_QUERY
-    //              ?? (memberships of caller.userId, if exactly one) ?? undefined
-    //              none -> formatScope({ kind: "user", userId })
-    //              else one query: membership (orgId, userId); missing -> ActionError("forbidden")
-    //              membershipOfRequest.set(request, membership); return formatScope(org scope)
-    void db;
-    void request;
-    void callerOf(principal);
-    throw new Error("not implemented");
+    const caller = callerOf(principal);
+    if (caller.kind === "key") return formatScope({ kind: "org", orgId: caller.orgId });
+    if (caller.kind === "anonymous") return formatScope({ kind: "anonymous" });
+    const picked = request.headers.get(ORG_HEADER) ?? new URL(request.url).searchParams.get(ORG_QUERY);
+    const rows = await db()
+      .select({ scope: memberships.scope, role: memberships.role })
+      .from(memberships)
+      .where(
+        picked
+          ? and(eq(memberships.userId, caller.userId), eq(memberships.scope, formatScope({ kind: "org", orgId: picked as OrgId })))
+          : eq(memberships.userId, caller.userId),
+      )
+      .limit(2);
+    if (picked && rows.length === 0) throw new ActionError("forbidden", "Not a member of this organization.");
+    if (rows.length !== 1) return formatScope({ kind: "user", userId: caller.userId });
+    const org = parseScope(rows[0]!.scope) as OrgScope;
+    membershipOfRequest.set(request, { orgId: org.orgId, userId: caller.userId, role: rows[0]!.role });
+    return formatScope(org);
   };
 }
