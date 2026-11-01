@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@parlor/auth':
+        specifier: 0.3.3
+        version: 0.3.3(0e4b08b3b7b1ef331108d3f14f119aaa)
       '@parlor/chat':
         specifier: 0.3.3
         version: 0.3.3(@electric-sql/pglite@0.5.14)(@tanstack/router-core@1.171.39)(crossws@0.4.17(srvx@1.0.8))(kysely@0.29.7)(ocache@0.3.1)(pg@8.23.1)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15))
@@ -29,6 +32,9 @@ importers:
       '@tanstack/react-router':
         specifier: ^1.170.45
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      better-auth:
+        specifier: 1.7.7
+        version: 1.7.7(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)))
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.14)(kysely@0.29.7)(pg@8.23.1)

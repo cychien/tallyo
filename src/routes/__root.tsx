@@ -2,6 +2,7 @@ import type { ParlorRouterContext } from "@parlor/client/router";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
 
 import { agentPanel } from "../agent/views.js";
+import { withSignIn } from "../auth/sign-in-gate.js";
 import { HeaderActions } from "../header-actions.js";
 
 export const Route = createRootRouteWithContext<ParlorRouterContext>()({
@@ -9,7 +10,7 @@ export const Route = createRootRouteWithContext<ParlorRouterContext>()({
     description: "The app shell: a header with the agent button, then the page.",
     views: [agentPanel],
   },
-  component: Layout,
+  component: withSignIn(Layout),
 });
 
 function Layout() {

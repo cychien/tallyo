@@ -4,9 +4,10 @@ import { createParlorRouter, mount } from "@parlor/client/router";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 
+import { auth } from "./auth/client.js";
 import { routeTree } from "./routeTree.gen.js";
 
-const client = createActionClient();
+const client = createActionClient({ headers: auth.headers });
 const router = createParlorRouter({ routeTree, client });
 
 declare module "@tanstack/react-router" {
@@ -19,7 +20,7 @@ mount(document.getElementById("root")!, {
   router,
   element: (
     <StrictMode>
-      <FrameworkProvider client={client} router={router}>
+      <FrameworkProvider client={client} router={router} auth={auth}>
         <RouterProvider router={router} />
       </FrameworkProvider>
     </StrictMode>
