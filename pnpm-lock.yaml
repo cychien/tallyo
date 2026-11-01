@@ -1690,7 +1690,7 @@ packages:
     hasBin: true
 
   '@parlor/agent-ui@file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz':
-    resolution: {integrity: sha512-gzf89Q+6TOQPnLKv+c4j4exGftWtYLQhmKb9nlzs/xZ3NwKojAggkqjzgEBSW/EqtOsfBB1E1+20UxSYkLoi0g==, tarball: file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz}
+    resolution: {integrity: sha512-hytmKZxfQTYtbXJMd47QkJFe5/nAxAeFYvMpy1hfS4AXHMt8CNSEWHc7z2ufKQ6Y5clOFjv5CVmJCYuw86AknA==, tarball: file:../parlor-d38-pack/parlor-agent-ui-0.3.3.tgz}
     version: 0.3.3
     peerDependencies:
       '@tanstack/router-core': '>=1.171'
@@ -1702,7 +1702,7 @@ packages:
         optional: true
 
   '@parlor/auth@file:../parlor-d38-pack/parlor-auth-0.3.3.tgz':
-    resolution: {integrity: sha512-DIaZUuoHIY9tj0FmApR0Kz1e4AdS+mkObGtO6bW7HrsPdSGU6DKFLoG+Jwc9GV86zjCWcaFzMm106ADRzTy+SQ==, tarball: file:../parlor-d38-pack/parlor-auth-0.3.3.tgz}
+    resolution: {integrity: sha512-T5s+Jwkh+l4k6HdbKqLwEyXIzFw1ZoTqZqjIRJz3Hwl1c2IVUXg6r7mwbpUh0fQ37dlrR0+nhiEL9K1jQQLFaQ==, tarball: file:../parlor-d38-pack/parlor-auth-0.3.3.tgz}
     version: 0.3.3
 
   '@parlor/capabilities@0.3.3':
@@ -1746,7 +1746,7 @@ packages:
       '@capacitor/core': '>=8'
 
   '@parlor/chat@file:../parlor-d38-pack/parlor-chat-0.3.3.tgz':
-    resolution: {integrity: sha512-kNllb56acXUeEK6EU2BDLO17TCpYnrcXYSIghspTm8CebkMfQMyUowqOLi1lnVlrAU02LwQ1njqHJxhyFjenGg==, tarball: file:../parlor-d38-pack/parlor-chat-0.3.3.tgz}
+    resolution: {integrity: sha512-+YPtCaMg5dgY0a0BMrNGW1yULEgGIvTHkR3W0mHlkCiSNjN/THaly05jjT7SO1fiXSQyIVuqWdBZu8zT/65C6A==, tarball: file:../parlor-d38-pack/parlor-chat-0.3.3.tgz}
     version: 0.3.3
 
   '@parlor/cli@0.3.3':
@@ -1759,7 +1759,7 @@ packages:
         optional: true
 
   '@parlor/client@file:../parlor-d38-pack/parlor-client-0.3.3.tgz':
-    resolution: {integrity: sha512-ENR/9X1nS90QKbxDiR+evVJzMJbT/KG4c+5vWGEdUu33/lakzM6QQULPGjh+TdsRnLyS4ChG9J6OmCyrFmh//w==, tarball: file:../parlor-d38-pack/parlor-client-0.3.3.tgz}
+    resolution: {integrity: sha512-cVkV+77Y0JJN/tGD3NAbaVz4OUHPcPbpEh6eakvFIgWTsQzmwwBYFlmdzhRhVTK+wEVTl5N2BYWo9V665rea7g==, tarball: file:../parlor-d38-pack/parlor-client-0.3.3.tgz}
     version: 0.3.3
     peerDependencies:
       '@tanstack/react-query': '>=5.102'
@@ -1779,7 +1779,7 @@ packages:
         optional: true
 
   '@parlor/core@file:../parlor-d38-pack/parlor-core-0.3.3.tgz':
-    resolution: {integrity: sha512-UeRSG3wvV//417mkckHO5mtphkZ0JE29d6jc9QP5UnKkezW8bXC7+mGJtRA1ciKWL6/dmP0fvCqhBxZD+r9sPQ==, tarball: file:../parlor-d38-pack/parlor-core-0.3.3.tgz}
+    resolution: {integrity: sha512-p3oU7nF8GxNcaWC6TorOO5Fv4qrWGZ5b0ZqK/MzbJMlm5uFYivp9rZWgV5mm88EfhYeLm75BZtka0IzcOxIU3w==, tarball: file:../parlor-d38-pack/parlor-core-0.3.3.tgz}
     version: 0.3.3
 
   '@parlor/data@file:../parlor-d38-pack/parlor-data-0.3.3.tgz':
@@ -1794,7 +1794,7 @@ packages:
     engines: {node: '>=24'}
 
   '@parlor/server@file:../parlor-d38-pack/parlor-server-0.3.3.tgz':
-    resolution: {integrity: sha512-YLgrWEeBARon65SYk6mXlgOr8QbE8CWHp7K3+mtnAOv+P3MsAdeoUjsrVc7ADJ6ozjh7AkCdvdOxyu2YyVUn2w==, tarball: file:../parlor-d38-pack/parlor-server-0.3.3.tgz}
+    resolution: {integrity: sha512-cOxbjQhIY49jORsXXjbE6KGCUExdZt0NeBM004eq3QsMCRl72ayvNFtF8KntwMCl/GAPk3sG9g0TL0CZiv5aSQ==, tarball: file:../parlor-d38-pack/parlor-server-0.3.3.tgz}
     version: 0.3.3
 
   '@parlor/shell-desktop@0.3.3':
