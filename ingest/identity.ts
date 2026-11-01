@@ -31,12 +31,14 @@ export type IdentityStrength = "email" | "user" | "merge";
  * merge band it is not, so the latest re-point wins. Replays of the same link write the same
  * version (idempotent).
  */
+const VERSION_BAND = 2n ** 61n;
+
+const STRENGTH_RANK: Record<IdentityStrength, number> = { email: 1, user: 2, merge: 3 };
+
 export function overrideVersion(linkedAt: Date, strength: IdentityStrength): string {
-  // TODO: const band = { email: 1n, user: 2n, merge: 3n }[strength]; const t = BigInt(linkedAt.getTime())
-  // String(band * 2n ** 61n + (strength === "merge" ? t : 2n ** 61n - 1n - t)), a UInt64 as JSONEachRow sends it
-  void linkedAt;
-  void strength;
-  throw new Error("not implemented");
+  const band = { email: 1n, user: 2n, merge: 3n }[strength];
+  const t = BigInt(linkedAt.getTime());
+  return String(band * VERSION_BAND + (strength === "merge" ? t : VERSION_BAND - 1n - t));
 }
 
 /** The person key an event is stamped with at ingest; the squash corrects it later if needed. */
@@ -83,17 +85,36 @@ export interface IdentityLink {
  * equals its resolved target, or the id is already linked with an equal or stronger strength.
  */
 export function identityLinks(signal: IdentitySignal, known: KnownIdentities): readonly IdentityLink[] {
-  // TODO:
-  // resolve(id) = known.link(id)?.key ?? id
-  // identify: target = resolve(userId); link(anonId -> target, user);
-  //           prior = known.link(anonId); prior?.strength === "email" -> also link(prior.key -> target, user)
-  // email:    target = resolve(emailKey)
-  //           anonId && distinctId === anonId                -> link(anonId -> target, email)
-  //           else holder = resolve(distinctId)              -> link(emailKey -> holder, user) when
-  //             distinctId !== anonId (an identified browser) or known.isPersonKey(holder);
-  //             otherwise link(distinctId -> target, email)
-  // every link: repoint = known.isPersonKey(id)
-  void signal;
-  void known;
-  throw new Error("not implemented");
+  const resolve = (id: string) => known.link(id)?.key ?? id;
+  const links: IdentityLink[] = [];
+  const add = (id: string, target: string, strength: IdentityStrength) => {
+    if (id === target) return;
+    const prior = known.link(id);
+    if (prior && (prior.key === target || STRENGTH_RANK[prior.strength] >= STRENGTH_RANK[strength])) return;
+    links.push({ id, key: target, strength, at: signal.at, repoint: known.isPersonKey(id) });
+  };
+
+  if (signal.kind === "identify") {
+    const target = resolve(signal.userId);
+    const prior = known.link(signal.anonId);
+    add(signal.anonId, target, "user");
+    if (prior?.strength === "email" && prior.key !== target) add(prior.key, target, "user");
+    return links;
+  }
+
+  const target = resolve(signal.emailKey);
+  if (signal.anonId !== undefined && signal.distinctId === signal.anonId) {
+    const holder = resolve(signal.anonId);
+    if (holder !== signal.anonId && known.link(signal.anonId)?.strength !== "email") {
+      add(signal.emailKey, holder, "user");
+    } else {
+      add(signal.anonId, target, "email");
+    }
+    return links;
+  }
+  const holder = resolve(signal.distinctId);
+  const identified = signal.anonId !== undefined || known.isPersonKey(holder) || holder !== signal.distinctId;
+  if (identified) add(signal.emailKey, holder, "user");
+  else add(signal.distinctId, target, "email");
+  return links;
 }

@@ -1,0 +1,31 @@
+output "clickhouse_url" {
+  value = "https://${local.ch_host}:8443"
+}
+
+output "clickhouse_ip" {
+  value = aws_lightsail_static_ip.clickhouse.ip_address
+}
+
+output "edge_config_kv_id" {
+  description = "Committed into both deployables' wrangler configs (spec 9's one hand-off)"
+  value       = cloudflare_workers_kv_namespace.edge_config.id
+}
+
+output "queues" {
+  value = { live = cloudflare_queue.events.queue_name, parked = cloudflare_queue.events_parked.queue_name }
+}
+
+output "clickhouse_owner_password" {
+  value     = random_password.clickhouse_owner.result
+  sensitive = true
+}
+
+output "clickhouse_role_passwords" {
+  value     = { for role, password in random_password.clickhouse_role : role => password.result }
+  sensitive = true
+}
+
+output "jobs_secret" {
+  value     = random_password.jobs_secret.result
+  sensitive = true
+}

@@ -78,8 +78,11 @@ export interface IdentifyEvent {
 }
 
 export function decodeEnvelope(body: unknown): IngestEnvelope | undefined {
-  // TODO: check `v`; unknown versions -> undefined (the consumer acks and logs, never retries a
-  // message no deploy can read).
-  void body;
-  throw new Error("not implemented");
+  if (typeof body !== "object" || body === null) return undefined;
+  const candidate = body as Partial<IngestEnvelopeV1>;
+  if (candidate.v !== 1) return undefined;
+  if (typeof candidate.site?.chId !== "number" || typeof candidate.receivedAt !== "string") return undefined;
+  if (candidate.source !== "browser" && candidate.source !== "server") return undefined;
+  if (!Array.isArray(candidate.events)) return undefined;
+  return candidate as IngestEnvelopeV1;
 }

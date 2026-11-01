@@ -9,6 +9,8 @@
  *   data-domains    comma-separated hostnames that count as the same site (a visit from one of
  *                   them is never its source)
  *   data-auto       "false" to send pageviews yourself; default tracks loads and SPA navigations
+ *   data-cookie     "true" with a same-origin data-api: the proxy response sets a first-party
+ *                   `tly_id` cookie so Safari keeps the visitor past ITP's 7 days (D43)
  */
 export interface Tallyo {
   /** A pageview of the current URL. Automatic unless data-auto="false". */

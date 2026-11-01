@@ -3,8 +3,8 @@ import { CURRENCIES } from "../../ingest/index.js";
 
 /**
  * D12 rates: once a day, the provider's latest rates for every supported currency, as units per
- * USD, into `fx_rates` (ReplacingMergeTree, so a re-run is harmless), then reload `fx_dict`. An
- * event converts at insert with its own day's rate, or the latest published before it.
+ * USD, into `fx_rates` (ReplacingMergeTree, so a re-run is harmless), then reload `fx_dict`.
+ * Reports convert each event at query time with its own day's rate, or the latest published before it.
  */
 export interface FxSource {
   latest(currencies: readonly string[]): Promise<{
@@ -14,10 +14,42 @@ export interface FxSource {
 }
 
 export async function refreshFxRates(ch: ClickHouseHttp, source: FxSource): Promise<void> {
-  void ch;
-  void source;
-  void CURRENCIES;
-  throw new Error("not implemented");
+  const { day, perUsd } = await source.latest(CURRENCIES);
+  const rows = CURRENCIES.map((currency) => {
+    const rate = currency === "USD" ? 1 : perUsd[currency];
+    if (rate === undefined || !Number.isFinite(rate) || rate <= 0) throw new Error(`FX source has no rate for ${currency}`);
+    return { day, currency, per_usd: rate.toFixed(8) };
+  });
+  await ch.insert("fx_rates", rows);
+  await ch.command("SYSTEM RELOAD DICTIONARY fx_dict");
+}
+
+/**
+ * ExchangeRate-API: daily rates for every supported currency, TWD included (ECB-based sources
+ * have no TWD). With a key the authenticated v6 endpoint; without one the open endpoint.
+ */
+export function exchangeRateApi(apiKey: string, fetchImpl: typeof fetch = fetch): FxSource {
+  return {
+    async latest(currencies) {
+      const url = apiKey
+        ? `https://v6.exchangerate-api.com/v6/${encodeURIComponent(apiKey)}/latest/USD`
+        : "https://open.er-api.com/v6/latest/USD";
+      const response = await fetchImpl(url, { signal: AbortSignal.timeout(20_000) });
+      if (!response.ok) throw new Error(`FX source answered ${response.status}`);
+      const body = (await response.json()) as {
+        result?: string;
+        time_last_update_unix?: number;
+        conversion_rates?: Record<string, number>;
+        rates?: Record<string, number>;
+      };
+      const rates = body.conversion_rates ?? body.rates;
+      if (body.result !== "success" || !rates || body.time_last_update_unix === undefined) {
+        throw new Error(`FX source failed: ${body.result ?? "no result"}`);
+      }
+      const day = new Date(body.time_last_update_unix * 1000).toISOString().slice(0, 10);
+      return { day, perUsd: Object.fromEntries(currencies.map((currency) => [currency, rates[currency]!])) };
+    },
+  };
 }
 
 /**

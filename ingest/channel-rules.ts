@@ -5,8 +5,7 @@ import type { Channel } from "./vocabulary.js";
  * list change is a data change. Hosts match by suffix on a dot boundary (`matchesHost`), because a
  * registrable domain is too coarse here: `pay.line.me` is a payment gateway while `line.me` is LINE
  * itself, and `accounts.google.com` is a login while `google.com` is search. The GA4-derived
- * source lists (search, social, video, shopping, AI; adapted from umami, MIT) are added with the
- * implementation.
+ * source lists below are adapted from umami (MIT) and GA4's source categories, with Taiwan sources.
  */
 
 /**
@@ -21,6 +20,8 @@ export const UNWANTED_REFERRERS = [
   "newebpay.com",
   "spgateway.com",
   "pay.line.me",
+  "web-pay.line.me",
+  "sandbox-web-pay.line.me",
   "jkopay.com",
   "payuni.com.tw",
   "ezpay.com.tw",
@@ -70,6 +71,71 @@ export type InAppBrowser = (typeof IN_APP_BROWSERS)[number]["app"];
  * really arrive with an empty referrer (D52); the test is named in workers/collect/collect.spec.ts.
  */
 export const IN_APP_BROWSER_RULE = false;
+
+export type SourceCategory = "search" | "social" | "video" | "shopping" | "ai" | "email";
+
+/**
+ * Source categories by referrer host suffix (the longest matching suffix wins, so
+ * `gemini.google.com` is AI while `google.com.tw` is search), by `utm_source` name, and by brand:
+ * the first label of a registrable domain, for brands with a domain per country (`google.co.jp`).
+ */
+export const SOURCE_HOSTS: Readonly<Record<SourceCategory, readonly string[]>> = {
+  search: [
+    "bing.com", "duckduckgo.com", "ecosia.org", "baidu.com", "search.brave.com", "yandex.ru", "yandex.com",
+    "naver.com", "daum.net", "search.yahoo.com", "search.yahoo.co.jp", "msn.com", "sogou.com", "so.com",
+    "seznam.cz", "qwant.com", "startpage.com", "ask.com", "coccoc.com",
+  ],
+  social: [
+    "facebook.com", "fb.com", "fb.me", "messenger.com", "instagram.com", "ig.com", "threads.net", "threads.com",
+    "t.co", "twitter.com", "x.com", "linkedin.com", "lnkd.in", "pinterest.com", "reddit.com", "tiktok.com",
+    "bsky.app", "news.ycombinator.com", "snapchat.com", "weibo.com", "weibo.cn", "plurk.com", "t.me",
+    "telegram.org", "whatsapp.com", "discord.com", "quora.com", "tumblr.com", "medium.com", "vk.com",
+    "dcard.tw", "ptt.cc", "mobile01.com", "line.me", "lin.ee", "mastodon.social", "xiaohongshu.com",
+  ],
+  video: ["youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "bilibili.com", "dailymotion.com", "netflix.com"],
+  shopping: [
+    "shopee.tw", "shopee.com", "momoshop.com.tw", "pchome.com.tw", "ruten.com.tw", "amazon.com", "ebay.com",
+    "etsy.com", "aliexpress.com", "taobao.com", "tmall.com", "rakuten.com.tw", "tw.buy.yahoo.com",
+    "tw.bid.yahoo.com", "shopping.google.com", "shopify.com",
+  ],
+  ai: [
+    "chatgpt.com", "chat.openai.com", "claude.ai", "perplexity.ai", "gemini.google.com", "copilot.microsoft.com",
+    "meta.ai", "chat.deepseek.com", "grok.com", "chat.mistral.ai", "you.com",
+  ],
+  email: [
+    "mail.google.com", "outlook.live.com", "outlook.office.com", "outlook.office365.com", "mail.yahoo.com",
+    "tw.mail.yahoo.com", "mail.proton.me", "mail.yahoo.co.jp",
+  ],
+};
+
+export const SOURCE_NAMES: Readonly<Record<SourceCategory, readonly string[]>> = {
+  search: [
+    "google", "bing", "yahoo", "baidu", "duckduckgo", "yandex", "naver", "daum", "ecosia", "brave", "sogou",
+    "seznam", "qwant", "startpage", "msn",
+  ],
+  social: [
+    "facebook", "fb", "meta", "instagram", "ig", "line", "threads", "twitter", "x", "linkedin", "pinterest",
+    "reddit", "tiktok", "dcard", "ptt", "mobile01", "bsky", "snapchat", "weibo", "plurk", "telegram",
+    "whatsapp", "messenger", "discord", "wechat", "kakaotalk", "vk", "quora", "tumblr", "medium", "xiaohongshu",
+  ],
+  video: ["youtube", "yt", "vimeo", "twitch", "bilibili", "dailymotion", "netflix"],
+  shopping: ["shopee", "momo", "pchome", "ruten", "amazon", "ebay", "etsy", "aliexpress", "taobao", "tmall", "rakuten"],
+  ai: ["chatgpt", "chatgpt.com", "openai", "claude", "perplexity", "gemini", "copilot", "deepseek", "grok", "mistral"],
+  email: ["email", "e-mail", "e_mail", "e mail", "newsletter", "gmail", "outlook"],
+};
+
+export const SOURCE_BRANDS: Readonly<Partial<Record<SourceCategory, readonly string[]>>> = {
+  search: ["google", "yahoo", "yandex", "bing"],
+  shopping: ["amazon", "ebay"],
+};
+
+/** Multi-label public suffixes the registrable-domain rule knows (a bundled subset). */
+export const MULTI_LABEL_SUFFIXES = new Set([
+  "com.tw", "org.tw", "net.tw", "gov.tw", "edu.tw", "idv.tw", "co.jp", "ne.jp", "or.jp", "ac.jp", "com.hk",
+  "org.hk", "com.cn", "net.cn", "org.cn", "co.uk", "org.uk", "ac.uk", "com.au", "net.au", "org.au", "com.sg",
+  "com.my", "co.kr", "or.kr", "co.th", "in.th", "com.br", "co.in", "co.nz", "com.mx", "com.ph", "com.vn",
+  "co.id", "github.io", "vercel.app", "pages.dev", "workers.dev", "netlify.app", "blogspot.com",
+]);
 
 /** `host` is `suffix` or a subdomain of it. */
 export function matchesHost(host: string, suffix: string): boolean {

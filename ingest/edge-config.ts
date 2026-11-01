@@ -29,7 +29,6 @@ export function siteConfigKey(publicKey: string): string {
 export function parseIngestKey(
   bearer: string,
 ): { readonly publicKey: string; readonly secret: string } | undefined {
-  // TODO: /^sk_(pk_[A-Za-z0-9]+)_([A-Za-z0-9]{32,})$/
-  void bearer;
-  throw new Error("not implemented");
+  const match = /^sk_(pk_[A-Za-z0-9]+)_([A-Za-z0-9]{32,})$/.exec(bearer);
+  return match ? { publicKey: match[1]!, secret: match[2]! } : undefined;
 }

@@ -14,6 +14,7 @@ type ChType =
   | "String"
   | "LowCardinality(String)"
   | "DateTime"
+  | "DateTime('UTC')"
   | "DateTime64(3, 'UTC')"
   | "Date"
   | "Decimal(18, 4)"
@@ -100,7 +101,7 @@ export const SITE_POLICIES = {
   site_id: { type: "UInt32", write: "input" },
   org_id: { type: "String", write: "input" },
   retention_days: { type: "UInt16", write: "input" },
-  period_start: { type: "DateTime", write: "input" },
+  period_start: { type: "DateTime('UTC')", write: "input" },
   version: { type: "UInt64", write: "input" },
 } as const satisfies Record<string, Column>;
 

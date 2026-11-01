@@ -97,6 +97,6 @@ CREATE DICTIONARY IF NOT EXISTS squash_dict
     person_id UInt64
 )
 PRIMARY KEY site_id, distinct_id_hash
-SOURCE(CLICKHOUSE(QUERY 'SELECT site_id, distinct_id_hash, argMax(person_id, version) AS person_id FROM squash_snapshot GROUP BY site_id, distinct_id_hash'))
+SOURCE(CLICKHOUSE(QUERY 'SELECT site_id, distinct_id_hash, argMax(person_id, version) AS person_id FROM {{database}}.squash_snapshot GROUP BY site_id, distinct_id_hash'))
 LAYOUT(COMPLEX_KEY_HASHED())
 LIFETIME(0);

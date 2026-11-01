@@ -60,6 +60,9 @@ export interface RetryPolicy {
   readonly delaySeconds: (attempts: number) => number;
 }
 
+export const LIVE_QUEUE = "tallyo-events";
+export const PARKED_QUEUE = "tallyo-events-parked";
+
 /** Main queue: 30 s, 60 s, 120 s ... capped at 15 minutes. */
 export const LIVE_RETRY: RetryPolicy = {
   delaySeconds: (attempts) => Math.min(30 * 2 ** (attempts - 1), 900),
@@ -73,28 +76,344 @@ export async function consume(
   deps: ConsumerDeps,
   policy: RetryPolicy,
 ): Promise<void> {
-  // TODO:
-  // const decoded = batch.messages.map(m => ({ m, envelope: decodeEnvelope(m.body) }))
-  // undecodable -> m.ack() + deps.log("undecodable", { id })
-  // try {
-  //   const [persons, sessions, stored] = await Promise.all([lookupPersons(...), lookupSessions(...),
-  //     storedEventIds(deps.ch, decoded)])
-  //   const links = signals.flatMap(s => identityLinks(s, known)) (known grows link by link)
-  //   const overrides = toOverrideRows(siteId, links, await members(repointed ids))
-  //   const rows = toRows(tracks.filter(e => !stored.has(e.eventId)), known, sessions)
-  //   if (overrides.length) await deps.ch.insert("person_overrides", overrides, ...)
-  //   if (rows.length) await deps.ch.insert("events", rows, { settings: { async_insert: 1 } })
-  //   batch.ackAll()
-  // } catch (error) {
-  //   if (error instanceof ClickHouseUnavailable) batch.retryAll({ delaySeconds:
-  //     policy.delaySeconds(max attempts in batch) }); else throw error (Queues retries the batch)
-  // }
-  void batch;
-  void deps;
-  void policy;
-  void decodeEnvelope;
-  void ClickHouseUnavailable;
-  throw new Error("not implemented");
+  const envelopes: IngestEnvelope[] = [];
+  for (const message of batch.messages) {
+    const envelope = decodeEnvelope(message.body);
+    if (envelope) {
+      envelopes.push(envelope);
+    } else {
+      message.ack();
+      deps.log("undecodable", { id: message.id });
+    }
+  }
+  if (envelopes.length === 0) return;
+  try {
+    const written = await writeEnvelopes(deps.ch, envelopes);
+    for (const message of batch.messages) message.ack();
+    deps.log("batch_written", { messages: envelopes.length, ...written });
+  } catch (error) {
+    const attempts = Math.max(...batch.messages.map((message) => message.attempts));
+    const delaySeconds = policy.delaySeconds(attempts);
+    deps.log(error instanceof ClickHouseUnavailable ? "clickhouse_unavailable" : "batch_failed", {
+      queue: batch.queue,
+      attempts,
+      delaySeconds,
+      error: String(error),
+    });
+    batch.retryAll({ delaySeconds });
+  }
+}
+
+/**
+ * Writes one batch's envelopes: lookups, identity links, override rows, event rows. Idempotent:
+ * events already stored are skipped by id, and override rows are versioned so a replay writes the
+ * same rows again, which ReplacingMergeTree collapses.
+ */
+export async function writeEnvelopes(
+  ch: ClickHouseHttp,
+  envelopes: readonly IngestEnvelope[],
+): Promise<{ readonly events: number; readonly duplicates: number; readonly overrides: number }> {
+  const bySite = new Map<number, IngestEnvelope[]>();
+  for (const envelope of envelopes) bySite.set(envelope.site.chId, [...(bySite.get(envelope.site.chId) ?? []), envelope]);
+
+  const ids = new Map<number, Set<string>>();
+  for (const [siteId, siteEnvelopes] of bySite) ids.set(siteId, identityIds(siteEnvelopes));
+  const tracks = envelopes.flatMap((envelope) =>
+    envelope.events.filter((event): event is TrackedEvent => event.kind === "track").map((event) => ({ envelope, event })),
+  );
+
+  const [stored, members, storedIds] = await Promise.all([
+    lookupLinks(ch, ids),
+    lookupMembers(ch, ids),
+    storedEventIds(ch, tracks.map(({ envelope, event }) => ({ siteId: envelope.site.chId, eventId: event.eventId, timestamp: event.timestamp }))),
+  ]);
+
+  const overrides: PersonOverrideInsertRow[] = [];
+  const maps = new Map<number, BatchIdentities>();
+  for (const [siteId, siteEnvelopes] of bySite) {
+    const map = new BatchIdentities(stored.get(siteId) ?? new Map(), members.get(siteId) ?? new Map());
+    maps.set(siteId, map);
+    for (const envelope of siteEnvelopes) {
+      for (const signal of identitySignals(envelope)) {
+        const links = identityLinks(signal, map);
+        const repointed = new Map<string, readonly string[]>();
+        for (const link of links) {
+          if (link.repoint) repointed.set(link.id, map.membersOf(link.id));
+          map.apply(link);
+        }
+        overrides.push(...toOverrideRows(siteId, links, repointed));
+      }
+    }
+  }
+
+  const fresh: { envelope: IngestEnvelope; event: TrackedEvent }[] = [];
+  const seen = new Set(storedIds);
+  for (const track of tracks) {
+    if (seen.has(track.event.eventId)) continue;
+    seen.add(track.event.eventId);
+    fresh.push(track);
+  }
+
+  const inherited = await inheritedContexts(
+    ch,
+    fresh.filter(({ event }) => "inherit" in event.session),
+    (siteId) => maps.get(siteId)!,
+  );
+  const rows = fresh.map(({ envelope, event }) =>
+    toRow(envelope, event, maps.get(envelope.site.chId)!.keys(), inherited.get(event.eventId)),
+  );
+
+  if (overrides.length > 0) await ch.insert("person_overrides", overrides);
+  if (rows.length > 0) await ch.insert("events", rows, { settings: { async_insert: 1, date_time_input_format: "best_effort" } });
+  return { events: rows.length, duplicates: tracks.length - rows.length, overrides: overrides.length };
+}
+
+/** Every id the batch's identity rules may ask about: distinct ids, anonymous ids, user ids, email keys. */
+function identityIds(envelopes: readonly IngestEnvelope[]): Set<string> {
+  const ids = new Set<string>();
+  for (const envelope of envelopes) {
+    for (const event of envelope.events) {
+      if (event.kind === "identify") {
+        ids.add(event.anonId).add(event.userId);
+      } else {
+        ids.add(event.distinctId);
+        if (event.anonId) ids.add(event.anonId);
+        if (event.emailKey) ids.add(event.emailKey);
+      }
+    }
+  }
+  return ids;
+}
+
+const STRENGTH_OF_BAND: Readonly<Record<string, IdentityStrength>> = { "1": "email", "2": "user", "3": "merge" };
+
+function strengthOfVersion(version: string): IdentityStrength {
+  return STRENGTH_OF_BAND[String(BigInt(version) >> 61n)] ?? "merge";
+}
+
+/** `[(site, id), ...]` as a ClickHouse `Array(Tuple(UInt32, String))` parameter. */
+function pairsParam(ids: ReadonlyMap<number, ReadonlySet<string>>): string {
+  const pairs = [...ids].flatMap(([siteId, siteIds]) => [...siteIds].map((id) => `(${siteId},${quote(id)})`));
+  return `[${pairs.join(",")}]`;
+}
+
+function quote(value: string): string {
+  return `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
+}
+
+async function lookupLinks(ch: ClickHouseHttp, ids: ReadonlyMap<number, ReadonlySet<string>>): Promise<PersonKeys> {
+  const rows = await ch.select<{ site_id: number; distinct_id: string; key: string; max_version: string }>(
+    `SELECT site_id, distinct_id, argMax(person_key, version) AS key, toString(max(version)) AS max_version
+     FROM person_overrides
+     WHERE (site_id, distinct_id_hash) IN (
+       SELECT tupleElement(pair, 1), cityHash64(tupleElement(pair, 2)) FROM (SELECT arrayJoin({pairs:Array(Tuple(UInt32, String))}) AS pair))
+     GROUP BY site_id, distinct_id`,
+    new Map([["pairs", pairsParam(ids)]]),
+  );
+  const result = new Map<number, Map<string, { key: string; strength: IdentityStrength }>>();
+  for (const row of rows) {
+    const site = result.get(row.site_id) ?? new Map();
+    site.set(row.distinct_id, { key: row.key, strength: strengthOfVersion(row.max_version) });
+    result.set(row.site_id, site);
+  }
+  return result;
+}
+
+/**
+ * Per site: person key -> the ids currently mapped to it, for the batch's ids and the keys they map
+ * to, so linking a person onward re-points every member, not only those in the batch.
+ */
+async function lookupMembers(
+  ch: ClickHouseHttp,
+  ids: ReadonlyMap<number, ReadonlySet<string>>,
+): Promise<ReadonlyMap<number, ReadonlyMap<string, readonly string[]>>> {
+  const candidates = `
+    SELECT tupleElement(pair, 1), tupleElement(pair, 2) FROM (SELECT arrayJoin(pairs) AS pair)
+    UNION ALL
+    SELECT site_id, argMax(person_key, version) FROM person_overrides
+    WHERE (site_id, distinct_id_hash) IN (
+      SELECT tupleElement(pair, 1), cityHash64(tupleElement(pair, 2)) FROM (SELECT arrayJoin(pairs) AS pair))
+    GROUP BY site_id, distinct_id`;
+  const rows = await ch.select<{ site_id: number; distinct_id: string; key: string }>(
+    `WITH {pairs:Array(Tuple(UInt32, String))} AS pairs
+     SELECT site_id, distinct_id, argMax(person_key, version) AS key
+     FROM person_overrides
+     WHERE (site_id, distinct_id_hash) IN (
+       SELECT site_id, distinct_id_hash FROM person_overrides WHERE (site_id, person_key) IN (${candidates}))
+     GROUP BY site_id, distinct_id
+     HAVING (site_id, key) IN (${candidates})`,
+    new Map([["pairs", pairsParam(ids)]]),
+  );
+  const result = new Map<number, Map<string, string[]>>();
+  for (const row of rows) {
+    const site = result.get(row.site_id) ?? new Map<string, string[]>();
+    site.set(row.key, [...(site.get(row.key) ?? []), row.distinct_id]);
+    result.set(row.site_id, site);
+  }
+  return result;
+}
+
+/** Which of these event ids are already stored, pruned by site and day before the bloom filter. */
+async function storedEventIds(
+  ch: ClickHouseHttp,
+  events: readonly { readonly siteId: number; readonly eventId: string; readonly timestamp: string }[],
+): Promise<readonly string[]> {
+  if (events.length === 0) return [];
+  const days = events.map((event) => event.timestamp.slice(0, 10)).sort();
+  const rows = await ch.select<{ id: string }>(
+    `SELECT DISTINCT toString(event_id) AS id FROM events
+     WHERE site_id IN {sites:Array(UInt32)}
+       AND toDate(timestamp) BETWEEN toDate({from:String}) AND toDate({to:String})
+       AND event_id IN {ids:Array(UUID)}`,
+    new Map([
+      ["sites", `[${[...new Set(events.map((event) => event.siteId))].join(",")}]`],
+      ["from", days[0]!],
+      ["to", days.at(-1)!],
+      ["ids", `[${events.map((event) => quote(event.eventId)).join(",")}]`],
+    ]),
+  );
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The session and geo each inheriting server event takes (A16, D42): the named session's entry
+ * row, else the person's latest browser event within 24 h before the event. None -> undefined.
+ */
+async function inheritedContexts(
+  ch: ClickHouseHttp,
+  tracks: readonly { readonly envelope: IngestEnvelope; readonly event: TrackedEvent }[],
+  identities: (siteId: number) => BatchIdentities,
+): Promise<ReadonlyMap<string, InheritedContext>> {
+  const result = new Map<string, InheritedContext>();
+  await Promise.all(
+    tracks.map(async ({ envelope, event }) => {
+      const session = event.session as { readonly inherit: true; readonly sessionId?: string | undefined };
+      const siteId = envelope.site.chId;
+      const map = identities(siteId);
+      const key = map.resolve(event.distinctId);
+      const sameperson = [...new Set([event.distinctId, key, ...map.membersOf(key)])];
+      const rows = await ch.select<SessionRow>(
+        `SELECT toString(session_id) AS session_id, session_entry_channel, session_entry_referrer_domain,
+                session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
+                session_entry_utm_content, session_entry_utm_term, session_entry_keyword,
+                session_landing_page, country, region, city
+         FROM events
+         WHERE site_id = {site:UInt32} AND source = 'browser'
+           AND timestamp <= parseDateTime64BestEffort({at:String}, 3, 'UTC')
+           AND timestamp >= parseDateTime64BestEffort({at:String}, 3, 'UTC') - INTERVAL {window:UInt32} HOUR
+           AND ${session.sessionId ? "session_id = toUUID({session:String})" : "(person_id = cityHash64({key:String}) OR distinct_id_hash IN (SELECT cityHash64(arrayJoin({ids:Array(String)}))))"}
+         ORDER BY timestamp DESC
+         LIMIT 1`,
+        new Map([
+          ["site", String(siteId)],
+          ["at", event.timestamp],
+          ["window", session.sessionId ? "168" : "24"],
+          ["session", session.sessionId ?? ""],
+          ["key", key],
+          ["ids", `[${sameperson.map(quote).join(",")}]`],
+        ]),
+      );
+      const row = rows[0];
+      if (row) result.set(event.eventId, contextOf(row));
+    }),
+  );
+  return result;
+}
+
+interface SessionRow {
+  readonly session_id: string;
+  readonly session_entry_channel: string;
+  readonly session_entry_referrer_domain: string;
+  readonly session_entry_utm_source: string;
+  readonly session_entry_utm_medium: string;
+  readonly session_entry_utm_campaign: string;
+  readonly session_entry_utm_content: string;
+  readonly session_entry_utm_term: string;
+  readonly session_entry_keyword: string;
+  readonly session_landing_page: string;
+  readonly country: string;
+  readonly region: string;
+  readonly city: string;
+}
+
+function contextOf(row: SessionRow): InheritedContext {
+  return {
+    session: {
+      id: row.session_id,
+      isEntry: false,
+      channel: row.session_entry_channel as SessionStamp["channel"],
+      referrerDomain: row.session_entry_referrer_domain,
+      utm: {
+        source: row.session_entry_utm_source,
+        medium: row.session_entry_utm_medium,
+        campaign: row.session_entry_utm_campaign,
+        content: row.session_entry_utm_content,
+        term: row.session_entry_utm_term,
+      },
+      keyword: row.session_entry_keyword,
+      landingPage: row.session_landing_page,
+    },
+    geo: { country: row.country, region: row.region, city: row.city },
+  };
+}
+
+/**
+ * The batch's view of one site's identity map: the stored links plus every link applied in the
+ * batch so far, with re-points, so targets stay terminal.
+ */
+export class BatchIdentities implements KnownIdentities {
+  private readonly links: Map<string, { key: string; strength: IdentityStrength }>;
+  private readonly members: Map<string, Set<string>>;
+
+  constructor(
+    stored: ReadonlyMap<string, { readonly key: string; readonly strength: IdentityStrength }>,
+    members: ReadonlyMap<string, readonly string[]>,
+  ) {
+    this.links = new Map([...stored].map(([id, link]) => [id, { ...link }]));
+    this.members = new Map([...members].map(([key, ids]) => [key, new Set(ids)]));
+    for (const [id, link] of this.links) this.addMember(link.key, id);
+  }
+
+  link(id: string) {
+    return this.links.get(id);
+  }
+
+  isPersonKey(id: string): boolean {
+    return (this.members.get(id)?.size ?? 0) > 0;
+  }
+
+  membersOf(key: string): readonly string[] {
+    return [...(this.members.get(key) ?? [])];
+  }
+
+  resolve(id: string): string {
+    return this.links.get(id)?.key ?? id;
+  }
+
+  apply(link: IdentityLink): void {
+    const previous = this.links.get(link.id);
+    if (previous) this.members.get(previous.key)?.delete(link.id);
+    this.links.set(link.id, { key: link.key, strength: link.strength });
+    this.addMember(link.key, link.id);
+    if (link.repoint) {
+      for (const member of this.membersOf(link.id)) {
+        this.links.set(member, { key: link.key, strength: "merge" });
+        this.addMember(link.key, member);
+      }
+      this.members.delete(link.id);
+    }
+  }
+
+  /** id -> person key for every id this batch knows to be mapped. */
+  keys(): ReadonlyMap<string, string> {
+    return new Map([...this.links].map(([id, link]) => [id, link.key]));
+  }
+
+  private addMember(key: string, id: string): void {
+    const set = this.members.get(key) ?? new Set<string>();
+    set.add(id);
+    this.members.set(key, set);
+  }
 }
 
 /** Per site: id -> its current link from `person_overrides` (the version's band gives the strength). */
@@ -111,10 +430,12 @@ export interface InheritedContext {
 
 /** The batch's identity signals in event order: identify events and events with an email key. */
 export function identitySignals(envelope: IngestEnvelope): readonly IdentitySignal[] {
-  // TODO: identify -> { kind: "identify", anonId, userId, at }; track with emailKey ->
-  // { kind: "email", distinctId, anonId, emailKey, at }
-  void envelope;
-  throw new Error("not implemented");
+  return envelope.events.flatMap((event): IdentitySignal[] => {
+    const at = new Date(event.timestamp);
+    if (event.kind === "identify") return [{ kind: "identify", anonId: event.anonId, userId: event.userId, at }];
+    if (event.emailKey === undefined) return [];
+    return [{ kind: "email", distinctId: event.distinctId, anonId: event.anonId, emailKey: event.emailKey, at }];
+  });
 }
 
 /**
@@ -127,20 +448,25 @@ export function toOverrideRows(
   links: readonly IdentityLink[],
   members: ReadonlyMap<string, readonly string[]>,
 ): readonly PersonOverrideInsertRow[] {
-  void siteId;
-  void links;
-  void members;
-  void overrideVersion;
-  void identityLinks;
-  throw new Error("not implemented");
+  return links.flatMap((link) => [
+    { site_id: siteId, distinct_id: link.id, person_key: link.key, version: overrideVersion(link.at, link.strength) },
+    ...(link.repoint ? (members.get(link.id) ?? []) : [])
+      .filter((member) => member !== link.key)
+      .map((member) => ({
+        site_id: siteId,
+        distinct_id: member,
+        person_key: link.key,
+        version: overrideVersion(link.at, "merge"),
+      })),
+  ]);
 }
 
 /** The batch's view of the map, for `identityLinks`; links written earlier in the batch included. */
 export function knownIdentities(stored: PersonKeys, siteId: number): KnownIdentities {
-  void stored;
-  void siteId;
-  throw new Error("not implemented");
+  return new BatchIdentities(stored.get(siteId) ?? new Map(), new Map());
 }
+
+const NO_UTM = { source: "", medium: "", campaign: "", content: "", term: "" };
 
 export function toRow(
   envelope: IngestEnvelope,
@@ -148,13 +474,47 @@ export function toRow(
   known: ReadonlyMap<string, string>,
   inherited: InheritedContext | undefined,
 ): EventInsertRow {
-  // TODO: person_key = personKeyAtIngest(event.distinctId, known); session columns from the stamp
-  // (browser) or `inherited` (server; none -> fresh UUID, channel "Unassigned", is_session_entry 0,
-  // empty geo); revenue fields as sent or zeros.
-  void envelope;
-  void event;
-  void known;
-  void inherited;
-  void personKeyAtIngest;
-  throw new Error("not implemented");
+  const stamp: SessionStamp =
+    "inherit" in event.session
+      ? (inherited?.session ?? {
+          id: event.session.sessionId ?? crypto.randomUUID(),
+          isEntry: false,
+          channel: "Unassigned",
+          referrerDomain: "",
+          utm: NO_UTM,
+          keyword: "",
+          landingPage: "",
+        })
+      : event.session;
+  const geo = "inherit" in event.session ? inherited?.geo : envelope.geo;
+  return {
+    event_id: event.eventId,
+    site_id: envelope.site.chId,
+    timestamp: event.timestamp,
+    received_at: envelope.receivedAt,
+    source: envelope.source,
+    event: event.name,
+    distinct_id: event.distinctId,
+    person_key: personKeyAtIngest(event.distinctId, known),
+    session_id: stamp.id,
+    is_session_entry: "inherit" in event.session ? 0 : stamp.isEntry ? 1 : 0,
+    hostname: event.hostname,
+    url_path: event.path,
+    session_entry_channel: stamp.channel,
+    session_entry_referrer_domain: stamp.referrerDomain,
+    session_entry_utm_source: stamp.utm.source,
+    session_entry_utm_medium: stamp.utm.medium,
+    session_entry_utm_campaign: stamp.utm.campaign,
+    session_entry_utm_content: stamp.utm.content,
+    session_entry_utm_term: stamp.utm.term,
+    session_entry_keyword: stamp.keyword,
+    session_landing_page: stamp.landingPage,
+    country: geo?.country ?? "",
+    region: geo?.region ?? "",
+    city: geo?.city ?? "",
+    revenue: event.revenue ? String(event.revenue.amount) : "0",
+    currency: event.revenue?.currency ?? "",
+    order_id: event.revenue?.orderId ?? "",
+    properties: event.properties,
+  };
 }

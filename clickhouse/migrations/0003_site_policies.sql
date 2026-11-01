@@ -21,6 +21,6 @@ CREATE DICTIONARY IF NOT EXISTS site_policy_dict
     period_start DateTime
 )
 PRIMARY KEY site_id
-SOURCE(CLICKHOUSE(QUERY 'SELECT site_id, org_id, retention_days, period_start FROM site_policies FINAL'))
+SOURCE(CLICKHOUSE(QUERY 'SELECT site_id, org_id, retention_days, period_start FROM {{database}}.site_policies FINAL'))
 LAYOUT(HASHED())
 LIFETIME(MIN 60 MAX 120);

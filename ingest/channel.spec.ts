@@ -1,0 +1,83 @@
+import { describe, expect, test } from "vitest";
+
+import { classifyChannel, type EntryAttribution, registrableDomain, searchKeyword } from "./channel.js";
+
+function entry(overrides: Partial<EntryAttribution> & { referrer?: string } = {}): EntryAttribution {
+  const host = overrides.referrer ? new URL(overrides.referrer).hostname.replace(/^www\./, "") : "";
+  return {
+    referrerHost: host,
+    referrerDomain: overrides.referrer ? registrableDomain(overrides.referrer) : "",
+    utm: { source: "", medium: "", campaign: "" },
+    clickIds: new Set(),
+    inAppBrowser: undefined,
+    ...overrides,
+  };
+}
+
+const utm = (source: string, medium: string, campaign = "") => ({ utm: { source, medium, campaign } });
+
+describe("classifyChannel (D17, D52)", () => {
+  test.each<[string, Partial<EntryAttribution> & { referrer?: string }, string]>([
+    ["no referrer, no tags", {}, "Direct"],
+    ["google search", { referrer: "https://www.google.com.tw/" }, "Organic Search"],
+    ["yahoo taiwan search", { referrer: "https://tw.search.yahoo.com/search?p=x" }, "Organic Search"],
+    ["bing", { referrer: "https://www.bing.com/" }, "Organic Search"],
+    ["gemini is AI, not search", { referrer: "https://gemini.google.com/app" }, "AI"],
+    ["chatgpt", { referrer: "https://chatgpt.com/" }, "AI"],
+    ["facebook link shim", { referrer: "https://l.facebook.com/l.php?u=x" }, "Organic Social"],
+    ["instagram shim", { referrer: "https://l.instagram.com/" }, "Organic Social"],
+    ["LINE", { referrer: "https://line.me/R/" }, "Organic Social"],
+    ["PTT", { referrer: "https://www.ptt.cc/bbs/Gossiping/M.1.html" }, "Organic Social"],
+    ["Dcard", { referrer: "https://www.dcard.tw/f/makeup" }, "Organic Social"],
+    ["Threads", { referrer: "https://www.threads.com/@x" }, "Organic Social"],
+    ["Mobile01", { referrer: "https://www.mobile01.com/topicdetail.php" }, "Organic Social"],
+    ["YouTube", { referrer: "https://www.youtube.com/" }, "Organic Video"],
+    ["Shopee", { referrer: "https://shopee.tw/product/1" }, "Organic Shopping"],
+    ["a blog", { referrer: "https://blog.example.org/post" }, "Referral"],
+    ["Google Ads auto-tagging", { clickIds: new Set(["gclid"]) }, "Paid Search"],
+    ["TikTok ads click id", { clickIds: new Set(["ttclid"]) }, "Paid Social"],
+    ["fbclid with no referrer (Facebook in-app)", { clickIds: new Set(["fbclid"]) }, "Organic Social"],
+    ["cpc google", utm("google", "cpc"), "Paid Search"],
+    ["paid social facebook", utm("facebook", "paid_social"), "Paid Social"],
+    ["cpc youtube", utm("youtube", "cpc"), "Paid Video"],
+    ["shopping campaign", utm("google", "cpc", "summer_shopping"), "Paid Shopping"],
+    ["display banner", utm("partner", "banner"), "Display"],
+    ["ppc unknown source", utm("someads", "ppc"), "Paid Other"],
+    ["cross-network", utm("google", "cpc", "pmax_cross-network"), "Cross-network"],
+    ["newsletter", utm("newsletter", "email"), "Email"],
+    ["affiliate", utm("partner", "affiliate"), "Affiliates"],
+    ["sms", utm("sms", "text"), "SMS"],
+    ["push", utm("app", "web_push"), "Mobile Push"],
+    ["tagged LINE OA broadcast is social by source name", utm("line", "message"), "Organic Social"],
+    ["tagged unknown", utm("partner", "whatever"), "Unassigned"],
+  ])("%s", (_, overrides, expected) => {
+    expect(classifyChannel(entry(overrides)).channel).toBe(expected);
+  });
+
+  test("the in-app browser rule is off until the device test: LINE with no referrer is Direct", () => {
+    expect(classifyChannel(entry({ inAppBrowser: "line" }))).toEqual({ channel: "Direct", referrerDomain: "" });
+  });
+});
+
+describe("registrableDomain and searchKeyword", () => {
+  test.each([
+    ["https://news.google.com.tw/x", "google.com.tw"],
+    ["https://l.facebook.com/l.php", "facebook.com"],
+    ["https://www.example.co.uk/", "example.co.uk"],
+    ["https://shop.example.com/", "example.com"],
+    ["https://127.0.0.1:8080/", "127.0.0.1"],
+    ["not a url", ""],
+    ["", ""],
+  ])("%s -> %s", (url, domain) => {
+    expect(registrableDomain(url)).toBe(domain);
+  });
+
+  test("utm_term wins; else a search engine's query parameter; never a non-search referrer's", () => {
+    expect(searchKeyword(" 保濕 ", "https://www.bing.com/search?q=x")).toBe("保濕");
+    expect(searchKeyword("", "https://www.bing.com/search?q=%E9%9B%BB%E8%85%A6")).toBe("電腦");
+    expect(searchKeyword("", "https://tw.search.yahoo.com/search?p=coffee")).toBe("coffee");
+    expect(searchKeyword("", "https://www.baidu.com/s?wd=tea")).toBe("tea");
+    expect(searchKeyword("", "https://www.google.com/")).toBe("");
+    expect(searchKeyword("", "https://blog.example.org/?q=secret")).toBe("");
+  });
+});

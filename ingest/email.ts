@@ -11,18 +11,17 @@ export const EMAIL_KEY_PREFIX = "em_";
 
 /** Trimmed and lowercased, or undefined when it is not one address (no `@`, whitespace inside). */
 export function normalizeEmail(raw: string): string | undefined {
-  // TODO: const value = raw.trim().toLowerCase(); one "@" with text on both sides and no
-  // whitespace -> value; else undefined (dropped, never stored).
-  void raw;
-  throw new Error("not implemented");
+  const value = raw.trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+$/.test(value) ? value : undefined;
 }
 
 /** SHA-256 hex of the normalized address; undefined when it does not normalize or Web Crypto is absent. */
 export async function hashEmail(raw: string): Promise<string | undefined> {
-  // TODO: const email = normalizeEmail(raw); if (!email || !globalThis.crypto?.subtle) return undefined
-  // hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email)))
-  void raw;
-  throw new Error("not implemented");
+  const email = normalizeEmail(raw);
+  const subtle = globalThis.crypto?.subtle;
+  if (!email || !subtle) return undefined;
+  const digest = await subtle.digest("SHA-256", new TextEncoder().encode(email));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export function emailKey(hash: string): string {

@@ -1,0 +1,23 @@
+<!-- Tallyo's overrides on the packaged ClickHouse config: HTTPS for Cloudflare on 8443, plain
+     HTTP removed, data on the attached disk. -->
+<clickhouse>
+  <listen_host>::</listen_host>
+  <http_port remove="1"/>
+  <https_port>8443</https_port>
+  <interserver_http_port remove="1"/>
+  <openSSL>
+    <server>
+      <certificateFile>/etc/clickhouse-server/certs/origin.pem</certificateFile>
+      <privateKeyFile>/etc/clickhouse-server/certs/origin.key</privateKeyFile>
+      <verificationMode>none</verificationMode>
+      <loadDefaultCAFile>true</loadDefaultCAFile>
+      <cacheSessions>true</cacheSessions>
+      <disableProtocols>sslv2,sslv3,tlsv1,tlsv1_1</disableProtocols>
+      <preferServerCiphers>true</preferServerCiphers>
+    </server>
+  </openSSL>
+  <path>/var/lib/clickhouse/</path>
+  <tmp_path>/var/lib/clickhouse/tmp/</tmp_path>
+  <async_insert_threads>4</async_insert_threads>
+  <max_concurrent_queries>100</max_concurrent_queries>
+</clickhouse>

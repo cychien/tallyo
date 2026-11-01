@@ -1,3 +1,5 @@
+import { CLICK_ID_PARAMS } from "./vocabulary.js";
+
 /**
  * D11 and D51 session rules, the single definition used by the browser script (which applies them)
  * and the A6 oracle (which checks them). A new session starts when:
@@ -50,16 +52,41 @@ export function nextSession(
   newId: () => string,
   entry: SessionState["entry"],
 ): { readonly session: SessionState; readonly isEntry: boolean } {
-  // TODO:
-  // fresh = !current || now - current.lastEventAt > SESSION_IDLE_MS
-  //         || now - current.startedAt >= SESSION_MAX_MS
-  //         || (page !== undefined && !sameTags(page, current.tags))
-  // fresh -> { session: { id: newId(), startedAt: now, lastEventAt: now, tags: page, entry }, isEntry: true }
-  // else  -> { session: { ...current, lastEventAt: now }, isEntry: false }
-  void current;
-  void now;
-  void page;
-  void newId;
-  void entry;
-  throw new Error("not implemented");
+  const fresh =
+    !current ||
+    now - current.lastEventAt > SESSION_IDLE_MS ||
+    now - current.startedAt >= SESSION_MAX_MS ||
+    (page !== undefined && !sameTags(page, current.tags));
+  if (fresh) {
+    return { session: { id: newId(), startedAt: now, lastEventAt: now, tags: page, entry }, isEntry: true };
+  }
+  return { session: { ...current, lastEventAt: Math.max(current.lastEventAt, now) }, isEntry: false };
+}
+
+function sameTags(a: EntryTags, b: EntryTags | undefined): boolean {
+  return (
+    b !== undefined &&
+    a.utmSource === b.utmSource &&
+    a.utmMedium === b.utmMedium &&
+    a.utmCampaign === b.utmCampaign &&
+    a.utmContent === b.utmContent &&
+    a.utmTerm === b.utmTerm &&
+    a.clickId === b.clickId
+  );
+}
+
+/** The tags of a landing URL's query string, or undefined when it carries no utm and no click id. */
+export function pageTagsOf(search: string): PageTags {
+  const params = new URLSearchParams(search);
+  const get = (name: string) => params.get(name)?.trim() ?? "";
+  const clickParam = CLICK_ID_PARAMS.find((name) => get(name) !== "");
+  const tags: EntryTags = {
+    utmSource: get("utm_source"),
+    utmMedium: get("utm_medium"),
+    utmCampaign: get("utm_campaign"),
+    utmContent: get("utm_content"),
+    utmTerm: get("utm_term"),
+    clickId: clickParam ? `${clickParam}=${get(clickParam)}` : "",
+  };
+  return Object.values(tags).some((value) => value !== "") ? tags : undefined;
 }

@@ -5,3 +5,12 @@ node_modules
 .env.*
 !.env.example
 .DS_Store
+.local/
+.wrangler/
+.dev.vars
+infra/.terraform/
+infra/*.tfstate*
+infra/*.tfvars
+infra/backend.hcl
+infra/plan.out
+workers/collect/public/

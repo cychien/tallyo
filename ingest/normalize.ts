@@ -1,6 +1,16 @@
+import {
+  classifyChannel,
+  hostOf,
+  isUnwantedReferrer,
+  registrableDomain,
+  searchKeyword,
+} from "./channel.js";
+import { inAppBrowserOf } from "./channel-rules.js";
 import type { EdgeSiteConfig } from "./edge-config.js";
-import type { Geo, IngestEnvelope, IngestEvent } from "./envelope.js";
-import type { BrowserPayload, ServerEvent, ServerPayload } from "./wire.js";
+import { emailKey, hashEmail } from "./email.js";
+import type { Geo, IngestEnvelope, IngestEvent, SessionStamp, TrackedEvent } from "./envelope.js";
+import { CLICK_ID_PARAMS, EMAIL_PROPERTY, IDENTIFY_EVENT } from "./vocabulary.js";
+import type { BrowserEvent, BrowserPayload, Revenue, ServerEvent, ServerPayload } from "./wire.js";
 
 /**
  * Wire payloads -> one queue envelope. Pure but for Web Crypto: time, ids, geo and the user agent
@@ -25,12 +35,106 @@ export async function fromBrowser(
   geo: Geo | null,
   userAgent: string,
 ): Promise<IngestEnvelope> {
-  void payload;
-  void config;
-  void receivedAt;
-  void geo;
-  void userAgent;
-  throw new Error("not implemented");
+  const received = receivedAt.getTime();
+  const inAppBrowser = inAppBrowserOf(userAgent);
+  const events: IngestEvent[] = [];
+  for (const event of payload.events) {
+    const at = Math.min(received, Math.max(received - BROWSER_MAX_AGE_MS, received - (payload.now - event.ts)));
+    const timestamp = new Date(at).toISOString();
+    if (event.name === IDENTIFY_EVENT) {
+      if (event.anon_id !== undefined && event.anon_id !== event.distinct_id) {
+        events.push({ kind: "identify", anonId: event.anon_id, userId: event.distinct_id, timestamp });
+      }
+      continue;
+    }
+    const url = new URL(event.url);
+    const { properties, emailKey: hashedKey } = await withoutEmail(event.properties);
+    const key = event.email_hash !== undefined ? emailKey(event.email_hash) : hashedKey;
+    events.push({
+      kind: "track",
+      eventId: event.id,
+      name: event.name,
+      timestamp,
+      distinctId: event.distinct_id,
+      session: sessionStampOf(event, url.hostname.toLowerCase(), config, inAppBrowser),
+      hostname: url.hostname.toLowerCase(),
+      path: url.pathname,
+      properties,
+      emailKey: key,
+      anonId: event.anon_id,
+      revenue: revenueOf(event.revenue),
+    });
+  }
+  return {
+    v: 1,
+    site: { chId: config.chId, currency: config.currency },
+    receivedAt: receivedAt.toISOString(),
+    source: "browser",
+    geo,
+    events,
+  };
+}
+
+const BROWSER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const SERVER_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const SERVER_MAX_AHEAD_MS = 5 * 60 * 1000;
+
+function sessionStampOf(
+  event: BrowserEvent,
+  pageHost: string,
+  config: EdgeSiteConfig,
+  inAppBrowser: ReturnType<typeof inAppBrowserOf>,
+): SessionStamp {
+  const landing = parseLanding(event.entry.landing);
+  const referrerHost = hostOf(event.entry.referrer);
+  const counts =
+    referrerHost !== "" &&
+    referrerHost !== pageHost.replace(/^www\./, "") &&
+    !isUnwantedReferrer(referrerHost, config.unwantedReferrers);
+  const referrer = counts ? event.entry.referrer : "";
+  const utm = {
+    source: landing.params.get("utm_source")?.trim() ?? "",
+    medium: landing.params.get("utm_medium")?.trim() ?? "",
+    campaign: landing.params.get("utm_campaign")?.trim() ?? "",
+    content: landing.params.get("utm_content")?.trim() ?? "",
+    term: landing.params.get("utm_term")?.trim() ?? "",
+  };
+  const clickIds = new Set(CLICK_ID_PARAMS.filter((name) => (landing.params.get(name) ?? "") !== ""));
+  const referrerDomain = registrableDomain(referrer);
+  const classified = classifyChannel({
+    referrerHost: counts ? referrerHost : "",
+    referrerDomain,
+    utm,
+    clickIds,
+    inAppBrowser,
+  });
+  return {
+    id: event.session_id,
+    isEntry: event.session_entry,
+    channel: classified.channel,
+    referrerDomain: classified.referrerDomain,
+    utm,
+    keyword: searchKeyword(utm.term, referrer),
+    landingPage: landing.path,
+  };
+}
+
+function parseLanding(landing: string): { readonly path: string; readonly params: URLSearchParams } {
+  const queryAt = landing.indexOf("?");
+  const path = (queryAt === -1 ? landing : landing.slice(0, queryAt)) || "/";
+  return { path, params: new URLSearchParams(queryAt === -1 ? "" : landing.slice(queryAt + 1)) };
+}
+
+async function withoutEmail(
+  properties: Readonly<Record<string, string | number | boolean>> | undefined,
+): Promise<{ readonly properties: Record<string, string | number | boolean>; readonly emailKey: string | undefined }> {
+  const { [EMAIL_PROPERTY]: raw, ...rest } = properties ?? {};
+  const hash = typeof raw === "string" ? await hashEmail(raw) : undefined;
+  return { properties: rest, emailKey: hash === undefined ? undefined : emailKey(hash) };
+}
+
+function revenueOf(revenue: Revenue | undefined): TrackedEvent["revenue"] {
+  return revenue && { orderId: revenue.order_id, amount: revenue.amount, currency: revenue.currency };
 }
 
 /**
@@ -48,11 +152,25 @@ export async function fromServer(
   readonly envelope: IngestEnvelope | undefined;
   readonly rejected: readonly { readonly index: number; readonly reason: string }[];
 }> {
-  void payload;
-  void config;
-  void receivedAt;
-  void newEventId;
-  throw new Error("not implemented");
+  const events: IngestEvent[] = [];
+  const rejected: { index: number; reason: string }[] = [];
+  for (const [index, event] of payload.events.entries()) {
+    const result = await serverEventToIngest(event, receivedAt, newEventId);
+    if ("rejected" in result) rejected.push({ index, reason: result.rejected });
+    else events.push(result);
+  }
+  const envelope: IngestEnvelope | undefined =
+    events.length === 0
+      ? undefined
+      : {
+          v: 1,
+          site: { chId: config.chId, currency: config.currency },
+          receivedAt: receivedAt.toISOString(),
+          source: "server",
+          geo: null,
+          events,
+        };
+  return { envelope, rejected };
 }
 
 export async function serverEventToIngest(
@@ -60,8 +178,31 @@ export async function serverEventToIngest(
   receivedAt: Date,
   newEventId: () => string,
 ): Promise<IngestEvent | { readonly rejected: string }> {
-  void event;
-  void receivedAt;
-  void newEventId;
-  throw new Error("not implemented");
+  const received = receivedAt.getTime();
+  const at = event.timestamp === undefined ? received : Date.parse(event.timestamp);
+  if (at < received - SERVER_MAX_AGE_MS || at > received + SERVER_MAX_AHEAD_MS) {
+    return { rejected: "timestamp_out_of_range" };
+  }
+  const timestamp = new Date(at).toISOString();
+  if (event.name === IDENTIFY_EVENT) {
+    if (event.anon_id === undefined) return { rejected: "identify_needs_anon_id" };
+    if (event.anon_id === event.distinct_id) return { rejected: "identify_same_id" };
+    return { kind: "identify", anonId: event.anon_id, userId: event.distinct_id, timestamp };
+  }
+  const url = event.url === undefined ? undefined : new URL(event.url);
+  const { properties, emailKey: key } = await withoutEmail(event.properties);
+  return {
+    kind: "track",
+    eventId: event.event_id ?? newEventId(),
+    name: event.name,
+    timestamp,
+    distinctId: event.distinct_id,
+    session: { inherit: true, sessionId: event.session_id },
+    hostname: url?.hostname.toLowerCase() ?? "",
+    path: url?.pathname ?? "",
+    properties,
+    emailKey: key,
+    anonId: event.anon_id,
+    revenue: revenueOf(event.revenue),
+  };
 }

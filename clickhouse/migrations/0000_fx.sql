@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS fx_rates
 ENGINE = ReplacingMergeTree
 ORDER BY (currency, day);
 
--- Each rate is valid from its day until the next published day; the latest is open-ended, so an
+-- Each rate is valid from its day through the day before the next published one (ranges are
+-- inclusive); the latest is open-ended, so an
 -- event of a day whose rate is not published yet uses the most recent one.
 CREATE DICTIONARY IF NOT EXISTS fx_dict
 (
@@ -21,10 +22,10 @@ CREATE DICTIONARY IF NOT EXISTS fx_dict
 PRIMARY KEY currency
 SOURCE(CLICKHOUSE(QUERY '
     SELECT currency, day AS valid_from,
-           leadInFrame(day, 1, toDate(''2149-06-06'')) OVER (PARTITION BY currency ORDER BY day
-               ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS valid_to,
+           leadInFrame(day, 1, toDate(''2149-06-07'')) OVER (PARTITION BY currency ORDER BY day
+               ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) - 1 AS valid_to,
            toFloat64(per_usd) AS per_usd
-    FROM fx_rates FINAL'))
+    FROM {{database}}.fx_rates FINAL'))
 LAYOUT(RANGE_HASHED())
 RANGE(MIN valid_from MAX valid_to)
 LIFETIME(MIN 300 MAX 600);

@@ -1,0 +1,3 @@
+bucket = "tallyo-terraform-state"
+key    = "tallyo.tfstate"
+region = "ap-southeast-1"

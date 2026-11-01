@@ -5,8 +5,10 @@
  */
 export {
   type ChannelClassification,
+  categoryOfHost,
   classifyChannel,
   type EntryAttribution,
+  hostOf,
   isUnwantedReferrer,
   registrableDomain,
   searchKeyword,
@@ -37,6 +39,7 @@ export { type RequestFacts, screen, type ScreenVerdict } from "./screen.js";
 export {
   type EntryTags,
   nextSession,
+  pageTagsOf,
   type PageTags,
   SESSION_IDLE_MS,
   SESSION_MAX_MS,
