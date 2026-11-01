@@ -40,6 +40,8 @@ GRANT SELECT ON site_events TO tallyo_analytics;
 GRANT SELECT ON site_overrides_pending TO tallyo_analytics;
 GRANT SELECT ON site_overrides_all TO tallyo_analytics;
 GRANT SELECT ON site_first_touch TO tallyo_analytics;
+-- Reports convert revenue at query time with tallyo_fx, which reads fx_dict (D12).
+GRANT dictGet ON fx_dict TO tallyo_analytics;
 
 -- The exact head of a billing period (billing/usage.ts): receipt times only, no event content.
 CREATE VIEW IF NOT EXISTS site_events_receipt
@@ -68,6 +70,8 @@ GRANT SELECT, INSERT ON fx_rates TO tallyo_pipeline;
 GRANT SELECT ON site_policies TO tallyo_pipeline;
 GRANT dictGet ON site_policy_dict TO tallyo_pipeline;
 GRANT SYSTEM RELOAD DICTIONARY ON *.* TO tallyo_pipeline;
+-- The squash skips a run while a mutation it started is still going.
+GRANT SELECT ON system.mutations TO tallyo_pipeline;
 
 -- Per-user limits so one tenant's query cannot starve or OOM the box (section 9.2, 9.5).
 CREATE SETTINGS PROFILE IF NOT EXISTS tallyo_analytics_profile SETTINGS

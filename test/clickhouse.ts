@@ -59,7 +59,13 @@ export async function testClickHouse(): Promise<TestClickHouse> {
 export async function createRoleUser(ch: TestClickHouse, role: "tallyo_pipeline" | "tallyo_analytics" | "tallyo_control") {
   const admin = createClickHouseHttp({ url: ch.url, user: "default", password: "" });
   const user = `${role}_${ch.database}`;
-  await admin.command(`CREATE USER IF NOT EXISTS ${user} IDENTIFIED WITH plaintext_password BY 'test' DEFAULT ROLE ${role}`);
+  await admin.command(`CREATE USER IF NOT EXISTS ${user} IDENTIFIED WITH plaintext_password BY 'test' DEFAULT DATABASE ${ch.database}`);
   await admin.command(`GRANT ${role} TO ${user}`);
+  await admin.command(`ALTER USER ${user} DEFAULT ROLE ${role}`);
   return ch.as(role);
+}
+
+/** The role user's credentials, for clients built outside this helper (analyticsClickHouse). */
+export function roleCredentials(ch: TestClickHouse, role: "tallyo_pipeline" | "tallyo_analytics" | "tallyo_control") {
+  return { url: ch.url, user: `${role}_${ch.database}`, password: "test" };
 }

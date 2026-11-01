@@ -46,7 +46,7 @@ export type Condition = z.output<typeof conditionSchema>;
 
 /** How a step or goal reads in a result when it has no name: "Pageview /pricing*", "signup". */
 export function describeMatcher(matcher: Matcher): string {
-  // TODO: event -> name (+ " where k is v" for conditions); pageview -> `Pageview ${path}`.
-  void matcher;
-  throw new Error("not implemented");
+  const base = matcher.kind === "event" ? matcher.event : `Pageview ${matcher.path}`;
+  const where = matcher.where.map((condition) => `${condition.property} ${condition.op.replace("_", " ")} ${condition.values.join(" | ")}`);
+  return where.length === 0 ? base : `${base} where ${where.join(" and ")}`;
 }

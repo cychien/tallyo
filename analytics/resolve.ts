@@ -2,20 +2,24 @@ import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import {
   type AttributionModel,
   DEFAULT_ATTRIBUTION,
+  DIMENSIONS,
   type DimensionSpec,
   type GoalMeasure,
   LAST_NON_DIRECT_LOOKBACK_DAYS,
   type MetricName,
   type Operator,
 } from "./catalog.js";
-import type { Matcher } from "./matcher.js";
-import type {
-  DimensionRef,
-  MetricKey,
-  Range,
-  ReportDefinition,
-  ResolvedRange,
-  ResultIssue,
+import { describeMatcher, type Matcher } from "./matcher.js";
+import {
+  type DimensionRef,
+  type Filter,
+  type MetricKey,
+  metricKey,
+  type MetricRef,
+  type Range,
+  type ReportDefinition,
+  type ResolvedRange,
+  type ResultIssue,
 } from "./model.js";
 
 /**
@@ -71,6 +75,9 @@ export type ResolvedReport =
   | {
       readonly kind: "trend";
       readonly interval: "day" | "week" | "month";
+      /** Credits conversions for session-level and geo filters (A10); totals without them ignore it. */
+      readonly attribution: AttributionModel;
+      readonly lookbackDays: number;
       readonly metrics: readonly ResolvedMetric[];
       /** Keys asked for but not computable (deleted goals): returned as null. */
       readonly dropped: readonly MetricKey[];
@@ -104,9 +111,14 @@ export type ResolvedReport =
 
 /** The goals a definition names, so the engine loads them in one query. */
 export function referencedGoals(definition: ReportDefinition): readonly GoalId[] {
-  // TODO: goal ids from report.metrics (trend, ranking) and report.steps (funnel), de-duplicated.
-  void definition;
-  throw new Error("not implemented");
+  const report = definition.report;
+  const ids =
+    report.kind === "funnel"
+      ? report.steps.flatMap((step) => ("goal" in step ? [step.goal] : []))
+      : [...report.metrics, ...(report.kind === "ranking" && report.sort ? [report.sort] : [])].flatMap((ref) =>
+          typeof ref === "string" ? [] : [ref.goal],
+        );
+  return [...new Set(ids)];
 }
 
 export interface GoalRecord {
@@ -123,23 +135,111 @@ export function resolveQuery(
   goals: ReadonlyMap<GoalId, GoalRecord>,
   now: Date,
 ): ResolvedQuery {
-  // TODO:
-  // window   = resolveRange(definition.range, site.timezone, now)
-  // filters  = group definition.filters by dimensionKey, keep group order canonical (sorted by
-  //            key, clauses sorted) so equivalent inputs compile to identical SQL
-  // metrics  = each ref -> base | goal; a goal id missing from `goals` -> issue goal_not_found and
-  //            dropped; a tombstone -> issue goal_deleted and dropped
-  // ranking  = attribution: definition.attribution ?? DEFAULT_ATTRIBUTION; lookbackDays:
-  //            LAST_NON_DIRECT_LOOKBACK_DAYS; sort defaults to the first metric
-  // funnel   = steps: goal refs inlined (label = goal name); any deleted -> steps undefined + issue
-  //            breakdown attribution relative to step 1: same three models
-  void site;
-  void definition;
-  void goals;
-  void now;
-  void DEFAULT_ATTRIBUTION;
-  void LAST_NON_DIRECT_LOOKBACK_DAYS;
-  throw new Error("not implemented");
+  const window = resolveRange(definition.range, site.timezone, now);
+  const issues: ResultIssue[] = [];
+  const noteIssue = (goalId: GoalId): GoalRecord | undefined => {
+    const goal = goals.get(goalId);
+    const issue: ResultIssue | undefined = !goal
+      ? { kind: "goal_not_found", goalId }
+      : goal.deletedAt
+        ? { kind: "goal_deleted", goalId, goalName: goal.name }
+        : undefined;
+    if (issue && !issues.some((existing) => existing.goalId === goalId)) issues.push(issue);
+    return issue ? undefined : goal;
+  };
+  const resolveMetrics = (refs: readonly MetricRef[]) => {
+    const metrics: ResolvedMetric[] = [];
+    const dropped: MetricKey[] = [];
+    for (const ref of dedupe(refs)) {
+      const key = metricKey(ref);
+      if (typeof ref === "string") {
+        metrics.push({ key, kind: "base", name: ref });
+        continue;
+      }
+      const goal = noteIssue(ref.goal);
+      if (goal) metrics.push({ key, kind: "goal", measure: ref.measure, goalId: ref.goal, matcher: goal.matcher });
+      else dropped.push(key);
+    }
+    return { metrics, dropped };
+  };
+  const attribution = definition.attribution ?? DEFAULT_ATTRIBUTION;
+  const report = definition.report;
+  let resolved: ResolvedReport;
+  switch (report.kind) {
+    case "trend":
+      resolved = {
+        kind: "trend",
+        interval: report.interval,
+        attribution,
+        lookbackDays: LAST_NON_DIRECT_LOOKBACK_DAYS,
+        ...resolveMetrics(report.metrics),
+      };
+      break;
+    case "ranking":
+      resolved = {
+        kind: "ranking",
+        dimension: resolveDimension(report.dimension),
+        attribution,
+        lookbackDays: LAST_NON_DIRECT_LOOKBACK_DAYS,
+        ...resolveMetrics(report.metrics),
+        sort: metricKey(report.sort ?? report.metrics[0]!),
+        order: report.order,
+        limit: report.limit,
+      };
+      break;
+    case "funnel": {
+      const steps: ResolvedStep[] = [];
+      let missing = false;
+      for (const step of report.steps) {
+        if ("goal" in step) {
+          const goal = noteIssue(step.goal);
+          if (goal) steps.push({ label: goal.name, matcher: goal.matcher });
+          else missing = true;
+        } else {
+          steps.push({ label: step.label ?? describeMatcher(step.match), matcher: step.match });
+        }
+      }
+      resolved = {
+        kind: "funnel",
+        steps: missing ? undefined : steps,
+        windowMs: report.window.days * DAY_MS,
+        breakdown: report.breakdown
+          ? { dimension: resolveDimension(report.breakdown), attribution, limit: report.breakdownLimit }
+          : undefined,
+      };
+      break;
+    }
+  }
+  return { site, window, filters: groupFilters(definition.filters), report: resolved, issues };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function dedupe(refs: readonly MetricRef[]): readonly MetricRef[] {
+  const seen = new Set<string>();
+  return refs.filter((ref) => {
+    const key = metricKey(ref);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** One group per dimension, groups and clauses in canonical order, so equal specs compile alike. */
+export function groupFilters(filters: readonly Filter[]): readonly FilterGroup[] {
+  const groups = new Map<string, { dimension: ResolvedDimension; clauses: { op: Operator; values: readonly string[] }[] }>();
+  for (const filter of filters) {
+    const dimension = resolveDimension(filter.dimension);
+    const group = groups.get(dimension.key) ?? { dimension, clauses: [] };
+    group.clauses.push({ op: filter.op, values: [...new Set(filter.values)].sort() });
+    groups.set(dimension.key, group);
+  }
+  return [...groups.values()]
+    .sort((a, b) => a.dimension.key.localeCompare(b.dimension.key))
+    .map((group) => ({
+      dimension: group.dimension,
+      clauses: group.clauses.sort((a, b) => `${a.op}:${a.values.join("\u0000")}`.localeCompare(`${b.op}:${b.values.join("\u0000")}`)),
+    }));
 }
 
 /**
@@ -147,16 +247,96 @@ export function resolveQuery(
  * today. Both ends are inclusive local dates; the UTC window is [start of from, start of to+1).
  */
 export function resolveRange(range: Range, timezone: string, now: Date): UtcWindow {
-  // TODO: compute local dates with Intl.DateTimeFormat(timezone); local midnight -> UTC instant
-  // by offset lookup at that date (DST-safe: resolve the offset at the target local time).
-  void range;
-  void timezone;
-  void now;
-  throw new Error("not implemented");
+  const today = localDate(now, timezone);
+  let from: string;
+  let to: string;
+  if ("last" in range) {
+    to = today;
+    from =
+      range.last === "12mo"
+        ? addDays(addMonths(today, -12), 1)
+        : addDays(today, -(Number(range.last.slice(0, -1)) - 1));
+  } else if ("preset" in range) {
+    switch (range.preset) {
+      case "today":
+        from = to = today;
+        break;
+      case "yesterday":
+        from = to = addDays(today, -1);
+        break;
+      case "this_month":
+        from = `${today.slice(0, 7)}-01`;
+        to = today;
+        break;
+      case "last_month": {
+        const firstOfThis = `${today.slice(0, 7)}-01`;
+        to = addDays(firstOfThis, -1);
+        from = `${to.slice(0, 7)}-01`;
+        break;
+      }
+      case "this_year":
+        from = `${today.slice(0, 4)}-01-01`;
+        to = today;
+        break;
+    }
+  } else {
+    from = range.from;
+    to = range.to;
+  }
+  return {
+    start: localMidnight(from, timezone),
+    end: localMidnight(addDays(to, 1), timezone),
+    dates: { from, to, timezone },
+    live: to >= today,
+  };
+}
+
+/** The local date (YYYY-MM-DD) of an instant in a timezone. */
+export function localDate(instant: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(instant);
+  const get = (type: string) => parts.find((part) => part.type === type)!.value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** The UTC instant of local midnight starting `date` in `timezone`, DST-safe. */
+export function localMidnight(date: string, timezone: string): Date {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const naive = Date.UTC(y, m - 1, d);
+  let instant = naive - offsetMs(new Date(naive), timezone);
+  instant = naive - offsetMs(new Date(instant), timezone);
+  return new Date(instant);
+}
+
+function offsetMs(instant: Date, timezone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(instant);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)!.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
+}
+
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), Math.min(d, lastDay))).toISOString().slice(0, 10);
 }
 
 export function resolveDimension(ref: DimensionRef): ResolvedDimension {
-  // TODO: string -> builtin with DIMENSIONS[ref]; { property } -> property (event level).
-  void ref;
-  throw new Error("not implemented");
+  if (typeof ref === "string") return { key: ref, kind: "builtin", spec: DIMENSIONS[ref] };
+  return { key: `property:${ref.property}`, kind: "property", property: ref.property };
 }

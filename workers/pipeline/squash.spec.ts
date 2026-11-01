@@ -1,0 +1,88 @@
+import { beforeAll, expect, test } from "vitest";
+
+import { analyticsClickHouse } from "../../analytics/clickhouse.js";
+import { type AnalyticsDeps, runQuery } from "../../analytics/engine.js";
+import { reportDefinitionSchema } from "../../analytics/model.js";
+import { evaluateReference } from "../../analytics/reference.js";
+import { type FxRate, referenceData, Seed, siteHandle, writeFxRates } from "../../test/analytics-seed.js";
+import { createRoleUser, roleCredentials, type TestClickHouse, testClickHouse } from "../../test/clickhouse.js";
+import type { ClickHouseHttp } from "../../clickhouse/index.js";
+import { squash } from "./squash.js";
+
+const SITE = 51;
+const NOW = new Date("2026-10-31T04:00:00Z");
+const FX: FxRate[] = [
+  { day: "2026-01-01", currency: "USD", perUsd: 1 },
+  { day: "2026-01-01", currency: "TWD", perUsd: 32 },
+];
+
+let ch: TestClickHouse;
+let pipeline: ClickHouseHttp;
+let deps: AnalyticsDeps;
+
+beforeAll(async () => {
+  ch = await testClickHouse();
+  pipeline = await createRoleUser(ch, "tallyo_pipeline");
+  await createRoleUser(ch, "tallyo_analytics");
+  await writeFxRates(ch.owner, FX);
+  const seed = new Seed(SITE);
+  seed.visit({ who: "p-1", at: "2026-10-02T10:00:00+08:00", channel: "Paid Search", referrer: "google.com" });
+  seed.visit({ who: "p-2", at: "2026-10-03T10:00:00+08:00", channel: "Email", events: [{ path: "/" }, { name: "purchase", emailKey: `em_${"c".repeat(64)}`, revenue: { orderId: "Q1", amount: 500, currency: "TWD" } }] });
+  seed.visit({ who: "p-1", at: "2026-10-04T10:00:00+08:00", events: [{ path: "/" }, { name: "purchase", emailKey: `em_${"c".repeat(64)}`, revenue: { orderId: "Q2", amount: 700, currency: "TWD" } }] });
+  seed.identify("p-2", "u-1", "2026-10-05T10:00:00+08:00");
+  seed.visit({ who: "u-1", anon: "p-2", at: "2026-10-06T10:00:00+08:00", events: [{ name: "signup" }] });
+  seed.visit({ who: "solo", at: "2026-09-20T10:00:00+08:00", channel: "Referral", referrer: "blog.example.org" });
+  await seed.write(pipeline);
+  deps = { clickhouse: analyticsClickHouse(roleCredentials(ch, "tallyo_analytics")), goals: async () => [], now: () => NOW };
+}, 60_000);
+
+const definitions = [
+  { range: { from: "2026-09-01", to: "2026-10-31" }, report: { kind: "trend", interval: "month", metrics: ["visitors", "sessions", "orders", "paying_visitors", "revenue"] } },
+  { range: { from: "2026-09-01", to: "2026-10-31" }, attribution: "first_touch", report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "revenue"] } },
+  { range: { from: "2026-09-01", to: "2026-10-31" }, attribution: "last_non_direct", report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "revenue"] } },
+] as const;
+
+async function answers() {
+  const data = await referenceData(ch.owner, { chId: SITE, timezone: "Asia/Taipei", currency: "TWD" }, new Map(), FX);
+  return Promise.all(
+    definitions.map(async (input) => {
+      const definition = reportDefinitionSchema.parse(input);
+      const actual = await runQuery(deps, siteHandle(SITE), definition);
+      const { meta: _, ...expected } = evaluateReference(data, definition, NOW) as unknown as { meta: unknown };
+      const { meta: __, ...got } = actual as unknown as { meta: unknown };
+      return { got, expected };
+    }),
+  );
+}
+
+test("squash folds pending merges into events, empties the pending table, and changes no report", async () => {
+  const before = await answers();
+  for (const { got, expected } of before) expect(got).toEqual(expected);
+  const pendingBefore = await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM person_overrides_pending WHERE site_id = ${SITE}`, new Map());
+  expect(Number(pendingBefore[0]!.n)).toBeGreaterThan(0);
+
+  const report = await squash(pipeline, new Date(Date.now() + 60 * 60_000));
+  expect(report.merges).toBe(Number(pendingBefore[0]!.n));
+  expect([...report.partitions].sort()).toEqual(["202610"]);
+
+  const pendingAfter = await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM person_overrides_pending WHERE site_id = ${SITE}`, new Map());
+  expect(pendingAfter).toEqual([{ n: "0" }]);
+  const stamped = await ch.owner.select<{ persons: string }>(
+    `SELECT uniqExact(person_id) AS persons FROM events WHERE site_id = ${SITE} AND distinct_id != 'solo'`,
+    new Map(),
+  );
+  expect(stamped).toEqual([{ persons: "1" }]);
+
+  const after = await answers();
+  expect(after).toEqual(before);
+  expect(await squash(pipeline, new Date(Date.now() + 60 * 60_000))).toEqual({ merges: 0, partitions: [] });
+});
+
+test("overrides younger than the grace period stay pending", async () => {
+  const seed = new Seed(SITE + 1);
+  seed.visit({ who: "late", at: "2026-10-30T10:00:00+08:00" });
+  seed.identify("late", "late-user", "2026-10-30T10:01:00+08:00");
+  await seed.write(pipeline);
+  const report = await squash(pipeline, new Date());
+  expect(report).toEqual({ merges: 0, partitions: [] });
+});

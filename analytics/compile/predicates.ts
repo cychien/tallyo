@@ -1,7 +1,8 @@
+import { PAGEVIEW_EVENT } from "../../ingest/index.js";
 import type { Operator } from "../catalog.js";
 import type { Matcher } from "../matcher.js";
 import type { FilterGroup, ResolvedDimension } from "../resolve.js";
-import { type Sql, column, p, property, sql } from "./sql.js";
+import { column, hasProperty, join, p, property, raw, type Sql, sql } from "./sql.js";
 
 /**
  * The one meaning of each operator, used by filters, goal conditions and funnel steps (A10):
@@ -9,43 +10,64 @@ import { type Sql, column, p, property, sql } from "./sql.js";
  * substring of any value; `regex` -> RE2 `match` against any value.
  */
 export function predicate(expr: Sql, op: Operator, values: readonly string[]): Sql {
-  // TODO:
-  // is       -> sql`${expr} IN ${p.strings(values)}`
-  // is_not   -> sql`${expr} NOT IN ${p.strings(values)}`
-  // contains -> sql`multiSearchAnyCaseInsensitive(${expr}, ${p.strings(values)})`
-  // regex    -> sql`multiMatchAny(${expr}, ${p.strings(values)})`   (RE2, no backtracking)
-  void expr;
-  void op;
-  void values;
-  void sql;
-  void p;
-  throw new Error("not implemented");
+  switch (op) {
+    case "is":
+      return sql`${expr} IN ${p.strings(values)}`;
+    case "is_not":
+      return sql`${expr} NOT IN ${p.strings(values)}`;
+    case "contains":
+      return sql`multiSearchAnyCaseInsensitiveUTF8(${expr}, ${p.strings(values)})`;
+    case "regex":
+      return sql`arrayExists(pattern -> match(${expr}, pattern), ${p.strings(values)})`;
+  }
 }
 
-/** The value expression of a dimension on an events row. */
+/** The value expression of a dimension on an events row, as text. */
 export function dimensionExpr(dimension: ResolvedDimension, alias = "e"): Sql {
-  // TODO: builtin -> column(spec.column, alias) (toString() for LowCardinality where compared
-  // across subqueries); property -> property(key, alias).
-  void dimension;
-  void alias;
-  void column;
-  void property;
-  throw new Error("not implemented");
+  if (dimension.kind === "property") return property(dimension.property, alias);
+  return sql`toString(${column(dimension.spec.column, alias)})`;
 }
 
-/** OR of a group's clauses. */
-export function groupPredicate(group: FilterGroup, alias = "e"): Sql {
-  void group;
-  void alias;
-  throw new Error("not implemented");
+/**
+ * Whether an events row carries the dimension when counting visits and selecting sessions: a page
+ * is a pageview's path, a property must be present; every other dimension is on every row.
+ */
+export function carries(dimension: ResolvedDimension, alias = "e"): Sql | undefined {
+  if (dimension.kind === "property") return hasProperty(dimension.property, alias);
+  const only = "onlyEvent" in dimension.spec ? dimension.spec.onlyEvent : undefined;
+  return only === undefined ? undefined : sql`${column("event", alias)} = ${p.string(only)}`;
+}
+
+/** OR of a group's clauses on an expression (a row's column, or an attributed value). */
+export function groupPredicate(group: FilterGroup, expr: Sql): Sql {
+  return sql`(${join(
+    group.clauses.map((clause) => predicate(expr, clause.op, clause.values)),
+    " OR ",
+  )})`;
 }
 
 /**
  * A goal or funnel step as a boolean expression on an events row. Pageview paths compile the
- * `*` glob to LIKE with `%`, `_` and `\` escaped; conditions go through `predicate`.
+ * `*` glob to LIKE with `%`, `_` and `\` escaped; conditions require the property and go through
+ * `predicate`.
  */
 export function matcherPredicate(matcher: Matcher, alias = "e"): Sql {
-  void matcher;
-  void alias;
-  throw new Error("not implemented");
+  const head =
+    matcher.kind === "event"
+      ? sql`${column("event", alias)} = ${p.string(matcher.event)}`
+      : sql`${column("event", alias)} = ${p.string(PAGEVIEW_EVENT)} AND ${column("url_path", alias)} LIKE ${p.string(globToLike(matcher.path))}`;
+  const conditions = matcher.where.map(
+    (condition) =>
+      sql`(${hasProperty(condition.property, alias)} AND ${predicate(property(condition.property, alias), condition.op, condition.values)})`,
+  );
+  return sql`(${join([head, ...conditions], " AND ")})`;
+}
+
+function globToLike(pattern: string): string {
+  return pattern.replace(/[\\%_]/g, (char) => `\\${char}`).replaceAll("*", "%");
+}
+
+export function and(parts: readonly (Sql | undefined)[]): Sql {
+  const present = parts.filter((part): part is Sql => part !== undefined);
+  return present.length === 0 ? raw("1") : sql`(${join(present, " AND ")})`;
 }

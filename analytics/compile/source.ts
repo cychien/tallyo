@@ -1,47 +1,66 @@
-import type { FilterGroup, UtcWindow } from "../resolve.js";
-import { groupPredicate } from "./predicates.js";
-import { SITE_PARAM, type Sql, p, sql } from "./sql.js";
+import { DIRECT } from "../../ingest/index.js";
+import type { FirstTouchField } from "../catalog.js";
+import type { FilterGroup, ResolvedDimension, UtcWindow } from "../resolve.js";
+import { and, carries, dimensionExpr, groupPredicate } from "./predicates.js";
+import { join, p, raw, SITE_PARAM, type Sql, sql } from "./sql.js";
 
 /**
  * The only way compiled SQL reads events. It reads the site's tenant view and resolves each
  * event's person through the pending overrides (C3), so no report can skip either:
  *
- *   SELECT e.*, if(pm.person_id = 0, e.person_id, pm.person_id) AS pid
+ *   SELECT <columns>, if(pm.person_id = 0, e.person_id, pm.person_id) AS pid
  *   FROM site_events(site_id = {site_id:UInt32}) AS e
  *   LEFT JOIN site_overrides_pending(site_id = {site_id:UInt32}) AS pm
  *     ON pm.distinct_id_hash = e.distinct_id_hash
- *   WHERE e.timestamp >= {start} AND e.timestamp < {end} AND <selection>
+ *   WHERE e.timestamp >= {start} AND e.timestamp < {end} AND <where>
  *
- * The join reads the 8-byte hash, never the distinct_id string (C3's point). ClickHouse moves the
- * WHERE into PREWHERE on the underlying table through the view.
+ * The join reads the 8-byte hash, never the distinct_id string (C3's point).
  */
 export interface EventsSourceOptions {
   readonly window: Pick<UtcWindow, "start" | "end">;
   /** Extra row predicate, such as `event IN (...)` to read only conversions and entries. */
   readonly where?: Sql | undefined;
-  /** Session selection from the query's filters; omit to read every session. */
-  readonly selection?: Selection | undefined;
   /** Columns the caller reads besides `pid`; fewer columns, fewer bytes from disk. */
   readonly columns: readonly Sql[];
 }
 
 export function eventsSource(options: EventsSourceOptions): Sql {
-  void options;
-  void SITE_PARAM;
-  void p;
-  void sql;
-  throw new Error("not implemented");
+  return sql`SELECT ${join([...options.columns, PID], ", ")}
+FROM site_events(site_id = ${SITE_PARAM}) AS e
+LEFT JOIN site_overrides_pending(site_id = ${SITE_PARAM}) AS pm ON pm.distinct_id_hash = e.distinct_id_hash
+WHERE ${windowPredicate(options.window)}${options.where ? sql` AND ${options.where}` : raw("")}`;
+}
+
+const PID = raw("if(pm.person_id = 0, e.person_id, pm.person_id) AS pid");
+
+export function windowPredicate(window: Pick<UtcWindow, "start" | "end">, alias = "e"): Sql {
+  return sql`${raw(alias)}.timestamp >= ${p.instant(window.start)} AND ${raw(alias)}.timestamp < ${p.instant(window.end)}`;
 }
 
 /**
- * Which sessions the filters keep (D18), as SQL on an events row:
+ * Sessions that contain an event matching every event-level group (D41): one semi-join per group
+ * on the window's rows carrying the dimension. `undefined` when there are none.
+ */
+export function eventSelection(groups: readonly FilterGroup[], window: Pick<UtcWindow, "start" | "end">, alias = "e"): Sql | undefined {
+  if (groups.length === 0) return undefined;
+  return and(
+    groups.map(
+      (group) => sql`${raw(alias === "" ? "session_id" : `${alias}.session_id`)} IN (SELECT e.session_id FROM site_events(site_id = ${SITE_PARAM}) AS e WHERE ${and([
+        windowPredicate(window),
+        carries(group.dimension),
+        groupPredicate(group, dimensionExpr(group.dimension)),
+      ])})`,
+    ),
+  );
+}
+
+/**
+ * Which sessions the filters keep for visit metrics (D18), as SQL on an events row, for the
+ * models that read a session's own values (converting session, last non-direct):
  * - session-level groups become a row predicate, exact because the value is on every event;
- * - event-level groups (page, event, hostname, property, geo) become `session_id IN (SELECT
- *   session_id FROM site_events(...) WHERE <window> AND <group>)`, one semi-join per group, so
- *   "page is /pricing" keeps whole sessions that viewed /pricing (D41).
- * The same selection feeds every report's visit metrics and the funnel's step-1 session; the
- * conversion side applies the session-level and geo groups to attributed values instead
- * (`lastNonDirectCredit`), which together make a filter mean the same thing everywhere (A10).
+ * - event-level groups (page, event, hostname, property, geo) become semi-joins (D41).
+ * Under first touch, the attributed groups (session-level and geo) select persons by their
+ * first-touch values instead; the compiler applies those after joining `firstTouchSource`.
  */
 export interface Selection {
   readonly predicate: Sql;
@@ -50,60 +69,73 @@ export interface Selection {
 export function selectSessions(
   groups: readonly FilterGroup[],
   window: Pick<UtcWindow, "start" | "end">,
+  options: { readonly firstTouch: boolean },
 ): Selection | undefined {
-  // TODO: partition groups by dimension level; session -> AND of groupPredicate; event -> AND of
-  // semi-joins.
-  void groups;
-  void window;
-  void groupPredicate;
-  throw new Error("not implemented");
+  const sessionGroups = groups.filter((group) => isSessionLevel(group.dimension));
+  const eventGroups = groups.filter(
+    (group) => !isSessionLevel(group.dimension) && !(options.firstTouch && attributedFilter(group.dimension)),
+  );
+  const parts = [
+    ...(options.firstTouch ? [] : sessionGroups.map((group) => groupPredicate(group, dimensionExpr(group.dimension)))),
+    eventSelection(eventGroups, window),
+  ].filter((part): part is Sql => part !== undefined);
+  return parts.length === 0 ? undefined : { predicate: and(parts) };
+}
+
+export function isSessionLevel(dimension: ResolvedDimension): boolean {
+  return dimension.kind === "builtin" && dimension.spec.level === "session";
+}
+
+/** Session-level dimensions and geo are read through the attribution model on the conversion side (A10). */
+export function attributedFilter(dimension: ResolvedDimension): boolean {
+  return dimension.kind === "builtin" && dimension.spec.firstTouch !== undefined;
+}
+
+export function firstTouchFieldOf(dimension: ResolvedDimension): FirstTouchField | undefined {
+  return dimension.kind === "builtin" ? dimension.spec.firstTouch : undefined;
 }
 
 /**
  * Each person's first touch over all history (first_touch table, per distinct id), resolved to
  * persons through the full override map, as `(pid, entry)` where `entry` is the first-touch tuple.
  * Restricted to `pids` when given (persons active in the window), which bounds the read by
- * activity instead of by all-time visitors (prototype section 9.6).
+ * activity instead of by all-time visitors (prototype section 9.6). Relies on the identity
+ * invariant in ingest/identity.ts: an unmerged distinct id's person id equals its
+ * distinct_id_hash (both are cityHash64 of the distinct id).
  */
 export function firstTouchSource(pids?: Sql): Sql {
-  // TODO:
-  // SELECT pid, argMin(entry, first_seen) AS entry FROM
-  //   (SELECT if(o.person_id = 0, f.distinct_id_hash, o.person_id) AS pid, f.first_seen, f.entry
-  //    FROM site_first_touch(site_id = {site_id:UInt32}) AS f
-  //    LEFT JOIN site_overrides_all(site_id = {site_id:UInt32}) AS o USING distinct_id_hash)
-  // [WHERE pid IN (<pids>)] GROUP BY pid
-  // Relies on the identity invariant in ingest/identity.ts: an unmerged distinct id's person id
-  // equals its distinct_id_hash (both are cityHash64 of the distinct id).
-  void pids;
-  throw new Error("not implemented");
+  return sql`SELECT pid, argMin(entry, first_seen) AS entry FROM (
+  SELECT if(o.person_id = 0, f.distinct_id_hash, o.person_id) AS pid, f.first_seen AS first_seen, f.entry AS entry
+  FROM site_first_touch(site_id = ${SITE_PARAM}) AS f
+  LEFT JOIN site_overrides_all(site_id = ${SITE_PARAM}) AS o ON o.distinct_id_hash = f.distinct_id_hash
+)${pids ? sql` WHERE pid IN (${pids})` : raw("")}
+GROUP BY pid`;
+}
+
+/** A first-touch field of the joined `entry` tuple, as text. */
+export function firstTouchValue(field: FirstTouchField, alias = "ft"): Sql {
+  return raw(`toString(tupleElement(${alias}.entry, '${field}'))`);
 }
 
 /**
  * D49 last non-direct, the one implementation used by rankings, A10's filtered conversion metrics
  * and funnel breakdowns. Each conversion is ASOF-joined to the person's latest non-Direct
  * session-entry row (a touch) at or before it, and takes the touch's columns when the touch is
- * within the lookback measured back from that conversion, else its own row's:
+ * within the lookback measured back from that conversion, else its own row's.
  *
- *   SELECT c.*, t.ts AS touch_ts,
- *          if(t.ts >= c.ts - INTERVAL {lookbackDays} DAY, t.<col>, c.<col>) AS credited_<col>, ...
- *   FROM (<conversions>) AS c
- *   ASOF LEFT JOIN (
- *     SELECT pid, timestamp AS ts, <columns> FROM <eventsSource over
- *       [window.start - lookbackDays, window.end) WHERE is_session_entry = 1
- *       AND session_entry_channel != 'Direct' [AND pid IN converting persons]>
- *   ) AS t ON c.pid = t.pid AND c.ts >= t.ts
- *
- * An unmatched conversion gets the default touch time (epoch), which fails the lookback test, so
- * it keeps its own value (Direct when its visit was Direct). Measured in prototype section 11: the
- * ASOF join replaces C3's per-person touch arrays, whose cost grew with the lookback.
+ * `conversions` yields `pid`, `ts` and, for every credited column `k`, `own_k`; the result adds
+ * `cr_k` (the credited value) and `has_touch`. An unmatched conversion gets the default touch time
+ * (epoch), which fails the lookback test, so it keeps its own value.
  */
 export interface LastNonDirectCreditOptions {
   readonly window: Pick<UtcWindow, "start" | "end">;
   readonly lookbackDays: number;
-  /** The conversions to credit, a subquery yielding at least `pid` and `ts`. */
+  /** The conversions to credit, a subquery yielding `pid`, `ts` and `own_<name>` per column. */
   readonly conversions: Sql;
-  /** Columns read from the touch and credited: the ranking's dimension, or every filtered session-level and geo column. */
-  readonly columns: readonly Sql[];
+  /** Credited columns by name, with the expression that reads each from an events row. */
+  readonly columns: readonly { readonly name: string; readonly expr: Sql }[];
+  /** Columns of the conversion rows to carry through unchanged. */
+  readonly passthrough: readonly string[];
   /**
    * Read touches only of persons with a conversion in the window (semi-join). It pays when
    * converters are a minority (event and revenue matchers); a pageview matcher converts most
@@ -113,6 +145,22 @@ export interface LastNonDirectCreditOptions {
 }
 
 export function lastNonDirectCredit(options: LastNonDirectCreditOptions): Sql {
-  void options;
-  throw new Error("not implemented");
+  const lookbackStart = new Date(options.window.start.getTime() - options.lookbackDays * 86_400_000);
+  const touches = eventsSource({
+    window: { start: lookbackStart, end: options.window.end },
+    columns: [raw("e.timestamp AS ts"), ...options.columns.map((column) => sql`${column.expr} AS t_${raw(column.name)}`)],
+    where: sql`e.is_session_entry = 1 AND e.session_entry_channel != ${p.string(DIRECT)}`,
+  });
+  const restricted = options.convertersOnly ? sql`SELECT * FROM (${touches}) WHERE pid IN (SELECT pid FROM (${options.conversions}))` : touches;
+  const inLookback = sql`t.ts >= c.ts - INTERVAL ${p.uint32(options.lookbackDays)} DAY`;
+  return sql`SELECT ${join(
+    [
+      ...options.passthrough.map((name) => raw(`c.${name} AS ${name}`)),
+      ...options.columns.map((column) => sql`if(${inLookback}, t.t_${raw(column.name)}, c.own_${raw(column.name)}) AS cr_${raw(column.name)}`),
+      sql`${inLookback} AS has_touch`,
+    ],
+    ", ",
+  )}
+FROM (${options.conversions}) AS c
+ASOF LEFT JOIN (${restricted}) AS t ON c.pid = t.pid AND c.ts >= t.ts`;
 }

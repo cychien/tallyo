@@ -6,6 +6,7 @@ import {
   type AttributionModel,
   DEFAULT_FUNNEL_WINDOW_DAYS,
   DIMENSION_NAMES,
+  DIMENSIONS,
   type DimensionName,
   GOAL_MEASURES,
   type GoalMeasure,
@@ -13,6 +14,7 @@ import {
   MAX_FUNNEL_WINDOW_DAYS,
   type MetricName,
   OPERATORS,
+  supportsFirstTouch,
 } from "./catalog.js";
 import { matcherSchema, propertyKeySchema } from "./matcher.js";
 
@@ -149,10 +151,38 @@ function checkAgainstCatalog(
   },
   context: z.RefinementCtx,
 ): void {
-  // TODO: implement each rule as context.addIssue({ code: "custom", path, message }) with a
-  // message that names the fix ("first_touch cannot rank page; use converting_session").
-  void definition;
-  void context;
+  const attribution = definition.attribution;
+  const report = definition.report;
+  if (attribution === "first_touch") {
+    const dimension = report.kind === "ranking" ? report.dimension : report.kind === "funnel" ? report.breakdown : undefined;
+    const field = report.kind === "ranking" ? "dimension" : "breakdown";
+    if (dimension !== undefined && !firstTouchDimension(dimension)) {
+      context.addIssue({
+        code: "custom",
+        path: ["report", field],
+        message: `first_touch cannot credit ${dimensionKey(dimension)}: only session dimensions and geo record a first touch; use last_non_direct or converting_session`,
+      });
+    }
+  }
+  if (report.kind === "ranking" && report.sort !== undefined) {
+    const sortKey = metricKey(report.sort);
+    if (!report.metrics.some((metric) => metricKey(metric) === sortKey)) {
+      context.addIssue({ code: "custom", path: ["report", "sort"], message: `sort must be one of metrics; add ${sortKey} to metrics or sort by another` });
+    }
+  }
+  if ("from" in definition.range) {
+    const { from, to } = definition.range;
+    if (from > to) context.addIssue({ code: "custom", path: ["range"], message: "range.from is after range.to" });
+    else if ((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > MAX_RANGE_DAYS) {
+      context.addIssue({ code: "custom", path: ["range"], message: `A range covers at most ${MAX_RANGE_DAYS} days` });
+    }
+  }
+}
+
+const MAX_RANGE_DAYS = 400;
+
+function firstTouchDimension(ref: DimensionRef): boolean {
+  return typeof ref === "string" && supportsFirstTouch(DIMENSIONS[ref]);
 }
 
 /**

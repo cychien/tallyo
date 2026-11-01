@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 /**
  * Module boundaries, enforced: code outside a module may import only its public entries. An agent
  * that takes the shortest path to `analytics/compile/sql.ts` fails here instead of growing a
- * second way to build SQL. Specs are exempt; they test internals on purpose.
+ * second way to build SQL. Specs and their helpers in `test/` are exempt; they test internals on purpose.
  */
 const MODULES: Readonly<Record<string, readonly string[]>> = {
   analytics: ["index.ts"],
@@ -19,7 +19,7 @@ const MODULES: Readonly<Record<string, readonly string[]>> = {
 };
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const SKIP = new Set(["node_modules", ".parlor", ".git", "parlor-additions", "migrations"]);
+const SKIP = new Set(["node_modules", ".parlor", ".git", "parlor-additions", "migrations", "test", ".local"]);
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
