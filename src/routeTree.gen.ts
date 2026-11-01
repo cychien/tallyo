@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as LinkRouteImport } from "./routes/link";
 import { Route as SignInRouteImport } from "./routes/sign-in";
+import { Route as SitesSiteIdRouteImport } from "./routes/sites.$siteId";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -28,35 +29,44 @@ const SignInRoute = SignInRouteImport.update({
   path: "/sign-in",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SitesSiteIdRoute = SitesSiteIdRouteImport.update({
+  id: "/sites/$siteId",
+  path: "/sites/$siteId",
+  getParentRoute: () => rootRouteImport,
+} as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/link": typeof LinkRoute;
   "/sign-in": typeof SignInRoute;
+  "/sites/$siteId": typeof SitesSiteIdRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/link": typeof LinkRoute;
   "/sign-in": typeof SignInRoute;
+  "/sites/$siteId": typeof SitesSiteIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
   "/link": typeof LinkRoute;
   "/sign-in": typeof SignInRoute;
+  "/sites/$siteId": typeof SitesSiteIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: "/" | "/link" | "/sign-in";
+  fullPaths: "/" | "/link" | "/sign-in" | "/sites/$siteId";
   fileRoutesByTo: FileRoutesByTo;
-  to: "/" | "/link" | "/sign-in";
-  id: "__root__" | "/" | "/link" | "/sign-in";
+  to: "/" | "/link" | "/sign-in" | "/sites/$siteId";
+  id: "__root__" | "/" | "/link" | "/sign-in" | "/sites/$siteId";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   LinkRoute: typeof LinkRoute;
   SignInRoute: typeof SignInRoute;
+  SitesSiteIdRoute: typeof SitesSiteIdRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -82,6 +92,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SignInRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/sites/$siteId": {
+      id: "/sites/$siteId";
+      path: "/sites/$siteId";
+      fullPath: "/sites/$siteId";
+      preLoaderRoute: typeof SitesSiteIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LinkRoute: LinkRoute,
   SignInRoute: SignInRoute,
+  SitesSiteIdRoute: SitesSiteIdRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

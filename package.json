@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "parlor dev",
     "build": "parlor build",
-    "typecheck": "parlor typegen && tsc --noEmit",
+    "typecheck": "parlor typegen && tsc --noEmit && tsc --noEmit -p workers && tsc --noEmit -p script",
     "test": "vitest run",
     "db:generate": "parlor db generate",
     "db:migrate": "parlor db migrate"

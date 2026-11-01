@@ -1,0 +1,129 @@
+import type { EventColumn } from "../clickhouse/tables.js";
+import { CHANNELS } from "../ingest/index.js";
+
+/**
+ * Every dimension and metric a report, filter or funnel can name, as data. The input schemas,
+ * the compiler, `describeQueryModel` and the reference oracle all read this one list, so adding
+ * a dimension is adding one entry here (plus its column, if new).
+ *
+ * A dimension's level says where its value lives on an events row, which decides what a filter
+ * selects (D41):
+ * - `session`: stamped by the script on every event of a session (channel, referrer, utm, keyword,
+ *   landing page), so a filter is an exact row predicate.
+ * - `event`: can differ between the events of one session (page, event name, hostname, custom
+ *   properties, and geo, which the edge stamps per request). A filter keeps the sessions that
+ *   contain a matching event.
+ *
+ * Attribution does not depend on the level. A conversion is credited to the row the model picks,
+ * read in the dimension's column: the conversion event itself (`converting_session`: for a
+ * session dimension that is the session's value by construction), the person's latest non-Direct
+ * session-entry row within the lookback before it (`last_non_direct`), or the person's first
+ * session-entry row ever (`first_touch`, from the first_touch table, so only dimensions with a
+ * `firstTouch` field support it). This is what makes geo exact: an entry row carries the geo the
+ * session started with, even if a later event of the session moved.
+ */
+export type DimensionLevel = "session" | "event";
+
+/** Field of the first-touch tuple (clickhouse/migrations/0002_identity.sql). */
+export type FirstTouchField =
+  | "channel"
+  | "referrer_domain"
+  | "utm_source"
+  | "utm_medium"
+  | "utm_campaign"
+  | "utm_content"
+  | "utm_term"
+  | "keyword"
+  | "landing_page"
+  | "country"
+  | "region"
+  | "city";
+
+interface SessionDimension {
+  readonly level: "session";
+  readonly column: EventColumn;
+  readonly firstTouch: FirstTouchField;
+  /** Closed value set, offered to the UI and to agents as suggestions. */
+  readonly values?: readonly string[];
+}
+interface EventDimension {
+  readonly level: "event";
+  readonly column: EventColumn;
+  /** Present when the first-touch tuple records it (geo); absent dimensions reject `first_touch`. */
+  readonly firstTouch?: FirstTouchField;
+  /** Only events of this name carry the value (a page is a pageview's path). */
+  readonly onlyEvent?: string;
+}
+export type DimensionSpec = SessionDimension | EventDimension;
+
+export const DIMENSIONS = {
+  channel: { level: "session", column: "session_entry_channel", firstTouch: "channel", values: CHANNELS },
+  referrer: { level: "session", column: "session_entry_referrer_domain", firstTouch: "referrer_domain" },
+  utm_source: { level: "session", column: "session_entry_utm_source", firstTouch: "utm_source" },
+  utm_medium: { level: "session", column: "session_entry_utm_medium", firstTouch: "utm_medium" },
+  campaign: { level: "session", column: "session_entry_utm_campaign", firstTouch: "utm_campaign" },
+  utm_content: { level: "session", column: "session_entry_utm_content", firstTouch: "utm_content" },
+  utm_term: { level: "session", column: "session_entry_utm_term", firstTouch: "utm_term" },
+  search_keyword: { level: "session", column: "session_entry_keyword", firstTouch: "keyword" },
+  landing_page: { level: "session", column: "session_landing_page", firstTouch: "landing_page" },
+  country: { level: "event", column: "country", firstTouch: "country" },
+  region: { level: "event", column: "region", firstTouch: "region" },
+  city: { level: "event", column: "city", firstTouch: "city" },
+  page: { level: "event", column: "url_path", onlyEvent: "$pageview" },
+  event: { level: "event", column: "event" },
+  hostname: { level: "event", column: "hostname" },
+} as const satisfies Record<string, DimensionSpec>;
+
+export type DimensionName = keyof typeof DIMENSIONS;
+export const DIMENSION_NAMES = Object.keys(DIMENSIONS) as [DimensionName, ...DimensionName[]];
+
+export function supportsFirstTouch(spec: DimensionSpec): boolean {
+  return spec.firstTouch !== undefined;
+}
+
+/**
+ * D14, D49. `last_non_direct` is the default: the person's latest non-Direct session that started
+ * at or before the conversion and no more than the lookback before it, else the converting
+ * session. `first_touch`: the person's first session ever, across merged devices.
+ * `converting_session`: the session the conversion happened in.
+ */
+export const ATTRIBUTION_MODELS = ["last_non_direct", "first_touch", "converting_session"] as const;
+export type AttributionModel = (typeof ATTRIBUTION_MODELS)[number];
+export const DEFAULT_ATTRIBUTION: AttributionModel = "last_non_direct";
+
+/**
+ * D49: fixed, measured per conversion (a touch counts when `conversion - 90 d <= touch <=
+ * conversion`), never from the range start. Owners cannot change it (backlog, D55).
+ */
+export const LAST_NON_DIRECT_LOOKBACK_DAYS = 90;
+
+/** D54: a funnel's default conversion window; each funnel may set its own, up to the max. */
+export const DEFAULT_FUNNEL_WINDOW_DAYS = 30;
+export const MAX_FUNNEL_WINDOW_DAYS = 90;
+
+/**
+ * `attributed`: the metric counts conversions or orders, so a breakdown credits it through the
+ * attribution model. Unattributed metrics count visits: a person or session is under every value
+ * they had in the range (under first touch, under their first-touch value only).
+ * Rates are `null` when the denominator is zero (A7).
+ */
+export const METRICS = {
+  visitors: { attributed: false, rate: false },
+  sessions: { attributed: false, rate: false },
+  pageviews: { attributed: false, rate: false },
+  orders: { attributed: true, rate: false },
+  revenue: { attributed: true, rate: false },
+  paying_visitors: { attributed: true, rate: false },
+  revenue_rate: { attributed: true, rate: true },
+  revenue_per_visitor: { attributed: true, rate: true },
+} as const satisfies Record<string, { readonly attributed: boolean; readonly rate: boolean }>;
+
+export type MetricName = keyof typeof METRICS;
+export const METRIC_NAMES = Object.keys(METRICS) as [MetricName, ...MetricName[]];
+
+/** Goal metrics (D10): unique visitors who completed the goal, and that over visitors. */
+export const GOAL_MEASURES = ["conversions", "rate"] as const;
+export type GoalMeasure = (typeof GOAL_MEASURES)[number];
+
+export const OPERATORS = ["is", "is_not", "contains", "regex"] as const;
+export type Operator = (typeof OPERATORS)[number];

@@ -1,0 +1,19 @@
+import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+
+import { orgScopeFk } from "./orgs.js";
+
+/**
+ * What `edge/` last wrote to KV and ClickHouse for each site, as a fingerprint of the projection.
+ * The projection is derived from `sites` and `billing_accounts` on every sweep; a site is written
+ * again only when its fingerprint changed. Owned by `edge/` alone.
+ */
+export const edgePublications = pgTable(
+  "edge_publications",
+  {
+    siteId: text("site_id").primaryKey(),
+    scope: text("scope").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [orgScopeFk([table.scope], "edge_publications_scope_fk")],
+);

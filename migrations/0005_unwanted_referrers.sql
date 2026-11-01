@@ -1,0 +1,1 @@
+ALTER TABLE "sites" ADD COLUMN "unwanted_referrers" jsonb DEFAULT '[]'::jsonb NOT NULL;

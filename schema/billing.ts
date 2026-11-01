@@ -1,0 +1,51 @@
+import {
+  bigint,
+  boolean,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+import type { BillingStatus, PlanId, StopReason } from "../billing/index.js";
+import { orgScopeFk } from "./orgs.js";
+
+/**
+ * One row per org: the billing state the app decides from (D2-D5). Owned by `billing/`; nothing
+ * else writes it. Subscription fields mirror Polar and only move forward in `subscriptionVersion`
+ * (Polar's modified_at), so out-of-order webhooks cannot roll the state back.
+ */
+export const billingAccounts = pgTable(
+  "billing_accounts",
+  {
+    scope: text("scope").primaryKey(),
+    status: text("status").$type<BillingStatus>().notNull(),
+    planId: text("plan_id").$type<PlanId>().notNull(),
+    trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+    polarCustomerId: text("polar_customer_id"),
+    polarSubscriptionId: text("polar_subscription_id"),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    subscriptionVersion: bigint("subscription_version", { mode: "number" }).notNull().default(0),
+    /** The usage cycle's last verdict; the edge config's `collecting` is derived from it. */
+    collecting: boolean("collecting").notNull().default(true),
+    stopReason: text("stop_reason").$type<StopReason>(),
+    usageEvents: bigint("usage_events", { mode: "number" }).notNull().default(0),
+    usageAt: timestamp("usage_at", { withTimezone: true }),
+    /** Events received between period_start and the next hour boundary; null until that hour closed. */
+    usageHeadEvents: bigint("usage_head_events", { mode: "number" }),
+    /** Period start for which the owners were told collection stopped; notify once per period. */
+    stopNotifiedFor: timestamp("stop_notified_for", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [orgScopeFk([table.scope], "billing_accounts_scope_fk")],
+);
+
+/** Webhook ids already applied; a redelivery is a no-op. */
+export const polarWebhookEvents = pgTable("polar_webhook_events", {
+  id: text("id").primaryKey(),
+  /** The org the event was about, or `system` when it named none. */
+  scope: text("scope").notNull(),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -5,9 +5,17 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 
 import { auth } from "./auth/client.js";
+import { activeOrg } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
 
-const client = createActionClient({ headers: auth.headers });
+const client = createActionClient({
+  headers: async () => {
+    const headers = new Headers(await auth.headers());
+    const org = activeOrg();
+    if (org) headers.set("x-tallyo-org", org);
+    return headers;
+  },
+});
 const router = createParlorRouter({ routeTree, client });
 
 declare module "@tanstack/react-router" {

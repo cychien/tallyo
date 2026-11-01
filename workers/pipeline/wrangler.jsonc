@@ -1,0 +1,32 @@
+// tallyo-pipeline: queue consumer + cron (D36). Deploy: wrangler deploy -c workers/pipeline/wrangler.jsonc
+{
+  "name": "tallyo-pipeline",
+  "main": "index.ts",
+  "compatibility_date": "2026-10-01",
+  "queues": {
+    "consumers": [
+      {
+        "queue": "tallyo-events",
+        "max_batch_size": 100,
+        "max_batch_timeout": 5,
+        // retries back off to 15 min each (consumer.ts LIVE_RETRY): about 4 h before parking
+        "max_retries": 20,
+        // One consumer: the event-id existence check in consumer.ts is race-free only then.
+        "max_concurrency": 1,
+        "dead_letter_queue": "tallyo-events-parked"
+      },
+      {
+        "queue": "tallyo-events-parked",
+        "max_batch_size": 100,
+        "max_batch_timeout": 60,
+        // hourly retries (PARKED_RETRY) for the rest of the 14-day retention
+        "max_retries": 100,
+        "max_concurrency": 1
+      }
+    ]
+  },
+  // Must equal the keys of SCHEDULE in schedule.ts (schedule.spec.ts checks).
+  "triggers": { "crons": ["* * * * *", "17 * * * *", "5 1 * * *"] },
+  "vars": { "CLICKHOUSE_URL": "https://ch.tallyo.internal:8443", "APP_ORIGIN": "https://app.tallyo.app" },
+  "observability": { "enabled": true }
+}

@@ -18,11 +18,11 @@ function Layout() {
     <div className="min-h-dvh bg-zinc-50 text-zinc-900">
       <header className="flex items-center justify-between border-b border-zinc-200 bg-white px-6 py-3">
         <Link to="/" className="font-semibold tracking-tight">
-          Todos
+          Tallyo
         </Link>
         <HeaderActions />
       </header>
-      <main className="mx-auto max-w-2xl px-6 py-10">
+      <main className="mx-auto max-w-5xl px-6 py-10">
         <Outlet />
       </main>
     </div>

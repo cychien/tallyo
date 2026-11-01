@@ -1,0 +1,10 @@
+{
+  "extends": "@parlor/config/tsconfig",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2022", "WebWorker"],
+    "types": []
+  },
+  "include": ["**/*.ts", "../ingest", "../clickhouse"],
+  "exclude": ["**/*.spec.ts"]
+}

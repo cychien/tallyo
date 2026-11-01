@@ -1,5 +1,9 @@
 import { defineProject } from "vitest/config";
 
 export default defineProject({
-  test: { include: ["actions/**/*.spec.ts", "src/**/*.spec.ts"], testTimeout: 30_000 },
+  test: {
+    include: ["**/*.spec.ts"],
+    exclude: ["node_modules/**", ".parlor/**", "parlor-additions/**"],
+    testTimeout: 30_000,
+  },
 });

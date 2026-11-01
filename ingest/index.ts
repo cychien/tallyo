@@ -1,0 +1,55 @@
+/**
+ * The ingest contract: what browsers and servers send, what the queue carries, what KV holds for
+ * the collector, and the pure rules applied on the way (screening, channel, session, identity).
+ * Environment-neutral TypeScript, compiled into the app, both Workers and the browser script.
+ */
+export {
+  type ChannelClassification,
+  classifyChannel,
+  type EntryAttribution,
+  isUnwantedReferrer,
+  registrableDomain,
+  searchKeyword,
+} from "./channel.js";
+export { IN_APP_BROWSER_RULE, inAppBrowserOf, type InAppBrowser, UNWANTED_REFERRERS } from "./channel-rules.js";
+export { EMAIL_KEY_PREFIX, emailKey, hashEmail, normalizeEmail } from "./email.js";
+export { type EdgeSiteConfig, parseIngestKey, siteConfigKey } from "./edge-config.js";
+export {
+  decodeEnvelope,
+  type Geo,
+  type IdentifyEvent,
+  type IngestEnvelope,
+  type IngestEvent,
+  type SessionStamp,
+  type TrackedEvent,
+} from "./envelope.js";
+export {
+  type IdentityLink,
+  identityLinks,
+  type IdentitySignal,
+  type IdentityStrength,
+  type KnownIdentities,
+  overrideVersion,
+  personKeyAtIngest,
+} from "./identity.js";
+export { fromBrowser, fromServer } from "./normalize.js";
+export { type RequestFacts, screen, type ScreenVerdict } from "./screen.js";
+export {
+  type EntryTags,
+  nextSession,
+  type PageTags,
+  SESSION_IDLE_MS,
+  SESSION_MAX_MS,
+  type SessionState,
+} from "./session.js";
+export * from "./vocabulary.js";
+export {
+  type BrowserEvent,
+  type BrowserPayload,
+  browserPayloadSchema,
+  type Revenue,
+  type ServerEvent,
+  type ServerIngestReply,
+  type ServerPayload,
+  serverPayloadSchema,
+} from "./wire.js";

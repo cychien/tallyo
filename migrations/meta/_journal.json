@@ -12,8 +12,36 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1793545528652,
+      "when": 1793530660629,
       "tag": "0001_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793532593262,
+      "tag": "0002_ancient_bastion",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793532594105,
+      "tag": "0003_uneven_whistler",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793534447061,
+      "tag": "0004_tenant_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793544779597,
+      "tag": "0005_unwanted_referrers",
       "breakpoints": true
     }
   ]

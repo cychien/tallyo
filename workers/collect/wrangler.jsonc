@@ -1,0 +1,13 @@
+// tallyo-collect: the public ingest edge (D36). Deploy: wrangler deploy -c workers/collect/wrangler.jsonc
+{
+  "name": "tallyo-collect",
+  "main": "index.ts",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "t.tallyo.app", "custom_domain": true }],
+  // The built browser script (pnpm build:script) is served as /t.js by Workers Assets.
+  "assets": { "directory": "./public", "run_worker_first": ["/e", "/v1/*"] },
+  // No placement hint: this Worker must run at the visitor's edge (A1).
+  "kv_namespaces": [{ "binding": "EDGE_CONFIG", "id": "<edge-config namespace id>" }],
+  "queues": { "producers": [{ "binding": "EVENTS", "queue": "tallyo-events" }] },
+  "observability": { "enabled": true }
+}
