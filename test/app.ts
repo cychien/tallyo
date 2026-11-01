@@ -8,6 +8,7 @@ import { type AuthProvider, createServer } from "@parlor/server";
 
 import { registry } from "../actions/index.js";
 import { type EdgeStore, overridePlatform, type Platform } from "../platform/index.js";
+import { tallyoRoutes } from "../platform/routes.js";
 import * as schema from "../schema/index.js";
 import { createScopeResolver, withApiKeys } from "../tenancy/index.js";
 
@@ -27,6 +28,8 @@ export interface TestApp {
   readonly kv: Map<string, string>;
   readonly policies: Record<string, unknown>[];
   readonly mail: { to: readonly string[]; subject: string; text: string }[];
+  /** The server itself, for routes that are not actions (webhooks, jobs). */
+  fetch(request: Request): Promise<Response>;
   close(): Promise<void>;
 }
 
@@ -74,6 +77,7 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
     database,
     scope: createScopeResolver(() => database.db),
     auth: withApiKeys(testAuth(), () => database.db),
+    plugins: [tallyoRoutes()],
   });
   const client = (headers: Record<string, string>): App =>
     createActionClient<ActionsOf<typeof registry>>({
@@ -88,6 +92,7 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
     kv,
     policies,
     mail,
+    fetch: (request) => Promise.resolve(server.fetch(request)),
     close: async () => {
       restore();
       await server.close();

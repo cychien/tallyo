@@ -1,4 +1,5 @@
 import type { OrgId } from "../tenancy/index.js";
+import { planForProduct } from "./plans.js";
 import type { SubscriptionSnapshot } from "./state.js";
 
 /**
@@ -24,12 +25,40 @@ export interface PolarConfig {
 }
 
 export function polarApi(config: PolarConfig): PolarApi {
-  // TODO: base https://sandbox-api.polar.sh/v1 or https://api.polar.sh/v1, Bearer token;
-  // POST /checkouts { products: [productId], external_customer_id, customer_email, success_url };
-  // POST /customer-sessions { external_customer_id } -> customer_portal_url;
-  // 429 -> honor Retry-After.
-  void config;
-  throw new Error("not implemented");
+  const base = config.server === "production" ? "https://api.polar.sh/v1" : "https://sandbox-api.polar.sh/v1";
+  const doFetch = config.fetch ?? fetch;
+  async function post<T>(path: string, body: unknown): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      const response = await doFetch(`${base}${path}`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${config.accessToken}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (response.status === 429 && attempt < 2) {
+        const wait = Math.min(Number(response.headers.get("retry-after") ?? "1"), 5) * 1000;
+        await new Promise((done) => setTimeout(done, wait));
+        continue;
+      }
+      if (!response.ok) throw new Error(`Polar ${path} answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      return (await response.json()) as T;
+    }
+  }
+  return {
+    async createCheckout(input) {
+      const checkout = await post<{ url: string }>("/checkouts/", {
+        products: [input.productId],
+        external_customer_id: input.orgId,
+        ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
+        success_url: input.successUrl,
+      });
+      return { url: checkout.url };
+    },
+    async createPortalSession(orgId) {
+      const session = await post<{ customer_portal_url: string }>("/customer-sessions/", { external_customer_id: orgId });
+      return { url: session.customer_portal_url };
+    },
+  };
 }
 
 export type PolarWebhook =
@@ -42,19 +71,106 @@ export type PolarWebhook =
  * 2026-09-08 use Polar's variant (key = UTF-8 bytes of the whsec_ string); both are tried.
  * Rejects timestamps more than 5 minutes off. Throws on a bad signature.
  */
-export async function verifyWebhook(request: Request, secret: string): Promise<PolarWebhook> {
-  // TODO: subscription.created|active|updated|canceled|uncanceled|revoked|past_due ->
-  // parseSubscription(data); everything else -> ignored.
-  void request;
-  void secret;
-  throw new Error("not implemented");
+export class WebhookSignatureError extends Error {
+  override readonly name = "WebhookSignatureError";
+}
+
+const SUBSCRIPTION_EVENTS = new Set([
+  "subscription.created",
+  "subscription.active",
+  "subscription.updated",
+  "subscription.canceled",
+  "subscription.uncanceled",
+  "subscription.revoked",
+  "subscription.past_due",
+]);
+
+export async function verifyWebhook(request: Request, secret: string, now: Date = new Date()): Promise<PolarWebhook> {
+  const id = request.headers.get("webhook-id");
+  const timestamp = request.headers.get("webhook-timestamp");
+  const signatures = (request.headers.get("webhook-signature") ?? "")
+    .split(" ")
+    .map((part) => part.split(",", 2))
+    .filter(([version]) => version === "v1")
+    .map(([, signature]) => signature ?? "");
+  if (!id || !timestamp || signatures.length === 0) throw new WebhookSignatureError("Missing webhook signature headers");
+  if (Math.abs(now.getTime() / 1000 - Number(timestamp)) > 300) throw new WebhookSignatureError("Webhook timestamp too far off");
+  const body = await request.text();
+  const content = new TextEncoder().encode(`${id}.${timestamp}.${body}`);
+  const keys: (Uint8Array<ArrayBuffer> | undefined)[] = [new TextEncoder().encode(secret), ...(secret.startsWith("whsec_") ? [base64Bytes(secret.slice(6))] : [])];
+  let valid = false;
+  for (const key of keys) {
+    if (!key) continue;
+    const hmac = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const expected = bytesBase64(new Uint8Array(await crypto.subtle.sign("HMAC", hmac, content)));
+    if (signatures.some((signature) => constantTimeEqual(signature, expected))) valid = true;
+  }
+  if (!valid) throw new WebhookSignatureError("Bad webhook signature");
+  const event = JSON.parse(body) as { type?: string; data?: unknown };
+  const type = event.type ?? "";
+  if (!SUBSCRIPTION_EVENTS.has(type)) return { id, kind: "ignored", type };
+  return { id, kind: "subscription", subscription: parseSubscription(event.data) };
+}
+
+function base64Bytes(text: string): Uint8Array<ArrayBuffer> | undefined {
+  try {
+    return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+  } catch {
+    return undefined;
+  }
+}
+
+function bytesBase64(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes));
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
 }
 
 /** Polar subscription JSON -> snapshot; `customer.external_id` must be an org id. */
 export function parseSubscription(data: unknown): SubscriptionSnapshot {
-  // TODO: status mapping: active|trialing -> active, past_due|unpaid -> past_due,
-  // canceled with ended_at or revoked -> canceled; canceled with cancel_at_period_end and not ended
-  // -> active + cancelAtPeriodEnd. planId via planForProduct(product_id).
-  void data;
-  throw new Error("not implemented");
+  const subscription = data as {
+    id: string;
+    status: string;
+    current_period_start: string;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+    ended_at: string | null;
+    modified_at: string | null;
+    created_at: string;
+    product_id: string;
+    customer_id?: string;
+    customer?: { id: string; external_id: string | null };
+  };
+  const orgId = subscription.customer?.external_id;
+  if (!orgId || !/^org_[A-Za-z0-9]{6,32}$/.test(orgId)) throw new Error("Subscription customer has no org external_id");
+  const planId = planForProduct(subscription.product_id);
+  if (!planId) throw new Error(`Subscription product ${subscription.product_id} is no plan here`);
+  const ended = subscription.ended_at !== null;
+  const status: SubscriptionSnapshot["status"] =
+    subscription.status === "past_due" || subscription.status === "unpaid"
+      ? "past_due"
+      : subscription.status === "canceled" || subscription.status === "incomplete_expired"
+        ? ended || !subscription.cancel_at_period_end
+          ? "canceled"
+          : "active"
+        : subscription.status === "active" || subscription.status === "trialing"
+          ? "active"
+          : "canceled";
+  const periodStart = new Date(subscription.current_period_start);
+  return {
+    orgId: orgId as OrgId,
+    customerId: subscription.customer?.id ?? subscription.customer_id ?? "",
+    subscriptionId: subscription.id,
+    planId,
+    status,
+    periodStart,
+    periodEnd: subscription.current_period_end ? new Date(subscription.current_period_end) : new Date(periodStart.getTime() + 31 * 86_400_000),
+    cancelAtPeriodEnd: subscription.cancel_at_period_end && !ended,
+    version: Date.parse(subscription.modified_at ?? subscription.created_at),
+  };
 }

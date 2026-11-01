@@ -1,3 +1,5 @@
+import { ActionError } from "@parlor/core";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -10,7 +12,7 @@ import {
   portalUrl,
 } from "../billing/index.js";
 import { platform } from "../platform/index.js";
-import { billingAccounts } from "../schema/index.js";
+import { billingAccounts, user } from "../schema/index.js";
 import { orgAction } from "./define.js";
 
 export interface PlanSummary {
@@ -49,11 +51,11 @@ export const billingActions = {
       "applies when Polar confirms the payment.",
     role: "owner",
     input: z.object({ planId: z.enum(PAID_PLAN_IDS) }),
-    run: async ({ planId }, { org, access }): Promise<{ readonly url: string }> => {
-      // TODO: customerEmail = the owner's email (member callers only; access.caller.kind === "member").
-      void access;
+    run: async ({ planId }, { db, org, access }): Promise<{ readonly url: string }> => {
+      if (access.caller.kind !== "member") throw new ActionError("forbidden", "Checkout needs a signed-in owner.");
+      const [owner] = await db.select({ email: user.email }).from(user).where(eq(user.id, access.caller.userId)).limit(1);
       const { polar, origin } = platform();
-      return { url: await checkoutUrl(polar, org.orgId, planId, "", origin) };
+      return { url: await checkoutUrl(polar, org.orgId, planId, owner?.email ?? "", origin) };
     },
   }),
 

@@ -33,9 +33,14 @@ function Layout() {
           </div>
           <div className="flex items-center gap-1">
             {needsOrg ? (
-              <Link to="/org" className="rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100" activeProps={{ className: "bg-zinc-100 text-zinc-900" }}>
-                {t("nav.org")}
-              </Link>
+              <>
+                <Link to="/org" className="rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100" activeProps={{ className: "bg-zinc-100 text-zinc-900" }}>
+                  {t("nav.org")}
+                </Link>
+                <Link to="/billing" search={{ checkout: undefined }} className="rounded-md px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100" activeProps={{ className: "bg-zinc-100 text-zinc-900" }}>
+                  {t("nav.billing")}
+                </Link>
+              </>
             ) : null}
             <HeaderActions />
           </div>

@@ -35,7 +35,11 @@ function SiteLayout() {
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">{site.name}</h1>
           <span className="text-sm text-zinc-500">{site.domain}</span>
-          {!site.collecting ? <Badge tone="amber">{t("sites.stopped")}</Badge> : null}
+          {!site.collecting ? (
+            <Link to="/billing" search={{ checkout: undefined }}>
+              <Badge tone="amber">{t("sites.stopped")} · 查看帳單</Badge>
+            </Link>
+          ) : null}
         </div>
         <nav className="-mb-px flex gap-1 overflow-x-auto border-b border-zinc-200" aria-label="網站頁面">
           {TABS.map((tab) => (

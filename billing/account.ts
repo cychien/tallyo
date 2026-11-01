@@ -1,12 +1,12 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 
 import { billingAccounts } from "../schema/billing.js";
 import { formatScope, type OrgId, type OrgScope } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
 import { type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
-import type { BillingStatus, StopReason, SubscriptionSnapshot } from "./state.js";
+import { type BillingAccount, type BillingStatus, decide, type StopReason, type SubscriptionSnapshot } from "./state.js";
 
 /** What the billing page and the `getBilling` tool show. */
 export interface BillingSummary {
@@ -64,19 +64,14 @@ export async function checkoutUrl(
   customerEmail: string,
   origin: string,
 ): Promise<string> {
-  // TODO: productId = process.env[PLANS[planId].polarProductEnv]; successUrl = `${origin}/billing?checkout=done`
-  void polar;
-  void org;
-  void planId;
-  void customerEmail;
-  void origin;
-  throw new Error("not implemented");
+  const productId = process.env[PLANS[planId].polarProductEnv];
+  if (!productId) throw new ActionError("internal", `Plan ${planId} has no Polar product configured.`);
+  const { url } = await polar.createCheckout({ productId, orgId: org, customerEmail, successUrl: `${origin}/billing?checkout=done` });
+  return url;
 }
 
 export async function portalUrl(polar: PolarApi, org: OrgId): Promise<string> {
-  void polar;
-  void org;
-  throw new Error("not implemented");
+  return (await polar.createPortalSession(org)).url;
 }
 
 /**
@@ -89,10 +84,48 @@ export async function applySubscription(
   tx: Database,
   snapshot: SubscriptionSnapshot,
 ): Promise<{ readonly changed: boolean }> {
-  // TODO: update billing_accounts set ... where scope = org scope and subscription_version < version;
-  // a new period_start also sets usage_events = 0 and usage_head_events = null; collecting is
-  // recomputed by decide() with the stored usage for the new period (0 if new period).
-  void tx;
-  void snapshot;
-  throw new Error("not implemented");
+  const scope = formatScope({ kind: "org", orgId: snapshot.orgId });
+  const [account] = await tx.select().from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1);
+  if (!account || snapshot.version <= account.subscriptionVersion) return { changed: false };
+  const newPeriod = account.periodStart.getTime() !== snapshot.periodStart.getTime();
+  const usage = newPeriod ? 0 : account.usageEvents;
+  const next = {
+    status: snapshot.status,
+    planId: snapshot.planId,
+    trialEndsAt: null,
+    polarCustomerId: snapshot.customerId || account.polarCustomerId,
+    polarSubscriptionId: snapshot.subscriptionId,
+    periodStart: snapshot.periodStart,
+    periodEnd: snapshot.periodEnd,
+    cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+    subscriptionVersion: snapshot.version,
+    usageEvents: usage,
+    ...(newPeriod ? { usageHeadEvents: null } : {}),
+  };
+  const verdict = decide(
+    { ...accountOf(account), ...next, orgId: snapshot.orgId, trialEndsAt: null },
+    usage,
+    new Date(),
+  );
+  await tx
+    .update(billingAccounts)
+    .set({ ...next, collecting: verdict.collecting, stopReason: verdict.stopReason, updatedAt: new Date() })
+    .where(and(eq(billingAccounts.scope, scope), lt(billingAccounts.subscriptionVersion, snapshot.version)));
+  return { changed: true };
+}
+
+/** A billing_accounts row in the terms `decide` reads. */
+export function accountOf(row: typeof billingAccounts.$inferSelect): BillingAccount {
+  return {
+    orgId: row.scope.replace(/^org:/, "") as OrgId,
+    status: row.status,
+    planId: row.planId,
+    trialEndsAt: row.trialEndsAt,
+    periodStart: row.periodStart,
+    periodEnd: row.periodEnd,
+    cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+    collecting: row.collecting,
+    stopReason: row.stopReason,
+    stopNotifiedFor: row.stopNotifiedFor,
+  };
 }

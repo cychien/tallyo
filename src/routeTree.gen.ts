@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
+import { Route as BillingRouteImport } from "./routes/billing";
 import { Route as LinkRouteImport } from "./routes/link";
 import { Route as OrgRouteImport } from "./routes/org";
 import { Route as SignInRouteImport } from "./routes/sign-in";
@@ -25,6 +26,11 @@ import { Route as SitesSiteIdSettingsRouteImport } from "./routes/sites.$siteId.
 const IndexRoute = IndexRouteImport.update({
   id: "/",
   path: "/",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingRoute = BillingRouteImport.update({
+  id: "/billing",
+  path: "/billing",
   getParentRoute: () => rootRouteImport,
 } as any);
 const LinkRoute = LinkRouteImport.update({
@@ -85,6 +91,7 @@ const SitesSiteIdSettingsRoute = SitesSiteIdSettingsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
+  "/billing": typeof BillingRoute;
   "/link": typeof LinkRoute;
   "/org": typeof OrgRoute;
   "/sign-in": typeof SignInRoute;
@@ -99,6 +106,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
+  "/billing": typeof BillingRoute;
   "/link": typeof LinkRoute;
   "/org": typeof OrgRoute;
   "/sign-in": typeof SignInRoute;
@@ -113,6 +121,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
+  "/billing": typeof BillingRoute;
   "/link": typeof LinkRoute;
   "/org": typeof OrgRoute;
   "/sign-in": typeof SignInRoute;
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/billing"
     | "/link"
     | "/org"
     | "/sign-in"
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
+    | "/billing"
     | "/link"
     | "/org"
     | "/sign-in"
@@ -156,6 +167,7 @@ export interface FileRouteTypes {
   id:
     | "__root__"
     | "/"
+    | "/billing"
     | "/link"
     | "/org"
     | "/sign-in"
@@ -171,6 +183,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
+  BillingRoute: typeof BillingRoute;
   LinkRoute: typeof LinkRoute;
   OrgRoute: typeof OrgRoute;
   SignInRoute: typeof SignInRoute;
@@ -185,6 +198,13 @@ declare module "@tanstack/react-router" {
       path: "/";
       fullPath: "/";
       preLoaderRoute: typeof IndexRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing": {
+      id: "/billing";
+      path: "/billing";
+      fullPath: "/billing";
+      preLoaderRoute: typeof BillingRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/link": {
@@ -291,6 +311,7 @@ const SitesSiteIdRouteWithChildren = SitesSiteIdRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BillingRoute: BillingRoute,
   LinkRoute: LinkRoute,
   OrgRoute: OrgRoute,
   SignInRoute: SignInRoute,

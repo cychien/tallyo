@@ -4,31 +4,31 @@
  */
 export const PLANS = {
   trial: {
-    label: "Trial",
+    label: "試用",
     monthlyEvents: 100_000,
     retentionDays: 395,
-    priceLabel: "Free for 14 days",
+    priceLabel: "免費 14 天",
     polarProductEnv: undefined,
   },
   starter: {
     label: "Starter",
     monthlyEvents: 100_000,
     retentionDays: 395,
-    priceLabel: "US$9 / month",
+    priceLabel: "每月 US$9",
     polarProductEnv: "POLAR_PRODUCT_STARTER",
   },
   growth: {
     label: "Growth",
     monthlyEvents: 1_000_000,
     retentionDays: 760,
-    priceLabel: "US$29 / month",
+    priceLabel: "每月 US$29",
     polarProductEnv: "POLAR_PRODUCT_GROWTH",
   },
   scale: {
     label: "Scale",
     monthlyEvents: 10_000_000,
     retentionDays: 1_125,
-    priceLabel: "US$149 / month",
+    priceLabel: "每月 US$149",
     polarProductEnv: "POLAR_PRODUCT_SCALE",
   },
 } as const satisfies Record<

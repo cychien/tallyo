@@ -1,8 +1,11 @@
 import type { DataProvider } from "@parlor/core";
+import type { Database } from "@parlor/data";
+import { eq } from "drizzle-orm";
 
-import type { OrgId } from "../tenancy/index.js";
+import { orgs, polarWebhookEvents } from "../schema/index.js";
+import { formatScope, type OrgId } from "../tenancy/index.js";
 import { applySubscription } from "./account.js";
-import { verifyWebhook } from "./polar.js";
+import { verifyWebhook, WebhookSignatureError } from "./polar.js";
 
 /**
  * `POST /webhooks/polar`. Verify, record the webhook id (a redelivery is answered 200 and does
@@ -14,16 +17,26 @@ export async function handlePolarWebhook(
   request: Request,
   secret: string,
 ): Promise<{ readonly response: Response; readonly changedOrg: OrgId | undefined }> {
-  // TODO:
-  // const hook = await verifyWebhook(request, secret)       (throws -> 401)
-  // await data.transaction(async tx => {
-  //   insert polar_webhook_events (id) on conflict do nothing returning id -> none: return no-op
-  //   hook.kind === "subscription" -> applySubscription(tx, hook.subscription)
-  // })
-  void data;
-  void request;
-  void secret;
-  void verifyWebhook;
-  void applySubscription;
-  throw new Error("not implemented");
+  let hook: Awaited<ReturnType<typeof verifyWebhook>>;
+  try {
+    hook = await verifyWebhook(request, secret);
+  } catch (error) {
+    if (error instanceof WebhookSignatureError) return { response: new Response(null, { status: 401 }), changedOrg: undefined };
+    console.error(JSON.stringify({ event: "polar_webhook_unreadable", error: String(error) }));
+    return { response: new Response(null, { status: 202 }), changedOrg: undefined };
+  }
+  const changedOrg = await data.transaction(async (tx) => {
+    const db = tx as Database;
+    const scope = hook.kind === "subscription" ? formatScope({ kind: "org", orgId: hook.subscription.orgId }) : "system";
+    const [known] = await db.select({ scope: orgs.scope }).from(orgs).where(eq(orgs.scope, scope)).limit(1);
+    const inserted = await db
+      .insert(polarWebhookEvents)
+      .values({ id: hook.id, scope: known ? scope : "system", type: hook.kind === "subscription" ? "subscription" : hook.type })
+      .onConflictDoNothing()
+      .returning({ id: polarWebhookEvents.id });
+    if (inserted.length === 0 || hook.kind !== "subscription" || !known) return undefined;
+    const { changed } = await applySubscription(db, hook.subscription);
+    return changed ? hook.subscription.orgId : undefined;
+  });
+  return { response: new Response(null, { status: 200 }), changedOrg };
 }
