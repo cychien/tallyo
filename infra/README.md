@@ -12,11 +12,10 @@ terraform plan -var environment=staging -var-file=staging.tfvars -out plan.out
 ```
 
 Credentials: `AWS_PROFILE` (or keys) for AWS, `CLOUDFLARE_API_TOKEN` with Zone DNS edit, Zone SSL
-edit, Workers KV edit and Queues edit. After the plan is applied:
-
-1. Commit `edge_config_kv_id` into `workers/collect/wrangler.jsonc` and `parlor.config.ts`.
-2. `pnpm ch:migrate` with `CLICKHOUSE_URL`, `CLICKHOUSE_OWNER_PASSWORD` and the role passwords
-   from `terraform output -json`.
-3. `wrangler secret put` the pipeline's `CLICKHOUSE_PIPELINE_PASSWORD` and `JOBS_SECRET`.
+edit, Workers edit, Workers KV edit and Queues edit, and `NEON_API_KEY`. After the plan is applied,
+`infra/deploy.sh <environment>` does the rest: writes the KV id and hostnames into the Worker and
+app configs (commit them), runs the ClickHouse and Postgres migrations, puts every secret, and
+deploys the collector, the pipeline and the app. It reads the app's secrets (Better Auth, Resend,
+Polar) from the environment; the script's header lists them.
 
 Later ClickHouse config changes: `infra/clickhouse/apply-config.sh <host ip>`, never a new instance.

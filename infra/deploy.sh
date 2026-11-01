@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Deploys one environment end to end after `terraform apply` (infra/README.md):
+#   infra/deploy.sh <staging|production>
+# Needs: terraform state access, CLOUDFLARE_API_TOKEN (Workers, KV, Queues), and in the environment
+# BETTER_AUTH_SECRET, RESEND_API_KEY, POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET,
+# POLAR_PRODUCT_STARTER|GROWTH|SCALE, and optionally FX_API_KEY. APP_HOST and COLLECT_HOST default
+# to app.<zone> and t.<zone> (production) or app-staging.<zone> and t-staging.<zone>.
+set -euo pipefail
+
+ENVIRONMENT="${1:?staging or production}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT/infra"
+terraform workspace select "$ENVIRONMENT" >/dev/null
+OUT="$(terraform output -json)"
+out() { jq -r "$1" <<<"$OUT"; }
+
+ZONE="$(terraform output -raw clickhouse_url | sed -E 's#https://ch(-[a-z]+)?\.([^:]+):8443#\2#')"
+SUFFIX=$([ "$ENVIRONMENT" = production ] && echo "" || echo "-$ENVIRONMENT")
+APP_HOST="${APP_HOST:-app$SUFFIX.$ZONE}"
+COLLECT_HOST="${COLLECT_HOST:-t$SUFFIX.$ZONE}"
+CLICKHOUSE_URL="$(out .clickhouse_url.value)"
+KV_ID="$(out .edge_config_kv_id.value)"
+JOBS_SECRET="$(out .jobs_secret.value)"
+cd "$ROOT"
+
+echo "== configs: KV namespace $KV_ID, collector on $COLLECT_HOST, app on $APP_HOST"
+sed -i.bak -E "s#\"id\": \"[^\"]*\"#\"id\": \"$KV_ID\"#; s#\"pattern\": \"[^\"]*\"#\"pattern\": \"$COLLECT_HOST\"#" workers/collect/wrangler.jsonc
+sed -i.bak -E "s#id: \"[^\"]*\" \}#id: \"$KV_ID\" }#" parlor.config.ts
+sed -i.bak -E "s#\"queue\": \"tallyo-events(-[a-z]+)?\"#\"queue\": \"tallyo-events$SUFFIX\"#; s#\"queue\": \"tallyo-events-parked(-[a-z]+)?\"#\"queue\": \"tallyo-events-parked$SUFFIX\"#; s#\"dead_letter_queue\": \"[^\"]*\"#\"dead_letter_queue\": \"tallyo-events-parked$SUFFIX\"#" workers/pipeline/wrangler.jsonc workers/collect/wrangler.jsonc
+rm -f workers/collect/wrangler.jsonc.bak workers/pipeline/wrangler.jsonc.bak parlor.config.ts.bak
+
+echo "== ClickHouse migrations and role users"
+CLICKHOUSE_URL="$CLICKHOUSE_URL" \
+CLICKHOUSE_OWNER_PASSWORD="$(out .clickhouse_owner_password.value)" \
+CLICKHOUSE_PIPELINE_PASSWORD="$(out .clickhouse_role_passwords.value.pipeline)" \
+CLICKHOUSE_ANALYTICS_PASSWORD="$(out .clickhouse_role_passwords.value.analytics)" \
+CLICKHOUSE_CONTROL_PASSWORD="$(out .clickhouse_role_passwords.value.control)" \
+  pnpm -s ch:migrate
+
+echo "== Postgres migrations"
+DATABASE_URL="$(out .database_direct_url.value)" pnpm -s db:migrate
+
+echo "== collect Worker"
+pnpm -s build:script
+npx wrangler deploy -c workers/collect/wrangler.jsonc
+
+echo "== pipeline Worker"
+put() { printf %s "$2" | npx wrangler secret put "$1" -c "$3" >/dev/null; }
+put CLICKHOUSE_PIPELINE_PASSWORD "$(out .clickhouse_role_passwords.value.pipeline)" workers/pipeline/wrangler.jsonc
+put JOBS_SECRET "$JOBS_SECRET" workers/pipeline/wrangler.jsonc
+put FX_API_KEY "${FX_API_KEY:-}" workers/pipeline/wrangler.jsonc
+npx wrangler deploy -c workers/pipeline/wrangler.jsonc --var "CLICKHOUSE_URL:$CLICKHOUSE_URL" --var "APP_ORIGIN:https://$APP_HOST"
+
+echo "== app"
+APP_HOST="$APP_HOST" pnpm -s parlor deploy
+APP_WORKER="${APP_WORKER:-app-tallyo}"
+app_secret() { printf %s "$2" | npx wrangler secret put "$1" --name "$APP_WORKER" >/dev/null; }
+app_secret DATABASE_URL "$(out .database_url.value)"
+app_secret DATABASE_DIRECT_URL "$(out .database_direct_url.value)"
+app_secret CLICKHOUSE_URL "$CLICKHOUSE_URL"
+app_secret CLICKHOUSE_ANALYTICS_PASSWORD "$(out .clickhouse_role_passwords.value.analytics)"
+app_secret CLICKHOUSE_CONTROL_PASSWORD "$(out .clickhouse_role_passwords.value.control)"
+app_secret JOBS_SECRET "$JOBS_SECRET"
+app_secret PARLOR_ORIGIN "https://$APP_HOST"
+app_secret COLLECT_ORIGIN "https://$COLLECT_HOST"
+app_secret BETTER_AUTH_SECRET "${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}"
+app_secret RESEND_API_KEY "${RESEND_API_KEY:?set RESEND_API_KEY}"
+app_secret POLAR_ACCESS_TOKEN "${POLAR_ACCESS_TOKEN:?set POLAR_ACCESS_TOKEN}"
+app_secret POLAR_SERVER "$([ "$ENVIRONMENT" = production ] && echo production || echo sandbox)"
+app_secret POLAR_WEBHOOK_SECRET "${POLAR_WEBHOOK_SECRET:?set POLAR_WEBHOOK_SECRET}"
+app_secret POLAR_PRODUCT_STARTER "${POLAR_PRODUCT_STARTER:?}"
+app_secret POLAR_PRODUCT_GROWTH "${POLAR_PRODUCT_GROWTH:?}"
+app_secret POLAR_PRODUCT_SCALE "${POLAR_PRODUCT_SCALE:?}"
+
+echo "== done: https://$APP_HOST (collector https://$COLLECT_HOST); commit the KV id written into the configs"

@@ -14,6 +14,8 @@ export default defineConfig({
       wrangler: {
         // Written by edge/ (site configs), read by the collect Worker.
         kv_namespaces: [{ binding: "EDGE_CONFIG", id: "<edge-config namespace id>" }],
+        // The app's custom domain, set by infra/deploy.sh for the environment it deploys.
+        ...(process.env.APP_HOST ? { routes: [{ pattern: process.env.APP_HOST, custom_domain: true }] } : {}),
       },
     },
   },
