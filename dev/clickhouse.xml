@@ -1,0 +1,19 @@
+<clickhouse>
+  <logger><level>warning</level><console>1</console></logger>
+  <http_port>18123</http_port>
+  <tcp_port>19000</tcp_port>
+  <listen_host>127.0.0.1</listen_host>
+  <path>./.local/chdev/data/</path>
+  <tmp_path>./.local/chdev/tmp/</tmp_path>
+  <user_files_path>./.local/chdev/files/</user_files_path>
+  <users>
+    <default><password></password><access_management>1</access_management><named_collection_control>1</named_collection_control><show_named_collections>1</show_named_collections><networks><ip>::/0</ip></networks><profile>default</profile><quota>default</quota></default>
+  </users>
+  <profiles><default/></profiles>
+  <quotas><default/></quotas>
+  <user_directories>
+    <users_xml><path>dev/clickhouse.xml</path></users_xml>
+    <local_directory><path>./.local/chdev/access/</path></local_directory>
+  </user_directories>
+  <mark_cache_size>268435456</mark_cache_size>
+</clickhouse>

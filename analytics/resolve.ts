@@ -98,6 +98,9 @@ export type ResolvedReport =
       readonly kind: "funnel";
       /** Undefined when a step's goal was deleted: the engine answers with the issue only. */
       readonly steps: readonly ResolvedStep[] | undefined;
+      /** Credits step 1 for session-level and geo filters and the breakdown (A10). */
+      readonly attribution: AttributionModel;
+      readonly lookbackDays: number;
       /** The funnel's own window, DEFAULT_FUNNEL_WINDOW_DAYS unless it sets one (D54). */
       readonly windowMs: number;
       readonly breakdown:
@@ -202,6 +205,8 @@ export function resolveQuery(
       resolved = {
         kind: "funnel",
         steps: missing ? undefined : steps,
+        attribution,
+        lookbackDays: LAST_NON_DIRECT_LOOKBACK_DAYS,
         windowMs: report.window.days * DAY_MS,
         breakdown: report.breakdown
           ? { dimension: resolveDimension(report.breakdown), attribution, limit: report.breakdownLimit }

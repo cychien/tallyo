@@ -2,9 +2,8 @@ import { useActionMutation, useActionQuery, useActionSuspenseQuery } from "@parl
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import type { QueryResult } from "../../analytics/index.js";
-import { t } from "../i18n/index.js";
 import { AttributionCaption, DirectShareLine, formatMetric, metricLabel, RankingTable } from "../report-view.js";
-import { Button, Card, ErrorText, formatDate, Notice } from "../ui.js";
+import { Button, Card, ErrorText, formatDate, formatNumber, formatPercent, Notice } from "../ui.js";
 
 export const Route = createFileRoute("/sites/$siteId/reports")({
   staticData: {
@@ -108,5 +107,25 @@ function ReportBody({ result, currency, goalNames }: { readonly result: QueryRes
       </>
     );
   }
-  return <p className="text-sm text-zinc-500">{t("nav.reports")}</p>;
+  const first = result.total.counts[0] ?? 0;
+  return (
+    <>
+      <p className="text-xs text-zinc-500">
+        {result.meta.range.from} 至 {result.meta.range.to} · {result.meta.windowDays} 天內完成
+      </p>
+      <ol className="space-y-1.5 text-sm">
+        {result.steps.map((step, index) => (
+          <li key={index} className="flex items-center justify-between gap-3">
+            <span className="truncate text-zinc-700">
+              {index + 1}. {step.label}
+            </span>
+            <span className="tabular-nums">
+              {formatNumber(result.total.counts[index])}
+              {index > 0 && first ? <span className="ml-2 text-xs text-zinc-500">{formatPercent((result.total.counts[index] ?? 0) / first)}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
 }

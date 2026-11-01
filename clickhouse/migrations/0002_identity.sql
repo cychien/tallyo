@@ -38,45 +38,53 @@ SELECT site_id, distinct_id_hash, person_id, version, created_at
 FROM person_overrides;
 
 -- First touch per distinct id over all history (D14), resolved to persons through the full map at
--- query time. Browser events only: server events never start a session.
+-- query time: the entry row of each id's first browser session. Plain columns in a
+-- ReplacingMergeTree whose version falls with time, so the earliest row survives merges; queries
+-- take argMin over the rows not merged yet. Measured against an AggregatingMergeTree of argMin
+-- tuple states: reading 364k ids' first touch fell from 1.35 s to 0.1 s at max_threads = 2 (the
+-- states' deserialization dominated).
 CREATE TABLE IF NOT EXISTS first_touch
 (
     site_id UInt32,
     distinct_id_hash UInt64,
-    first_seen SimpleAggregateFunction(min, DateTime64(3, 'UTC')),
-    entry AggregateFunction(argMin,
-        Tuple(
-            channel LowCardinality(String),
-            referrer_domain LowCardinality(String),
-            utm_source LowCardinality(String),
-            utm_medium LowCardinality(String),
-            utm_campaign LowCardinality(String),
-            utm_content LowCardinality(String),
-            utm_term String,
-            keyword String,
-            landing_page LowCardinality(String),
-            country LowCardinality(String),
-            region LowCardinality(String),
-            city LowCardinality(String)),
-        DateTime64(3, 'UTC'))
+    first_seen DateTime64(3, 'UTC'),
+    version UInt64,
+    channel LowCardinality(String),
+    referrer_domain LowCardinality(String),
+    utm_source LowCardinality(String),
+    utm_medium LowCardinality(String),
+    utm_campaign LowCardinality(String),
+    utm_content LowCardinality(String),
+    utm_term String,
+    keyword String,
+    landing_page LowCardinality(String),
+    country LowCardinality(String),
+    region LowCardinality(String),
+    city LowCardinality(String)
 )
-ENGINE = AggregatingMergeTree
+ENGINE = ReplacingMergeTree(version)
 ORDER BY (site_id, distinct_id_hash);
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS first_touch_mv TO first_touch AS
 SELECT
     site_id,
     distinct_id_hash,
-    min(timestamp) AS first_seen,
-    argMinState(
-        tuple(session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
-              session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content,
-              session_entry_utm_term, session_entry_keyword, session_landing_page,
-              country, region, city),
-        timestamp) AS entry
+    timestamp AS first_seen,
+    toUInt64(9223372036854775807 - toUnixTimestamp64Milli(timestamp)) AS version,
+    session_entry_channel AS channel,
+    session_entry_referrer_domain AS referrer_domain,
+    session_entry_utm_source AS utm_source,
+    session_entry_utm_medium AS utm_medium,
+    session_entry_utm_campaign AS utm_campaign,
+    session_entry_utm_content AS utm_content,
+    session_entry_utm_term AS utm_term,
+    session_entry_keyword AS keyword,
+    session_landing_page AS landing_page,
+    country,
+    region,
+    city
 FROM events
-WHERE source = 'browser'
-GROUP BY site_id, distinct_id_hash;
+WHERE source = 'browser' AND is_session_entry = 1;
 
 -- The squash's working set (workers/pipeline/squash.ts): a snapshot of pending merges and a
 -- dictionary over it for the person_id rewrite.

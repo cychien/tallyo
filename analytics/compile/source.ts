@@ -97,24 +97,34 @@ export function firstTouchFieldOf(dimension: ResolvedDimension): FirstTouchField
 
 /**
  * Each person's first touch over all history (first_touch table, per distinct id), resolved to
- * persons through the full override map, as `(pid, entry)` where `entry` is the first-touch tuple.
- * Restricted to `pids` when given (persons active in the window), which bounds the read by
- * activity instead of by all-time visitors (prototype section 9.6). Relies on the identity
- * invariant in ingest/identity.ts: an unmerged distinct id's person id equals its
- * distinct_id_hash (both are cityHash64 of the distinct id).
+ * persons through the full override map, as `(pid, <field>...)` for the fields a report names.
+ * With `pids`, only for those persons: the read is restricted, by the first_touch primary key, to
+ * their ids (other devices included). That pays for a small set (converters); for a window's
+ * visitors, most of the site's persons, reading every id is cheaper than building the set.
+ * Relies on the identity invariant in ingest/identity.ts: an unmerged distinct id's person id
+ * equals its distinct_id_hash (both are cityHash64 of the distinct id).
  */
-export function firstTouchSource(pids?: Sql): Sql {
-  return sql`SELECT pid, argMin(entry, first_seen) AS entry FROM (
-  SELECT if(o.person_id = 0, f.distinct_id_hash, o.person_id) AS pid, f.first_seen AS first_seen, f.entry AS entry
-  FROM site_first_touch(site_id = ${SITE_PARAM}) AS f
+export function firstTouchSource(fields: readonly FirstTouchField[], pids?: Sql): Sql {
+  // A person's ids are the person key itself (its hash is the person id) and every id merged into it.
+  const ids =
+    pids &&
+    sql`SELECT pid FROM (${pids})
+    UNION ALL SELECT oa.distinct_id_hash FROM site_overrides_all(site_id = ${SITE_PARAM}) AS oa WHERE oa.person_id IN (SELECT pid FROM (${pids}))`;
+  const touches = ids
+    ? sql`(SELECT * FROM site_first_touch(site_id = ${SITE_PARAM}) WHERE distinct_id_hash IN (${ids}))`
+    : sql`site_first_touch(site_id = ${SITE_PARAM})`;
+  const unique = [...new Set(fields)];
+  return sql`SELECT pid${raw(unique.map((field) => `, argMin(${field}, first_seen) AS ${field}`).join(""))} FROM (
+  SELECT if(o.person_id = 0, f.distinct_id_hash, o.person_id) AS pid, f.first_seen AS first_seen${raw(unique.map((field) => `, f.${field} AS ${field}`).join(""))}
+  FROM ${touches} AS f
   LEFT JOIN site_overrides_all(site_id = ${SITE_PARAM}) AS o ON o.distinct_id_hash = f.distinct_id_hash
-)${pids ? sql` WHERE pid IN (${pids})` : raw("")}
+)
 GROUP BY pid`;
 }
 
-/** A first-touch field of the joined `entry` tuple, as text. */
+/** A first-touch field of a joined `firstTouchSource`, as text. */
 export function firstTouchValue(field: FirstTouchField, alias = "ft"): Sql {
-  return raw(`toString(tupleElement(${alias}.entry, '${field}'))`);
+  return raw(`toString(${alias}.${field})`);
 }
 
 /**

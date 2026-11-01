@@ -61,7 +61,13 @@ export async function setup(project: TestProject): Promise<void> {
   <mark_cache_size>268435456</mark_cache_size>
 </clickhouse>`,
   );
-  child = spawn(binary(), ["server", `--config-file=${join(dir, "config.xml")}`], { cwd: dir, stdio: "ignore" });
+  // No watchdog fork, and a process group of its own, so teardown stops every process it started.
+  child = spawn(binary(), ["server", `--config-file=${join(dir, "config.xml")}`], {
+    cwd: dir,
+    stdio: "ignore",
+    detached: true,
+    env: { ...process.env, CLICKHOUSE_WATCHDOG_ENABLE: "0" },
+  });
   const url = `http://127.0.0.1:${http}`;
   for (let attempt = 0; ; attempt++) {
     try {
@@ -75,6 +81,12 @@ export async function setup(project: TestProject): Promise<void> {
 }
 
 export async function teardown(): Promise<void> {
-  child?.kill("SIGKILL");
+  if (child?.pid) {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      // already gone
+    }
+  }
   if (dir) rmSync(dir, { recursive: true, force: true });
 }

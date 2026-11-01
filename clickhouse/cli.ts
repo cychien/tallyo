@@ -46,7 +46,7 @@ for (const role of ROLES) {
   const identified = `IDENTIFIED WITH sha256_password BY '${password.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
   await owner.command(`CREATE USER IF NOT EXISTS ${user} ${identified} DEFAULT DATABASE ${database}`);
   await owner.command(`ALTER USER ${user} ${identified} DEFAULT DATABASE ${database}`);
-  await owner.command(`GRANT ${user} TO ${user}`);
-  await owner.command(`ALTER USER ${user} DEFAULT ROLE ${user}`);
+  await owner.command(`GRANT role_${role} TO ${user}`);
+  await owner.command(`ALTER USER ${user} DEFAULT ROLE role_${role}`);
   console.log(`user ${user} ready`);
 }

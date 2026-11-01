@@ -1,8 +1,8 @@
 import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS } from "./catalog.js";
 import type { AnalyticsClickHouse } from "./clickhouse.js";
-import { compileFunnel, compileRanking, compileTrend, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
-import type { MetricKey, MetricValues, QueryResult, RankingResult, ReportDefinition, ResultMeta, TrendResult } from "./model.js";
+import { compileFunnel, compileRanking, compileTrend, type FunnelRow, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
+import type { FunnelResult, MetricKey, MetricValues, QueryResult, RankingResult, ReportDefinition, ResultMeta, TrendResult } from "./model.js";
 import {
   addDays,
   type GoalRecord,
@@ -48,18 +48,12 @@ export async function runQuery(
       return shapeRanking(report, rows, { ...meta, ...attributionMeta(report.attribution) }, resolved.issues);
     }
     case "funnel": {
+      const funnelMeta = { ...meta, ...attributionMeta(report.attribution), windowDays: report.windowMs / DAY_MS };
       if (!report.steps) {
-        return {
-          kind: "funnel",
-          meta: { ...meta, windowDays: report.windowMs / DAY_MS },
-          issues: resolved.issues,
-          steps: [],
-          total: { counts: [], conversion: null },
-        };
+        return { kind: "funnel", meta: funnelMeta, issues: resolved.issues, steps: [], total: { counts: [], conversion: null } };
       }
       const rows = await deps.clickhouse.run(compileFunnel({ ...resolved, report }), run);
-      void rows;
-      throw new Error("Funnels land in phase 4");
+      return shapeFunnel(report, rows, funnelMeta, resolved.issues);
     }
   }
 }
@@ -139,6 +133,38 @@ function shapeRanking(
     metrics: keys,
     rows: rows.slice(0, report.limit).map((row) => ({ value: row.value, values: valuesOf(row, keys, report.dropped) })),
     truncated: rows.length > report.limit,
+  };
+}
+
+function shapeFunnel(
+  report: Extract<ResolvedReport, { kind: "funnel" }>,
+  rows: readonly FunnelRow[],
+  meta: ResultMeta,
+  issues: FunnelResult["issues"],
+): FunnelResult {
+  const steps = report.steps!;
+  const countsOf = (row: FunnelRow | undefined) => steps.map((_, index) => Number(row?.[`step_${index}`] ?? 0));
+  const conversion = (counts: readonly number[]) => (counts[0] ? counts.at(-1)! / counts[0] : null);
+  const total = countsOf(rows.find((row) => Number(row.is_total) === 1));
+  return {
+    kind: "funnel",
+    meta,
+    issues,
+    steps: steps.map((step) => ({ label: step.label })),
+    total: { counts: total, conversion: conversion(total) },
+    ...(report.breakdown
+      ? {
+          breakdown: {
+            dimension: report.breakdown.dimension.key,
+            rows: rows
+              .filter((row) => Number(row.is_total) === 0)
+              .map((row) => {
+                const counts = countsOf(row);
+                return { value: row.value, counts, conversion: conversion(counts) };
+              }),
+          },
+        }
+      : {}),
   };
 }
 

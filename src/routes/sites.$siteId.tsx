@@ -11,7 +11,7 @@ import { Badge } from "../ui.js";
  */
 export const Route = createFileRoute("/sites/$siteId")({
   staticData: {
-    description: "A site's pages: overview, rankings, goals, saved reports and settings, under one header.",
+    description: "A site's pages: overview, rankings, funnels, goals, saved reports and settings, under one header.",
   },
   validateSearch: reportSearchSchema,
   component: SiteLayout,
@@ -20,6 +20,7 @@ export const Route = createFileRoute("/sites/$siteId")({
 const TABS = [
   { to: "/sites/$siteId", label: "nav.overview", exact: true },
   { to: "/sites/$siteId/rankings", label: "nav.rankings", exact: false },
+  { to: "/sites/$siteId/funnels", label: "nav.funnels", exact: false },
   { to: "/sites/$siteId/goals", label: "nav.goals", exact: false },
   { to: "/sites/$siteId/reports", label: "nav.reports", exact: false },
   { to: "/sites/$siteId/settings", label: "nav.settings", exact: false },

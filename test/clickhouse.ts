@@ -60,8 +60,9 @@ export async function createRoleUser(ch: TestClickHouse, role: "tallyo_pipeline"
   const admin = createClickHouseHttp({ url: ch.url, user: "default", password: "" });
   const user = `${role}_${ch.database}`;
   await admin.command(`CREATE USER IF NOT EXISTS ${user} IDENTIFIED WITH plaintext_password BY 'test' DEFAULT DATABASE ${ch.database}`);
-  await admin.command(`GRANT ${role} TO ${user}`);
-  await admin.command(`ALTER USER ${user} DEFAULT ROLE ${role}`);
+  const granted = role.replace(/^tallyo_/, "role_");
+  await admin.command(`GRANT ${granted} TO ${user}`);
+  await admin.command(`ALTER USER ${user} DEFAULT ROLE ${granted}`);
   return ch.as(role);
 }
 

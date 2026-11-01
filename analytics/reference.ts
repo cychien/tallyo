@@ -9,7 +9,7 @@ import {
   METRICS,
   type Operator,
 } from "./catalog.js";
-import type { Matcher } from "./matcher.js";
+import { describeMatcher, type Matcher } from "./matcher.js";
 import {
   type DimensionRef,
   dimensionKey,
@@ -106,7 +106,9 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
   const inWindow = all.filter((row) => row.ts >= start && row.ts < end);
 
   const firstTouch = new Map<string, Row>();
-  for (const row of all) if (row.source === "browser" && !firstTouch.has(row.pid)) firstTouch.set(row.pid, row);
+  for (const row of all) {
+    if (row.source === "browser" && row.is_session_entry === 1 && !firstTouch.has(row.pid)) firstTouch.set(row.pid, row);
+  }
 
   const touchesOf = new Map<string, Row[]>();
   for (const row of all) {
@@ -316,8 +318,89 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     return result as unknown as RankingResult;
   }
 
-  throw new Error("The reference evaluates funnels from phase 4");
+  // Funnels (D19, D54): person-based; step 1 in the window, in a session the filters select,
+  // credited by the model; later steps strictly later and within the window from step 1.
+  const steps = report.steps.map((step) => {
+    if ("goal" in step) {
+      const goal = data.goals.get(step.goal);
+      if (!goal || goal.deletedAt) return undefined;
+      return { label: goal.name, matcher: goal.matcher };
+    }
+    return { label: step.label ?? describeMatcher(step.match), matcher: step.match };
+  });
+  for (const step of report.steps) {
+    if ("goal" in step) {
+      const goal = data.goals.get(step.goal);
+      if ((!goal || goal.deletedAt) && !issues.some((issue) => issue.goalId === step.goal)) {
+        issues.push(goal ? { kind: "goal_deleted", goalId: step.goal, goalName: goal.name } : { kind: "goal_not_found", goalId: step.goal });
+      }
+    }
+  }
+  if (steps.some((step) => step === undefined)) {
+    return { kind: "funnel", meta: metaBase, issues, steps: [], total: { counts: [], conversion: null } } as unknown as QueryResult;
+  }
+  const resolvedSteps = steps as { label: string; matcher: Matcher }[];
+  const windowMs = report.window.days * DAY_MS;
+  const later = all.filter((row) => row.ts >= start && row.ts < end + windowMs);
+  const byPerson = new Map<string, Row[]>();
+  for (const row of later) byPerson.set(row.pid, [...(byPerson.get(row.pid) ?? []), row]);
+  const breakdown = report.breakdown;
+  const firstSteps = (rows: readonly Row[]) =>
+    rows.filter((row) => row.ts < end && matches(resolvedSteps[0]!.matcher, row) && conversionPasses(row));
+  const levelFrom = (rows: readonly Row[], first: Row): number => {
+    let level = 1;
+    let previous = first;
+    for (const step of resolvedSteps.slice(1)) {
+      const next = rows.find((row) => row.ts > previous.ts && row.ts - first.ts <= windowMs && matches(step.matcher, row));
+      if (!next) break;
+      level++;
+      previous = next;
+    }
+    return level;
+  };
+  const totals = new Array<number>(resolvedSteps.length).fill(0);
+  const perValue = new Map<string, number[]>();
+  for (const rows of byPerson.values()) {
+    const firsts = firstSteps(rows);
+    if (firsts.length === 0) continue;
+    const level = Math.max(...firsts.map((first) => levelFrom(rows, first)));
+    for (let k = 0; k < level; k++) totals[k]!++;
+    if (breakdown) {
+      const byValue = new Map<string, { level: number; firstAt: number }>();
+      for (const first of firsts) {
+        const value = credited(first, breakdown);
+        const reached = levelFrom(rows, first);
+        const known = byValue.get(value);
+        byValue.set(value, { level: Math.max(known?.level ?? 0, reached), firstAt: Math.min(known?.firstAt ?? Infinity, first.ts) });
+      }
+      const [best] = [...byValue.entries()].sort((a, b) => b[1].level - a[1].level || a[1].firstAt - b[1].firstAt || a[0].localeCompare(b[0]));
+      const counts = perValue.get(best![0]) ?? new Array<number>(resolvedSteps.length).fill(0);
+      for (let k = 0; k < best![1].level; k++) counts[k]!++;
+      perValue.set(best![0], counts);
+    }
+  }
+  const conversion = (counts: readonly number[]) => (counts[0] ? counts.at(-1)! / counts[0] : null);
+  const result = {
+    kind: "funnel" as const,
+    meta: metaBase,
+    issues,
+    steps: resolvedSteps.map((step) => ({ label: step.label })),
+    total: { counts: totals, conversion: conversion(totals) },
+    ...(breakdown
+      ? {
+          breakdown: {
+            dimension: dimensionKey(breakdown),
+            rows: [...perValue.entries()]
+              .sort((a, b) => b[1][0]! - a[1][0]! || a[0].localeCompare(b[0]))
+              .slice(0, report.breakdownLimit)
+              .map(([value, counts]) => ({ value, counts, conversion: conversion(counts) })),
+          },
+        }
+      : {}),
+  };
+  return result as unknown as QueryResult;
 }
+
 
 /** Session-level dimensions and geo are read through the attribution model (A10). */
 function isAttributedFilter(dimension: DimensionRef): boolean {

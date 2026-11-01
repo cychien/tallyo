@@ -1,5 +1,5 @@
 import { PAGEVIEW_EVENT } from "../../ingest/index.js";
-import { METRICS, type MetricName } from "../catalog.js";
+import { type FirstTouchField, METRICS, type MetricName } from "../catalog.js";
 import type { MetricKey } from "../model.js";
 import type { FilterGroup, ResolvedDimension, ResolvedMetric, ResolvedQuery, ResolvedReport } from "../resolve.js";
 import { and, carries, dimensionExpr, groupPredicate, matcherPredicate } from "./predicates.js";
@@ -68,7 +68,7 @@ export function compileRanking(query: Query<"ranking">): TenantQuery<RankingRow>
   const dimension = report.dimension;
   const visitSide =
     report.attribution === "first_touch"
-      ? firstTouchVisits(query, firstTouchValue(firstTouchFieldOf(dimension)!))
+      ? firstTouchVisits(query, firstTouchFieldOf(dimension)!)
       : sql`SELECT value_text AS value, ${VISIT_AGGREGATES} FROM (${visitRows(query, [
           raw("e.session_id AS session_id"),
           raw("e.event AS event"),
@@ -94,12 +94,81 @@ LIMIT ${p.uint32(report.limit + 1)}`,
   );
 }
 
-export type FunnelRow = Readonly<Record<`step_${number}`, string>> & { readonly value: string };
+export type FunnelRow = Readonly<Record<`step_${number}`, string>> & { readonly value: string; readonly is_total: number };
 
-/** D19 person-based funnel; lands in phase 4. */
+/**
+ * D19 person-based funnel. Step 1 is an event in the window whose session the filters select,
+ * credited by the model like a conversion (A10); later steps are events strictly later than the
+ * step before and within the funnel's window from step 1 (D54), other events allowed between:
+ * `windowFunnel(windowMs, 'strict_increase', 'strict_once')` per person, so one event never fills two steps
+ * (A9 repeated steps). With a breakdown, each step-1 event carries its credited value and a
+ * person counts once, under the value whose attempts got furthest (the earliest such step 1 on
+ * ties). The first row (`is_total = 1`) is the whole funnel.
+ */
 export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
-  void query;
-  throw new Error("Funnels land in phase 4");
+  const report = query.report;
+  const steps = report.steps!;
+  const attributedGroups = query.filters.filter((group) => attributedFilter(group.dimension));
+  const otherGroups = query.filters.filter((group) => !attributedFilter(group.dimension));
+  const credited = [
+    ...attributedGroups.map((group, index) => ({ name: `f${index}`, dimension: group.dimension })),
+    ...(report.breakdown ? [{ name: "dim", dimension: report.breakdown.dimension }] : []),
+  ];
+  const firstStep = eventsSource({
+    window: query.window,
+    columns: [
+      raw("e.timestamp AS ts"),
+      raw("e.event_id AS event_id"),
+      raw("e.session_id AS session_id"),
+      raw("toString(e.session_entry_channel) AS own_channel"),
+      ...credited.map((column) => sql`${dimensionExpr(column.dimension)} AS own_${raw(column.name)}`),
+    ],
+    where: matcherPredicate(steps[0]!.matcher),
+  });
+  const base = sql`SELECT * FROM (${firstStep})${otherGroups.length > 0 ? sql` WHERE ${eventSelection(otherGroups, query.window, "")!}` : raw("")}`;
+  const starts = creditAndFilter(query, base, {
+    attribution: report.attribution,
+    lookbackDays: report.lookbackDays,
+    credited,
+    attributedGroups,
+    passthrough: ["pid", "ts", "event_id", "own_channel"],
+    convertersOnly: steps[0]!.matcher.kind !== "pageview",
+  });
+  const later = { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) };
+  const stepFlags = steps.slice(1).map((step, index) => sql`${matcherPredicate(step.matcher)} AS s${raw(String(index + 2))}`);
+  const events = eventsSource({
+    window: later,
+    columns: [raw("e.event_id AS event_id"), raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"), ...stepFlags],
+    where: sql`(${join(steps.map((step) => matcherPredicate(step.matcher)), " OR ")})`,
+  });
+  const stepNames = steps.slice(1).map((_, index) => `s${index + 2}`);
+  const rows = sql`SELECT r.pid AS pid, r.t AS t, f.ok = 1 AS s1, ${raw(stepNames.map((name) => `r.${name} AS ${name}`).join(", "))}, f.value AS v
+FROM (${events}) AS r
+LEFT JOIN (SELECT event_id, 1 AS ok, ${raw(report.breakdown ? "cr_dim" : "''")} AS value FROM (${starts})) AS f ON f.event_id = r.event_id`;
+  const window = p.uint32(report.windowMs);
+  const counts = (level: string) => steps.map((_, index) => `countIf(${level} >= ${index + 1}) AS step_${index}`).join(", ");
+  if (!report.breakdown) {
+    return tenantQuery(
+      query.site,
+      sql`SELECT 1 AS is_total, '' AS value, ${raw(counts("level"))} FROM (
+  SELECT pid, windowFunnel(${window}, 'strict_increase', 'strict_once')(t, s1, ${raw(stepNames.join(", "))}) AS level FROM (${rows}) GROUP BY pid
+)`,
+    );
+  }
+  const tuple = ["t", "s1", "v", ...stepNames].join(", ");
+  const perPerson = sql`SELECT pid, groupArray((${raw(tuple)})) AS evs, groupUniqArrayIf(v, s1) AS vs FROM (${rows}) GROUP BY pid HAVING notEmpty(vs)`;
+  const later_steps = stepNames.map((_, index) => `ev.${index + 4}`).join(", ");
+  const perValue = sql`SELECT pid, bv, windowFunnel(${window}, 'strict_increase', 'strict_once')(ev.1, ev.2 AND ev.3 = bv, ${raw(later_steps)}) AS level, minIf(ev.1, ev.2 AND ev.3 = bv) AS t1
+FROM (${perPerson}) ARRAY JOIN vs AS bv ARRAY JOIN evs AS ev
+GROUP BY pid, bv`;
+  const best = sql`SELECT pid, argMax(bv, (level, -toInt64(t1))) AS value, max(level) AS best_level FROM (${perValue}) GROUP BY pid`;
+  return tenantQuery(
+    query.site,
+    sql`SELECT grouping(value) AS is_total, value, ${raw(counts("best_level"))} FROM (${best})
+GROUP BY GROUPING SETS ((value), ())
+ORDER BY is_total DESC, step_0 DESC, value ASC
+LIMIT ${p.uint32(report.breakdown.limit + 1)}`,
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -129,7 +198,7 @@ function visitRows(query: ResolvedQuery, columns: readonly Sql[]): Sql {
   const ftGroups = firstTouch ? query.filters.filter((group) => attributedFilter(group.dimension)) : [];
   if (ftGroups.length === 0) return rows;
   return sql`SELECT r.* FROM (${rows}) AS r
-LEFT JOIN (${firstTouchSource(sql`SELECT pid FROM (${rows})`)}) AS ft ON ft.pid = r.pid
+LEFT JOIN (${firstTouchSource(ftGroups.map((group) => firstTouchFieldOf(group.dimension)!))}) AS ft ON ft.pid = r.pid
 WHERE ${firstTouchPasses(ftGroups)}`;
 }
 
@@ -138,12 +207,14 @@ function firstTouchPasses(groups: readonly FilterGroup[]): Sql {
 }
 
 /** Under first touch: visit metrics per person, then grouped by the person's first-touch value. */
-function firstTouchVisits(query: Query<"ranking">, value: Sql): Sql {
-  const perPerson = sql`SELECT pid, uniqExactState(session_id) AS sessions_state, countIf(event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews
-FROM (${visitRows(query, [raw("e.session_id AS session_id"), raw("e.event AS event")])}) GROUP BY pid`;
-  return sql`SELECT ${value} AS value, uniqExact(a.pid) AS visitors, uniqExactMerge(a.sessions_state) AS sessions, sum(a.pageviews) AS pageviews
+function firstTouchVisits(query: Query<"ranking">, field: FirstTouchField): Sql {
+  const visits = visitRows(query, [raw("e.session_id AS session_id"), raw("e.event AS event")]);
+  // A session belongs to one person (persons merge whole browsers), so per-person session counts add up.
+  const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, countIf(event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews
+FROM (${visits}) GROUP BY pid`;
+  return sql`SELECT ${firstTouchValue(field)} AS value, count() AS visitors, sum(a.sessions) AS sessions, sum(a.pageviews) AS pageviews
 FROM (${perPerson}) AS a
-LEFT JOIN (${firstTouchSource(sql`SELECT pid FROM (${perPerson})`)}) AS ft ON ft.pid = a.pid
+LEFT JOIN (${firstTouchSource([field])}) AS ft ON ft.pid = a.pid
 GROUP BY value`;
 }
 
@@ -219,36 +290,14 @@ function conversionSide(
   ])}`;
 
   const passthrough = ["pid", "ts", "session_id", "own_channel", "is_order", "amount", ...goalNames];
-  let rows: Sql;
-  if (attribution === "last_non_direct") {
-    rows = lastNonDirectCredit({
-      window: query.window,
-      lookbackDays,
-      conversions: base,
-      columns: credited.map((column) => ({ name: column.name, expr: dimensionExpr(column.dimension) })),
-      passthrough,
-      convertersOnly: !goals.some((goal) => goal.matcher.kind === "pageview"),
-    });
-  } else if (attribution === "first_touch") {
-    rows = sql`SELECT ${join(
-      [
-        ...passthrough.map((name) => raw(`c.${name} AS ${name}`)),
-        ...credited.map((column) => sql`${firstTouchValue(firstTouchFieldOf(column.dimension)!)} AS cr_${raw(column.name)}`),
-        raw("0 AS has_touch"),
-      ],
-      ", ",
-    )}
-FROM (${base}) AS c
-LEFT JOIN (${firstTouchSource(sql`SELECT pid FROM (${base})`)}) AS ft ON ft.pid = c.pid`;
-  } else {
-    rows = sql`SELECT ${join(
-      [...passthrough.map((name) => raw(name)), ...credited.map((column) => raw(`own_${column.name} AS cr_${column.name}`)), raw("0 AS has_touch")],
-      ", ",
-    )} FROM (${base})`;
-  }
-  if (attributedGroups.length > 0) {
-    rows = sql`SELECT * FROM (${rows}) WHERE ${and(attributedGroups.map((group, index) => groupPredicate(group, raw(`cr_f${index}`))))}`;
-  }
+  const rows = creditAndFilter(query, base, {
+    attribution,
+    lookbackDays,
+    credited,
+    attributedGroups,
+    passthrough,
+    convertersOnly: !goals.some((goal) => goal.matcher.kind === "pageview"),
+  });
 
   const aggregates = join(
     [
@@ -259,6 +308,55 @@ LEFT JOIN (${firstTouchSource(sql`SELECT pid FROM (${base})`)}) AS ft ON ft.pid 
     ", ",
   );
   return { rows, aggregates };
+}
+
+/**
+ * Credits rows (conversions, or a funnel's step-1 events) by the model for every column in
+ * `credited` (`cr_<name>`), then keeps those whose attributed values pass the session-level and geo
+ * filter groups (A10). `base` yields `pid`, `ts`, `own_channel` and `own_<name>` per credited column.
+ */
+function creditAndFilter(
+  query: ResolvedQuery,
+  base: Sql,
+  options: {
+    readonly attribution: "last_non_direct" | "first_touch" | "converting_session";
+    readonly lookbackDays: number;
+    readonly credited: readonly { readonly name: string; readonly dimension: ResolvedDimension }[];
+    readonly attributedGroups: readonly FilterGroup[];
+    readonly passthrough: readonly string[];
+    readonly convertersOnly: boolean;
+  },
+): Sql {
+  const { credited, passthrough } = options;
+  let rows: Sql;
+  if (options.attribution === "last_non_direct") {
+    rows = lastNonDirectCredit({
+      window: query.window,
+      lookbackDays: options.lookbackDays,
+      conversions: base,
+      columns: credited.map((column) => ({ name: column.name, expr: dimensionExpr(column.dimension) })),
+      passthrough,
+      convertersOnly: options.convertersOnly,
+    });
+  } else if (options.attribution === "first_touch") {
+    rows = sql`SELECT ${join(
+      [
+        ...passthrough.map((name) => raw(`c.${name} AS ${name}`)),
+        ...credited.map((column) => sql`${firstTouchValue(firstTouchFieldOf(column.dimension)!)} AS cr_${raw(column.name)}`),
+        raw("0 AS has_touch"),
+      ],
+      ", ",
+    )}
+FROM (${base}) AS c
+LEFT JOIN (${firstTouchSource(credited.map((column) => firstTouchFieldOf(column.dimension)!), base)}) AS ft ON ft.pid = c.pid`;
+  } else {
+    rows = sql`SELECT ${join(
+      [...passthrough.map((name) => raw(name)), ...credited.map((column) => raw(`own_${column.name} AS cr_${column.name}`)), raw("0 AS has_touch")],
+      ", ",
+    )} FROM (${base})`;
+  }
+  if (options.attributedGroups.length === 0) return rows;
+  return sql`SELECT * FROM (${rows}) WHERE ${and(options.attributedGroups.map((group, index) => groupPredicate(group, raw(`cr_f${index}`))))}`;
 }
 
 /** The result columns, named by MetricKey; rates are NULL when visitors are zero (A7). */

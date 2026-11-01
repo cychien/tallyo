@@ -51,6 +51,7 @@ export const zhTW = {
     "{onlyDirect} 的轉換在前 {days} 天內只有直接造訪；{fromEarlierSource} 發生在直接造訪中，歸給了更早的來源",
   "nav.overview": "總覽",
   "nav.rankings": "排行",
+  "nav.funnels": "漏斗",
   "nav.goals": "目標",
   "nav.reports": "已存報表",
   "nav.settings": "設定",

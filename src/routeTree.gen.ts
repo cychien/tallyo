@@ -16,6 +16,7 @@ import { Route as SignInRouteImport } from "./routes/sign-in";
 import { Route as InviteTokenRouteImport } from "./routes/invite.$token";
 import { Route as SitesSiteIdRouteImport } from "./routes/sites.$siteId";
 import { Route as SitesSiteIdIndexRouteImport } from "./routes/sites.$siteId.index";
+import { Route as SitesSiteIdFunnelsRouteImport } from "./routes/sites.$siteId.funnels";
 import { Route as SitesSiteIdGoalsRouteImport } from "./routes/sites.$siteId.goals";
 import { Route as SitesSiteIdRankingsRouteImport } from "./routes/sites.$siteId.rankings";
 import { Route as SitesSiteIdReportsRouteImport } from "./routes/sites.$siteId.reports";
@@ -56,6 +57,11 @@ const SitesSiteIdIndexRoute = SitesSiteIdIndexRouteImport.update({
   path: "/",
   getParentRoute: () => SitesSiteIdRoute,
 } as any);
+const SitesSiteIdFunnelsRoute = SitesSiteIdFunnelsRouteImport.update({
+  id: "/funnels",
+  path: "/funnels",
+  getParentRoute: () => SitesSiteIdRoute,
+} as any);
 const SitesSiteIdGoalsRoute = SitesSiteIdGoalsRouteImport.update({
   id: "/goals",
   path: "/goals",
@@ -84,6 +90,7 @@ export interface FileRoutesByFullPath {
   "/sign-in": typeof SignInRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/sites/$siteId": typeof SitesSiteIdRouteWithChildren;
+  "/sites/$siteId/funnels": typeof SitesSiteIdFunnelsRoute;
   "/sites/$siteId/goals": typeof SitesSiteIdGoalsRoute;
   "/sites/$siteId/rankings": typeof SitesSiteIdRankingsRoute;
   "/sites/$siteId/reports": typeof SitesSiteIdReportsRoute;
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   "/org": typeof OrgRoute;
   "/sign-in": typeof SignInRoute;
   "/invite/$token": typeof InviteTokenRoute;
+  "/sites/$siteId/funnels": typeof SitesSiteIdFunnelsRoute;
   "/sites/$siteId/goals": typeof SitesSiteIdGoalsRoute;
   "/sites/$siteId/rankings": typeof SitesSiteIdRankingsRoute;
   "/sites/$siteId/reports": typeof SitesSiteIdReportsRoute;
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   "/sign-in": typeof SignInRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/sites/$siteId": typeof SitesSiteIdRouteWithChildren;
+  "/sites/$siteId/funnels": typeof SitesSiteIdFunnelsRoute;
   "/sites/$siteId/goals": typeof SitesSiteIdGoalsRoute;
   "/sites/$siteId/rankings": typeof SitesSiteIdRankingsRoute;
   "/sites/$siteId/reports": typeof SitesSiteIdReportsRoute;
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | "/sign-in"
     | "/invite/$token"
     | "/sites/$siteId"
+    | "/sites/$siteId/funnels"
     | "/sites/$siteId/goals"
     | "/sites/$siteId/rankings"
     | "/sites/$siteId/reports"
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | "/org"
     | "/sign-in"
     | "/invite/$token"
+    | "/sites/$siteId/funnels"
     | "/sites/$siteId/goals"
     | "/sites/$siteId/rankings"
     | "/sites/$siteId/reports"
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | "/sign-in"
     | "/invite/$token"
     | "/sites/$siteId"
+    | "/sites/$siteId/funnels"
     | "/sites/$siteId/goals"
     | "/sites/$siteId/rankings"
     | "/sites/$siteId/reports"
@@ -217,6 +229,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SitesSiteIdIndexRouteImport;
       parentRoute: typeof SitesSiteIdRoute;
     };
+    "/sites/$siteId/funnels": {
+      id: "/sites/$siteId/funnels";
+      path: "/funnels";
+      fullPath: "/sites/$siteId/funnels";
+      preLoaderRoute: typeof SitesSiteIdFunnelsRouteImport;
+      parentRoute: typeof SitesSiteIdRoute;
+    };
     "/sites/$siteId/goals": {
       id: "/sites/$siteId/goals";
       path: "/goals";
@@ -249,6 +268,7 @@ declare module "@tanstack/react-router" {
 }
 
 interface SitesSiteIdRouteChildren {
+  SitesSiteIdFunnelsRoute: typeof SitesSiteIdFunnelsRoute;
   SitesSiteIdGoalsRoute: typeof SitesSiteIdGoalsRoute;
   SitesSiteIdRankingsRoute: typeof SitesSiteIdRankingsRoute;
   SitesSiteIdReportsRoute: typeof SitesSiteIdReportsRoute;
@@ -257,6 +277,7 @@ interface SitesSiteIdRouteChildren {
 }
 
 const SitesSiteIdRouteChildren: SitesSiteIdRouteChildren = {
+  SitesSiteIdFunnelsRoute: SitesSiteIdFunnelsRoute,
   SitesSiteIdGoalsRoute: SitesSiteIdGoalsRoute,
   SitesSiteIdRankingsRoute: SitesSiteIdRankingsRoute,
   SitesSiteIdReportsRoute: SitesSiteIdReportsRoute,

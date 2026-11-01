@@ -1,0 +1,137 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { analyticsClickHouse, reportDefinitionSchema, runQuery } from "../analytics/index.js";
+import { createClickHouseHttp, migrate } from "../clickhouse/index.js";
+import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/index.js";
+
+/**
+ * A3's measurement: a site with EVENTS_PER_MONTH events in the 30-day window plus 90 days of
+ * earlier history (for the last non-direct lookback), then the heaviest reports through `runQuery`
+ * as the analytics user (its profile caps max_threads at 2), RUNS times each, p50 and p95 in ms.
+ * Run it from Taiwan against the real box for A3; locally it only ranks the queries.
+ *
+ *   CLICKHOUSE_URL=... CLICKHOUSE_OWNER_PASSWORD=... [EVENTS_PER_MONTH=10000000] [RUNS=10] [SKIP_SEED=1] pnpm bench
+ */
+const url = process.env.CLICKHOUSE_URL ?? "http://127.0.0.1:18123";
+const ownerUser = process.env.CLICKHOUSE_OWNER_USER ?? "default";
+const ownerPassword = process.env.CLICKHOUSE_OWNER_PASSWORD ?? "";
+const database = process.env.BENCH_DATABASE ?? "tallyo_bench";
+const perMonth = Number(process.env.EVENTS_PER_MONTH ?? 10_000_000);
+const runs = Number(process.env.RUNS ?? 10);
+const SITE = 900;
+const NOW = new Date("2026-11-01T04:00:00Z");
+
+const owner = createClickHouseHttp({ url, user: ownerUser, password: ownerPassword });
+const inDb = {
+  select: <Row>(text: string, params: ReadonlyMap<string, string>) => owner.select<Row>(text, params, { settings: { database } }),
+  insert: <Row>(table: string, rows: readonly Row[]) => owner.insert(table, rows, { settings: { database } }),
+  command: (text: string, options?: { settings?: Record<string, string | number> }) =>
+    owner.command(text, { settings: { ...options?.settings, database } }),
+};
+
+async function seed(): Promise<void> {
+  await owner.command(`CREATE DATABASE IF NOT EXISTS ${database}`);
+  const dir = join(import.meta.dirname, "../clickhouse/migrations");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).map((f) => ({ id: f.replace(/\.sql$/, ""), sql: readFileSync(join(dir, f), "utf8") }));
+  await migrate(inDb, files, database);
+  await owner.command(`CREATE USER IF NOT EXISTS bench_analytics IDENTIFIED WITH plaintext_password BY 'bench' DEFAULT DATABASE ${database}`);
+  await owner.command(`ALTER USER bench_analytics DEFAULT DATABASE ${database}`);
+  await owner.command("GRANT role_analytics TO bench_analytics");
+  await owner.command("ALTER USER bench_analytics DEFAULT ROLE role_analytics");
+  await inDb.command(`ALTER TABLE events DELETE WHERE site_id = ${SITE}`, { settings: { mutations_sync: 2 } });
+  await inDb.command(
+    `INSERT INTO fx_rates VALUES ('2026-01-01', 'USD', 1), ('2026-01-01', 'TWD', 32), ('2026-01-01', 'JPY', 150)`,
+  );
+  await inDb.command("SYSTEM RELOAD DICTIONARY fx_dict");
+  // 30 days at perMonth plus 90 days of history at a third of the rate, in sessions of about four
+  // events; half the sessions Direct; persons return across sessions; 2% of events are purchases.
+  const days = 120;
+  const total = Math.round(perMonth + (perMonth / 30) * 90 * 0.33);
+  const start = new Date(NOW.getTime() - days * 86_400_000).toISOString().slice(0, 19).replace("T", " ");
+  const channels = "['Direct','Direct','Direct','Organic Search','Paid Search','Organic Social','Paid Social','Email','Referral','Direct']";
+  await inDb.command(
+    `INSERT INTO events (event_id, site_id, timestamp, received_at, source, event, distinct_id, person_key, session_id, is_session_entry,
+       hostname, url_path, session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium,
+       session_entry_utm_campaign, session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page,
+       country, region, city, revenue, currency, order_id, properties)
+     SELECT generateUUIDv4(number), ${SITE}, ts, ts, 'browser', ev, concat('anon-', toString(person)), concat('anon-', toString(person)),
+       reinterpretAsUUID(sipHash128(toString(session))), toUInt8(number % 4 = 0), 'shop.example.com',
+       ['/','/pricing','/blog/a','/blog/b','/checkout','/product/1'][1 + (number % 6)], ch, if(ch = 'Direct', '', 'google.com'), '', '',
+       ['brand','generic','autumn',''][1 + (session % 4)], '', '', '', ['/','/pricing','/blog/a'][1 + (session % 3)],
+       ['TW','TW','TW','JP','US'][1 + (person % 5)], ['TW-TPE','TW-KHH','TW-TXG','JP-13','US-CA'][1 + (person % 5)],
+       ['Taipei','Kaohsiung','Taichung','Tokyo','San Francisco'][1 + (person % 5)],
+       if(ev = 'purchase', 100 + (number % 3000), 0), if(ev = 'purchase', 'TWD', ''), if(ev = 'purchase', concat('o', toString(number)), ''),
+       if(ev = 'purchase', '{"plan":"pro"}', '{}')
+     FROM (
+       SELECT number, intDiv(number, 4) AS session, cityHash64(intDiv(number, 4)) % ${Math.round(total / 9)} AS person,
+         toDateTime64('${start}', 3, 'UTC') + toIntervalMillisecond(
+           if(number < ${total - perMonth}, (number * 7919) % ${90 * 86_400_000}, ${90 * 86_400_000} + ((number * 7919) % ${30 * 86_400_000}))) AS ts,
+         ${channels}[1 + (cityHash64(intDiv(number, 4)) % 10)] AS ch,
+         multiIf(number % 50 = 0, 'purchase', number % 23 = 0, 'signup', '$pageview') AS ev
+       FROM numbers(${total})
+     )`,
+    { settings: { max_insert_threads: 4, max_threads: 8 } },
+  );
+  await inDb.command("OPTIMIZE TABLE events FINAL", { settings: { max_threads: 8 } }).catch(() => undefined);
+}
+
+const site = {
+  id: "site_bench01" as SiteId,
+  orgId: "org_bench01" as OrgId,
+  chId: SITE as ChSiteId,
+  name: "bench",
+  domain: "",
+  timezone: "Asia/Taipei",
+  currency: "TWD",
+  pinnedGoals: [],
+} as unknown as SiteHandle;
+
+const SIGNUP = "goal_benchsignup" as GoalId;
+const QUERIES = {
+  "overview, 30 d": { range: { last: "30d" }, report: { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "pageviews", "revenue", "revenue_rate", { goal: SIGNUP, measure: "rate" }] } },
+  "overview filtered (channel + country), last non-direct": {
+    range: { last: "30d" },
+    filters: [{ dimension: "channel", op: "is", values: ["Organic Search", "Paid Social"] }, { dimension: "country", op: "is", values: ["TW"] }],
+    report: { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "revenue", "paying_visitors", { goal: SIGNUP, measure: "rate" }] },
+  },
+  "channel ranking, last non-direct": { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "paying_visitors", "revenue", { goal: SIGNUP, measure: "conversions" }], sort: "revenue" } },
+  "city ranking, last non-direct, filtered": { range: { last: "30d" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "revenue"], sort: "revenue" } },
+  "campaign ranking, first touch": { range: { last: "30d" }, attribution: "first_touch", report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "revenue"] } },
+  "funnel with channel breakdown, filtered": {
+    range: { last: "30d" },
+    filters: [{ dimension: "country", op: "is", values: ["TW"] }],
+    report: { kind: "funnel", steps: [{ match: { kind: "pageview", path: "/pricing" } }, { goal: SIGNUP }, { match: { kind: "event", event: "purchase" } }], breakdown: "channel" },
+  },
+} as const;
+
+async function main(): Promise<void> {
+  if (!process.env.SKIP_SEED) {
+    const started = Date.now();
+    await seed();
+    const [count] = await inDb.select<{ n: string }>(`SELECT count() AS n FROM events WHERE site_id = ${SITE}`, new Map());
+    console.log(`seeded ${count!.n} events in ${Math.round((Date.now() - started) / 1000)} s`);
+  }
+  const deps = {
+    clickhouse: analyticsClickHouse({ url, user: process.env.BENCH_ANALYTICS_USER ?? "bench_analytics", password: process.env.BENCH_ANALYTICS_PASSWORD ?? "bench" }),
+    goals: async () => [{ id: SIGNUP, name: "Signup", matcher: { kind: "event" as const, event: "signup", where: [] }, deletedAt: null }],
+    now: () => NOW,
+  };
+  // The query cache would answer repeats; the bench measures the query, so it bypasses the cache.
+  const uncached = { ...deps, clickhouse: { run: <Row>(query: Parameters<typeof deps.clickhouse.run>[0], options: { signal?: AbortSignal | undefined }) => deps.clickhouse.run<Row>(query as never, { ...options, cacheSeconds: 0 }) } };
+  for (const [name, input] of Object.entries(QUERIES)) {
+    const definition = reportDefinitionSchema.parse(input);
+    const times: number[] = [];
+    await runQuery(uncached as never, site, definition);
+    for (let i = 0; i < runs; i++) {
+      const started = performance.now();
+      await runQuery(uncached as never, site, definition);
+      times.push(performance.now() - started);
+    }
+    times.sort((a, b) => a - b);
+    const at = (q: number) => Math.round(times[Math.min(times.length - 1, Math.ceil(q * times.length) - 1)]!);
+    console.log(`${name.padEnd(58)} p50 ${String(at(0.5)).padStart(5)} ms   p95 ${String(at(0.95)).padStart(5)} ms`);
+  }
+}
+
+await main();

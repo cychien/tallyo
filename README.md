@@ -21,7 +21,7 @@ A local ClickHouse (the tests start their own; this one is for `pnpm dev`):
 
 ```sh
 nix build nixpkgs#clickhouse -o .local/ch            # or set CLICKHOUSE_BIN
-.local/ch/bin/clickhouse server --config-file=.local/chdev/config.xml
+.local/ch/bin/clickhouse server --config-file=dev/clickhouse.xml   # HTTP on :18123
 CLICKHOUSE_URL=http://127.0.0.1:18123 CLICKHOUSE_PIPELINE_PASSWORD=dev-pipeline \
   CLICKHOUSE_ANALYTICS_PASSWORD=dev-analytics CLICKHOUSE_CONTROL_PASSWORD=dev-control pnpm ch:migrate
 ```

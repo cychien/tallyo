@@ -204,6 +204,30 @@ describe("A10 property: random filters, reports and models agree with the refere
       : { range, filters, attribution, report: { kind: "trend", interval: random.pick(["day", "week", "month"] as const), metrics: [...METRICS] } };
     return { index, definition };
   });
+  const steps = [
+    { match: { kind: "pageview", path: "/pricing*" } },
+    { match: { kind: "pageview", path: "/" } },
+    { goal: SIGNUP },
+    { match: { kind: "event", event: "purchase" } },
+    { match: { kind: "event", event: "click_cta", where: [{ property: "button", op: "is", values: ["hero"] }] } },
+    { match: { kind: "pageview", path: "/blog/*" } },
+  ] as const;
+  for (let index = 60; index < 90; index++) {
+    const attribution = random.pick(ATTRIBUTION_MODELS);
+    const count = 2 + random.int(3);
+    const chosen = Array.from({ length: count }, () => random.pick(steps));
+    const dimensions = (Object.keys(DIMENSIONS) as DimensionName[]).filter((name) => attribution !== "first_touch" || "firstTouch" in DIMENSIONS[name]);
+    const breakdown = random.chance(0.6) ? (random.chance(0.1) && attribution !== "first_touch" ? { property: "plan" } : random.pick(dimensions)) : undefined;
+    cases.push({
+      index,
+      definition: {
+        range: random.pick([{ from: "2026-10-01", to: "2026-10-31" }, { from: "2026-08-15", to: "2026-10-14" }]),
+        filters: randomFilters(random),
+        attribution,
+        report: { kind: "funnel", steps: chosen as never, window: { days: random.pick([1, 7, 30, 90]) }, ...(breakdown ? { breakdown, breakdownLimit: 5 + random.int(10) } : {}) },
+      },
+    });
+  }
   for (const { index, definition } of cases) {
     test(`case ${index}: ${definition.report.kind} under ${definition.attribution} with ${definition.filters?.length ?? 0} filters`, async () => {
       const parsed = reportDefinitionSchema.parse(definition);
