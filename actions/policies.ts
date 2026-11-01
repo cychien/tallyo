@@ -2,7 +2,7 @@ import type { ActionSource, AnyAction, ConfirmationDecision, Principal } from "@
 import type { Database } from "@parlor/data";
 import type { Caller as ParlorCaller } from "@parlor/server";
 
-import { atLeast, callerOf, roleOf } from "../tenancy/index.js";
+import { atLeast, callerOf, parseScope, roleOf } from "../tenancy/index.js";
 import { requiredRole } from "./define.js";
 
 /**
@@ -11,16 +11,21 @@ import { requiredRole } from "./define.js";
  * stays the enforcement), and keys run confirm-gated actions only when created unattended.
  */
 
-/** `visible`: the caller's role in its scope, looked up once per request. */
+/**
+ * `visible`: the caller's role in its scope, looked up once per request. A signed-in person who has
+ * not picked an org still sees the org actions, so calling one returns how to pick (`requireOrgScope`).
+ */
 export async function visibleActions(
   caller: ParlorCaller,
   request: Request,
   db: () => Database,
 ): Promise<(name: string, action: AnyAction) => boolean> {
+  const unpicked = parseScope(caller.scope).kind === "user";
   const role = await roleOf(caller.principal, caller.scope, request, db());
   return (_name, action) => {
     const required = requiredRole(action);
-    return required === undefined || required === "user" || (role !== undefined && atLeast(role, required));
+    if (required === undefined || required === "user" || unpicked) return true;
+    return role !== undefined && atLeast(role, required);
   };
 }
 

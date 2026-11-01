@@ -106,7 +106,7 @@ describe("roles (D20) and keys (D21)", () => {
   test("a user in no org gets a user scope where only user actions work", async () => {
     await addUsers(app.db, { id: "nobody", email: "nobody@x.test" });
     expect(await app.as("nobody").call("listMyOrgs", {})).toEqual([]);
-    await expect(app.as("nobody").call("listSites", {})).rejects.toMatchObject({ code: "not_found" });
+    await expect(app.as("nobody").call("listSites", {})).rejects.toMatchObject({ code: "invalid_input" });
   });
 });
 
@@ -155,6 +155,13 @@ describe("D38: keys are first-class principals with visibility and a confirmatio
     expect(tools).not.toContain("createApiKey");
     expect(tools.filter((name) => name.startsWith("ui_"))).toEqual([]);
     await expect(app.withKey(viewer).call("createSite", { name: "x", domain: "x.example.com" })).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  test("a person in two orgs who has not picked one is told how to pick, not that the action is unknown", async () => {
+    await app.as("bob", orgB).call("inviteMember", { email: "vera@a.test", role: "viewer" });
+    const token = /\/invite\/(\w+)/.exec(app.mail.at(-1)!.text)![1]!;
+    await app.as("vera").call("acceptInvitation", { token });
+    await expect(app.as("vera").call("listSites", {})).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("Pick an organization") });
   });
 
   test("an unattended key runs confirm-gated actions; an attended one is refused at once", async () => {
