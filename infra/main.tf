@@ -93,6 +93,11 @@ resource "aws_lightsail_disk_attachment" "clickhouse_data" {
   disk_name     = aws_lightsail_disk.clickhouse_data.name
   instance_name = aws_lightsail_instance.clickhouse.name
   disk_path     = "/dev/xvdf"
+
+  # A new instance (another bundle) keeps the name, so only its ARN says to attach again.
+  lifecycle {
+    replace_triggered_by = [aws_lightsail_instance.clickhouse.arn]
+  }
 }
 
 resource "aws_lightsail_static_ip" "clickhouse" {
@@ -102,6 +107,10 @@ resource "aws_lightsail_static_ip" "clickhouse" {
 resource "aws_lightsail_static_ip_attachment" "clickhouse" {
   static_ip_name = aws_lightsail_static_ip.clickhouse.name
   instance_name  = aws_lightsail_instance.clickhouse.name
+
+  lifecycle {
+    replace_triggered_by = [aws_lightsail_instance.clickhouse.arn]
+  }
 }
 
 resource "aws_lightsail_instance_public_ports" "clickhouse" {
@@ -120,6 +129,10 @@ resource "aws_lightsail_instance_public_ports" "clickhouse" {
     to_port    = 8443
     cidrs      = data.cloudflare_ip_ranges.cloudflare.ipv4_cidrs
     ipv6_cidrs = data.cloudflare_ip_ranges.cloudflare.ipv6_cidrs
+  }
+
+  lifecycle {
+    replace_triggered_by = [aws_lightsail_instance.clickhouse.arn]
   }
 }
 
