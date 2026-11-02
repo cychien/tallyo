@@ -45,8 +45,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function script(data: Record<string, string>): HTMLScriptElement {
-  return { dataset: data } as unknown as HTMLScriptElement;
+function script(data: Record<string, string>, src = "https://t.tallyo.app/t.js"): HTMLScriptElement {
+  return { dataset: data, src } as unknown as HTMLScriptElement;
 }
 
 const flush = () => new Promise((done) => setTimeout(done, 0));
@@ -95,6 +95,13 @@ describe("events on the wire", () => {
     });
     expect(JSON.stringify(sent).toLowerCase()).not.toContain("buyer@example.com");
     expect(purchase).toMatchObject({ name: "purchase", revenue: { order_id: "A-1001", amount: 1990, currency: "TWD" } });
+  });
+
+  test("events go to the collector that served t.js, whatever its domain, unless data-api names another", async () => {
+    install(script({ site: "pk_abcdef", auto: "false" }, "https://t.gettallyo.com/t.js"))!.pageview();
+    install(script({ site: "pk_abcdef", auto: "false", api: "https://collect.example.net" }, "https://t.gettallyo.com/t.js"))!.pageview();
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent.map((s) => s.url)).toEqual(["https://t.gettallyo.com/e", "https://collect.example.net/e"]);
   });
 
   test("identify sends $identify with the anonymous id, then events carry the user id; reset starts a new visitor", async () => {

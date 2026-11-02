@@ -25,13 +25,13 @@ interface Config {
   readonly cookie: boolean;
 }
 
-const DEFAULT_API = "https://t.tallyo.app";
-
 function readConfig(script: HTMLScriptElement | null): Config | undefined {
   const data = script?.dataset;
   const site = data?.site;
   if (!site) return undefined;
-  const api = new URL(data.api ?? DEFAULT_API, location.href);
+  const collector = data.api ?? (script?.src ? new URL(script.src, location.href).origin : undefined);
+  if (!collector) return undefined;
+  const api = new URL(collector, location.href);
   const bare = (host: string) => host.trim().toLowerCase().replace(/^www\./, "");
   return {
     site,

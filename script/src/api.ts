@@ -4,7 +4,7 @@
  * <script defer src="https://t.tallyo.app/t.js" data-site="pk_..."></script>
  * Options (data attributes on the tag):
  *   data-site       required, the site's public key
- *   data-api        collector origin or same-origin proxy path (D26), default https://t.tallyo.app
+ *   data-api        collector origin or same-origin proxy path (D26), default the origin t.js came from
  *   data-consent    "required": keep ids in memory until consent(true) (D24); default not required
  *   data-domains    comma-separated hostnames that count as the same site (a visit from one of
  *                   them is never its source)
