@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This is a Parlor 0.3.3 app. Parlor changes faster than your training data: read
+This is a Parlor 0.4.0 app. Parlor changes faster than your training data: read
 https://cychien.github.io/parlor/llms.txt (every page, as Markdown) before changing how the app is wired.
 
 ## Rules

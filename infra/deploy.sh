@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys one environment end to end after `terraform apply` (infra/README.md):
+# Deploys one environment end to end after OpenTofu (or Terraform) has applied infra/ (infra/README.md):
 #   infra/deploy.sh <staging|production>
 # Needs: terraform state access, CLOUDFLARE_API_TOKEN (Workers, KV, Queues), and in the environment
 # BETTER_AUTH_SECRET, POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_STARTER|GROWTH|SCALE,
@@ -12,11 +12,12 @@ set -euo pipefail
 ENVIRONMENT="${1:?staging or production}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/infra"
-terraform workspace select "$ENVIRONMENT" >/dev/null
-OUT="$(terraform output -json)"
+TF="${TF:-$(command -v tofu || command -v terraform)}"
+"$TF" workspace select "$ENVIRONMENT" >/dev/null
+OUT="$("$TF" output -json)"
 out() { jq -r "$1" <<<"$OUT"; }
 
-ZONE="$(terraform output -raw clickhouse_url | sed -E 's#https://ch(-[a-z]+)?\.([^:]+):8443#\2#')"
+ZONE="$("$TF" output -raw clickhouse_url | sed -E 's#https://ch(-[a-z]+)?\.([^:]+):8443#\2#')"
 SUFFIX=$([ "$ENVIRONMENT" = production ] && echo "" || echo "-$ENVIRONMENT")
 APP_HOST="${APP_HOST:-app$SUFFIX.$ZONE}"
 COLLECT_HOST="${COLLECT_HOST:-t$SUFFIX.$ZONE}"
@@ -30,6 +31,10 @@ sed -i.bak -E "s#\"id\": \"[^\"]*\"#\"id\": \"$KV_ID\"#; s#\"pattern\": \"[^\"]*
 sed -i.bak -E "s#id: \"[^\"]*\" \}#id: \"$KV_ID\" }#" parlor.config.ts
 sed -i.bak -E "s#\"queue\": \"tallyo-events(-[a-z]+)?\"#\"queue\": \"tallyo-events$SUFFIX\"#; s#\"queue\": \"tallyo-events-parked(-[a-z]+)?\"#\"queue\": \"tallyo-events-parked$SUFFIX\"#; s#\"dead_letter_queue\": \"[^\"]*\"#\"dead_letter_queue\": \"tallyo-events-parked$SUFFIX\"#" workers/pipeline/wrangler.jsonc workers/collect/wrangler.jsonc
 rm -f workers/collect/wrangler.jsonc.bak workers/pipeline/wrangler.jsonc.bak parlor.config.ts.bak
+
+echo "== waiting for ClickHouse at $CLICKHOUSE_URL (a new host installs it on first boot)"
+for _ in $(seq 1 90); do curl -sf "$CLICKHOUSE_URL/ping" >/dev/null && break; sleep 10; done
+curl -sf "$CLICKHOUSE_URL/ping" >/dev/null || { echo "ClickHouse did not answer within 15 minutes" >&2; exit 1; }
 
 echo "== ClickHouse migrations and role users"
 CLICKHOUSE_URL="$CLICKHOUSE_URL" \
@@ -51,7 +56,7 @@ echo "== pipeline Worker"
 put() { printf %s "$2" | npx wrangler secret put "$1" -c "$3" >/dev/null; }
 put CLICKHOUSE_PIPELINE_PASSWORD "$(out .clickhouse_role_passwords.value.pipeline)" workers/pipeline/wrangler.jsonc
 put JOBS_SECRET "$JOBS_SECRET" workers/pipeline/wrangler.jsonc
-put FX_API_KEY "${FX_API_KEY:-}" workers/pipeline/wrangler.jsonc
+if [ -n "${FX_API_KEY:-}" ]; then put FX_API_KEY "$FX_API_KEY" workers/pipeline/wrangler.jsonc; fi
 npx wrangler deploy -c workers/pipeline/wrangler.jsonc --var "CLICKHOUSE_URL:$CLICKHOUSE_URL" --var "APP_ORIGIN:https://$APP_HOST"
 
 echo "== app"

@@ -14,7 +14,7 @@ interface PipelineEnv {
   readonly CLICKHOUSE_PIPELINE_PASSWORD: string;
   readonly APP_ORIGIN: string;
   readonly JOBS_SECRET: string;
-  readonly FX_API_KEY: string;
+  readonly FX_API_KEY?: string;
   readonly MAX_RETENTION_DAYS: string;
 }
 
@@ -76,5 +76,5 @@ async function callApp(env: PipelineEnv, job: "minute"): Promise<void> {
 }
 
 function fxSource(env: PipelineEnv): FxSource {
-  return exchangeRateApi(env.FX_API_KEY);
+  return exchangeRateApi(env.FX_API_KEY ?? "");
 }
