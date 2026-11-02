@@ -16,7 +16,7 @@ edit, Workers Routes edit, Workers Scripts edit, Workers KV edit and Queues edit
 
 A small host (`clickhouse_bundle = "medium_3_0"`, 4 GB) sets `clickhouse_query_memory_bytes` to about a
 third of its RAM; a bigger bundle later is a variable change, and the data disk carries over. Neon's
-free plan needs `neon_history_retention_seconds = 21600`.
+free plan needs `neon_history_retention_seconds = 21600`. `neon_org_id` names the Neon organization that owns the project.
 
 Mail: onboard the zone once under Compute > Email Service > Email Sending (Workers Paid). The app sends
 through its `EMAIL` binding from `MAIL_FROM`, `noreply@<zone>` by default. After the plan is applied,

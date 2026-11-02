@@ -96,7 +96,7 @@ resource "aws_lightsail_disk_attachment" "clickhouse_data" {
 }
 
 resource "aws_lightsail_static_ip" "clickhouse" {
-  name = "${local.name}-clickhouse"
+  name = "${local.name}-clickhouse-ip"
 }
 
 resource "aws_lightsail_static_ip_attachment" "clickhouse" {

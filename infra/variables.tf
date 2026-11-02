@@ -30,6 +30,11 @@ variable "clickhouse_query_memory_bytes" {
   default     = 4000000000
 }
 
+variable "neon_org_id" {
+  description = "The Neon organization that owns the project (Settings > General in the Neon console)"
+  type        = string
+}
+
 variable "neon_history_retention_seconds" {
   description = "How far back Postgres can be restored; Neon's free plan allows 6 hours"
   type        = number

@@ -3,6 +3,7 @@
 
 resource "neon_project" "app" {
   name                      = local.name
+  org_id                    = var.neon_org_id
   region_id                 = "aws-ap-southeast-1"
   pg_version                = 17
   history_retention_seconds = var.neon_history_retention_seconds
