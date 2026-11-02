@@ -7,21 +7,43 @@ export interface Mailer {
   }): Promise<void>;
 }
 
-export function resendMailer(config: { readonly apiKey: string; readonly from: string }): Mailer {
+/** The part of Cloudflare's `send_email` binding the mailer uses. */
+export interface SendEmailBinding {
+  send(message: {
+    readonly from: { readonly email: string; readonly name: string };
+    readonly to: string[];
+    readonly subject: string;
+    readonly text: string;
+  }): Promise<{ readonly messageId: string }>;
+}
+
+/** Cloudflare Email Sending through the app Worker's `EMAIL` binding; `from` must be on an onboarded domain. */
+export function cloudflareMailer(config: {
+  readonly from: string;
+  readonly binding?: () => Promise<SendEmailBinding>;
+}): Mailer {
+  let binding: Promise<SendEmailBinding> | undefined;
+  const email = () => (binding ??= (config.binding ?? emailBinding)());
   return {
     async send(message) {
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { authorization: `Bearer ${config.apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({ from: config.from, to: message.to, subject: message.subject, text: message.text }),
-        signal: AbortSignal.timeout(15_000),
+      await (await email()).send({
+        from: { email: config.from, name: "Tallyo" },
+        to: [...message.to],
+        subject: message.subject,
+        text: message.text,
       });
-      if (!response.ok) throw new Error(`Resend answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
     },
   };
 }
 
-/** Without RESEND_API_KEY (local development): the message goes to the server log. */
+async function emailBinding(): Promise<SendEmailBinding> {
+  const { env } = await import("cloudflare:workers");
+  const found = (env as { EMAIL?: SendEmailBinding }).EMAIL;
+  if (!found) throw new Error("The EMAIL send_email binding is missing");
+  return found;
+}
+
+/** Without MAIL_FROM (local development): the message goes to the server log. */
 export function consoleMailer(): Mailer {
   return {
     async send(message) {

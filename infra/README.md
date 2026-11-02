@@ -12,10 +12,17 @@ terraform plan -var environment=staging -var-file=staging.tfvars -out plan.out
 ```
 
 Credentials: `AWS_PROFILE` (or keys) for AWS, `CLOUDFLARE_API_TOKEN` with Zone DNS edit, Zone SSL
-edit, Workers edit, Workers KV edit and Queues edit, and `NEON_API_KEY`. After the plan is applied,
+edit, Workers Routes edit, Workers Scripts edit, Workers KV edit and Queues edit, and `NEON_API_KEY`.
+
+A small host (`clickhouse_bundle = "medium_3_0"`, 4 GB) sets `clickhouse_query_memory_bytes` to about a
+third of its RAM; a bigger bundle later is a variable change, and the data disk carries over. Neon's
+free plan needs `neon_history_retention_seconds = 21600`.
+
+Mail: onboard the zone once under Compute > Email Service > Email Sending (Workers Paid). The app sends
+through its `EMAIL` binding from `MAIL_FROM`, `noreply@<zone>` by default. After the plan is applied,
 `infra/deploy.sh <environment>` does the rest: writes the KV id and hostnames into the Worker and
 app configs (commit them), runs the ClickHouse and Postgres migrations, puts every secret, and
-deploys the collector, the pipeline and the app. It reads the app's secrets (Better Auth, Resend,
-Polar) from the environment; the script's header lists them.
+deploys the collector, the pipeline and the app. It reads the app's secrets (Better Auth, Polar)
+from the environment; the script's header lists them.
 
 Later ClickHouse config changes: `infra/clickhouse/apply-config.sh <host ip>`, never a new instance.

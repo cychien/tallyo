@@ -9,7 +9,8 @@ import { migrate } from "./migrate.js";
  * the role users with the passwords in the environment (Terraform's outputs in CI, `.dev.vars` locally).
  *
  *   CLICKHOUSE_URL, CLICKHOUSE_OWNER_USER (default tallyo_owner), CLICKHOUSE_OWNER_PASSWORD,
- *   CLICKHOUSE_DATABASE (default tallyo), CLICKHOUSE_{PIPELINE,ANALYTICS,CONTROL}_PASSWORD
+ *   CLICKHOUSE_DATABASE (default tallyo), CLICKHOUSE_{PIPELINE,ANALYTICS,CONTROL}_PASSWORD,
+ *   CLICKHOUSE_ANALYTICS_MAX_MEMORY (bytes per dashboard query, sized to the host; default leaves 0004's)
  */
 const ROLES = ["pipeline", "analytics", "control"] as const;
 
@@ -49,4 +50,11 @@ for (const role of ROLES) {
   await owner.command(`GRANT role_${role} TO ${user}`);
   await owner.command(`ALTER USER ${user} DEFAULT ROLE role_${role}`);
   console.log(`user ${user} ready`);
+}
+
+const analyticsMaxMemory = process.env.CLICKHOUSE_ANALYTICS_MAX_MEMORY;
+if (analyticsMaxMemory !== undefined) {
+  if (!/^[1-9]\d*$/.test(analyticsMaxMemory)) throw new Error(`CLICKHOUSE_ANALYTICS_MAX_MEMORY is bytes, not ${analyticsMaxMemory}`);
+  await owner.command(`ALTER SETTINGS PROFILE tallyo_analytics_profile MODIFY SETTINGS max_memory_usage = ${analyticsMaxMemory}`);
+  console.log(`analytics queries capped at ${analyticsMaxMemory} bytes`);
 }

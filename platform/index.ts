@@ -1,7 +1,7 @@
 import { type AnalyticsClickHouse, analyticsClickHouse } from "../analytics/index.js";
 import { type PolarApi, polarApi } from "../billing/index.js";
 import { type ClickHouseHttp, createClickHouseHttp } from "../clickhouse/http.js";
-import { consoleMailer, type Mailer, resendMailer } from "./mailer.js";
+import { cloudflareMailer, consoleMailer, type Mailer } from "./mailer.js";
 
 /**
  * The app's outside world, built once on first use (workerd allows no I/O while `server.ts`
@@ -65,9 +65,7 @@ function build(): Platform {
       });
       return polar;
     },
-    mailer: process.env.RESEND_API_KEY
-      ? resendMailer({ apiKey: process.env.RESEND_API_KEY, from: env("MAIL_FROM", "Tallyo <noreply@tallyo.app>") })
-      : consoleMailer(),
+    mailer: process.env.MAIL_FROM ? cloudflareMailer({ from: process.env.MAIL_FROM }) : consoleMailer(),
     now: () => new Date(),
     origin: env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, ""),
   };

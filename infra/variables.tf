@@ -24,6 +24,18 @@ variable "clickhouse_bundle" {
   default     = "xlarge_3_0"
 }
 
+variable "clickhouse_query_memory_bytes" {
+  description = "Memory one dashboard query may use; about a third of the bundle's RAM"
+  type        = number
+  default     = 4000000000
+}
+
+variable "neon_history_retention_seconds" {
+  description = "How far back Postgres can be restored; Neon's free plan allows 6 hours"
+  type        = number
+  default     = 604800
+}
+
 variable "clickhouse_disk_gb" {
   description = "The separate data disk; the instance can be replaced without losing data"
   type        = number

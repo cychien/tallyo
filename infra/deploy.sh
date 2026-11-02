@@ -2,8 +2,10 @@
 # Deploys one environment end to end after `terraform apply` (infra/README.md):
 #   infra/deploy.sh <staging|production>
 # Needs: terraform state access, CLOUDFLARE_API_TOKEN (Workers, KV, Queues), and in the environment
-# BETTER_AUTH_SECRET, RESEND_API_KEY, POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET,
-# POLAR_PRODUCT_STARTER|GROWTH|SCALE, and optionally FX_API_KEY. APP_HOST and COLLECT_HOST default
+# BETTER_AUTH_SECRET, POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_STARTER|GROWTH|SCALE,
+# and optionally FX_API_KEY and POLAR_SERVER (sandbox or production; default follows the environment).
+# Mail goes out through Cloudflare Email Sending from MAIL_FROM (default noreply@<zone>), whose domain
+# must be onboarded to Email Sending. APP_HOST and COLLECT_HOST default
 # to app.<zone> and t.<zone> (production) or app-staging.<zone> and t-staging.<zone>.
 set -euo pipefail
 
@@ -35,6 +37,7 @@ CLICKHOUSE_OWNER_PASSWORD="$(out .clickhouse_owner_password.value)" \
 CLICKHOUSE_PIPELINE_PASSWORD="$(out .clickhouse_role_passwords.value.pipeline)" \
 CLICKHOUSE_ANALYTICS_PASSWORD="$(out .clickhouse_role_passwords.value.analytics)" \
 CLICKHOUSE_CONTROL_PASSWORD="$(out .clickhouse_role_passwords.value.control)" \
+CLICKHOUSE_ANALYTICS_MAX_MEMORY="$(out .clickhouse_query_memory_bytes.value)" \
   pnpm -s ch:migrate
 
 echo "== Postgres migrations"
@@ -64,9 +67,9 @@ app_secret JOBS_SECRET "$JOBS_SECRET"
 app_secret PARLOR_ORIGIN "https://$APP_HOST"
 app_secret COLLECT_ORIGIN "https://$COLLECT_HOST"
 app_secret BETTER_AUTH_SECRET "${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}"
-app_secret RESEND_API_KEY "${RESEND_API_KEY:?set RESEND_API_KEY}"
+app_secret MAIL_FROM "${MAIL_FROM:-noreply@$ZONE}"
 app_secret POLAR_ACCESS_TOKEN "${POLAR_ACCESS_TOKEN:?set POLAR_ACCESS_TOKEN}"
-app_secret POLAR_SERVER "$([ "$ENVIRONMENT" = production ] && echo production || echo sandbox)"
+app_secret POLAR_SERVER "${POLAR_SERVER:-$([ "$ENVIRONMENT" = production ] && echo production || echo sandbox)}"
 app_secret POLAR_WEBHOOK_SECRET "${POLAR_WEBHOOK_SECRET:?set POLAR_WEBHOOK_SECRET}"
 app_secret POLAR_PRODUCT_STARTER "${POLAR_PRODUCT_STARTER:?}"
 app_secret POLAR_PRODUCT_GROWTH "${POLAR_PRODUCT_GROWTH:?}"
