@@ -13,7 +13,7 @@ export default defineConfig({
     cloudflare: {
       wrangler: {
         // Written by edge/ (site configs), read by the collect Worker.
-        kv_namespaces: [{ binding: "EDGE_CONFIG", id: "<edge-config namespace id>" }],
+        kv_namespaces: [{ binding: "EDGE_CONFIG", id: "44b6fc10c80f4a95a7ea842d5d20cf62" }],
         // Cloudflare Email Sending (D3): invitations and collection notices, from MAIL_FROM.
         send_email: [{ name: "EMAIL" }],
         // The app's custom domain, set by infra/deploy.sh for the environment it deploys.
