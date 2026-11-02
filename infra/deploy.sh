@@ -29,7 +29,7 @@ cd "$ROOT"
 echo "== configs: KV namespace $KV_ID, collector on $COLLECT_HOST, app on $APP_HOST"
 sed -i.bak -E "s#\"id\": \"[^\"]*\"#\"id\": \"$KV_ID\"#; s#\"pattern\": \"[^\"]*\"#\"pattern\": \"$COLLECT_HOST\"#" workers/collect/wrangler.jsonc
 sed -i.bak -E "s#id: \"[^\"]*\" \}#id: \"$KV_ID\" }#" parlor.config.ts
-sed -i.bak -E "s#\"queue\": \"tallyo-events(-[a-z]+)?\"#\"queue\": \"tallyo-events$SUFFIX\"#; s#\"queue\": \"tallyo-events-parked(-[a-z]+)?\"#\"queue\": \"tallyo-events-parked$SUFFIX\"#; s#\"dead_letter_queue\": \"[^\"]*\"#\"dead_letter_queue\": \"tallyo-events-parked$SUFFIX\"#" workers/pipeline/wrangler.jsonc workers/collect/wrangler.jsonc
+sed -i.bak -E "s#\"queue\": \"tallyo-events(-staging)?\"#\"queue\": \"tallyo-events$SUFFIX\"#; s#\"queue\": \"tallyo-events-parked(-staging)?\"#\"queue\": \"tallyo-events-parked$SUFFIX\"#; s#\"dead_letter_queue\": \"[^\"]*\"#\"dead_letter_queue\": \"tallyo-events-parked$SUFFIX\"#" workers/pipeline/wrangler.jsonc workers/collect/wrangler.jsonc
 rm -f workers/collect/wrangler.jsonc.bak workers/pipeline/wrangler.jsonc.bak parlor.config.ts.bak
 
 echo "== waiting for ClickHouse at $CLICKHOUSE_URL (a new host installs it on first boot)"
