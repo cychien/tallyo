@@ -94,12 +94,22 @@ describe("POST /e", () => {
     expect(JSON.stringify(sent)).not.toContain(IP);
   });
 
-  test("a send that fails or stalls past the deadline answers 503 so the script resends the same event ids", async () => {
+  test("a send still pending at the deadline answers 204 and keeps retrying in waitUntil until the queue takes it", async () => {
     vi.useFakeTimers();
-    const { env: e } = env({ send: () => Promise.reject(new Error("queue down")) });
+    let attempts = 0;
+    const { env: e, sent } = env({
+      send: async () => {
+        attempts += 1;
+        if (attempts < 3) throw new Error("queue slow");
+      },
+    });
+    waits.length = 0;
     const response = await settle(collect.fetch(browserRequest(payload()), e, ctx));
-    expect(response.status).toBe(503);
-    expect(response.headers.get("retry-after")).toBe("5");
+    expect(response.status).toBe(204);
+    expect(sent).toEqual([]);
+    await settle(Promise.all(waits));
+    expect(attempts).toBe(3);
+    expect(sent).toHaveLength(1);
   });
 
   test("A17/A18 a screened-out request answers 204 and enqueues nothing: bot, excluded IP, unknown site, stopped collection", async () => {

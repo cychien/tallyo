@@ -18,11 +18,11 @@ import {
  * screen, normalize (hashing any raw email address, D53), one queue send, answer. No Durable Object, no origin round trip.
  *
  *   GET  /t.js        the browser script (static asset, Workers Assets, not this code)
- *   POST /e           browser events, text/plain JSON; 204 durable, 503 resend, 4xx dropped
+ *   POST /e           browser events, text/plain JSON; 204 accepted, 503 resend, 4xx dropped
  *   POST /v1/events   server events, Bearer sk_<public key>_<secret>, 202 with rejections
  *
  * A1 (100 ms p95 from Taiwan) and A15 (nothing accepted is lost) meet at the queue send, whose
- * latency from the edge is unmeasured (research 2.2). `enqueue` races the send against
+ * latency from the edge was unmeasured (research 2.2). `enqueue` races the send against
  * SEND_DEADLINE_MS: confirmed in time -> 204; failed in time -> 503 and the script resends;
  * still pending at the deadline -> the send keeps retrying in `waitUntil` and the response is
  * PENDING_STATUS. The first measurement on the deployed collector settles the constants: the
@@ -41,7 +41,8 @@ export interface CollectEnv {
 }
 
 export const SEND_DEADLINE_MS = 40;
-export const PENDING_STATUS: 204 | 503 = 503;
+/** 204: the deployed collector's Queue send measured p50 32 ms, p95 471 ms (SIN) and p95 662 ms (TPE). */
+export const PENDING_STATUS: 204 | 503 = 204;
 /** Retries of a failed or still-pending send inside waitUntil (whole-request limit is 30 s). */
 export const SEND_RETRY_DELAYS_MS = [50, 200, 1000, 5000, 15000] as const;
 

@@ -11,7 +11,9 @@ import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/ind
  * as the analytics user (its profile caps max_threads at 2), RUNS times each, p50 and p95 in ms.
  * Run it from Taiwan against the real box for A3; locally it only ranks the queries.
  *
- *   CLICKHOUSE_URL=... CLICKHOUSE_OWNER_PASSWORD=... [EVENTS_PER_MONTH=10000000] [RUNS=10] [SKIP_SEED=1] pnpm bench
+ *   CLICKHOUSE_URL=... CLICKHOUSE_OWNER_PASSWORD=... [BENCH_ANALYTICS_PASSWORD=...] [EVENTS_PER_MONTH=10000000]
+ *   [RUNS=10] [SKIP_SEED=1] pnpm bench
+ * On a reachable box, set BENCH_ANALYTICS_PASSWORD, and drop the bench database and user afterwards.
  */
 const url = process.env.CLICKHOUSE_URL ?? "http://127.0.0.1:18123";
 const ownerUser = process.env.CLICKHOUSE_OWNER_USER ?? "default";
@@ -19,6 +21,8 @@ const ownerPassword = process.env.CLICKHOUSE_OWNER_PASSWORD ?? "";
 const database = process.env.BENCH_DATABASE ?? "tallyo_bench";
 const perMonth = Number(process.env.EVENTS_PER_MONTH ?? 10_000_000);
 const runs = Number(process.env.RUNS ?? 10);
+const analyticsPassword = process.env.BENCH_ANALYTICS_PASSWORD ?? "bench";
+const SEED_CHUNK = 2_000_000;
 const SITE = 900;
 const NOW = new Date("2026-11-01T04:00:00Z");
 
@@ -35,8 +39,9 @@ async function seed(): Promise<void> {
   const dir = join(import.meta.dirname, "../clickhouse/migrations");
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).map((f) => ({ id: f.replace(/\.sql$/, ""), sql: readFileSync(join(dir, f), "utf8") }));
   await migrate(inDb, files, database);
-  await owner.command(`CREATE USER IF NOT EXISTS bench_analytics IDENTIFIED WITH plaintext_password BY 'bench' DEFAULT DATABASE ${database}`);
-  await owner.command(`ALTER USER bench_analytics DEFAULT DATABASE ${database}`);
+  const identified = `IDENTIFIED WITH sha256_password BY '${analyticsPassword.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
+  await owner.command(`CREATE USER IF NOT EXISTS bench_analytics ${identified} DEFAULT DATABASE ${database}`);
+  await owner.command(`ALTER USER bench_analytics ${identified} DEFAULT DATABASE ${database}`);
   await owner.command("GRANT role_analytics TO bench_analytics");
   await owner.command("ALTER USER bench_analytics DEFAULT ROLE role_analytics");
   await inDb.command(`ALTER TABLE events DELETE WHERE site_id = ${SITE}`, { settings: { mutations_sync: 2 } });
@@ -50,29 +55,32 @@ async function seed(): Promise<void> {
   const total = Math.round(perMonth + (perMonth / 30) * 90 * 0.33);
   const start = new Date(NOW.getTime() - days * 86_400_000).toISOString().slice(0, 19).replace("T", " ");
   const channels = "['Direct','Direct','Direct','Organic Search','Paid Search','Organic Social','Paid Social','Email','Referral','Direct']";
-  await inDb.command(
-    `INSERT INTO events (event_id, site_id, timestamp, received_at, source, event, distinct_id, person_key, session_id, is_session_entry,
-       hostname, url_path, session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium,
-       session_entry_utm_campaign, session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page,
-       country, region, city, revenue, currency, order_id, properties)
-     SELECT generateUUIDv4(number), ${SITE}, ts, ts, 'browser', ev, concat('anon-', toString(person)), concat('anon-', toString(person)),
-       reinterpretAsUUID(sipHash128(toString(session))), toUInt8(number % 4 = 0), 'shop.example.com',
-       ['/','/pricing','/blog/a','/blog/b','/checkout','/product/1'][1 + (number % 6)], ch, if(ch = 'Direct', '', 'google.com'), '', '',
-       ['brand','generic','autumn',''][1 + (session % 4)], '', '', '', ['/','/pricing','/blog/a'][1 + (session % 3)],
-       ['TW','TW','TW','JP','US'][1 + (person % 5)], ['TW-TPE','TW-KHH','TW-TXG','JP-13','US-CA'][1 + (person % 5)],
-       ['Taipei','Kaohsiung','Taichung','Tokyo','San Francisco'][1 + (person % 5)],
-       if(ev = 'purchase', 100 + (number % 3000), 0), if(ev = 'purchase', 'TWD', ''), if(ev = 'purchase', concat('o', toString(number)), ''),
-       if(ev = 'purchase', '{"plan":"pro"}', '{}')
-     FROM (
-       SELECT number, intDiv(number, 4) AS session, cityHash64(intDiv(number, 4)) % ${Math.round(total / 9)} AS person,
-         toDateTime64('${start}', 3, 'UTC') + toIntervalMillisecond(
-           if(number < ${total - perMonth}, (number * 7919) % ${90 * 86_400_000}, ${90 * 86_400_000} + ((number * 7919) % ${30 * 86_400_000}))) AS ts,
-         ${channels}[1 + (cityHash64(intDiv(number, 4)) % 10)] AS ch,
-         multiIf(number % 50 = 0, 'purchase', number % 23 = 0, 'signup', '$pageview') AS ev
-       FROM numbers(${total})
-     )`,
-    { settings: { max_insert_threads: 4, max_threads: 8 } },
-  );
+  // Chunks keep each statement well under a proxy's response timeout (Cloudflare's is 100 s).
+  for (let offset = 0; offset < total; offset += SEED_CHUNK) {
+    await inDb.command(
+      `INSERT INTO events (event_id, site_id, timestamp, received_at, source, event, distinct_id, person_key, session_id, is_session_entry,
+         hostname, url_path, session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium,
+         session_entry_utm_campaign, session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page,
+         country, region, city, revenue, currency, order_id, properties)
+       SELECT generateUUIDv4(number), ${SITE}, ts, ts, 'browser', ev, concat('anon-', toString(person)), concat('anon-', toString(person)),
+         reinterpretAsUUID(sipHash128(toString(session))), toUInt8(number % 4 = 0), 'shop.example.com',
+         ['/','/pricing','/blog/a','/blog/b','/checkout','/product/1'][1 + (number % 6)], ch, if(ch = 'Direct', '', 'google.com'), '', '',
+         ['brand','generic','autumn',''][1 + (session % 4)], '', '', '', ['/','/pricing','/blog/a'][1 + (session % 3)],
+         ['TW','TW','TW','JP','US'][1 + (person % 5)], ['TW-TPE','TW-KHH','TW-TXG','JP-13','US-CA'][1 + (person % 5)],
+         ['Taipei','Kaohsiung','Taichung','Tokyo','San Francisco'][1 + (person % 5)],
+         if(ev = 'purchase', 100 + (number % 3000), 0), if(ev = 'purchase', 'TWD', ''), if(ev = 'purchase', concat('o', toString(number)), ''),
+         if(ev = 'purchase', '{"plan":"pro"}', '{}')
+       FROM (
+         SELECT number, intDiv(number, 4) AS session, cityHash64(intDiv(number, 4)) % ${Math.round(total / 9)} AS person,
+           toDateTime64('${start}', 3, 'UTC') + toIntervalMillisecond(
+             if(number < ${total - perMonth}, (number * 7919) % ${90 * 86_400_000}, ${90 * 86_400_000} + ((number * 7919) % ${30 * 86_400_000}))) AS ts,
+           ${channels}[1 + (cityHash64(intDiv(number, 4)) % 10)] AS ch,
+           multiIf(number % 50 = 0, 'purchase', number % 23 = 0, 'signup', '$pageview') AS ev
+         FROM numbers(${offset}, ${Math.min(SEED_CHUNK, total - offset)})
+       )`,
+      { settings: { max_insert_threads: 4, max_threads: 8 } },
+    );
+  }
   await inDb.command("OPTIMIZE TABLE events FINAL", { settings: { max_threads: 8 } }).catch(() => undefined);
 }
 
@@ -113,7 +121,7 @@ async function main(): Promise<void> {
     console.log(`seeded ${count!.n} events in ${Math.round((Date.now() - started) / 1000)} s`);
   }
   const deps = {
-    clickhouse: analyticsClickHouse({ url, user: process.env.BENCH_ANALYTICS_USER ?? "bench_analytics", password: process.env.BENCH_ANALYTICS_PASSWORD ?? "bench" }),
+    clickhouse: analyticsClickHouse({ url, user: process.env.BENCH_ANALYTICS_USER ?? "bench_analytics", password: analyticsPassword }),
     goals: async () => [{ id: SIGNUP, name: "Signup", matcher: { kind: "event" as const, event: "signup", where: [] }, deletedAt: null }],
     now: () => NOW,
   };
