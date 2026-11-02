@@ -24,6 +24,28 @@ export interface PolarConfig {
   readonly fetch?: typeof fetch | undefined;
 }
 
+export class PolarError extends Error {
+  override readonly name = "PolarError";
+  constructor(
+    readonly path: string,
+    readonly status: number,
+    readonly body: string,
+  ) {
+    super(`Polar ${path} answered ${status}: ${body.slice(0, 300)}`);
+  }
+
+  /** A 422 whose validation errors name `field` in the request body. */
+  rejectsField(field: string): boolean {
+    if (this.status !== 422) return false;
+    try {
+      const { detail } = JSON.parse(this.body) as { detail?: { loc?: unknown[] }[] };
+      return Array.isArray(detail) && detail.some((issue) => Array.isArray(issue.loc) && issue.loc.at(-1) === field);
+    } catch {
+      return false;
+    }
+  }
+}
+
 export function polarApi(config: PolarConfig): PolarApi {
   const base = config.server === "production" ? "https://api.polar.sh/v1" : "https://sandbox-api.polar.sh/v1";
   const doFetch = config.fetch ?? fetch;
@@ -40,19 +62,21 @@ export function polarApi(config: PolarConfig): PolarApi {
         await new Promise((done) => setTimeout(done, wait));
         continue;
       }
-      if (!response.ok) throw new Error(`Polar ${path} answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      if (!response.ok) throw new PolarError(path, response.status, await response.text());
       return (await response.json()) as T;
     }
   }
   return {
     async createCheckout(input) {
-      const checkout = await post<{ url: string }>("/checkouts/", {
-        products: [input.productId],
-        external_customer_id: input.orgId,
-        ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
-        success_url: input.successUrl,
-      });
-      return { url: checkout.url };
+      const body = { products: [input.productId], external_customer_id: input.orgId, success_url: input.successUrl };
+      if (!input.customerEmail) return { url: (await post<{ url: string }>("/checkouts/", body)).url };
+      try {
+        return { url: (await post<{ url: string }>("/checkouts/", { ...body, customer_email: input.customerEmail })).url };
+      } catch (error) {
+        // The email only prefills the form; Polar refuses one whose domain takes no mail.
+        if (!(error instanceof PolarError) || !error.rejectsField("customer_email")) throw error;
+        return { url: (await post<{ url: string }>("/checkouts/", body)).url };
+      }
     },
     async createPortalSession(orgId) {
       const session = await post<{ customer_portal_url: string }>("/customer-sessions/", { external_customer_id: orgId });

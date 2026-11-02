@@ -1,5 +1,5 @@
 /**
- * D2, D4, D23: plans live in config. Numbers are placeholders. A plan's Polar product id differs
+ * D2, D4, D23: plans live in config; each price label matches its Polar product. A plan's Polar product id differs
  * between sandbox and production, so the config names the environment variable that holds it.
  */
 export const PLANS = {
@@ -14,21 +14,21 @@ export const PLANS = {
     label: "Starter",
     monthlyEvents: 100_000,
     retentionDays: 395,
-    priceLabel: "每月 US$9",
+    priceLabel: "每月 NT$299",
     polarProductEnv: "POLAR_PRODUCT_STARTER",
   },
   growth: {
     label: "Growth",
     monthlyEvents: 1_000_000,
     retentionDays: 760,
-    priceLabel: "每月 US$29",
+    priceLabel: "每月 NT$999",
     polarProductEnv: "POLAR_PRODUCT_GROWTH",
   },
   scale: {
     label: "Scale",
     monthlyEvents: 10_000_000,
     retentionDays: 1_125,
-    priceLabel: "每月 US$149",
+    priceLabel: "每月 NT$4,499",
     polarProductEnv: "POLAR_PRODUCT_SCALE",
   },
 } as const satisfies Record<
