@@ -160,6 +160,7 @@ const BASE_TABLES = new Set([
   "first_touch",
   "session_entries",
   "session_hours",
+  "conversion_events",
   "site_policies",
   "fx_rates",
   "site_usage_hourly",

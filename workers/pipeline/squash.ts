@@ -28,7 +28,7 @@ export const SQUASH_GRACE_MS = 10 * 60 * 1000;
  * Tables materialized views fill from `events`, partitioned by its month: mutations and deletes on
  * `events` never reach them, so the squash and retention apply theirs to each.
  */
-export const EVENT_COPIES = ["session_entries", "session_hours"] as const;
+export const EVENT_COPIES = ["session_entries", "session_hours", "conversion_events"] as const;
 
 export interface SquashReport {
   readonly merges: number;

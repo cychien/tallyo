@@ -39,7 +39,7 @@ export function sessionEntriesSource(options: EventsSourceOptions): Sql {
 
 /** A view of event-shaped rows, and its time column (`hour` on session_hours: the hour a row covers). */
 export interface RowSource {
-  readonly view: "site_events" | "site_session_entries" | "site_session_hours";
+  readonly view: "site_events" | "site_session_entries" | "site_session_hours" | "site_conversion_events";
   readonly time: "timestamp" | "hour";
 }
 
@@ -49,6 +49,11 @@ export const EVENTS: RowSource = { view: "site_events", time: "timestamp" };
  * `pageviews` per row (0007_session_hours.sql). A window read from it starts and ends on whole hours.
  */
 export const SESSION_HOURS: RowSource = { view: "site_session_hours", time: "hour" };
+/**
+ * The events that are not pageviews plus every row with an order, with the columns of a goal, an
+ * order and a credited dimension (0008_conversion_events.sql).
+ */
+export const CONVERSION_EVENTS: RowSource = { view: "site_conversion_events", time: "timestamp" };
 
 const SESSION_HOURS_COLUMNS: ReadonlySet<string> = new Set<EventColumn>([
   "session_entry_channel",

@@ -96,7 +96,7 @@ async function seed(): Promise<void> {
   }
 }
 
-const SEEDED_TABLES = ["events", "session_entries", "session_hours"];
+const SEEDED_TABLES = ["events", "session_entries", "session_hours", "conversion_events"];
 
 const site = {
   id: "site_bench01" as SiteId,

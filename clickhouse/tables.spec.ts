@@ -105,6 +105,32 @@ describe("ClickHouse schema", () => {
     expect(await hours()).toEqual(expected);
   });
 
+  test("conversion_events holds every event but the plain pageviews from the materialized view, and the 0008 backfill copies history once", async () => {
+    const copied = async () =>
+      ch.owner.select<{ event: string; order_id: string }>("SELECT event, order_id FROM conversion_events WHERE site_id = 83 ORDER BY timestamp", new Map());
+    const seed = new Seed(83);
+    seed.visit({
+      who: "v-1",
+      at: "2026-10-02T10:00:00+08:00",
+      events: [{ path: "/" }, { name: "signup" }, { path: "/thanks", revenue: { orderId: "P1", amount: 300, currency: "TWD" } }],
+    });
+    seed.serverEvent("v-1", "2026-10-02T11:00:00+08:00", { name: "purchase", revenue: { orderId: "S1", amount: 900, currency: "TWD" } });
+    await seed.write(ch.owner);
+    const expected = [
+      { event: "signup", order_id: "" },
+      { event: "$pageview", order_id: "P1" },
+      { event: "purchase", order_id: "S1" },
+    ];
+    expect(await copied()).toEqual(expected);
+
+    await ch.owner.command("TRUNCATE TABLE conversion_events");
+    const backfill = splitStatements(migrationFiles().find((file) => file.id.startsWith("0008"))!.sql).find((statement) => statement.startsWith("INSERT INTO conversion_events"))!;
+    await ch.owner.command(backfill);
+    expect(await copied()).toEqual(expected);
+    await ch.owner.command(backfill);
+    expect(await copied()).toEqual(expected);
+  });
+
   test("dashboard queries run under the analytics profile: read-only, two threads, a ten-second limit", async () => {
     const analytics = await createRoleUser(ch, "tallyo_analytics");
     const [row] = await analytics.select<Record<string, number>>("SELECT getSetting('readonly') AS readonly, getSetting('max_threads') AS threads, getSetting('max_execution_time') AS seconds", new Map());

@@ -15,6 +15,7 @@ import {
 import { and, carries, dimensionExpr, groupPredicate, matcherPredicate } from "./predicates.js";
 import {
   attributedFilter,
+  CONVERSION_EVENTS,
   EVENTS,
   eventSelection,
   eventsSource,
@@ -298,6 +299,19 @@ function wantsOrders(metrics: readonly ResolvedMetric[]): boolean {
 }
 
 /**
+ * Whether a trend's or ranking's conversion rows can come from conversion_events with the same answer
+ * as from the events: it holds every order row, so this is whether no goal can match a pageview.
+ */
+export function readsConversionEvents(query: ResolvedQuery): boolean {
+  const report = query.report;
+  return report.kind !== "funnel" && matchNoPageview(goalMetrics(report.metrics));
+}
+
+function matchNoPageview(goals: readonly Extract<ResolvedMetric, { kind: "goal" }>[]): boolean {
+  return goals.every((goal) => goal.matcher.kind === "event" && goal.matcher.event !== PAGEVIEW_EVENT);
+}
+
+/**
  * The window's conversions (goal rows and the earliest row of each order, D6), credited by the
  * model for every attributed filter column and the ranking dimension, kept when their attributed
  * values pass the session-level and geo groups and their session passes the other event-level
@@ -328,7 +342,7 @@ function conversionSide(
     " OR ",
   );
   const amount = sql`if(e.order_id = '', 0, toFloat64(e.revenue) * if(e.currency = ${p.string(query.site.currency)}, 1, tallyo_fx(e.currency, ${p.string(query.site.currency)}, toDate(e.timestamp))))`;
-  const inner = eventsSource({
+  const inner = rowsSource(matchNoPageview(goals) ? CONVERSION_EVENTS : EVENTS, {
     window: query.window,
     columns: [
       raw("e.timestamp AS ts"),

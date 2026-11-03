@@ -7,7 +7,7 @@ import { evaluateReference } from "../../analytics/reference.js";
 import { type FxRate, referenceData, Seed, siteHandle, writeFxRates } from "../../test/analytics-seed.js";
 import { createRoleUser, roleCredentials, type TestClickHouse, testClickHouse } from "../../test/clickhouse.js";
 import type { ClickHouseHttp } from "../../clickhouse/index.js";
-import { squash } from "./squash.js";
+import { EVENT_COPIES, squash } from "./squash.js";
 
 const SITE = 51;
 const NOW = new Date("2026-10-31T04:00:00Z");
@@ -80,11 +80,11 @@ test("squash folds pending merges into events, empties the pending table, and ch
   expect(await squash(pipeline, new Date(Date.now() + 60 * 60_000))).toEqual({ merges: 0, partitions: [] });
 });
 
-test("squash rewrites session_entries and session_hours like events: rows stamped before a merge end up on the merged person", async () => {
+test("squash rewrites the copies of events like events: rows stamped before a merge end up on the merged person", async () => {
   const site = 71;
   const early = new Seed(site);
-  early.visit({ who: "a-1", at: "2026-10-02T10:00:00+08:00", channel: "Email" });
-  early.visit({ who: "a-2", at: "2026-10-03T10:00:00+08:00", channel: "Paid Search" });
+  early.visit({ who: "a-1", at: "2026-10-02T10:00:00+08:00", channel: "Email", events: [{ name: "signup" }] });
+  early.visit({ who: "a-2", at: "2026-10-03T10:00:00+08:00", channel: "Paid Search", events: [{ name: "signup" }] });
   await early.write(pipeline);
   const merge = new Seed(site);
   merge.identify("a-1", "u-9", "2026-10-04T10:00:00+08:00");
@@ -97,12 +97,14 @@ test("squash rewrites session_entries and session_hours like events: rows stampe
     );
   expect(await stamped("session_entries")).toEqual([{ persons: "2", merged: "0" }]);
   expect(await stamped("session_hours")).toEqual([{ persons: "2", merged: "0" }]);
+  expect(await stamped("conversion_events")).toEqual([{ persons: "2", merged: "0" }]);
 
   const report = await squash(pipeline, new Date(Date.now() + 60 * 60_000));
   expect([...report.partitions].sort()).toEqual(["202610"]);
   expect(await stamped("events")).toEqual([{ persons: "1", merged: "2" }]);
   expect(await stamped("session_entries")).toEqual([{ persons: "1", merged: "2" }]);
   expect(await stamped("session_hours")).toEqual([{ persons: "1", merged: "2" }]);
+  expect(await stamped("conversion_events")).toEqual([{ persons: "1", merged: "2" }]);
 });
 
 test("overrides younger than the grace period stay pending", async () => {
@@ -116,13 +118,14 @@ test("overrides younger than the grace period stay pending", async () => {
 
 test("retention deletes a site's events past its policy, all of a deleted site's, and keeps sites with no policy", async () => {
   const { enforceRetention } = await import("./maintenance.js");
+  const signup = [{ name: "signup" }];
   const seed = new Seed(61);
-  seed.visit({ who: "old", at: "2026-01-10T10:00:00+08:00" });
-  seed.visit({ who: "new", at: "2026-10-30T10:00:00+08:00" });
+  seed.visit({ who: "old", at: "2026-01-10T10:00:00+08:00", events: signup });
+  seed.visit({ who: "new", at: "2026-10-30T10:00:00+08:00", events: signup });
   const gone = new Seed(62);
-  gone.visit({ who: "any", at: "2026-10-30T10:00:00+08:00" });
+  gone.visit({ who: "any", at: "2026-10-30T10:00:00+08:00", events: signup });
   const kept = new Seed(63);
-  kept.visit({ who: "ancient", at: "2026-01-02T10:00:00+08:00" });
+  kept.visit({ who: "ancient", at: "2026-01-02T10:00:00+08:00", events: signup });
   for (const s of [seed, gone, kept]) await s.write(pipeline);
   await ch.owner.insert("site_policies", [
     { site_id: 61, org_id: "org_a", retention_days: 180, period_start: "2026-10-01 00:00:00", version: "1" },
@@ -138,7 +141,7 @@ test("retention deletes a site's events past its policy, all of a deleted site's
     { site_id: 61, n: "1" },
     { site_id: 63, n: "1" },
   ]);
-  for (const table of ["session_entries", "session_hours"]) {
+  for (const table of EVENT_COPIES) {
     const copiesLeft = await ch.owner.select<{ site_id: number; n: string }>(
       `SELECT site_id, count() AS n FROM ${table} WHERE site_id IN (61, 62, 63) GROUP BY site_id ORDER BY site_id`,
       new Map(),
@@ -162,12 +165,12 @@ test("retention cuts at a whole hour, so an hour of session_hours is kept or del
 test("retention drops a month past the longest plan from events and its copies alike", async () => {
   const { enforceRetention } = await import("./maintenance.js");
   const seed = new Seed(64);
-  seed.visit({ who: "ancient", at: "2025-03-10T10:00:00+08:00" });
-  seed.visit({ who: "recent", at: "2026-10-30T10:00:00+08:00" });
+  seed.visit({ who: "ancient", at: "2025-03-10T10:00:00+08:00", events: [{ name: "signup" }] });
+  seed.visit({ who: "recent", at: "2026-10-30T10:00:00+08:00", events: [{ name: "signup" }] });
   await seed.write(pipeline);
   const report = await enforceRetention(pipeline, new Date("2026-11-01T00:00:00Z"), 400);
   expect(report).toEqual({ sites: 0, partitions: ["202503"] });
-  for (const [table, time] of [["events", "timestamp"], ["session_entries", "timestamp"], ["session_hours", "hour"]]) {
+  for (const [table, time] of [["events", "timestamp"], ["session_entries", "timestamp"], ["session_hours", "hour"], ["conversion_events", "timestamp"]]) {
     expect(await ch.owner.select(`SELECT toYYYYMM(${time}) AS month, count() AS n FROM ${table} WHERE site_id = 64 GROUP BY month`, new Map())).toEqual([{ month: 202610, n: "1" }]);
   }
 });

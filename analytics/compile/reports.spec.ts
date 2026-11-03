@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 
 import { siteHandle } from "../../test/analytics-seed.js";
+import type { GoalId } from "../../tenancy/index.js";
+import type { Matcher } from "../matcher.js";
 import { type ReportDefinitionInput, reportDefinitionSchema } from "../model.js";
-import { resolveQuery } from "../resolve.js";
-import { compileRanking, compileTrend, readsSessionHours } from "./reports.js";
+import { type GoalRecord, resolveQuery } from "../resolve.js";
+import { compileFunnel, compileRanking, compileTrend, readsConversionEvents, readsSessionHours } from "./reports.js";
 
 const NOW = new Date("2026-11-01T04:00:00Z");
 const TREND: ReportDefinitionInput["report"] = { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "pageviews", "revenue"] };
@@ -48,5 +50,40 @@ describe("the visit side reads session_hours exactly when the answer is the same
     expect(visitSource(year, "Australia/Lord_Howe").hourly).toBe(false);
     expect(visitSource(summer, "Australia/Lord_Howe").hourly).toBe(true);
     expect(visitSource({ range: { from: "2026-03-01", to: "2026-03-31" }, report: TREND }, "America/New_York").hourly).toBe(true);
+  });
+});
+
+const goal = (id: string, matcher: Matcher): [GoalId, GoalRecord] => [id as GoalId, { id: id as GoalId, name: id, matcher, deletedAt: null }];
+const GOALS = new Map([
+  goal("goal_signup", { kind: "event", event: "signup", where: [] }),
+  goal("goal_proplan", { kind: "event", event: "purchase", where: [{ property: "plan", op: "is", values: ["pro"] }] }),
+  goal("goal_pricing", { kind: "pageview", path: "/pricing*", where: [] }),
+  goal("goal_anypageview", { kind: "event", event: "$pageview", where: [] }),
+]);
+
+function conversionSource(input: ReportDefinitionInput) {
+  const query = resolveQuery(siteHandle(1), reportDefinitionSchema.parse(input), GOALS, NOW);
+  const report = query.report;
+  const text =
+    report.kind === "trend" ? compileTrend({ ...query, report }).text : report.kind === "ranking" ? compileRanking({ ...query, report }).text : compileFunnel({ ...query, report }).text;
+  return { eligible: readsConversionEvents(query), readsConversionEvents: text.includes("site_conversion_events(") };
+}
+
+describe("the conversion side reads conversion_events exactly when no goal can match a pageview", () => {
+  test.each([
+    ["orders only", { range: { last: "30d" }, report: TREND }],
+    ["an event goal and orders", { range: { last: "30d" }, report: { ...TREND, metrics: ["visitors", "revenue", { goal: "goal_signup", measure: "rate" }] } }],
+    ["a goal with a property condition, filtered by a page", { range: { last: "30d" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }], report: { kind: "ranking", dimension: { property: "plan" }, metrics: ["visitors", { goal: "goal_proplan", measure: "conversions" }] } }],
+    ["a first-touch ranking", { range: { last: "30d" }, attribution: "first_touch", report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "revenue"] } }],
+  ] satisfies [string, ReportDefinitionInput][])("%s", (_, input) => {
+    expect(conversionSource(input)).toEqual({ eligible: true, readsConversionEvents: true });
+  });
+
+  test.each([
+    ["a pageview goal", { range: { last: "30d" }, report: { ...TREND, metrics: ["revenue", { goal: "goal_signup", measure: "rate" }, { goal: "goal_pricing", measure: "rate" }] } }],
+    ["an event goal on $pageview", { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", { goal: "goal_anypageview", measure: "conversions" }] } }],
+    ["a funnel", { range: { last: "30d" }, report: { kind: "funnel", steps: [{ goal: "goal_signup" }, { match: { kind: "event", event: "purchase" } }] } }],
+  ] satisfies [string, ReportDefinitionInput][])("%s reads the events", (_, input) => {
+    expect(conversionSource(input)).toEqual({ eligible: false, readsConversionEvents: false });
   });
 });
