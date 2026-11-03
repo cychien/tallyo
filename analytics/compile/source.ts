@@ -2,19 +2,19 @@ import { DIRECT } from "../../ingest/index.js";
 import type { FirstTouchField } from "../catalog.js";
 import type { FilterGroup, ResolvedDimension, UtcWindow } from "../resolve.js";
 import { and, carries, dimensionExpr, groupPredicate } from "./predicates.js";
-import { join, p, raw, SITE_PARAM, type SharedSubqueries, type Sql, sql } from "./sql.js";
+import { join, p, PENDING_HASHES, PENDING_PERSONS, raw, SITE_PARAM, type SharedSubqueries, type Sql, sql } from "./sql.js";
 
 /**
  * The only way compiled SQL reads events. It reads the site's tenant view and resolves each
  * event's person through the pending overrides (C3), so no report can skip either:
  *
- *   SELECT <columns>, if(pm.person_id = 0, e.person_id, pm.person_id) AS pid
+ *   SELECT <columns>, transform(e.distinct_id_hash, <pending hashes>, <pending persons>, e.person_id) AS pid
  *   FROM site_events(site_id = {site_id:UInt32}) AS e
- *   LEFT JOIN site_overrides_pending(site_id = {site_id:UInt32}) AS pm
- *     ON pm.distinct_id_hash = e.distinct_id_hash
  *   WHERE e.timestamp >= {start} AND e.timestamp < {end} AND <where>
  *
- * The join reads the 8-byte hash, never the distinct_id string (C3's point).
+ * The pending overrides are two scalars of the statement (`tenantQuery` defines them), evaluated once
+ * into constant arrays that `transform` hashes once, so a row costs one probe instead of a join.
+ * It reads the 8-byte hash, never the distinct_id string (C3's point).
  */
 export interface EventsSourceOptions {
   readonly window: Pick<UtcWindow, "start" | "end">;
@@ -39,11 +39,10 @@ export function sessionEntriesSource(options: EventsSourceOptions): Sql {
 function rowsSource(view: "site_events" | "site_session_entries", options: EventsSourceOptions): Sql {
   return sql`SELECT ${join([...options.columns, PID], ", ")}
 FROM ${raw(view)}(site_id = ${SITE_PARAM}) AS e
-LEFT JOIN site_overrides_pending(site_id = ${SITE_PARAM}) AS pm ON pm.distinct_id_hash = e.distinct_id_hash
 WHERE ${windowPredicate(options.window)}${options.where ? sql` AND ${options.where}` : raw("")}`;
 }
 
-const PID = raw("if(pm.person_id = 0, e.person_id, pm.person_id) AS pid");
+const PID = sql`transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id) AS pid`;
 
 export function windowPredicate(window: Pick<UtcWindow, "start" | "end">, alias = "e"): Sql {
   return sql`${raw(alias)}.timestamp >= ${p.instant(window.start)} AND ${raw(alias)}.timestamp < ${p.instant(window.end)}`;

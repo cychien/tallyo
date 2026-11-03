@@ -106,12 +106,13 @@ export class SharedSubqueries {
   }
 
   prefix(statement: Sql): Sql {
-    if (this.entries.size === 0) return statement;
-    const definitions = join(
-      [...this.entries.values()].map((entry) => sql`${raw(entry.name)} AS MATERIALIZED (${entry.body})`),
-      ", ",
-    );
-    return sql`WITH ${definitions} ${statement}`;
+    const bodies = [...this.entries.values()];
+    const reads = [statement, ...bodies.map((entry) => entry.body)].some((part) => part.text.includes(PENDING_HASHES.text));
+    const definitions = [
+      ...(reads ? PENDING_DEFINITIONS : []),
+      ...bodies.map((entry) => sql`${raw(entry.name)} AS MATERIALIZED (${entry.body})`),
+    ];
+    return definitions.length === 0 ? statement : sql`WITH ${join(definitions, ", ")} ${statement}`;
   }
 }
 
@@ -129,8 +130,8 @@ export interface TenantQuery<Row> {
   readonly [tenant]: Row;
 }
 
-export function tenantQuery<Row>(site: SiteHandle, body: Sql, shared?: SharedSubqueries): TenantQuery<Row> {
-  const statement = shared ? shared.prefix(body) : body;
+export function tenantQuery<Row>(site: SiteHandle, body: Sql, shared = new SharedSubqueries()): TenantQuery<Row> {
+  const statement = shared.prefix(body);
   const names = new Map<string, string>();
   const params = new Map<string, Param>();
   const text = statement.text.replace(SLOT, (_, slot: string) => {
@@ -173,3 +174,16 @@ export function paramText(param: Param): string {
 
 /** `{site_id:UInt32}`, the argument every tenant view takes. */
 export const SITE_PARAM: Sql = { text: "{site_id:UInt32}", params: new Map() };
+
+/**
+ * The site's pending identity overrides as two arrays aligned by the sort, defined once at the top of a
+ * statement as scalars (constants after one evaluation). Inlined in a materialized CTE they cost 250 ms of
+ * planning at 50,000 rows, and as one tuple `transform` hashes the arrays again for every block.
+ */
+export const PENDING_HASHES: Sql = raw("pending_hashes");
+export const PENDING_PERSONS: Sql = raw("pending_persons");
+const PENDING_SORTED = `(SELECT distinct_id_hash, person_id FROM site_overrides_pending(site_id = ${SITE_PARAM.text}) WHERE person_id != 0 ORDER BY distinct_id_hash)`;
+const PENDING_DEFINITIONS: readonly Sql[] = [
+  raw(`(SELECT groupArray(distinct_id_hash) FROM ${PENDING_SORTED}) AS ${PENDING_HASHES.text}`),
+  raw(`(SELECT groupArray(person_id) FROM ${PENDING_SORTED}) AS ${PENDING_PERSONS.text}`),
+];
