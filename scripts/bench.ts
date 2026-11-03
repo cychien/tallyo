@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -120,26 +121,81 @@ async function main(): Promise<void> {
     const [count] = await inDb.select<{ n: string }>(`SELECT count() AS n FROM events WHERE site_id = ${SITE}`, new Map());
     console.log(`seeded ${count!.n} events in ${Math.round((Date.now() - started) / 1000)} s`);
   }
+  const runId = `bench_${Date.now().toString(36)}`;
+  let tag = "";
+  // Tags every query in system.query_log, so timings are the server's, without the network.
+  const tagged: typeof fetch = (input, init) => {
+    const target = new URL(String(input));
+    target.searchParams.set("log_comment", tag);
+    return fetch(target, init);
+  };
   const deps = {
-    clickhouse: analyticsClickHouse({ url, user: process.env.BENCH_ANALYTICS_USER ?? "bench_analytics", password: analyticsPassword }),
+    clickhouse: analyticsClickHouse({ url, user: process.env.BENCH_ANALYTICS_USER ?? "bench_analytics", password: analyticsPassword, fetch: tagged }),
     goals: async () => [{ id: SIGNUP, name: "Signup", matcher: { kind: "event" as const, event: "signup", where: [] }, deletedAt: null }],
     now: () => NOW,
   };
   // The query cache would answer repeats; the bench measures the query, so it bypasses the cache.
   const uncached = { ...deps, clickhouse: { run: <Row>(query: Parameters<typeof deps.clickhouse.run>[0], options: { signal?: AbortSignal | undefined }) => deps.clickhouse.run<Row>(query as never, { ...options, cacheSeconds: 0 }) } };
+  const reports: { name: string; checksum: string; clientMs: number[]; errors: number }[] = [];
   for (const [name, input] of Object.entries(QUERIES)) {
     const definition = reportDefinitionSchema.parse(input);
-    const times: number[] = [];
-    await runQuery(uncached as never, site, definition);
+    const report = { name, checksum: "", clientMs: [] as number[], errors: 0 };
+    tag = `${runId}:warmup:${name}`;
+    report.checksum = createHash("sha256").update(JSON.stringify(await runQuery(uncached as never, site, definition))).digest("hex").slice(0, 12);
+    tag = `${runId}:timed:${name}`;
     for (let i = 0; i < runs; i++) {
       const started = performance.now();
-      await runQuery(uncached as never, site, definition);
-      times.push(performance.now() - started);
+      try {
+        const result = await runQuery(uncached as never, site, definition);
+        if (createHash("sha256").update(JSON.stringify(result)).digest("hex").slice(0, 12) !== report.checksum) report.errors++;
+      } catch (error) {
+        report.errors++;
+        console.error(`${name}: ${(error as Error).message.slice(0, 200)}`);
+      }
+      report.clientMs.push(performance.now() - started);
     }
-    times.sort((a, b) => a - b);
-    const at = (q: number) => Math.round(times[Math.min(times.length - 1, Math.ceil(q * times.length) - 1)]!);
-    console.log(`${name.padEnd(58)} p50 ${String(at(0.5)).padStart(5)} ms   p95 ${String(at(0.95)).padStart(5)} ms`);
+    reports.push(report);
   }
+
+  const server = await serverTimings(runId);
+  let worst = 0;
+  let errors = 0;
+  for (const report of reports) {
+    const timing = server.get(report.name);
+    const ms = timing?.ms ?? report.clientMs;
+    const p95 = percentile(ms, 0.95);
+    worst = Math.max(worst, p95);
+    errors += report.errors;
+    console.log(
+      `${report.name.padEnd(58)} p50 ${String(percentile(ms, 0.5)).padStart(5)} ms  p95 ${String(p95).padStart(5)} ms  ` +
+        `rows ${timing ? String(Math.round(timing.rows / 1e6 * 10) / 10).padStart(5) + "M" : "    ?"}  n ${ms.length}  errors ${report.errors}  result ${report.checksum}`,
+    );
+  }
+  console.log(`METRIC worst_p95_ms=${worst} errors=${errors} timing=${server.size > 0 ? "server" : "client"} runs=${runs}`);
+}
+
+function percentile(values: readonly number[], q: number): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  return Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)] ?? NaN);
+}
+
+/** Server-side duration and rows read of each report's timed runs; empty where query_log is off. */
+async function serverTimings(runId: string): Promise<Map<string, { ms: number[]; rows: number }>> {
+  const result = new Map<string, { ms: number[]; rows: number }>();
+  try {
+    await owner.command("SYSTEM FLUSH LOGS");
+    const rows = await owner.select<{ comment: string; ms: number[]; rows: string }>(
+      `SELECT log_comment AS comment, groupArray(query_duration_ms) AS ms, toString(intDiv(sum(read_rows), count())) AS rows
+       FROM system.query_log
+       WHERE type = 'QueryFinish' AND startsWith(log_comment, {prefix:String})
+       GROUP BY log_comment`,
+      new Map([["prefix", `${runId}:timed:`]]),
+    );
+    for (const row of rows) result.set(row.comment.slice(`${runId}:timed:`.length), { ms: row.ms.map(Number), rows: Number(row.rows) });
+  } catch {
+    // no system.query_log on this server: client timings stand in
+  }
+  return result;
 }
 
 await main();
