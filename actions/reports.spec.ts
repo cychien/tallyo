@@ -68,6 +68,25 @@ test("A11 a saved report that used a deleted goal still runs and names the goal 
   expect(await owner.call("listGoals", { siteId })).toEqual([]);
 });
 
+test("a saved report reads its site like the query tool, so a currency change refreshes an open report", async () => {
+  const owner = app.as("owner", orgId);
+  const report = await owner.call("saveReport", { siteId, name: "Revenue", definition: { range: { last: "7d" }, report: { kind: "trend", metrics: ["revenue"] } } });
+  const tagsOf = async (action: string, input: unknown) => {
+    const response = await app.fetch(
+      new Request(`http://app.test/_parlor/actions/${action}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-test-user": "owner", "x-tallyo-org": orgId },
+        body: JSON.stringify(input),
+      }),
+    );
+    return ((await response.json()) as { tags: string[][] }).tags.map((tag) => tag.join(":"));
+  };
+  const queryTags = await tagsOf("query", { siteId, range: { last: "7d" }, report: { kind: "trend", metrics: ["revenue"] } });
+  const reportTags = await tagsOf("runReport", { siteId, reportId: report.id });
+  expect(queryTags).toContain("sites");
+  expect(reportTags).toContain("sites");
+});
+
 test("dashboards list saved reports in order; a deleted report leaves an empty slot", async () => {
   const owner = app.as("owner", orgId);
   const first = await owner.call("saveReport", { siteId, name: "Channels", definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors"] } } });
