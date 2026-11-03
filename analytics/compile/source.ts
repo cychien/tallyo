@@ -1,3 +1,4 @@
+import type { EventColumn } from "../../clickhouse/tables.js";
 import { DIRECT } from "../../ingest/index.js";
 import type { FirstTouchField } from "../catalog.js";
 import type { FilterGroup, ResolvedDimension, UtcWindow } from "../resolve.js";
@@ -25,7 +26,7 @@ export interface EventsSourceOptions {
 }
 
 export function eventsSource(options: EventsSourceOptions): Sql {
-  return rowsSource("site_events", options);
+  return rowsSource(EVENTS, options);
 }
 
 /**
@@ -33,19 +34,54 @@ export function eventsSource(options: EventsSourceOptions): Sql {
  * with `is_session_entry = 1`): the columns of a credited dimension, geo and `properties` included.
  */
 export function sessionEntriesSource(options: EventsSourceOptions): Sql {
-  return rowsSource("site_session_entries", options);
+  return rowsSource({ view: "site_session_entries", time: "timestamp" }, options);
 }
 
-function rowsSource(view: "site_events" | "site_session_entries", options: EventsSourceOptions): Sql {
+/** A view of event-shaped rows, and its time column (`hour` on session_hours: the hour a row covers). */
+export interface RowSource {
+  readonly view: "site_events" | "site_session_entries" | "site_session_hours";
+  readonly time: "timestamp" | "hour";
+}
+
+export const EVENTS: RowSource = { view: "site_events", time: "timestamp" };
+/**
+ * The events aggregated per session, distinct id, hour and session-level and geo values, with
+ * `pageviews` per row (0007_session_hours.sql). A window read from it starts and ends on whole hours.
+ */
+export const SESSION_HOURS: RowSource = { view: "site_session_hours", time: "hour" };
+
+const SESSION_HOURS_COLUMNS: ReadonlySet<string> = new Set<EventColumn>([
+  "session_entry_channel",
+  "session_entry_referrer_domain",
+  "session_entry_utm_source",
+  "session_entry_utm_medium",
+  "session_entry_utm_campaign",
+  "session_entry_utm_content",
+  "session_entry_utm_term",
+  "session_entry_keyword",
+  "session_landing_page",
+  "country",
+  "region",
+  "city",
+]);
+
+/** Whether session_hours stores the dimension's column (every session-level dimension and geo). */
+export function inSessionHours(dimension: ResolvedDimension): boolean {
+  return dimension.kind === "builtin" && SESSION_HOURS_COLUMNS.has(dimension.spec.column);
+}
+
+/** `eventsSource` over any `RowSource`. */
+export function rowsSource(source: RowSource, options: EventsSourceOptions): Sql {
   return sql`SELECT ${join([...options.columns, PID], ", ")}
-FROM ${raw(view)}(site_id = ${SITE_PARAM}) AS e
-WHERE ${windowPredicate(options.window)}${options.where ? sql` AND ${options.where}` : raw("")}`;
+FROM ${raw(source.view)}(site_id = ${SITE_PARAM}) AS e
+WHERE ${windowPredicate(options.window, "e", source.time)}${options.where ? sql` AND ${options.where}` : raw("")}`;
 }
 
 const PID = sql`transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id) AS pid`;
 
-export function windowPredicate(window: Pick<UtcWindow, "start" | "end">, alias = "e"): Sql {
-  return sql`${raw(alias)}.timestamp >= ${p.instant(window.start)} AND ${raw(alias)}.timestamp < ${p.instant(window.end)}`;
+export function windowPredicate(window: Pick<UtcWindow, "start" | "end">, alias = "e", time: RowSource["time"] = "timestamp"): Sql {
+  const column = raw(`${alias}.${time}`);
+  return sql`${column} >= ${p.instant(window.start)} AND ${column} < ${p.instant(window.end)}`;
 }
 
 /**
@@ -58,12 +94,13 @@ export function eventSelection(
   window: Pick<UtcWindow, "start" | "end">,
   alias = "e",
   shared?: SharedSubqueries,
+  source: RowSource = EVENTS,
 ): Sql | undefined {
   if (groups.length === 0) return undefined;
   return and(
     groups.map((group) => {
-      const sessions = sql`SELECT e.session_id AS session_id FROM site_events(site_id = ${SITE_PARAM}) AS e WHERE ${and([
-        windowPredicate(window),
+      const sessions = sql`SELECT e.session_id AS session_id FROM ${raw(source.view)}(site_id = ${SITE_PARAM}) AS e WHERE ${and([
+        windowPredicate(window, "e", source.time),
         carries(group.dimension),
         groupPredicate(group, dimensionExpr(group.dimension)),
       ])}`;
@@ -74,8 +111,9 @@ export function eventSelection(
 }
 
 /**
- * Which sessions the filters keep for visit metrics (D18), as SQL on an events row, for the
- * models that read a session's own values (converting session, last non-direct):
+ * Which sessions the filters keep for visit metrics (D18), as SQL on a row of `options.source`
+ * (semi-joins read the same source), for the models that read a session's own values (converting
+ * session, last non-direct):
  * - session-level groups become a row predicate, exact because the value is on every event;
  * - event-level groups (page, event, hostname, property, geo) become semi-joins (D41).
  * Under first touch, the attributed groups (session-level and geo) select persons by their
@@ -88,7 +126,7 @@ export interface Selection {
 export function selectSessions(
   groups: readonly FilterGroup[],
   window: Pick<UtcWindow, "start" | "end">,
-  options: { readonly firstTouch: boolean },
+  options: { readonly firstTouch: boolean; readonly source: RowSource },
   shared?: SharedSubqueries,
 ): Selection | undefined {
   const sessionGroups = groups.filter((group) => isSessionLevel(group.dimension));
@@ -97,7 +135,7 @@ export function selectSessions(
   );
   const parts = [
     ...(options.firstTouch ? [] : sessionGroups.map((group) => groupPredicate(group, dimensionExpr(group.dimension)))),
-    eventSelection(eventGroups, window, "e", shared),
+    eventSelection(eventGroups, window, "e", shared, options.source),
   ].filter((part): part is Sql => part !== undefined);
   return parts.length === 0 ? undefined : { predicate: and(parts) };
 }

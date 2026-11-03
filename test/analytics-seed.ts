@@ -35,6 +35,8 @@ export interface Visit {
   readonly geo?: Geo;
   readonly hostname?: string;
   readonly events?: readonly VisitEvent[];
+  /** Continues this session (from an earlier `visit`), as after an identify changes `who` mid-session. */
+  readonly session?: string;
 }
 
 const TAIPEI: Geo = { country: "TW", region: "TW-TPE", city: "Taipei" };
@@ -52,7 +54,7 @@ export class Seed {
   constructor(readonly siteId: number, readonly currency: Currency = "TWD") {}
 
   visit(visit: Visit): string {
-    const session = uuid();
+    const session = visit.session ?? uuid();
     const start = Date.parse(visit.at);
     const events = visit.events ?? [{ name: "$pageview" }];
     const landing = visit.landing ?? events.find((event) => event.path)?.path ?? "/";
@@ -66,7 +68,7 @@ export class Seed {
         distinctId: visit.who,
         session: {
           id: session,
-          isEntry: index === 0,
+          isEntry: index === 0 && !visit.session,
           channel: visit.channel ?? "Direct",
           referrerDomain: visit.referrer ?? "",
           utm: {

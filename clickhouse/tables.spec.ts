@@ -82,6 +82,29 @@ describe("ClickHouse schema", () => {
     expect(await entries()).toBe("3");
   });
 
+  test("session_hours counts each session's pageviews per hour from the materialized view, and the 0007 backfill copies history once", async () => {
+    const hours = async () =>
+      ch.owner.select<{ hour: string; pageviews: string }>(
+        "SELECT toString(hour) AS hour, sum(pageviews) AS pageviews FROM session_hours WHERE site_id = 82 GROUP BY hour ORDER BY hour",
+        new Map(),
+      );
+    const seed = new Seed(82);
+    seed.visit({ who: "v-1", at: "2026-10-02T10:50:00+08:00", events: [{ path: "/" }, { name: "signup", after: 5 }, { path: "/pricing", after: 15 }] });
+    await seed.write(ch.owner);
+    const expected = [
+      { hour: "2026-10-02 02:00:00", pageviews: "1" },
+      { hour: "2026-10-02 03:00:00", pageviews: "1" },
+    ];
+    expect(await hours()).toEqual(expected);
+
+    await ch.owner.command("TRUNCATE TABLE session_hours");
+    const backfill = splitStatements(migrationFiles().find((file) => file.id.startsWith("0007"))!.sql).find((statement) => statement.startsWith("INSERT INTO session_hours"))!;
+    await ch.owner.command(backfill);
+    expect(await hours()).toEqual(expected);
+    await ch.owner.command(backfill);
+    expect(await hours()).toEqual(expected);
+  });
+
   test("dashboard queries run under the analytics profile: read-only, two threads, a ten-second limit", async () => {
     const analytics = await createRoleUser(ch, "tallyo_analytics");
     const [row] = await analytics.select<Record<string, number>>("SELECT getSetting('readonly') AS readonly, getSetting('max_threads') AS threads, getSetting('max_execution_time') AS seconds", new Map());

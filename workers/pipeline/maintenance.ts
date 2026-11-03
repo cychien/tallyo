@@ -1,5 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { CURRENCIES } from "../../ingest/index.js";
+import { EVENT_COPIES } from "./squash.js";
 
 /**
  * D12 rates: once a day, the provider's latest rates for every supported currency, as units per
@@ -53,9 +54,10 @@ export function exchangeRateApi(apiKey: string, fetchImpl: typeof fetch = fetch)
 }
 
 /**
- * D23 retention, daily: lightweight-deletes each site's events (and their `session_entries` copies,
+ * D23 retention, daily: lightweight-deletes each site's events (and their `EVENT_COPIES` rows,
  * first, so a failed run is redone) older than its plan's retention
- * (`site_policies.retention_days`, projected by the app; a deleted site's policy says 0), and drops
+ * (`site_policies.retention_days`, projected by the app; a deleted site's policy says 0), cut at a
+ * whole hour, and drops
  * whole monthly partitions older than the longest plan's retention (`MAX_RETENTION_DAYS`, checked
  * against billing/plans.ts by schedule.spec.ts). Sites with no policy keep their data until then.
  */
@@ -70,7 +72,8 @@ export async function enforceRetention(
   );
   let sites = 0;
   for (const policy of policies) {
-    const cutoff = new Date(now.getTime() - policy.retention_days * DAY_MS);
+    // On a whole hour, so each session_hours row goes with exactly the events it counts.
+    const cutoff = new Date(Math.floor((now.getTime() - policy.retention_days * DAY_MS) / HOUR_MS) * HOUR_MS);
     const params = new Map([
       ["site", String(policy.site_id)],
       ["cutoff", cutoff.toISOString().replace("T", " ").replace("Z", "")],
@@ -80,9 +83,9 @@ export async function enforceRetention(
       params,
     );
     if (Number(stale?.n ?? 0) === 0) continue;
-    for (const table of ["session_entries", "events"]) {
+    for (const table of [...EVENT_COPIES, "events"]) {
       await ch.command(
-        `DELETE FROM ${table} WHERE site_id = ${Number(policy.site_id)} AND timestamp < toDateTime64('${params.get("cutoff")}', 3, 'UTC')`,
+        `DELETE FROM ${table} WHERE site_id = ${Number(policy.site_id)} AND ${table === "session_hours" ? "hour" : "timestamp"} < toDateTime64('${params.get("cutoff")}', 3, 'UTC')`,
       );
     }
     sites++;
@@ -97,7 +100,7 @@ export async function enforceRetention(
     )
   ).map((row) => row.partition);
   for (const partition of partitions) {
-    for (const table of ["session_entries", "events"]) {
+    for (const table of [...EVENT_COPIES, "events"]) {
       await ch.command(`ALTER TABLE ${table} DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
     }
   }
@@ -105,3 +108,4 @@ export async function enforceRetention(
 }
 
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;

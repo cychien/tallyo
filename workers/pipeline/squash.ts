@@ -11,18 +11,24 @@ import type { ClickHouseHttp } from "../../clickhouse/http.js";
  * 2. SYSTEM RELOAD DICTIONARY squash_dict (source: the snapshot).
  * 3. Partitions holding affected rows: SELECT DISTINCT _partition_id FROM events whose
  *    (site_id, distinct_id_hash) is in the snapshot.
- * 4. Per partition, on `events` and on `session_entries` (same partitions, which a materialized
- *    view's mutations never reach): ALTER TABLE ... UPDATE person_id = dictGet('squash_dict', ...)
- *    IN PARTITION with mutations_sync = 2; only person_id is rewritten.
+ * 4. Per partition, on `events` and on each of its `EVENT_COPIES` (same partitions):
+ *    ALTER TABLE ... UPDATE person_id = dictGet('squash_dict', ...) IN PARTITION with
+ *    mutations_sync = 2; only person_id is rewritten.
  * 5. DELETE FROM person_overrides_pending WHERE (site_id, distinct_id_hash, version) IN snapshot;
  *    a merge that arrived after the snapshot has another version and stays.
  * 6. TRUNCATE squash_snapshot.
  *
  * Idempotent: a run that dies at any step leaves pending rows in place and the next run reapplies
  * the same mapping. Concurrent runs are prevented by the cron spacing plus a check for running
- * mutations on `events` and `session_entries` at step 1.
+ * mutations on `events` and its copies at step 1.
  */
 export const SQUASH_GRACE_MS = 10 * 60 * 1000;
+
+/**
+ * Tables materialized views fill from `events`, partitioned by its month: mutations and deletes on
+ * `events` never reach them, so the squash and retention apply theirs to each.
+ */
+export const EVENT_COPIES = ["session_entries", "session_hours"] as const;
 
 export interface SquashReport {
   readonly merges: number;
@@ -31,7 +37,7 @@ export interface SquashReport {
 
 export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashReport> {
   const [running] = await ch.select<{ n: string }>(
-    "SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table IN ('events', 'session_entries', 'person_overrides_pending') AND NOT is_done",
+    `SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table IN (${["events", ...EVENT_COPIES, "person_overrides_pending"].map((table) => `'${table}'`).join(", ")}) AND NOT is_done`,
     new Map(),
   );
   if (Number(running?.n ?? 0) > 0) return { merges: 0, partitions: [] };
@@ -54,7 +60,7 @@ export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashRepor
     )
   ).map((row) => row.partition);
   for (const partition of partitions) {
-    for (const table of ["events", "session_entries"]) {
+    for (const table of ["events", ...EVENT_COPIES]) {
       await ch.command(
         `ALTER TABLE ${table} UPDATE person_id = dictGet('squash_dict', 'person_id', (site_id, distinct_id_hash))
          IN PARTITION ID '${partition.replace(/[^0-9A-Za-z_-]/g, "")}'

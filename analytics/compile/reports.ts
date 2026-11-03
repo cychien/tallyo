@@ -2,16 +2,29 @@ import { PAGEVIEW_EVENT } from "../../ingest/index.js";
 import { type FirstTouchField, METRICS, type MetricName } from "../catalog.js";
 import type { Matcher } from "../matcher.js";
 import type { MetricKey } from "../model.js";
-import type { FilterGroup, ResolvedDimension, ResolvedMetric, ResolvedQuery, ResolvedReport } from "../resolve.js";
+import {
+  addDays,
+  type FilterGroup,
+  localMidnight,
+  type ResolvedDimension,
+  type ResolvedMetric,
+  type ResolvedQuery,
+  type ResolvedReport,
+  type UtcWindow,
+} from "../resolve.js";
 import { and, carries, dimensionExpr, groupPredicate, matcherPredicate } from "./predicates.js";
 import {
   attributedFilter,
+  EVENTS,
   eventSelection,
   eventsSource,
   firstTouchFieldOf,
   firstTouchSource,
   firstTouchValue,
+  inSessionHours,
   lastNonDirectCredit,
+  rowsSource,
+  SESSION_HOURS,
   selectSessions,
 } from "./source.js";
 import { join, p, raw, SharedSubqueries, type Sql, sql, type TenantQuery, tenantQuery } from "./sql.js";
@@ -36,7 +49,7 @@ export function compileTrend(query: Query<"trend">): TenantQuery<TrendRow> {
   const bucket = bucketExpr(report.interval, query.site.timezone);
   const shared = new SharedSubqueries();
   const conversions = conversionSide(query, report.metrics, report.attribution, report.lookbackDays, undefined, shared);
-  const visits = visitRows(query, [raw("e.timestamp AS ts"), raw("e.session_id AS session_id"), raw("e.event AS event")], conversions && shared);
+  const visits = visitRows(query, { ts: true }, conversions && shared);
   const visitSide = sql`SELECT ${bucket} AS bucket, ${VISIT_AGGREGATES} FROM (${visits}) GROUP BY GROUPING SETS ((bucket), ())`;
   const select = finalMetrics(report.metrics);
   if (!conversions) {
@@ -74,11 +87,7 @@ export function compileRanking(query: Query<"ranking">): TenantQuery<RankingRow>
   const visitSide =
     report.attribution === "first_touch"
       ? firstTouchVisits(query, firstTouchFieldOf(dimension)!, conversions && shared)
-      : sql`SELECT value_text AS value, ${VISIT_AGGREGATES} FROM (${visitRows(
-          query,
-          [raw("e.session_id AS session_id"), raw("e.event AS event"), sql`${dimensionExpr(dimension)} AS value_text`],
-          conversions && shared,
-        )}) GROUP BY value`;
+      : sql`SELECT value_text AS value, ${VISIT_AGGREGATES} FROM (${visitRows(query, { value: dimensionExpr(dimension) }, conversions && shared)}) GROUP BY value`;
   const select = finalMetrics(report.metrics);
   const totals = conversions
     ? raw(
@@ -187,7 +196,7 @@ LIMIT ${p.uint32(report.breakdown.limit + 1)}`,
 
 // ---------------------------------------------------------------------------------------------
 
-const VISIT_AGGREGATES = sql`uniqExact(pid) AS visitors, uniqExact(session_id) AS sessions, countIf(event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews`;
+const VISIT_AGGREGATES = raw("uniqExact(pid) AS visitors, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews");
 
 function eventNameOf(matcher: Matcher): string {
   return matcher.kind === "event" ? matcher.event : PAGEVIEW_EVENT;
@@ -200,17 +209,52 @@ function bucketExpr(interval: "day" | "week" | "month", timezone: string): Sql {
 }
 
 /**
- * The selected sessions' rows in the window (D18, D41). Under first touch, persons are selected by
- * their first-touch values for the attributed groups, so those rows join `firstTouchSource`.
+ * Whether the visit rows can come from session_hours with the same answer as from the events: every
+ * filter, and a ranking's own dimension unless first touch groups by it, is a column of session_hours
+ * (geo filters then select sessions by containment there as on the events), and every local midnight
+ * of the window is a whole UTC hour, so no hour row straddles the window's ends or two buckets.
  */
-function visitRows(query: ResolvedQuery, columns: readonly Sql[], shared?: SharedSubqueries): Sql {
+export function readsSessionHours(query: ResolvedQuery): boolean {
+  const report = query.report;
+  const dimensions = [
+    ...query.filters.map((group) => group.dimension),
+    ...(report.kind === "ranking" && report.attribution !== "first_touch" ? [report.dimension] : []),
+  ];
+  return dimensions.every(inSessionHours) && midnightsOnWholeHours(query.window);
+}
+
+function midnightsOnWholeHours(window: UtcWindow): boolean {
+  const { from, to, timezone } = window.dates;
+  for (let date = from; date <= addDays(to, 1); date = addDays(date, 1)) {
+    if (localMidnight(date, timezone).getTime() % HOUR_MS !== 0) return false;
+  }
+  return true;
+}
+
+const HOUR_MS = 3_600_000;
+
+/**
+ * The selected sessions' rows in the window (D18, D41), each with `pid`, `session_id`, `pageviews`
+ * and, when asked, `ts` and the ranking's `value_text`. Under first touch, persons are selected by
+ * their first-touch values for the attributed groups, so those rows join `firstTouchSource`.
+ * Read from session_hours instead of the events when that gives the same answer (`readsSessionHours`).
+ */
+function visitRows(query: ResolvedQuery, wanted: { readonly ts?: boolean; readonly value?: Sql }, shared?: SharedSubqueries): Sql {
   const report = query.report;
   const firstTouch = report.kind !== "funnel" && report.attribution === "first_touch";
-  const selection = selectSessions(query.filters, query.window, { firstTouch }, shared);
+  const hourly = readsSessionHours(query);
+  const source = hourly ? SESSION_HOURS : EVENTS;
+  // Session sets over session_hours are read by the visit side only, so there is nothing to share.
+  const selection = selectSessions(query.filters, query.window, { firstTouch, source }, hourly ? undefined : shared);
   const dimensionCarries = report.kind === "ranking" && !firstTouch ? carries(report.dimension) : undefined;
-  const rows = eventsSource({
+  const rows = rowsSource(source, {
     window: query.window,
-    columns,
+    columns: [
+      ...(wanted.ts ? [raw(`e.${source.time} AS ts`)] : []),
+      raw("e.session_id AS session_id"),
+      hourly ? raw("e.pageviews AS pageviews") : sql`toUInt64(e.event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews`,
+      ...(wanted.value ? [sql`${wanted.value} AS value_text`] : []),
+    ],
     where: selection || dimensionCarries ? and([selection?.predicate, dimensionCarries]) : undefined,
   });
   const ftGroups = firstTouch ? query.filters.filter((group) => attributedFilter(group.dimension)) : [];
@@ -226,10 +270,9 @@ function firstTouchPasses(groups: readonly FilterGroup[]): Sql {
 
 /** Under first touch: visit metrics per person, then grouped by the person's first-touch value. */
 function firstTouchVisits(query: Query<"ranking">, field: FirstTouchField, shared?: SharedSubqueries): Sql {
-  const visits = visitRows(query, [raw("e.session_id AS session_id"), raw("e.event AS event")], shared);
+  const visits = visitRows(query, {}, shared);
   // A session belongs to one person (persons merge whole browsers), so per-person session counts add up.
-  const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, countIf(event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews
-FROM (${visits}) GROUP BY pid`;
+  const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews FROM (${visits}) GROUP BY pid`;
   return sql`SELECT ${firstTouchValue(field)} AS value, count() AS visitors, sum(a.sessions) AS sessions, sum(a.pageviews) AS pageviews
 FROM (${perPerson}) AS a
 LEFT JOIN (${firstTouchSource([field])}) AS ft ON ft.pid = a.pid

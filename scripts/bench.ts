@@ -13,7 +13,10 @@ import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/ind
  * Run it from Taiwan against the real box for A3; locally it only ranks the queries.
  *
  *   CLICKHOUSE_URL=... CLICKHOUSE_OWNER_PASSWORD=... [BENCH_ANALYTICS_PASSWORD=...] [EVENTS_PER_MONTH=10000000]
- *   [RUNS=10] [SKIP_SEED=1] pnpm bench
+ *   [RUNS=10] [SKIP_SEED=1 | UNMERGED=1] pnpm bench
+ * UNMERGED seeds without OPTIMIZE, without collapsing rows on insert, and with merges on session_hours
+ * stopped until the timings are done: one session_hours row per event, the worst case of a live table
+ * fed by small inserts.
  * On a reachable box, set BENCH_ANALYTICS_PASSWORD, and drop the bench database and user afterwards.
  */
 const url = process.env.CLICKHOUSE_URL ?? "http://127.0.0.1:18123";
@@ -23,6 +26,7 @@ const database = process.env.BENCH_DATABASE ?? "tallyo_bench";
 const perMonth = Number(process.env.EVENTS_PER_MONTH ?? 10_000_000);
 const runs = Number(process.env.RUNS ?? 10);
 const analyticsPassword = process.env.BENCH_ANALYTICS_PASSWORD ?? "bench";
+const unmerged = !process.env.SKIP_SEED && Boolean(process.env.UNMERGED);
 const SEED_CHUNK = 2_000_000;
 const SITE = 900;
 const NOW = new Date("2026-11-01T04:00:00Z");
@@ -45,9 +49,11 @@ async function seed(): Promise<void> {
   await owner.command(`ALTER USER bench_analytics ${identified} DEFAULT DATABASE ${database}`);
   await owner.command("GRANT role_analytics TO bench_analytics");
   await owner.command("ALTER USER bench_analytics DEFAULT ROLE role_analytics");
-  for (const table of ["events", "session_entries"]) {
+  // first_touch too, or a reseed doubles the rows first-touch reports read.
+  for (const table of [...SEEDED_TABLES, "first_touch"]) {
     await inDb.command(`ALTER TABLE ${table} DELETE WHERE site_id = ${SITE}`, { settings: { mutations_sync: 2 } });
   }
+  if (unmerged) await inDb.command("SYSTEM STOP MERGES session_hours");
   await inDb.command(
     `INSERT INTO fx_rates VALUES ('2026-01-01', 'USD', 1), ('2026-01-01', 'TWD', 32), ('2026-01-01', 'JPY', 150)`,
   );
@@ -81,13 +87,16 @@ async function seed(): Promise<void> {
            multiIf(number % 50 = 0, 'purchase', number % 23 = 0, 'signup', '$pageview') AS ev
          FROM numbers(${offset}, ${Math.min(SEED_CHUNK, total - offset)})
        )`,
-      { settings: { max_insert_threads: 4, max_threads: 8 } },
+      { settings: { max_insert_threads: 4, max_threads: 8, optimize_on_insert: unmerged ? 0 : 1 } },
     );
   }
-  for (const table of ["events", "session_entries"]) {
+  if (unmerged) return;
+  for (const table of SEEDED_TABLES) {
     await inDb.command(`OPTIMIZE TABLE ${table} FINAL`, { settings: { max_threads: 8 } }).catch(() => undefined);
   }
 }
+
+const SEEDED_TABLES = ["events", "session_entries", "session_hours"];
 
 const site = {
   id: "site_bench01" as SiteId,
@@ -122,8 +131,11 @@ async function main(): Promise<void> {
   if (!process.env.SKIP_SEED) {
     const started = Date.now();
     await seed();
-    const [count] = await inDb.select<{ n: string }>(`SELECT count() AS n FROM events WHERE site_id = ${SITE}`, new Map());
-    console.log(`seeded ${count!.n} events in ${Math.round((Date.now() - started) / 1000)} s`);
+    const [count] = await inDb.select<{ n: string; hours: string }>(
+      `SELECT (SELECT count() FROM events WHERE site_id = ${SITE}) AS n, (SELECT count() FROM session_hours WHERE site_id = ${SITE}) AS hours`,
+      new Map(),
+    );
+    console.log(`seeded ${count!.n} events (${count!.hours} session_hours rows) in ${Math.round((Date.now() - started) / 1000)} s`);
   }
   const runId = `bench_${Date.now().toString(36)}`;
   let tag = "";
@@ -171,6 +183,7 @@ async function main(): Promise<void> {
   }
 
   const server = await serverTimings(runId);
+  if (unmerged) await inDb.command("SYSTEM START MERGES session_hours");
   let worst = 0;
   let errors = 0;
   for (const report of reports) {
