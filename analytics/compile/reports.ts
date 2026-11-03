@@ -343,7 +343,7 @@ function conversionSide(
     where: sql`(${isConversion})`,
   });
   const goalNames = goals.map((_, index) => `g_${index}`);
-  const conversionRows = orders ? sql`SELECT * FROM ${shared.share({}, inner)}` : inner;
+  const conversionRows = orders && goals.length > 0 ? sql`SELECT * FROM ${shared.share({}, inner)}` : inner;
   const goalRows = sql`SELECT *, 0 AS is_order FROM (${conversionRows})${orders ? raw(" WHERE order_id = ''") : raw("")}`;
   const orderRows = sql`SELECT *, row_number() OVER (PARTITION BY order_id ORDER BY ts, event_id) = 1 AS is_order FROM (${conversionRows}) WHERE order_id != ''`;
   const deduped = !orders ? goalRows : goals.length === 0 ? orderRows : sql`${goalRows} UNION ALL ${orderRows}`;
