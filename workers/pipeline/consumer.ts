@@ -1,4 +1,4 @@
-import { type ClickHouseHttp, ClickHouseUnavailable } from "../../clickhouse/http.js";
+import { type ClickHouseHttp, ClickHouseUnavailable, type ExternalTable } from "../../clickhouse/http.js";
 import type { EventInsertRow, PersonOverrideInsertRow } from "../../clickhouse/tables.js";
 import {
   type Geo,
@@ -191,24 +191,24 @@ function strengthOfVersion(version: string): IdentityStrength {
   return STRENGTH_OF_BAND[String(BigInt(version) >> 61n)] ?? "merge";
 }
 
-/** `[(site, id), ...]` as a ClickHouse `Array(Tuple(UInt32, String))` parameter. */
-function pairsParam(ids: ReadonlyMap<number, ReadonlySet<string>>): string {
-  const pairs = [...ids].flatMap(([siteId, siteIds]) => [...siteIds].map((id) => `(${siteId},${quote(id)})`));
-  return `[${pairs.join(",")}]`;
-}
-
-function quote(value: string): string {
-  return `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
+/** The batch's ids as the external table `batch_ids` (site_id, distinct_id). */
+function batchIds(ids: ReadonlyMap<number, ReadonlySet<string>>): { readonly batch_ids: ExternalTable } {
+  return {
+    batch_ids: {
+      structure: "site_id UInt32, distinct_id String",
+      rows: [...ids].flatMap(([siteId, siteIds]) => [...siteIds].map((id) => [siteId, id])),
+    },
+  };
 }
 
 async function lookupLinks(ch: ClickHouseHttp, ids: ReadonlyMap<number, ReadonlySet<string>>): Promise<PersonKeys> {
   const rows = await ch.select<{ site_id: number; distinct_id: string; key: string; max_version: string }>(
     `SELECT site_id, distinct_id, argMax(person_key, version) AS key, toString(max(version)) AS max_version
      FROM person_overrides
-     WHERE (site_id, distinct_id_hash) IN (
-       SELECT tupleElement(pair, 1), cityHash64(tupleElement(pair, 2)) FROM (SELECT arrayJoin({pairs:Array(Tuple(UInt32, String))}) AS pair))
+     WHERE (site_id, distinct_id_hash) IN (SELECT site_id, cityHash64(distinct_id) FROM batch_ids)
      GROUP BY site_id, distinct_id`,
-    new Map([["pairs", pairsParam(ids)]]),
+    new Map(),
+    { tables: batchIds(ids) },
   );
   const result = new Map<number, Map<string, { key: string; strength: IdentityStrength }>>();
   for (const row of rows) {
@@ -228,21 +228,20 @@ async function lookupMembers(
   ids: ReadonlyMap<number, ReadonlySet<string>>,
 ): Promise<ReadonlyMap<number, ReadonlyMap<string, readonly string[]>>> {
   const candidates = `
-    SELECT tupleElement(pair, 1), tupleElement(pair, 2) FROM (SELECT arrayJoin(pairs) AS pair)
+    SELECT site_id, distinct_id FROM batch_ids
     UNION ALL
     SELECT site_id, argMax(person_key, version) FROM person_overrides
-    WHERE (site_id, distinct_id_hash) IN (
-      SELECT tupleElement(pair, 1), cityHash64(tupleElement(pair, 2)) FROM (SELECT arrayJoin(pairs) AS pair))
+    WHERE (site_id, distinct_id_hash) IN (SELECT site_id, cityHash64(distinct_id) FROM batch_ids)
     GROUP BY site_id, distinct_id`;
   const rows = await ch.select<{ site_id: number; distinct_id: string; key: string }>(
-    `WITH {pairs:Array(Tuple(UInt32, String))} AS pairs
-     SELECT site_id, distinct_id, argMax(person_key, version) AS key
+    `SELECT site_id, distinct_id, argMax(person_key, version) AS key
      FROM person_overrides
      WHERE (site_id, distinct_id_hash) IN (
        SELECT site_id, distinct_id_hash FROM person_overrides WHERE (site_id, person_key) IN (${candidates}))
      GROUP BY site_id, distinct_id
      HAVING (site_id, key) IN (${candidates})`,
-    new Map([["pairs", pairsParam(ids)]]),
+    new Map(),
+    { tables: batchIds(ids) },
   );
   const result = new Map<number, Map<string, string[]>>();
   for (const row of rows) {
@@ -264,57 +263,95 @@ async function storedEventIds(
     `SELECT DISTINCT toString(event_id) AS id FROM events
      WHERE site_id IN {sites:Array(UInt32)}
        AND toDate(timestamp) BETWEEN toDate({from:String}) AND toDate({to:String})
-       AND event_id IN {ids:Array(UUID)}`,
+       AND event_id IN (SELECT event_id FROM batch_events)`,
     new Map([
       ["sites", `[${[...new Set(events.map((event) => event.siteId))].join(",")}]`],
       ["from", days[0]!],
       ["to", days.at(-1)!],
-      ["ids", `[${events.map((event) => quote(event.eventId)).join(",")}]`],
     ]),
+    { tables: { batch_events: { structure: "event_id UUID", rows: events.map((event) => [event.eventId]) } } },
   );
   return rows.map((row) => row.id);
 }
 
+const LOOKUP = { session: 0, person: 1, distinctId: 2 } as const;
+
+const SESSION_WINDOW_HOURS = 168;
+const PERSON_WINDOW_HOURS = 24;
+
 /**
- * The session and geo each inheriting server event takes (A16, D42): the named session's entry
- * row, else the person's latest browser event within 24 h before the event. None -> undefined.
+ * The session and geo each inheriting server event takes (A16, D42): the named session's latest
+ * browser row within 7 days, else the person's latest browser event within 24 h before the event.
+ * None -> undefined. One query per site, however many events the batch holds.
  */
 async function inheritedContexts(
   ch: ClickHouseHttp,
   tracks: readonly { readonly envelope: IngestEnvelope; readonly event: TrackedEvent }[],
   identities: (siteId: number) => BatchIdentities,
 ): Promise<ReadonlyMap<string, InheritedContext>> {
+  const lookupsBySite = new Map<number, (readonly [string, number, string, string, number])[]>();
+  for (const { envelope, event } of tracks) {
+    const session = event.session as { readonly inherit: true; readonly sessionId?: string | undefined };
+    const siteId = envelope.site.chId;
+    const lookup = (kind: (typeof LOOKUP)[keyof typeof LOOKUP], value: string, hours: number) =>
+      [event.eventId, kind, value, event.timestamp, hours] as const;
+    const lookups = lookupsBySite.get(siteId) ?? [];
+    lookupsBySite.set(siteId, lookups);
+    if (session.sessionId) {
+      lookups.push(lookup(LOOKUP.session, session.sessionId, SESSION_WINDOW_HOURS));
+      continue;
+    }
+    const map = identities(siteId);
+    const key = map.resolve(event.distinctId);
+    lookups.push(lookup(LOOKUP.person, key, PERSON_WINDOW_HOURS));
+    for (const id of new Set([event.distinctId, key, ...map.membersOf(key)])) {
+      lookups.push(lookup(LOOKUP.distinctId, id, PERSON_WINDOW_HOURS));
+    }
+  }
+
   const result = new Map<string, InheritedContext>();
   await Promise.all(
-    tracks.map(async ({ envelope, event }) => {
-      const session = event.session as { readonly inherit: true; readonly sessionId?: string | undefined };
-      const siteId = envelope.site.chId;
-      const map = identities(siteId);
-      const key = map.resolve(event.distinctId);
-      const sameperson = [...new Set([event.distinctId, key, ...map.membersOf(key)])];
-      const rows = await ch.select<SessionRow>(
-        `SELECT toString(session_id) AS session_id, session_entry_channel, session_entry_referrer_domain,
-                session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
-                session_entry_utm_content, session_entry_utm_term, session_entry_keyword,
-                session_landing_page, country, region, city
-         FROM events
-         WHERE site_id = {site:UInt32} AND source = 'browser'
-           AND timestamp <= parseDateTime64BestEffort({at:String}, 3, 'UTC')
-           AND timestamp >= parseDateTime64BestEffort({at:String}, 3, 'UTC') - INTERVAL {window:UInt32} HOUR
-           AND ${session.sessionId ? "session_id = toUUID({session:String})" : "(person_id = cityHash64({key:String}) OR distinct_id_hash IN (SELECT cityHash64(arrayJoin({ids:Array(String)}))))"}
-         ORDER BY timestamp DESC
-         LIMIT 1`,
-        new Map([
-          ["site", String(siteId)],
-          ["at", event.timestamp],
-          ["window", session.sessionId ? "168" : "24"],
-          ["session", session.sessionId ?? ""],
-          ["key", key],
-          ["ids", `[${sameperson.map(quote).join(",")}]`],
-        ]),
+    [...lookupsBySite].map(async ([siteId, lookups]) => {
+      const rows = await ch.select<SessionRow & { readonly event_id: string }>(
+        `WITH lookups AS (
+           SELECT event_id, kind,
+                  if(kind = ${LOOKUP.session}, toUInt128(toUUIDOrZero(value)), toUInt128(cityHash64(value))) AS key,
+                  parseDateTime64BestEffort(at_text, 3, 'UTC') AS at,
+                  at - toIntervalHour(hours) AS since
+           FROM batch_lookups
+         ),
+         browser AS (
+           SELECT tupleElement(k, 1) AS kind, tupleElement(k, 2) AS key, timestamp, session_id,
+                  session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
+                  session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content,
+                  session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city
+           FROM events
+           ARRAY JOIN [(toUInt8(${LOOKUP.session}), toUInt128(session_id)),
+                       (toUInt8(${LOOKUP.person}), toUInt128(person_id)),
+                       (toUInt8(${LOOKUP.distinctId}), toUInt128(distinct_id_hash))] AS k
+           WHERE site_id = {site:UInt32} AND source = 'browser'
+             AND timestamp >= (SELECT min(since) FROM lookups) AND timestamp <= (SELECT max(at) FROM lookups)
+             AND (kind, key) IN (SELECT kind, key FROM lookups)
+         )
+         SELECT l.event_id AS event_id, toString(b.session_id) AS session_id, b.session_entry_channel AS session_entry_channel,
+                b.session_entry_referrer_domain AS session_entry_referrer_domain, b.session_entry_utm_source AS session_entry_utm_source,
+                b.session_entry_utm_medium AS session_entry_utm_medium, b.session_entry_utm_campaign AS session_entry_utm_campaign,
+                b.session_entry_utm_content AS session_entry_utm_content, b.session_entry_utm_term AS session_entry_utm_term,
+                b.session_entry_keyword AS session_entry_keyword, b.session_landing_page AS session_landing_page,
+                b.country AS country, b.region AS region, b.city AS city
+         FROM lookups AS l
+         ASOF INNER JOIN browser AS b ON l.kind = b.kind AND l.key = b.key AND l.at >= b.timestamp
+         WHERE b.timestamp >= l.since
+         ORDER BY event_id, b.timestamp DESC
+         LIMIT 1 BY event_id`,
+        new Map([["site", String(siteId)]]),
+        {
+          tables: {
+            batch_lookups: { structure: "event_id String, kind UInt8, value String, at_text String, hours UInt32", rows: lookups },
+          },
+        },
       );
-      const row = rows[0];
-      if (row) result.set(event.eventId, contextOf(row));
+      for (const row of rows) result.set(row.event_id, contextOf(row));
     }),
   );
   return result;

@@ -15,13 +15,24 @@ export interface ClickHouseConfig {
 
 export type Settings = Readonly<Record<string, string | number>>;
 
+/**
+ * An external table the query reads by name: rows of `structure`'s columns, in order. Sent in the
+ * request body, so a set of any size fits where a parameter would hit URL and form field limits.
+ */
+export interface ExternalTable {
+  readonly structure: string;
+  readonly rows: readonly (readonly unknown[])[];
+}
+
+export interface SelectOptions {
+  readonly settings?: Settings;
+  readonly signal?: AbortSignal | undefined;
+  readonly tables?: Readonly<Record<string, ExternalTable>>;
+}
+
 export interface ClickHouseHttp {
   /** SELECT returning JSONEachRow lines parsed as `Row`. Params go as `param_<name>`. */
-  select<Row>(
-    text: string,
-    params: ReadonlyMap<string, string>,
-    options?: { readonly settings?: Settings; readonly signal?: AbortSignal | undefined },
-  ): Promise<readonly Row[]>;
+  select<Row>(text: string, params: ReadonlyMap<string, string>, options?: SelectOptions): Promise<readonly Row[]>;
   /**
    * INSERT ... FORMAT JSONEachRow. Resolves only when ClickHouse acknowledged the rows as written;
    * with `async_insert=1` that requires `wait_for_async_insert=1`, which this client always sends.
@@ -44,7 +55,7 @@ export function createClickHouseHttp(config: ClickHouseConfig): ClickHouseHttp {
   const base = config.url.replace(/\/+$/, "");
 
   async function post(
-    body: string,
+    body: string | FormData,
     query: Readonly<Record<string, string | number>>,
     signal: AbortSignal | undefined,
   ): Promise<string> {
@@ -73,16 +84,12 @@ export function createClickHouseHttp(config: ClickHouseConfig): ClickHouseHttp {
     Object.fromEntries([...params].map(([name, value]) => [`param_${name}`, value]));
 
   return {
-    async select<Row>(
-      text: string,
-      params: ReadonlyMap<string, string>,
-      options: { readonly settings?: Settings; readonly signal?: AbortSignal | undefined } = {},
-    ): Promise<readonly Row[]> {
-      const body = await post(
-        `${text}\nFORMAT JSONEachRow`,
-        { ...options.settings, ...paramsOf(params), output_format_json_quote_64bit_integers: 1 },
-        options.signal,
-      );
+    async select<Row>(text: string, params: ReadonlyMap<string, string>, options: SelectOptions = {}): Promise<readonly Row[]> {
+      const query = `${text}\nFORMAT JSONEachRow`;
+      const settings = { ...options.settings, output_format_json_quote_64bit_integers: 1 };
+      const body = options.tables
+        ? await post(withTables(query, paramsOf(params), options.tables), settings, options.signal)
+        : await post(query, { ...settings, ...paramsOf(params) }, options.signal);
       return body
         .split("\n")
         .filter((line) => line !== "")
@@ -105,6 +112,20 @@ export function createClickHouseHttp(config: ClickHouseConfig): ClickHouseHttp {
       await post(text, { ...options.settings }, undefined);
     },
   };
+}
+
+function withTables(query: string, params: Readonly<Record<string, string>>, tables: Readonly<Record<string, ExternalTable>>): FormData {
+  const form = new FormData();
+  form.append("query", query);
+  for (const [name, value] of Object.entries(params)) form.append(name, value);
+  for (const [name, table] of Object.entries(tables)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error(`Invalid external table name ${name}`);
+    // The structure must precede the table's file part, which ClickHouse reads as it streams.
+    form.append(`${name}_structure`, table.structure);
+    form.append(`${name}_format`, "JSONCompactEachRow");
+    form.append(name, new Blob([table.rows.map((row) => JSON.stringify(row)).join("\n")]), name);
+  }
+  return form;
 }
 
 /**

@@ -53,11 +53,11 @@ export async function runUsageCycle(
     const rows = await deps.control.select<{ site_id: number; events: string }>(
       `SELECT u.site_id AS site_id, sum(u.events) AS events
        FROM site_usage_hourly AS u
-       INNER JOIN (SELECT tupleElement(p, 1) AS site_id, tupleElement(p, 2) AS since FROM (SELECT arrayJoin({periods:Array(Tuple(UInt32, DateTime))}) AS p)) AS pp
-         ON pp.site_id = u.site_id
+       INNER JOIN periods AS pp ON pp.site_id = u.site_id
        WHERE u.hour >= pp.since
        GROUP BY u.site_id`,
-      new Map([["periods", `[${periods.map((period) => `(${period.chId},'${clickhouseTime(period.from)}')`).join(",")}]`]]),
+      new Map(),
+      { tables: { periods: { structure: "site_id UInt32, since DateTime", rows: periods.map((period) => [period.chId, clickhouseTime(period.from)]) } } },
     );
     for (const row of rows) fullHours.set(row.site_id, Number(row.events));
   }

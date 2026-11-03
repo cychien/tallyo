@@ -230,4 +230,94 @@ describe("server events (A16, D42)", () => {
       { distinct_id: "user-unknown", same_session: 0, is_session_entry: 0, session_entry_channel: "Unassigned", country: "", revenue: 0, currency: "", order_id: "", source: "server" },
     ]);
   });
+
+  test("a named session wins over the person's later session, up to 7 days back; a person's browser event older than 24 h is not inherited", async () => {
+    const site = 106;
+    const named = uuid();
+    const later = uuid();
+    await consume(
+      batchOf([
+        envelope(site, [
+          track({ site, distinctId: "anon-n", session: named, at: T(0), entry: true, channel: "Organic Social" }),
+          track({ site, distinctId: "anon-n", session: later, at: T(60), entry: true, channel: "Paid Search" }),
+          track({ site, distinctId: "anon-old", session: uuid(), at: T(0), entry: true, channel: "Paid Search" }),
+        ]),
+      ]),
+      deps,
+      LIVE_RETRY,
+    );
+    const server = (distinctId: string, at: string, sessionId?: string): TrackedEvent => ({
+      ...track({ site, distinctId, session: "", at, name: "signup" }),
+      session: { inherit: true, ...(sessionId ? { sessionId } : {}) },
+      hostname: "",
+      path: "",
+    });
+    await consume(
+      batchOf([
+        envelope(
+          site,
+          [server("anon-n", T(6 * 24 * 60), named), server("anon-n", T(120)), server("anon-old", T(24 * 60 + 1)), server("anon-n", T(8 * 24 * 60), named)],
+          "server",
+        ),
+      ]),
+      deps,
+      LIVE_RETRY,
+    );
+    const stored = await rows<Record<string, unknown>>(
+      `SELECT distinct_id, toString(session_id) AS session, session_entry_channel AS channel, country
+       FROM events WHERE site_id = ${site} AND source = 'server' ORDER BY timestamp`,
+    );
+    expect(stored.map((row) => ({ ...row, session: row.session === named ? "named" : row.session === later ? "later" : "new" }))).toEqual([
+      { distinct_id: "anon-n", session: "later", channel: "Paid Search", country: "TW" },
+      { distinct_id: "anon-old", session: "new", channel: "Unassigned", country: "" },
+      { distinct_id: "anon-n", session: "named", channel: "Organic Social", country: "TW" },
+      { distinct_id: "anon-n", session: "named", channel: "Unassigned", country: "" },
+    ]);
+  });
+
+  test("a batch of 1,500 server events across two sites inherits with one lookup query per site", async () => {
+    const sites = [107, 108];
+    await consume(
+      batchOf(sites.map((site) => envelope(site, [track({ site, distinctId: `visitor-${site}`, session: uuid(), at: T(0), entry: true, channel: "Paid Search" })]))),
+      deps,
+      LIVE_RETRY,
+    );
+    const selects: string[] = [];
+    const failures: unknown[] = [];
+    const counting: ConsumerDeps = {
+      ...deps,
+      log: (event, detail) => event === "batch_failed" && failures.push(detail),
+      ch: { ...deps.ch, select: (text, params, options) => (selects.push(text), deps.ch.select(text, params, options)) },
+    };
+    const bodies = sites.flatMap((site) =>
+      Array.from({ length: 750 / 75 }, () =>
+        envelope(
+          site,
+          Array.from({ length: 75 }, (_, i) => ({
+            ...track({ site, distinctId: i % 2 ? `visitor-${site}` : `stranger-${i}`, session: "", at: T(30), name: "purchase" }),
+            session: { inherit: true } as const,
+            hostname: "",
+            path: "",
+          })),
+          "server",
+        ),
+      ),
+    );
+    const batch = batchOf(bodies);
+    await consume(batch, counting, LIVE_RETRY);
+    expect(failures).toEqual([]);
+    expect(batch.retried).toEqual([]);
+    expect(selects.filter((text) => text.includes("ASOF")).length).toBe(2);
+    expect(selects.length).toBeLessThanOrEqual(5);
+    const stored = await rows<{ site_id: number; channel: string; n: string }>(
+      `SELECT site_id, session_entry_channel AS channel, count() AS n FROM events
+       WHERE site_id IN (${sites.join(",")}) AND source = 'server' GROUP BY site_id, channel ORDER BY site_id, channel`,
+    );
+    expect(stored).toEqual([
+      { site_id: 107, channel: "Paid Search", n: "370" },
+      { site_id: 107, channel: "Unassigned", n: "380" },
+      { site_id: 108, channel: "Paid Search", n: "370" },
+      { site_id: 108, channel: "Unassigned", n: "380" },
+    ]);
+  });
 });
