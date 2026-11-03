@@ -26,6 +26,7 @@ export function analyticsClickHouse(config: ClickHouseConfig): AnalyticsClickHou
           use_query_cache: options.cacheSeconds > 0 ? 1 : 0,
           query_cache_ttl: Math.max(options.cacheSeconds, 1),
           query_cache_nondeterministic_function_handling: "save",
+          enable_materialized_cte: 1,
         },
       }),
   };

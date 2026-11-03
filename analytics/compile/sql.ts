@@ -87,6 +87,33 @@ export function hasProperty(key: string, alias = "e"): Sql {
   return raw(`isNotNull(${alias === "" ? "" : `${alias}.`}properties.\`${key}\`)`);
 }
 
+/**
+ * Subqueries one statement reads more than once. ClickHouse evaluates every copy of an inlined
+ * subquery separately; a shared one is a materialized CTE (`enable_materialized_cte`), computed once.
+ * The key identifies the subquery: the same key always yields the same reference.
+ */
+export class SharedSubqueries {
+  private readonly entries = new Map<unknown, { readonly name: string; readonly body: Sql }>();
+
+  share(key: unknown, body: Sql): Sql {
+    let entry = this.entries.get(key);
+    if (!entry) {
+      entry = { name: `shared_${this.entries.size}`, body };
+      this.entries.set(key, entry);
+    }
+    return raw(entry.name);
+  }
+
+  prefix(statement: Sql): Sql {
+    if (this.entries.size === 0) return statement;
+    const definitions = join(
+      [...this.entries.values()].map((entry) => sql`${raw(entry.name)} AS MATERIALIZED (${entry.body})`),
+      ", ",
+    );
+    return sql`WITH ${definitions} ${statement}`;
+  }
+}
+
 declare const tenant: unique symbol;
 
 /**
@@ -101,17 +128,18 @@ export interface TenantQuery<Row> {
   readonly [tenant]: Row;
 }
 
-export function tenantQuery<Row>(site: SiteHandle, body: Sql): TenantQuery<Row> {
+export function tenantQuery<Row>(site: SiteHandle, body: Sql, shared?: SharedSubqueries): TenantQuery<Row> {
+  const statement = shared ? shared.prefix(body) : body;
   const names = new Map<string, string>();
   const params = new Map<string, Param>();
-  const text = body.text.replace(SLOT, (_, slot: string) => {
+  const text = statement.text.replace(SLOT, (_, slot: string) => {
     let name = names.get(slot);
     if (name === undefined) {
       name = `p${names.size}`;
       names.set(slot, name);
-      params.set(name, body.params.get(slot)!);
+      params.set(name, statement.params.get(slot)!);
     }
-    return `{${name}:${body.params.get(slot)!.type}}`;
+    return `{${name}:${statement.params.get(slot)!.type}}`;
   });
   for (const [, table] of text.matchAll(/\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/g)) {
     if (!table!.startsWith("site_")) throw new Error(`Compiled SQL reads ${table}, which is not a site view`);

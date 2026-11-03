@@ -2,7 +2,7 @@ import { DIRECT } from "../../ingest/index.js";
 import type { FirstTouchField } from "../catalog.js";
 import type { FilterGroup, ResolvedDimension, UtcWindow } from "../resolve.js";
 import { and, carries, dimensionExpr, groupPredicate } from "./predicates.js";
-import { join, p, raw, SITE_PARAM, type Sql, sql } from "./sql.js";
+import { join, p, raw, SITE_PARAM, type SharedSubqueries, type Sql, sql } from "./sql.js";
 
 /**
  * The only way compiled SQL reads events. It reads the site's tenant view and resolves each
@@ -39,18 +39,26 @@ export function windowPredicate(window: Pick<UtcWindow, "start" | "end">, alias 
 
 /**
  * Sessions that contain an event matching every event-level group (D41): one semi-join per group
- * on the window's rows carrying the dimension. `undefined` when there are none.
+ * on the window's rows carrying the dimension. `undefined` when there are none. With `shared`, each
+ * group's session set is computed once for every statement part that selects by it.
  */
-export function eventSelection(groups: readonly FilterGroup[], window: Pick<UtcWindow, "start" | "end">, alias = "e"): Sql | undefined {
+export function eventSelection(
+  groups: readonly FilterGroup[],
+  window: Pick<UtcWindow, "start" | "end">,
+  alias = "e",
+  shared?: SharedSubqueries,
+): Sql | undefined {
   if (groups.length === 0) return undefined;
   return and(
-    groups.map(
-      (group) => sql`${raw(alias === "" ? "session_id" : `${alias}.session_id`)} IN (SELECT e.session_id FROM site_events(site_id = ${SITE_PARAM}) AS e WHERE ${and([
+    groups.map((group) => {
+      const sessions = sql`SELECT e.session_id AS session_id FROM site_events(site_id = ${SITE_PARAM}) AS e WHERE ${and([
         windowPredicate(window),
         carries(group.dimension),
         groupPredicate(group, dimensionExpr(group.dimension)),
-      ])})`,
-    ),
+      ])}`;
+      const set = shared ? sql`SELECT session_id FROM ${shared.share(group, sessions)}` : sessions;
+      return sql`${raw(alias === "" ? "session_id" : `${alias}.session_id`)} IN (${set})`;
+    }),
   );
 }
 
@@ -70,6 +78,7 @@ export function selectSessions(
   groups: readonly FilterGroup[],
   window: Pick<UtcWindow, "start" | "end">,
   options: { readonly firstTouch: boolean },
+  shared?: SharedSubqueries,
 ): Selection | undefined {
   const sessionGroups = groups.filter((group) => isSessionLevel(group.dimension));
   const eventGroups = groups.filter(
@@ -77,7 +86,7 @@ export function selectSessions(
   );
   const parts = [
     ...(options.firstTouch ? [] : sessionGroups.map((group) => groupPredicate(group, dimensionExpr(group.dimension)))),
-    eventSelection(eventGroups, window),
+    eventSelection(eventGroups, window, "e", shared),
   ].filter((part): part is Sql => part !== undefined);
   return parts.length === 0 ? undefined : { predicate: and(parts) };
 }

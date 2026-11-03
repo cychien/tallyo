@@ -13,7 +13,7 @@ import {
   lastNonDirectCredit,
   selectSessions,
 } from "./source.js";
-import { join, p, raw, type Sql, sql, type TenantQuery, tenantQuery } from "./sql.js";
+import { join, p, raw, SharedSubqueries, type Sql, sql, type TenantQuery, tenantQuery } from "./sql.js";
 
 type Report<K extends ResolvedReport["kind"]> = Extract<ResolvedReport, { kind: K }>;
 type Query<K extends ResolvedReport["kind"]> = ResolvedQuery & { readonly report: Report<K> };
@@ -33,9 +33,10 @@ export type TrendRow = MetricRow & { readonly bucket: string };
 export function compileTrend(query: Query<"trend">): TenantQuery<TrendRow> {
   const report = query.report;
   const bucket = bucketExpr(report.interval, query.site.timezone);
-  const visits = visitRows(query, [raw("e.timestamp AS ts"), raw("e.session_id AS session_id"), raw("e.event AS event")]);
+  const shared = new SharedSubqueries();
+  const conversions = conversionSide(query, report.metrics, report.attribution, report.lookbackDays, undefined, shared);
+  const visits = visitRows(query, [raw("e.timestamp AS ts"), raw("e.session_id AS session_id"), raw("e.event AS event")], conversions && shared);
   const visitSide = sql`SELECT ${bucket} AS bucket, ${VISIT_AGGREGATES} FROM (${visits}) GROUP BY GROUPING SETS ((bucket), ())`;
-  const conversions = conversionSide(query, report.metrics, report.attribution, report.lookbackDays, undefined);
   const select = finalMetrics(report.metrics);
   if (!conversions) {
     return tenantQuery(query.site, sql`SELECT v.bucket AS bucket, ${select} FROM (${visitSide}) AS v`);
@@ -44,6 +45,7 @@ export function compileTrend(query: Query<"trend">): TenantQuery<TrendRow> {
   return tenantQuery(
     query.site,
     sql`SELECT bucket, ${select} FROM (${visitSide}) AS v FULL OUTER JOIN (${conversionAggregate}) AS c USING (bucket)`,
+    shared,
   );
 }
 
@@ -66,15 +68,16 @@ export type RankingRow = MetricRow & {
 export function compileRanking(query: Query<"ranking">): TenantQuery<RankingRow> {
   const report = query.report;
   const dimension = report.dimension;
+  const shared = new SharedSubqueries();
+  const conversions = conversionSide(query, report.metrics, report.attribution, report.lookbackDays, dimension, shared);
   const visitSide =
     report.attribution === "first_touch"
-      ? firstTouchVisits(query, firstTouchFieldOf(dimension)!)
-      : sql`SELECT value_text AS value, ${VISIT_AGGREGATES} FROM (${visitRows(query, [
-          raw("e.session_id AS session_id"),
-          raw("e.event AS event"),
-          sql`${dimensionExpr(dimension)} AS value_text`,
-        ])}) GROUP BY value`;
-  const conversions = conversionSide(query, report.metrics, report.attribution, report.lookbackDays, dimension);
+      ? firstTouchVisits(query, firstTouchFieldOf(dimension)!, conversions && shared)
+      : sql`SELECT value_text AS value, ${VISIT_AGGREGATES} FROM (${visitRows(
+          query,
+          [raw("e.session_id AS session_id"), raw("e.event AS event"), sql`${dimensionExpr(dimension)} AS value_text`],
+          conversions && shared,
+        )}) GROUP BY value`;
   const select = finalMetrics(report.metrics);
   const totals = conversions
     ? raw(
@@ -91,6 +94,7 @@ export function compileRanking(query: Query<"ranking">): TenantQuery<RankingRow>
 FROM ${from}
 ORDER BY ${sortExpr} ${raw(report.order === "asc" ? "ASC" : "DESC")} NULLS LAST, value ASC
 LIMIT ${p.uint32(report.limit + 1)}`,
+    shared,
   );
 }
 
@@ -107,6 +111,7 @@ export type FunnelRow = Readonly<Record<`step_${number}`, string>> & { readonly 
  */
 export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
   const report = query.report;
+  const shared = new SharedSubqueries();
   const steps = report.steps!;
   const attributedGroups = query.filters.filter((group) => attributedFilter(group.dimension));
   const otherGroups = query.filters.filter((group) => !attributedFilter(group.dimension));
@@ -133,7 +138,7 @@ export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
     attributedGroups,
     passthrough: ["pid", "ts", "event_id", "own_channel"],
     convertersOnly: steps[0]!.matcher.kind !== "pageview",
-  });
+  }, shared);
   const later = { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) };
   const stepFlags = steps.slice(1).map((step, index) => sql`${matcherPredicate(step.matcher)} AS s${raw(String(index + 2))}`);
   const events = eventsSource({
@@ -153,6 +158,7 @@ LEFT JOIN (SELECT event_id, 1 AS ok, ${raw(report.breakdown ? "cr_dim" : "''")} 
       sql`SELECT 1 AS is_total, '' AS value, ${raw(counts("level"))} FROM (
   SELECT pid, windowFunnel(${window}, 'strict_increase', 'strict_once')(t, s1, ${raw(stepNames.join(", "))}) AS level FROM (${rows}) GROUP BY pid
 )`,
+      shared,
     );
   }
   const tuple = ["t", "s1", "v", ...stepNames].join(", ");
@@ -168,6 +174,7 @@ GROUP BY pid, bv`;
 GROUP BY GROUPING SETS ((value), ())
 ORDER BY is_total DESC, step_0 DESC, value ASC
 LIMIT ${p.uint32(report.breakdown.limit + 1)}`,
+    shared,
   );
 }
 
@@ -185,10 +192,10 @@ function bucketExpr(interval: "day" | "week" | "month", timezone: string): Sql {
  * The selected sessions' rows in the window (D18, D41). Under first touch, persons are selected by
  * their first-touch values for the attributed groups, so those rows join `firstTouchSource`.
  */
-function visitRows(query: ResolvedQuery, columns: readonly Sql[]): Sql {
+function visitRows(query: ResolvedQuery, columns: readonly Sql[], shared?: SharedSubqueries): Sql {
   const report = query.report;
   const firstTouch = report.kind !== "funnel" && report.attribution === "first_touch";
-  const selection = selectSessions(query.filters, query.window, { firstTouch });
+  const selection = selectSessions(query.filters, query.window, { firstTouch }, shared);
   const dimensionCarries = report.kind === "ranking" && !firstTouch ? carries(report.dimension) : undefined;
   const rows = eventsSource({
     window: query.window,
@@ -207,8 +214,8 @@ function firstTouchPasses(groups: readonly FilterGroup[]): Sql {
 }
 
 /** Under first touch: visit metrics per person, then grouped by the person's first-touch value. */
-function firstTouchVisits(query: Query<"ranking">, field: FirstTouchField): Sql {
-  const visits = visitRows(query, [raw("e.session_id AS session_id"), raw("e.event AS event")]);
+function firstTouchVisits(query: Query<"ranking">, field: FirstTouchField, shared?: SharedSubqueries): Sql {
+  const visits = visitRows(query, [raw("e.session_id AS session_id"), raw("e.event AS event")], shared);
   // A session belongs to one person (persons merge whole browsers), so per-person session counts add up.
   const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, countIf(event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews
 FROM (${visits}) GROUP BY pid`;
@@ -248,6 +255,7 @@ function conversionSide(
   attribution: "last_non_direct" | "first_touch" | "converting_session",
   lookbackDays: number,
   dimension: ResolvedDimension | undefined,
+  shared: SharedSubqueries,
 ): ConversionSide | undefined {
   const goals = goalMetrics(metrics);
   const orders = wantsOrders(metrics);
@@ -286,18 +294,23 @@ function conversionSide(
   )} AS is_order FROM (${inner})`;
   const base = sql`SELECT * FROM (${deduped}) WHERE ${and([
     raw(`(${[...goalNames, "is_order"].join(" OR ")})`),
-    eventSelection(otherGroups, query.window, ""),
+    eventSelection(otherGroups, query.window, "", shared),
   ])}`;
 
   const passthrough = ["pid", "ts", "session_id", "own_channel", "is_order", "amount", ...goalNames];
-  const rows = creditAndFilter(query, base, {
-    attribution,
-    lookbackDays,
-    credited,
-    attributedGroups,
-    passthrough,
-    convertersOnly: !goals.some((goal) => goal.matcher.kind === "pageview"),
-  });
+  const rows = creditAndFilter(
+    query,
+    base,
+    {
+      attribution,
+      lookbackDays,
+      credited,
+      attributedGroups,
+      passthrough,
+      convertersOnly: !goals.some((goal) => goal.matcher.kind === "pageview"),
+    },
+    shared,
+  );
 
   const aggregates = join(
     [
@@ -326,14 +339,17 @@ function creditAndFilter(
     readonly passthrough: readonly string[];
     readonly convertersOnly: boolean;
   },
+  shared: SharedSubqueries,
 ): Sql {
   const { credited, passthrough } = options;
+  const readsBaseRepeatedly = options.attribution === "first_touch" || (options.attribution === "last_non_direct" && options.convertersOnly);
+  const conversions = readsBaseRepeatedly ? sql`SELECT * FROM ${shared.share("conversions", base)}` : base;
   let rows: Sql;
   if (options.attribution === "last_non_direct") {
     rows = lastNonDirectCredit({
       window: query.window,
       lookbackDays: options.lookbackDays,
-      conversions: base,
+      conversions,
       columns: credited.map((column) => ({ name: column.name, expr: dimensionExpr(column.dimension) })),
       passthrough,
       convertersOnly: options.convertersOnly,
@@ -347,8 +363,8 @@ function creditAndFilter(
       ],
       ", ",
     )}
-FROM (${base}) AS c
-LEFT JOIN (${firstTouchSource(credited.map((column) => firstTouchFieldOf(column.dimension)!), base)}) AS ft ON ft.pid = c.pid`;
+FROM (${conversions}) AS c
+LEFT JOIN (${firstTouchSource(credited.map((column) => firstTouchFieldOf(column.dimension)!), conversions)}) AS ft ON ft.pid = c.pid`;
   } else {
     rows = sql`SELECT ${join(
       [...passthrough.map((name) => raw(name)), ...credited.map((column) => raw(`own_${column.name} AS cr_${column.name}`)), raw("0 AS has_touch")],
