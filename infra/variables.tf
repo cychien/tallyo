@@ -68,6 +68,6 @@ variable "cloudflare_account_id" {
 }
 
 variable "zone_name" {
-  description = "The Cloudflare zone, e.g. tallyo.app"
+  description = "The Cloudflare zone, e.g. gettallyo.com"
   type        = string
 }

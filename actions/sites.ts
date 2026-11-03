@@ -74,7 +74,7 @@ const settings = {
     .describe("Hosts (and their subdomains) whose visits never count as a source, added to the built-in gateways and logins"),
 };
 
-export const COLLECT_ORIGIN = "https://t.tallyo.app";
+export const COLLECT_ORIGIN = "https://t.gettallyo.com";
 
 function collectOrigin(): string {
   return (process.env.COLLECT_ORIGIN ?? COLLECT_ORIGIN).replace(/\/+$/, "");

@@ -1,7 +1,7 @@
 /**
  * `window.tallyo`, the browser script's public API. Published as `tallyo.d.ts` for site owners.
  *
- * <script defer src="https://t.tallyo.app/t.js" data-site="pk_..."></script>
+ * <script defer src="https://t.gettallyo.com/t.js" data-site="pk_..."></script>
  * Options (data attributes on the tag):
  *   data-site       required, the site's public key
  *   data-api        collector origin or same-origin proxy path (D26), default the origin t.js came from

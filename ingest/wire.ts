@@ -16,11 +16,11 @@ import {
  * The two public ingest contracts. These are wire types: the collect Worker parses them and
  * hands only `IngestEnvelope` (envelope.ts) onward.
  *
- * Browser: POST https://t.tallyo.app/e, body `text/plain` JSON (a CORS-simple request, so no
+ * Browser: POST https://t.gettallyo.com/e, body `text/plain` JSON (a CORS-simple request, so no
  * preflight; fetch keepalive). 204 once the events are durable in the queue, 503 when they are
  * not (the script resends them later, their ids make that idempotent); the body says nothing.
  *
- * Server:  POST https://t.tallyo.app/v1/events, `Authorization: Bearer sk_<site public key>_<secret>`,
+ * Server:  POST https://t.gettallyo.com/v1/events, `Authorization: Bearer sk_<site public key>_<secret>`,
  * JSON, answered 202 with per-event rejections so a developer can fix a bad payload.
  */
 
