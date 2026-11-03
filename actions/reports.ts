@@ -11,7 +11,7 @@ import {
   reportDefinitionSchema,
 } from "../analytics/index.js";
 import { platform } from "../platform/index.js";
-import { dashboards, goals, reports } from "../schema/index.js";
+import { dashboards, goals, reports, sites } from "../schema/index.js";
 import {
   type DashboardId,
   dashboardIdSchema,
@@ -181,7 +181,7 @@ export const reportActions = {
       reportId: reportIdSchema,
       range: rangeSchema.optional(),
     }),
-    reads: ({ siteId }) => [[getTableName(reports)], [getTableName(goals)], ...snapshotTags(siteId)],
+    reads: ({ siteId }) => [[getTableName(reports)], [getTableName(goals)], [getTableName(sites)], ...snapshotTags(siteId)],
     run: async ({ siteId, reportId, range }, { db, org, site }): Promise<SnapshotResult> => {
       const row = await reportRow(db, formatScope(org), siteId, reportId);
       const parsed = reportDefinitionSchema.safeParse({ ...row.definition, ...(range ? { range } : {}) });
