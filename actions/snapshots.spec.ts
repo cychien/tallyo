@@ -66,7 +66,7 @@ afterEach(async () => {
 
 const snapshotCount = async () => (await app.db.select().from(reportSnapshots).where(eq(reportSnapshots.siteId, siteId))).length;
 
-describe("a report opened again", () => {
+describe("c2 a report opened again", () => {
   test("the first open computes; a second within 10 s answers the stored result without ClickHouse", async () => {
     const first = await query();
     expect(first).toMatchObject({ totals: { visitors: 1 }, computedAt: "2026-11-03T04:00:00.000Z", refreshing: false });
@@ -116,7 +116,7 @@ describe("a report opened again", () => {
   });
 });
 
-describe("what a snapshot is keyed by", () => {
+describe("c2 what a snapshot is keyed by", () => {
   test("another definition is another report", async () => {
     await query();
     await query({ report: { kind: "trend", metrics: ["visitors", "sessions"] } });
@@ -144,7 +144,7 @@ describe("what a snapshot is keyed by", () => {
   });
 });
 
-describe("concurrent opens", () => {
+describe("c2 concurrent opens", () => {
   test("of a never-seen report run ClickHouse once", async () => {
     hold();
     const opens = Promise.all([query(), query(), query()]);
