@@ -1,5 +1,6 @@
 import { PAGEVIEW_EVENT } from "../../ingest/index.js";
 import { type FirstTouchField, METRICS, type MetricName } from "../catalog.js";
+import type { Matcher } from "../matcher.js";
 import type { MetricKey } from "../model.js";
 import type { FilterGroup, ResolvedDimension, ResolvedMetric, ResolvedQuery, ResolvedReport } from "../resolve.js";
 import { and, carries, dimensionExpr, groupPredicate, matcherPredicate } from "./predicates.js";
@@ -119,13 +120,17 @@ export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
     ...attributedGroups.map((group, index) => ({ name: `f${index}`, dimension: group.dimension })),
     ...(report.breakdown ? [{ name: "dim", dimension: report.breakdown.dimension }] : []),
   ];
+  const laterSteps = steps.slice(1);
+  const stepNames = laterSteps.map((_, index) => `s${index + 2}`);
+  const stepFlags = laterSteps.map((step, index) => sql`${matcherPredicate(step.matcher)} AS ${raw(stepNames[index]!)}`);
+  const overlaps = laterSteps.some((step) => eventNameOf(step.matcher) === eventNameOf(steps[0]!.matcher));
   const firstStep = eventsSource({
     window: query.window,
     columns: [
       raw("e.timestamp AS ts"),
       raw("e.event_id AS event_id"),
       raw("e.session_id AS session_id"),
-      raw("toString(e.session_entry_channel) AS own_channel"),
+      ...stepFlags,
       ...credited.map((column) => sql`${dimensionExpr(column.dimension)} AS own_${raw(column.name)}`),
     ],
     where: matcherPredicate(steps[0]!.matcher),
@@ -136,20 +141,22 @@ export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
     lookbackDays: report.lookbackDays,
     credited,
     attributedGroups,
-    passthrough: ["pid", "ts", "event_id", "own_channel"],
+    passthrough: ["pid", "ts", "event_id", ...stepNames],
     convertersOnly: steps[0]!.matcher.kind !== "pageview",
   }, shared);
   const later = { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) };
-  const stepFlags = steps.slice(1).map((step, index) => sql`${matcherPredicate(step.matcher)} AS s${raw(String(index + 2))}`);
-  const events = eventsSource({
+  const startEvents = overlaps ? shared.share("funnel_starts", starts) : sql`(${starts})`;
+  const laterEvents = eventsSource({
     window: later,
-    columns: [raw("e.event_id AS event_id"), raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"), ...stepFlags],
-    where: sql`(${join(steps.map((step) => matcherPredicate(step.matcher)), " OR ")})`,
+    columns: [raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"), ...stepFlags],
+    where: and([
+      sql`(${join(laterSteps.map((step) => matcherPredicate(step.matcher)), " OR ")})`,
+      overlaps ? sql`e.event_id NOT IN (SELECT event_id FROM ${startEvents})` : undefined,
+    ]),
   });
-  const stepNames = steps.slice(1).map((_, index) => `s${index + 2}`);
-  const rows = sql`SELECT r.pid AS pid, r.t AS t, f.ok = 1 AS s1, ${raw(stepNames.map((name) => `r.${name} AS ${name}`).join(", "))}, f.value AS v
-FROM (${events}) AS r
-LEFT JOIN (SELECT event_id, 1 AS ok, ${raw(report.breakdown ? "cr_dim" : "''")} AS value FROM (${starts})) AS f ON f.event_id = r.event_id`;
+  const rows = sql`SELECT pid, toUInt64(toUnixTimestamp64Milli(ts)) AS t, 1 AS s1, ${raw(stepNames.join(", "))}, ${raw(report.breakdown ? "cr_dim" : "''")} AS v FROM ${startEvents}
+UNION ALL
+SELECT pid, t, 0 AS s1, ${raw(stepNames.join(", "))}, '' AS v FROM (${laterEvents})`;
   const window = p.uint64(report.windowMs);
   const counts = (level: string) => steps.map((_, index) => `countIf(${level} >= ${index + 1}) AS step_${index}`).join(", ");
   if (!report.breakdown) {
@@ -181,6 +188,10 @@ LIMIT ${p.uint32(report.breakdown.limit + 1)}`,
 // ---------------------------------------------------------------------------------------------
 
 const VISIT_AGGREGATES = sql`uniqExact(pid) AS visitors, uniqExact(session_id) AS sessions, countIf(event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews`;
+
+function eventNameOf(matcher: Matcher): string {
+  return matcher.kind === "event" ? matcher.event : PAGEVIEW_EVENT;
+}
 
 function bucketExpr(interval: "day" | "week" | "month", timezone: string): Sql {
   const date = sql`toDate(ts, ${p.string(timezone)})`;
