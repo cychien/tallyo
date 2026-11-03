@@ -190,6 +190,8 @@ function comparable(result: QueryResult) {
 }
 
 const METRICS = ["visitors", "sessions", "pageviews", { goal: SIGNUP, measure: "conversions" }, { goal: PRICING, measure: "rate" }, { goal: PRO, measure: "conversions" }, "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const;
+// Without the pageview goal, conversions come from the narrow conversion_events table instead of the raw events.
+const METRICS_WITHOUT_PAGEVIEW_GOAL = METRICS.filter((metric) => typeof metric !== "object" || metric.goal !== PRICING);
 
 describe("A10 property: random filters, reports and models agree with the reference", () => {
   const random = prng(7);
@@ -199,9 +201,10 @@ describe("A10 property: random filters, reports and models agree with the refere
     const ranking = random.chance(0.6);
     const dimensions = (Object.keys(DIMENSIONS) as DimensionName[]).filter((name) => attribution !== "first_touch" || "firstTouch" in DIMENSIONS[name]);
     const range = random.pick([{ from: "2026-10-01", to: "2026-10-31" }, { from: "2026-09-15", to: "2026-10-14" }, { from: "2026-08-01", to: "2026-10-31" }]);
+    const metrics = random.chance(0.5) ? [...METRICS] : [...METRICS_WITHOUT_PAGEVIEW_GOAL];
     const definition: ReportDefinitionInput = ranking
-      ? { range, filters, attribution, report: { kind: "ranking", dimension: random.chance(0.15) && attribution !== "first_touch" ? { property: "plan" } : random.pick(dimensions), metrics: [...METRICS], sort: random.pick(["visitors", "revenue", "orders"] as const), order: random.pick(["asc", "desc"] as const), limit: 3 + random.int(10) } }
-      : { range, filters, attribution, report: { kind: "trend", interval: random.pick(["day", "week", "month"] as const), metrics: [...METRICS] } };
+      ? { range, filters, attribution, report: { kind: "ranking", dimension: random.chance(0.15) && attribution !== "first_touch" ? { property: "plan" } : random.pick(dimensions), metrics, sort: random.pick(["visitors", "revenue", "orders"] as const), order: random.pick(["asc", "desc"] as const), limit: 3 + random.int(10) } }
+      : { range, filters, attribution, report: { kind: "trend", interval: random.pick(["day", "week", "month"] as const), metrics } };
     return { index, definition };
   });
   const steps = [
