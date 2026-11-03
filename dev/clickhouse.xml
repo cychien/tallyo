@@ -18,4 +18,5 @@
   <mark_cache_size>268435456</mark_cache_size>
   <timezone>UTC</timezone>
   <query_log><database>system</database><table>query_log</table><flush_interval_milliseconds>1000</flush_interval_milliseconds></query_log>
+  <processors_profile_log><database>system</database><table>processors_profile_log</table><flush_interval_milliseconds>1000</flush_interval_milliseconds></processors_profile_log>
 </clickhouse>
