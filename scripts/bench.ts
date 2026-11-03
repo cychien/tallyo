@@ -123,10 +123,12 @@ async function main(): Promise<void> {
   }
   const runId = `bench_${Date.now().toString(36)}`;
   let tag = "";
-  // Tags every query in system.query_log, so timings are the server's, without the network.
+  // Tags every query in system.query_log, so timings are the server's, without the network, and pins
+  // the bench database (the user's default is whichever database was seeded last).
   const tagged: typeof fetch = (input, init) => {
     const target = new URL(String(input));
     target.searchParams.set("log_comment", tag);
+    target.searchParams.set("database", database);
     return fetch(target, init);
   };
   const deps = {
