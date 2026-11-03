@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { DIMENSIONS, type DimensionName, type FunnelResult, type QueryInput } from "../../analytics/index.js";
 import { t } from "../i18n/index.js";
-import { AttributionCaption, rangeOf, ReportToolbar, type ReportSearch } from "../report-view.js";
+import { AttributionCaption, Freshness, rangeOf, ReportToolbar, type ReportSearch } from "../report-view.js";
 import { Button, Card, cx, ErrorText, formatNumber, formatPercent, Input, Select } from "../ui.js";
 
 export const Route = createFileRoute("/sites/$siteId/funnels")({
@@ -56,7 +56,7 @@ function Funnels() {
 
   return (
     <div className="space-y-6">
-      <ReportToolbar siteId={siteId} search={search} onChange={update} />
+      <ReportToolbar siteId={siteId} search={search} onChange={update} status={<Freshness results={[result.data]} />} />
       <div className="grid items-start gap-6 lg:grid-cols-[360px_1fr]">
         <Card title="步驟">
           <ol className="space-y-3">

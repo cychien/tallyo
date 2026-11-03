@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { DIMENSIONS, type DimensionName, type MetricKey, type MetricRef, type QueryInput } from "../../analytics/index.js";
 import { t } from "../i18n/index.js";
-import { AttributionCaption, DirectShareLine, metricLabel, RankingTable, rangeOf, ReportToolbar, type ReportSearch } from "../report-view.js";
+import { AttributionCaption, DirectShareLine, Freshness, metricLabel, RankingTable, rangeOf, ReportToolbar, type ReportSearch } from "../report-view.js";
 import { Button, Card, cx, ErrorText, Input } from "../ui.js";
 
 export const Route = createFileRoute("/sites/$siteId/rankings")({
@@ -72,7 +72,7 @@ function Rankings() {
 
   return (
     <div className="space-y-6">
-      <ReportToolbar siteId={siteId} search={search} onChange={update} />
+      <ReportToolbar siteId={siteId} search={search} onChange={update} status={<Freshness results={[result.data]} />} />
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="維度">
         {DIMENSION_ORDER.map((name) => (
           <button

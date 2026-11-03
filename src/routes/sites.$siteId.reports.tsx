@@ -2,7 +2,7 @@ import { useActionMutation, useActionQuery, useActionSuspenseQuery } from "@parl
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import type { QueryResult } from "../../analytics/index.js";
-import { AttributionCaption, DirectShareLine, formatMetric, metricLabel, RankingTable } from "../report-view.js";
+import { AttributionCaption, DirectShareLine, formatMetric, Freshness, metricLabel, RankingTable } from "../report-view.js";
 import { Button, Card, ErrorText, formatDate, formatNumber, formatPercent, Notice } from "../ui.js";
 
 export const Route = createFileRoute("/sites/$siteId/reports")({
@@ -50,7 +50,10 @@ function SavedReport({ siteId, report }: { readonly siteId: string; readonly rep
       title={report.name}
       actions={
         <>
-          <span className="text-xs text-zinc-500">更新於 {formatDate(report.updatedAt)}</span>
+          <span className="inline-flex items-center text-xs text-zinc-500">
+            <Freshness results={[result.data]} />
+            <span className="whitespace-pre"> · 儲存於 {formatDate(report.updatedAt)}</span>
+          </span>
           <Button
             tone="quietDanger"
             className="px-2 py-1 text-xs"

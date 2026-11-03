@@ -11,6 +11,7 @@ import {
   AttributionCaption,
   DirectShareLine,
   formatMetric,
+  Freshness,
   metricLabel,
   RankingTable,
   rangeOf,
@@ -72,7 +73,7 @@ function Overview() {
 
   return (
     <div ref={ref} className="space-y-6">
-      <ReportToolbar siteId={siteId} search={search} onChange={update} />
+      <ReportToolbar siteId={siteId} search={search} onChange={update} status={<Freshness results={[trend.data, channels.data]} />} />
       {site.pinnedGoals.length === 0 && goals.length === 0 ? (
         <Notice>
           還沒有目標。到<Link to="/sites/$siteId/goals" params={{ siteId }} search={(previous) => previous} className="font-medium underline underline-offset-2">目標</Link>

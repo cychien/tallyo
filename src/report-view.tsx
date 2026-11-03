@@ -1,5 +1,5 @@
 import { useActionQuery } from "@parlor/client/react";
-import { useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import * as z from "zod";
 
 import {
@@ -76,12 +76,16 @@ export function ReportToolbar({
   search,
   onChange,
   showAttribution = true,
+  status,
 }: {
   readonly siteId: string;
   readonly search: ReportSearch;
   readonly onChange: (next: Partial<ReportSearch>) => void;
   readonly showAttribution?: boolean;
+  /** Shown at the end of the row, before the filter button: the reports' `Freshness`. */
+  readonly status?: ReactNode;
 }) {
+  const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-3 rounded-lg border border-zinc-200 bg-white p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -106,7 +110,18 @@ export function ReportToolbar({
             ))}
           </Select>
         ) : null}
-        <FilterAdder siteId={siteId} range={rangeOf(search.range)} onAdd={(filter) => onChange({ filters: [...search.filters, filter] })} />
+        <div className="ml-auto flex items-center gap-2">
+          {status}
+          {adding ? null : <Button onClick={() => setAdding(true)}>+ {t("filters.add")}</Button>}
+        </div>
+        {adding ? (
+          <FilterForm
+            siteId={siteId}
+            range={rangeOf(search.range)}
+            onAdd={(filter) => onChange({ filters: [...search.filters, filter] })}
+            onClose={() => setAdding(false)}
+          />
+        ) : null}
       </div>
       {search.filters.length > 0 ? (
         <ul className="flex flex-wrap gap-2" aria-label="篩選">
@@ -131,8 +146,17 @@ export function ReportToolbar({
   );
 }
 
-function FilterAdder({ siteId, range, onAdd }: { readonly siteId: string; readonly range: Range; readonly onAdd: (filter: Filter) => void }) {
-  const [open, setOpen] = useState(false);
+function FilterForm({
+  siteId,
+  range,
+  onAdd,
+  onClose,
+}: {
+  readonly siteId: string;
+  readonly range: Range;
+  readonly onAdd: (filter: Filter) => void;
+  readonly onClose: () => void;
+}) {
   const [dimension, setDimension] = useState<DimensionName | "property">("channel");
   const [property, setProperty] = useState("");
   const [op, setOp] = useState<Operator>("is");
@@ -142,20 +166,13 @@ function FilterAdder({ siteId, range, onAdd }: { readonly siteId: string; readon
   const suggestions = useActionQuery(
     "suggestValues",
     { siteId, dimension: ref ?? "channel", range, prefix: op === "is" || op === "is_not" ? value : "" },
-    { enabled: open && ref !== undefined },
+    { enabled: ref !== undefined },
   );
-  if (!open) {
-    return (
-      <Button onClick={() => setOpen(true)} className="ml-auto">
-        + {t("filters.add")}
-      </Button>
-    );
-  }
   const submit = () => {
     if (!ref || value.trim() === "") return;
     onAdd({ dimension: ref, op, values: [value.trim()] });
     setValue("");
-    setOpen(false);
+    onClose();
   };
   return (
     <form
@@ -192,11 +209,59 @@ function FilterAdder({ siteId, range, onAdd }: { readonly siteId: string; readon
       <Button tone="primary" type="submit" disabled={!ref || value.trim() === ""}>
         加入
       </Button>
-      <Button tone="ghost" onClick={() => setOpen(false)}>
+      <Button tone="ghost" onClick={onClose}>
         取消
       </Button>
     </form>
   );
+}
+
+export interface Computed {
+  readonly computedAt: string;
+  readonly refreshing: boolean;
+}
+
+/**
+ * When the numbers on screen were computed (the oldest of `results`), counting up as time passes,
+ * with a pulsing dot while the server computes newer ones; the page updates by itself when they land.
+ */
+export function Freshness({ results }: { readonly results: readonly (Computed | undefined)[] }) {
+  const shown = results.filter((result): result is Computed => result !== undefined);
+  const oldest = shown.length > 0 ? Math.min(...shown.map((result) => Date.parse(result.computedAt))) : undefined;
+  const refreshing = shown.some((result) => result.refreshing);
+  const now = useNow(oldest);
+  if (oldest === undefined) return null;
+  return (
+    <span role="status" className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs tabular-nums text-zinc-500" title={new Date(oldest).toLocaleString("zh-TW")}>
+      {refreshing ? <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-zinc-400" /> : null}
+      <span>
+        {ago(now - oldest, oldest)}
+        {refreshing ? <span className="whitespace-pre text-zinc-400"> · {t("freshness.refreshing")}</span> : null}
+      </span>
+    </span>
+  );
+}
+
+function ago(ms: number, at: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 5) return t("freshness.just_now");
+  if (seconds < 60) return t("freshness.seconds", { n: seconds });
+  if (seconds < 3600) return t("freshness.minutes", { n: Math.floor(seconds / 60) });
+  if (seconds < 86_400) return t("freshness.hours", { n: Math.floor(seconds / 3600) });
+  return t("freshness.date", { date: new Date(at).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) });
+}
+
+/** The current time, re-read every second while `since` is under a minute old, then every 15 s. */
+function useNow(since: number | undefined): number {
+  const [now, setNow] = useState(() => Date.now());
+  const fine = since !== undefined && now - since < 60_000;
+  useEffect(() => {
+    if (since === undefined) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), fine ? 1000 : 15_000);
+    return () => clearInterval(timer);
+  }, [since, fine]);
+  return now;
 }
 
 /** The model named on every attributed number (D49), and the Direct share line under rankings. */
