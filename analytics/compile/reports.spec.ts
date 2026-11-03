@@ -82,8 +82,39 @@ describe("the conversion side reads conversion_events exactly when no goal can m
   test.each([
     ["a pageview goal", { range: { last: "30d" }, report: { ...TREND, metrics: ["revenue", { goal: "goal_signup", measure: "rate" }, { goal: "goal_pricing", measure: "rate" }] } }],
     ["an event goal on $pageview", { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", { goal: "goal_anypageview", measure: "conversions" }] } }],
-    ["a funnel", { range: { last: "30d" }, report: { kind: "funnel", steps: [{ goal: "goal_signup" }, { match: { kind: "event", event: "purchase" } }] } }],
   ] satisfies [string, ReportDefinitionInput][])("%s reads the events", (_, input) => {
     expect(conversionSource(input)).toEqual({ eligible: false, readsConversionEvents: false });
+  });
+});
+
+type FunnelSteps = Extract<ReportDefinitionInput["report"], { kind: "funnel" }>["steps"];
+
+function funnelSources(steps: FunnelSteps) {
+  const query = resolveQuery(siteHandle(1), reportDefinitionSchema.parse({ range: { last: "30d" }, report: { kind: "funnel", steps } }), GOALS, NOW);
+  const report = query.report;
+  if (report.kind !== "funnel") throw new Error("not a funnel");
+  const text = compileFunnel({ ...query, report }).text;
+  return { events: text.includes("site_events("), conversionEvents: text.includes("site_conversion_events(") };
+}
+
+describe("a funnel reads its later steps from conversion_events exactly when none can match a pageview or the first step", () => {
+  test("pageview, then event steps", () => {
+    expect(funnelSources([{ match: { kind: "pageview", path: "/pricing" } }, { goal: "goal_signup" }, { match: { kind: "event", event: "purchase" } }])).toEqual({ events: true, conversionEvents: true });
+  });
+
+  test("an event first step and a different event step", () => {
+    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "event", event: "purchase" } }])).toEqual({ events: true, conversionEvents: true });
+  });
+
+  test("a later pageview step reads the events", () => {
+    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "pageview", path: "/thanks" } }])).toEqual({ events: true, conversionEvents: false });
+  });
+
+  test("a later step that is the pageview goal reads the events", () => {
+    expect(funnelSources([{ match: { kind: "event", event: "purchase" } }, { goal: "goal_pricing" }])).toEqual({ events: true, conversionEvents: false });
+  });
+
+  test("a later step on the first step's event reads the events", () => {
+    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "event", event: "signup" } }])).toEqual({ events: true, conversionEvents: false });
   });
 });

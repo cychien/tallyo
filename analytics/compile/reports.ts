@@ -118,7 +118,8 @@ export type FunnelRow = Readonly<Record<`step_${number}`, string>> & { readonly 
  * `windowFunnel(windowMs, 'strict_increase', 'strict_once')` per person, so one event never fills two steps
  * (A9 repeated steps). With a breakdown, each step-1 event carries its credited value and a
  * person counts once, under the value whose attempts got furthest (the earliest such step 1 on
- * ties). The first row (`is_total = 1`) is the whole funnel.
+ * ties). The first row (`is_total = 1`) is the whole funnel. Later steps that cannot match a pageview
+ * or step 1's event are read from conversion_events instead of the events.
  */
 export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
   const report = query.report;
@@ -156,7 +157,7 @@ export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
   }, shared);
   const later = { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) };
   const startEvents = overlaps ? shared.share("funnel_starts", starts) : sql`(${starts})`;
-  const laterEvents = eventsSource({
+  const laterEvents = rowsSource(!overlaps && cannotMatchPageview(laterSteps.map((step) => step.matcher)) ? CONVERSION_EVENTS : EVENTS, {
     window: later,
     columns: [raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"), ...stepFlags],
     where: and([
@@ -304,11 +305,11 @@ function wantsOrders(metrics: readonly ResolvedMetric[]): boolean {
  */
 export function readsConversionEvents(query: ResolvedQuery): boolean {
   const report = query.report;
-  return report.kind !== "funnel" && matchNoPageview(goalMetrics(report.metrics));
+  return report.kind !== "funnel" && cannotMatchPageview(goalMetrics(report.metrics).map((goal) => goal.matcher));
 }
 
-function matchNoPageview(goals: readonly Extract<ResolvedMetric, { kind: "goal" }>[]): boolean {
-  return goals.every((goal) => goal.matcher.kind === "event" && goal.matcher.event !== PAGEVIEW_EVENT);
+function cannotMatchPageview(matchers: readonly Matcher[]): boolean {
+  return matchers.every((matcher) => matcher.kind === "event" && matcher.event !== PAGEVIEW_EVENT);
 }
 
 /**
@@ -342,7 +343,7 @@ function conversionSide(
     " OR ",
   );
   const amount = sql`if(e.order_id = '', 0, toFloat64(e.revenue) * if(e.currency = ${p.string(query.site.currency)}, 1, tallyo_fx(e.currency, ${p.string(query.site.currency)}, toDate(e.timestamp))))`;
-  const inner = rowsSource(matchNoPageview(goals) ? CONVERSION_EVENTS : EVENTS, {
+  const inner = rowsSource(cannotMatchPageview(goals.map((goal) => goal.matcher)) ? CONVERSION_EVENTS : EVENTS, {
     window: query.window,
     columns: [
       raw("e.timestamp AS ts"),
