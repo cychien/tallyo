@@ -40,7 +40,6 @@ function Reports() {
 
 function SavedReport({ siteId, report }: { readonly siteId: string; readonly report: { readonly id: string; readonly name: string; readonly updatedAt: string } }) {
   const result = useActionQuery("runReport", { siteId, reportId: report.id });
-  const { data: site } = useActionSuspenseQuery("getSite", { siteId });
   const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
   const remove = useActionMutation("deleteReport");
   const goalNames = new Map(goals.map((goal) => [goal.id, goal.name]));
@@ -74,13 +73,13 @@ function SavedReport({ siteId, report }: { readonly siteId: string; readonly rep
           </Notice>
         ))}
         <ErrorText error={result.error} />
-        {result.data ? <ReportBody result={result.data} currency={site.currency} goalNames={goalNames} /> : <div className="h-24" />}
+        {result.data ? <ReportBody result={result.data} goalNames={goalNames} /> : <div className="h-24" />}
       </div>
     </Card>
   );
 }
 
-function ReportBody({ result, currency, goalNames }: { readonly result: QueryResult; readonly currency: string; readonly goalNames: ReadonlyMap<string, string> }) {
+function ReportBody({ result, goalNames }: { readonly result: QueryResult; readonly goalNames: ReadonlyMap<string, string> }) {
   const labels = { goalNames };
   if (result.kind === "ranking") {
     return (
@@ -88,7 +87,7 @@ function ReportBody({ result, currency, goalNames }: { readonly result: QueryRes
         <p className="text-xs text-zinc-500">
           {result.meta.range.from} 至 {result.meta.range.to} · <AttributionCaption result={result} />
         </p>
-        <RankingTable result={result} currency={currency} labels={labels} />
+        <RankingTable result={result} labels={labels} />
         <DirectShareLine result={result} />
       </>
     );
@@ -103,7 +102,7 @@ function ReportBody({ result, currency, goalNames }: { readonly result: QueryRes
           {result.metrics.map((key) => (
             <div key={key} className="rounded-md bg-zinc-50 px-3 py-2">
               <dt className="truncate text-xs text-zinc-500">{metricLabel(key, labels)}</dt>
-              <dd className="text-base font-semibold tabular-nums">{formatMetric(key, result.totals[key], currency)}</dd>
+              <dd className="text-base font-semibold tabular-nums">{formatMetric(key, result.totals[key], result.meta.currency)}</dd>
             </div>
           ))}
         </dl>

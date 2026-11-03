@@ -294,14 +294,12 @@ export function DirectShareLine({ result }: { readonly result: QueryResult }) {
 /** A ranking as a table; clicking a metric header sorts by it. */
 export function RankingTable({
   result,
-  currency,
   labels,
   sort,
   onSort,
   valueLabel,
 }: {
   readonly result: QueryResult;
-  readonly currency: string;
   readonly labels: MetricLabelContext;
   readonly sort?: MetricKey | undefined;
   readonly onSort?: ((key: MetricKey) => void) | undefined;
@@ -345,7 +343,7 @@ export function RankingTable({
                 </td>
                 {result.metrics.map((key) => (
                   <td key={key} className="whitespace-nowrap py-2 pl-4 text-right tabular-nums text-zinc-800">
-                    {formatMetric(key, row.values[key], currency)}
+                    {formatMetric(key, row.values[key], result.meta.currency)}
                   </td>
                 ))}
               </tr>
@@ -359,7 +357,7 @@ export function RankingTable({
 }
 
 /** A small line chart of one metric over the trend's buckets, in plain SVG. */
-export function TrendChart({ result, metric, currency }: { readonly result: QueryResult; readonly metric: MetricKey; readonly currency: string }) {
+export function TrendChart({ result, metric }: { readonly result: QueryResult; readonly metric: MetricKey }) {
   if (result.kind !== "trend" || result.series.length === 0) return null;
   const values = result.series.map((point) => point.values[metric] ?? 0);
   const max = Math.max(1, ...values);
@@ -382,7 +380,7 @@ export function TrendChart({ result, metric, currency }: { readonly result: Quer
       <figcaption className="flex justify-between text-xs text-zinc-500">
         <span>{first}</span>
         <span>
-          最高 {formatMetric(metric, max === 1 && values.every((value) => value === 0) ? 0 : max, currency)}
+          最高 {formatMetric(metric, max === 1 && values.every((value) => value === 0) ? 0 : max, result.meta.currency)}
         </span>
         <span>{last}</span>
       </figcaption>

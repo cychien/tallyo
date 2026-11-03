@@ -41,7 +41,6 @@ function Rankings() {
   const search = Route.useSearch() as ReportSearch;
   const navigate = Route.useNavigate();
   const update = (next: Partial<ReportSearch>) => void navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
-  const { data: site } = useActionSuspenseQuery("getSite", { siteId });
   const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
   const goalNames = new Map(goals.map((goal) => [goal.id, goal.name]));
   const [dimension, setDimension] = useState<DimensionName | "property">("channel");
@@ -135,7 +134,7 @@ function Rankings() {
             <p className="text-xs text-zinc-500">
               <AttributionCaption result={result.data} />
             </p>
-            <RankingTable result={result.data} currency={site.currency} labels={labels} sort={effectiveSort} onSort={setSort} />
+            <RankingTable result={result.data} labels={labels} sort={effectiveSort} onSort={setSort} />
             <DirectShareLine result={result.data} />
           </div>
         ) : null}

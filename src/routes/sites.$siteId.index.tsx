@@ -95,7 +95,7 @@ function Overview() {
             >
               <span className="block truncate text-xs text-zinc-500">{metricLabel(key, labels)}</span>
               <span className="mt-1 block text-lg font-semibold tabular-nums text-zinc-900">
-                {formatMetric(key, trend.data.kind === "trend" ? trend.data.totals[key] : null, site.currency)}
+                {formatMetric(key, trend.data.kind === "trend" ? trend.data.totals[key] : null, trend.data.meta.currency)}
               </span>
             </button>
           ))}
@@ -104,7 +104,7 @@ function Overview() {
         <div className="h-[74px] animate-pulse rounded-lg bg-zinc-100" />
       )}
       <Card title={`${metricLabel(chartMetric, labels)}・每日`}>
-        {trend.data ? <TrendChart result={trend.data} metric={chartMetric} currency={site.currency} /> : <div className="h-40" />}
+        {trend.data ? <TrendChart result={trend.data} metric={chartMetric} /> : <div className="h-40" />}
       </Card>
       <Card
         title={t("overview.channels")}
@@ -119,7 +119,7 @@ function Overview() {
             <p className="text-xs text-zinc-500">
               <AttributionCaption result={channels.data} />
             </p>
-            <RankingTable result={channels.data} currency={site.currency} labels={labels} sort={sort} onSort={setSort} />
+            <RankingTable result={channels.data} labels={labels} sort={sort} onSort={setSort} />
             <DirectShareLine result={channels.data} />
           </div>
         ) : (
