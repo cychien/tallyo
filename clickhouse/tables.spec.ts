@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
+import { Seed } from "../test/analytics-seed.js";
 import { createRoleUser, migrationFiles, type TestClickHouse, testClickHouse } from "../test/clickhouse.js";
 import { migrate, splitStatements } from "./migrate.js";
 import { EVENTS, FX_RATES, PERSON_OVERRIDES, SITE_POLICIES } from "./tables.js";
@@ -57,6 +58,28 @@ describe("ClickHouse schema", () => {
 
   test("every statement is idempotent: re-running each file's statements changes nothing", async () => {
     for (const file of migrationFiles()) for (const statement of splitStatements(file.sql.replaceAll("{{database}}", ch.database))) await ch.owner.command(statement);
+  });
+
+  test("session_entries holds each session's entry row from the materialized view, and the 0006 backfill copies history once", async () => {
+    const entries = async () => (await ch.owner.select<{ n: string }>("SELECT count() AS n FROM session_entries WHERE site_id = 81", new Map()))[0]!.n;
+    const seed = new Seed(81);
+    seed.visit({ who: "v-1", at: "2026-10-02T10:00:00+08:00", events: [{ path: "/" }, { path: "/pricing" }] });
+    seed.visit({ who: "v-2", at: "2026-10-03T10:00:00+08:00" });
+    await seed.write(ch.owner);
+    expect(await entries()).toBe("2");
+
+    await ch.owner.command("TRUNCATE TABLE session_entries");
+    const backfill = splitStatements(migrationFiles().find((file) => file.id.startsWith("0006"))!.sql).find((statement) => statement.startsWith("INSERT INTO session_entries"))!;
+    await ch.owner.command(backfill);
+    expect(await entries()).toBe("2");
+    await ch.owner.command(backfill);
+    expect(await entries()).toBe("2");
+
+    const next = new Seed(81);
+    next.visit({ who: "v-3", at: "2026-10-04T10:00:00+08:00" });
+    await next.write(ch.owner);
+    await ch.owner.command(backfill);
+    expect(await entries()).toBe("3");
   });
 
   test("dashboard queries run under the analytics profile: read-only, two threads, a ten-second limit", async () => {

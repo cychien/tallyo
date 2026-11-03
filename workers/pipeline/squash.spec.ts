@@ -78,6 +78,29 @@ test("squash folds pending merges into events, empties the pending table, and ch
   expect(await squash(pipeline, new Date(Date.now() + 60 * 60_000))).toEqual({ merges: 0, partitions: [] });
 });
 
+test("squash rewrites session_entries like events: entries stamped before a merge end up on the merged person", async () => {
+  const site = 71;
+  const early = new Seed(site);
+  early.visit({ who: "a-1", at: "2026-10-02T10:00:00+08:00", channel: "Email" });
+  early.visit({ who: "a-2", at: "2026-10-03T10:00:00+08:00", channel: "Paid Search" });
+  await early.write(pipeline);
+  const merge = new Seed(site);
+  merge.identify("a-1", "u-9", "2026-10-04T10:00:00+08:00");
+  merge.identify("a-2", "u-9", "2026-10-05T10:00:00+08:00");
+  await merge.write(pipeline);
+  const stamped = (table: string) =>
+    ch.owner.select<{ persons: string; merged: string }>(
+      `SELECT uniqExact(person_id) AS persons, countIf(person_id = cityHash64('u-9')) AS merged FROM ${table} WHERE site_id = ${site}`,
+      new Map(),
+    );
+  expect(await stamped("session_entries")).toEqual([{ persons: "2", merged: "0" }]);
+
+  const report = await squash(pipeline, new Date(Date.now() + 60 * 60_000));
+  expect([...report.partitions].sort()).toEqual(["202610"]);
+  expect(await stamped("events")).toEqual([{ persons: "1", merged: "2" }]);
+  expect(await stamped("session_entries")).toEqual([{ persons: "1", merged: "2" }]);
+});
+
 test("overrides younger than the grace period stay pending", async () => {
   const seed = new Seed(SITE + 1);
   seed.visit({ who: "late", at: "2026-10-30T10:00:00+08:00" });
@@ -111,4 +134,22 @@ test("retention deletes a site's events past its policy, all of a deleted site's
     { site_id: 61, n: "1" },
     { site_id: 63, n: "1" },
   ]);
+  const entriesLeft = await ch.owner.select<{ site_id: number; n: string }>(
+    "SELECT site_id, count() AS n FROM session_entries WHERE site_id IN (61, 62, 63) GROUP BY site_id ORDER BY site_id",
+    new Map(),
+  );
+  expect(entriesLeft).toEqual(left);
+});
+
+test("retention drops a month past the longest plan from events and session_entries alike", async () => {
+  const { enforceRetention } = await import("./maintenance.js");
+  const seed = new Seed(64);
+  seed.visit({ who: "ancient", at: "2025-03-10T10:00:00+08:00" });
+  seed.visit({ who: "recent", at: "2026-10-30T10:00:00+08:00" });
+  await seed.write(pipeline);
+  const report = await enforceRetention(pipeline, new Date("2026-11-01T00:00:00Z"), 400);
+  expect(report).toEqual({ sites: 0, partitions: ["202503"] });
+  for (const table of ["events", "session_entries"]) {
+    expect(await ch.owner.select(`SELECT toYYYYMM(timestamp) AS month, count() AS n FROM ${table} WHERE site_id = 64 GROUP BY month`, new Map())).toEqual([{ month: 202610, n: "1" }]);
+  }
 });

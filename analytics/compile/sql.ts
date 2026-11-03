@@ -156,6 +156,7 @@ const BASE_TABLES = new Set([
   "person_overrides",
   "person_overrides_pending",
   "first_touch",
+  "session_entries",
   "site_policies",
   "fx_rates",
   "site_usage_hourly",

@@ -11,15 +11,16 @@ import type { ClickHouseHttp } from "../../clickhouse/http.js";
  * 2. SYSTEM RELOAD DICTIONARY squash_dict (source: the snapshot).
  * 3. Partitions holding affected rows: SELECT DISTINCT _partition_id FROM events whose
  *    (site_id, distinct_id_hash) is in the snapshot.
- * 4. Per partition: ALTER TABLE ... UPDATE person_id = dictGet('squash_dict', ...) IN PARTITION
- *    with mutations_sync = 2; only person_id is rewritten.
+ * 4. Per partition, on `events` and on `session_entries` (same partitions, which a materialized
+ *    view's mutations never reach): ALTER TABLE ... UPDATE person_id = dictGet('squash_dict', ...)
+ *    IN PARTITION with mutations_sync = 2; only person_id is rewritten.
  * 5. DELETE FROM person_overrides_pending WHERE (site_id, distinct_id_hash, version) IN snapshot;
  *    a merge that arrived after the snapshot has another version and stays.
  * 6. TRUNCATE squash_snapshot.
  *
  * Idempotent: a run that dies at any step leaves pending rows in place and the next run reapplies
  * the same mapping. Concurrent runs are prevented by the cron spacing plus a check for running
- * mutations on `events` at step 1.
+ * mutations on `events` and `session_entries` at step 1.
  */
 export const SQUASH_GRACE_MS = 10 * 60 * 1000;
 
@@ -30,7 +31,7 @@ export interface SquashReport {
 
 export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashReport> {
   const [running] = await ch.select<{ n: string }>(
-    "SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table IN ('events', 'person_overrides_pending') AND NOT is_done",
+    "SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table IN ('events', 'session_entries', 'person_overrides_pending') AND NOT is_done",
     new Map(),
   );
   if (Number(running?.n ?? 0) > 0) return { merges: 0, partitions: [] };
@@ -53,12 +54,14 @@ export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashRepor
     )
   ).map((row) => row.partition);
   for (const partition of partitions) {
-    await ch.command(
-      `ALTER TABLE events UPDATE person_id = dictGet('squash_dict', 'person_id', (site_id, distinct_id_hash))
-       IN PARTITION ID '${partition.replace(/[^0-9A-Za-z_-]/g, "")}'
-       WHERE dictHas('squash_dict', (site_id, distinct_id_hash))`,
-      { settings: { mutations_sync: 2 } },
-    );
+    for (const table of ["events", "session_entries"]) {
+      await ch.command(
+        `ALTER TABLE ${table} UPDATE person_id = dictGet('squash_dict', 'person_id', (site_id, distinct_id_hash))
+         IN PARTITION ID '${partition.replace(/[^0-9A-Za-z_-]/g, "")}'
+         WHERE dictHas('squash_dict', (site_id, distinct_id_hash))`,
+        { settings: { mutations_sync: 2 } },
+      );
+    }
   }
   await ch.command(
     `ALTER TABLE person_overrides_pending DELETE

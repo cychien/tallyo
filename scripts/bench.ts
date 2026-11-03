@@ -45,7 +45,9 @@ async function seed(): Promise<void> {
   await owner.command(`ALTER USER bench_analytics ${identified} DEFAULT DATABASE ${database}`);
   await owner.command("GRANT role_analytics TO bench_analytics");
   await owner.command("ALTER USER bench_analytics DEFAULT ROLE role_analytics");
-  await inDb.command(`ALTER TABLE events DELETE WHERE site_id = ${SITE}`, { settings: { mutations_sync: 2 } });
+  for (const table of ["events", "session_entries"]) {
+    await inDb.command(`ALTER TABLE ${table} DELETE WHERE site_id = ${SITE}`, { settings: { mutations_sync: 2 } });
+  }
   await inDb.command(
     `INSERT INTO fx_rates VALUES ('2026-01-01', 'USD', 1), ('2026-01-01', 'TWD', 32), ('2026-01-01', 'JPY', 150)`,
   );
@@ -82,7 +84,9 @@ async function seed(): Promise<void> {
       { settings: { max_insert_threads: 4, max_threads: 8 } },
     );
   }
-  await inDb.command("OPTIMIZE TABLE events FINAL", { settings: { max_threads: 8 } }).catch(() => undefined);
+  for (const table of ["events", "session_entries"]) {
+    await inDb.command(`OPTIMIZE TABLE ${table} FINAL`, { settings: { max_threads: 8 } }).catch(() => undefined);
+  }
 }
 
 const site = {

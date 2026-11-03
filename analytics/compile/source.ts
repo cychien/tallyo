@@ -25,8 +25,20 @@ export interface EventsSourceOptions {
 }
 
 export function eventsSource(options: EventsSourceOptions): Sql {
+  return rowsSource("site_events", options);
+}
+
+/**
+ * The same read over the session-entry rows only (`session_entries`, a narrow copy of the events
+ * with `is_session_entry = 1`): the columns of a credited dimension, geo and `properties` included.
+ */
+export function sessionEntriesSource(options: EventsSourceOptions): Sql {
+  return rowsSource("site_session_entries", options);
+}
+
+function rowsSource(view: "site_events" | "site_session_entries", options: EventsSourceOptions): Sql {
   return sql`SELECT ${join([...options.columns, PID], ", ")}
-FROM site_events(site_id = ${SITE_PARAM}) AS e
+FROM ${raw(view)}(site_id = ${SITE_PARAM}) AS e
 LEFT JOIN site_overrides_pending(site_id = ${SITE_PARAM}) AS pm ON pm.distinct_id_hash = e.distinct_id_hash
 WHERE ${windowPredicate(options.window)}${options.where ? sql` AND ${options.where}` : raw("")}`;
 }
@@ -151,7 +163,7 @@ export interface LastNonDirectCreditOptions {
   readonly lookbackDays: number;
   /** The conversions to credit, a subquery yielding `pid`, `ts` and `own_<name>` per column. */
   readonly conversions: Sql;
-  /** Credited columns by name, with the expression that reads each from an events row. */
+  /** Credited columns by name, with the expression that reads each from a session-entry row. */
   readonly columns: readonly { readonly name: string; readonly expr: Sql }[];
   /** Columns of the conversion rows to carry through unchanged. */
   readonly passthrough: readonly string[];
@@ -165,10 +177,10 @@ export interface LastNonDirectCreditOptions {
 
 export function lastNonDirectCredit(options: LastNonDirectCreditOptions): Sql {
   const lookbackStart = new Date(options.window.start.getTime() - options.lookbackDays * 86_400_000);
-  const touches = eventsSource({
+  const touches = sessionEntriesSource({
     window: { start: lookbackStart, end: options.window.end },
     columns: [raw("e.timestamp AS ts"), ...options.columns.map((column) => sql`${column.expr} AS t_${raw(column.name)}`)],
-    where: sql`e.is_session_entry = 1 AND e.session_entry_channel != ${p.string(DIRECT)}`,
+    where: sql`e.session_entry_channel != ${p.string(DIRECT)}`,
   });
   const restricted = options.convertersOnly ? sql`SELECT * FROM (${touches}) WHERE pid IN (SELECT pid FROM (${options.conversions}))` : touches;
   const inLookback = sql`t.ts >= c.ts - INTERVAL ${p.uint32(options.lookbackDays)} DAY`;

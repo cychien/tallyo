@@ -53,7 +53,8 @@ export function exchangeRateApi(apiKey: string, fetchImpl: typeof fetch = fetch)
 }
 
 /**
- * D23 retention, daily: lightweight-deletes each site's events older than its plan's retention
+ * D23 retention, daily: lightweight-deletes each site's events (and their `session_entries` copies,
+ * first, so a failed run is redone) older than its plan's retention
  * (`site_policies.retention_days`, projected by the app; a deleted site's policy says 0), and drops
  * whole monthly partitions older than the longest plan's retention (`MAX_RETENTION_DAYS`, checked
  * against billing/plans.ts by schedule.spec.ts). Sites with no policy keep their data until then.
@@ -79,9 +80,11 @@ export async function enforceRetention(
       params,
     );
     if (Number(stale?.n ?? 0) === 0) continue;
-    await ch.command(
-      `DELETE FROM events WHERE site_id = ${Number(policy.site_id)} AND timestamp < toDateTime64('${params.get("cutoff")}', 3, 'UTC')`,
-    );
+    for (const table of ["session_entries", "events"]) {
+      await ch.command(
+        `DELETE FROM ${table} WHERE site_id = ${Number(policy.site_id)} AND timestamp < toDateTime64('${params.get("cutoff")}', 3, 'UTC')`,
+      );
+    }
     sites++;
   }
   const horizon = new Date(now.getTime() - maxRetentionDays * DAY_MS);
@@ -94,7 +97,9 @@ export async function enforceRetention(
     )
   ).map((row) => row.partition);
   for (const partition of partitions) {
-    await ch.command(`ALTER TABLE events DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
+    for (const table of ["session_entries", "events"]) {
+      await ch.command(`ALTER TABLE ${table} DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
+    }
   }
   return { sites, partitions };
 }
