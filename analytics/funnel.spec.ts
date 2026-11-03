@@ -59,6 +59,13 @@ beforeAll(async () => {
   // hal: a Direct pricing visit credited to his earlier Paid Search ad under last non-direct.
   seed.visit({ who: "hal", at: "2026-09-20T12:00:00+08:00", channel: "Paid Search", referrer: "google.com", landing: "/ads" });
   seed.visit({ who: "hal", at: "2026-10-09T12:00:00+08:00", events: [{ path: "/pricing" }, { name: "signup", after: 3 }] });
+  // ivy: upgrade 60 days after the trial (past 2^32 ms); jon: exactly 90 days (inside the maximum window); kit: 90 days and 1 ms (outside).
+  seed.visit({ who: "ivy", at: "2026-10-01T00:00:00.000+08:00", events: [{ name: "trial_start", after: 0 }] });
+  seed.visit({ who: "ivy", at: "2026-11-30T00:00:00.000+08:00", events: [{ name: "upgrade", after: 0 }] });
+  seed.visit({ who: "jon", at: "2026-10-01T00:00:00.000+08:00", events: [{ name: "trial_start", after: 0 }] });
+  seed.visit({ who: "jon", at: "2026-12-30T00:00:00.000+08:00", events: [{ name: "upgrade", after: 0 }] });
+  seed.visit({ who: "kit", at: "2026-10-01T00:00:00.000+08:00", events: [{ name: "trial_start", after: 0 }] });
+  seed.visit({ who: "kit", at: "2026-12-30T00:00:00.001+08:00", events: [{ name: "upgrade", after: 0 }] });
   await seed.write(pipeline);
   // A server signup for ben arriving late, timestamped before his pricing views: it cannot complete the funnel.
   const late = new Seed(SITE);
@@ -101,6 +108,16 @@ describe("A9 funnels", () => {
     const result = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [{ match: PRICING }, { goal: SIGNUP }], window: { days: 7 } } });
     // within 7 days: ann, cara (2 days later), dan (3 days), gus (4 days), hal = 5
     expect(result.total.counts).toEqual([8, 5]);
+  });
+
+  test("windows beyond 49 days count slow converters up to the 90 day maximum", async () => {
+    const steps = [{ match: { kind: "event", event: "trial_start" } }, { match: { kind: "event", event: "upgrade" } }] as const;
+    const widest = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [...steps], window: { days: 90 } } });
+    expect(widest.total.counts).toEqual([3, 2]);
+    const wide = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [...steps], window: { days: 60 } } });
+    expect(wide.total.counts).toEqual([3, 1]);
+    const narrow = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [...steps], window: { days: 45 } } });
+    expect(narrow.total.counts).toEqual([3, 0]);
   });
 
   test("a channel breakdown credits step 1 by the model, and a channel filter matches its row", async () => {
