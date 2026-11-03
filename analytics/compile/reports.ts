@@ -150,7 +150,7 @@ export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
   const rows = sql`SELECT r.pid AS pid, r.t AS t, f.ok = 1 AS s1, ${raw(stepNames.map((name) => `r.${name} AS ${name}`).join(", "))}, f.value AS v
 FROM (${events}) AS r
 LEFT JOIN (SELECT event_id, 1 AS ok, ${raw(report.breakdown ? "cr_dim" : "''")} AS value FROM (${starts})) AS f ON f.event_id = r.event_id`;
-  const window = p.uint32(report.windowMs);
+  const window = p.uint64(report.windowMs);
   const counts = (level: string) => steps.map((_, index) => `countIf(${level} >= ${index + 1}) AS step_${index}`).join(", ");
   if (!report.breakdown) {
     return tenantQuery(

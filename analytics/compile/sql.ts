@@ -31,6 +31,7 @@ export const p = {
   string: (value: string): Param => ({ type: "String", value }),
   strings: (value: readonly string[]): Param => ({ type: "Array(String)", value }),
   uint32: (value: number): Param => ({ type: "UInt32", value }),
+  uint64: (value: number): Param => ({ type: "UInt64", value }),
   float: (value: number): Param => ({ type: "Float64", value }),
   instant: (value: Date): Param => ({ type: "DateTime64(3, 'UTC')", value: value.toISOString().replace("T", " ").replace("Z", "") }),
 };
