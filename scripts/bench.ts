@@ -123,12 +123,14 @@ async function main(): Promise<void> {
   }
   const runId = `bench_${Date.now().toString(36)}`;
   let tag = "";
-  // Tags every query in system.query_log, so timings are the server's, without the network, and pins
-  // the bench database (the user's default is whichever database was seeded last).
+  // Tags every query in system.query_log, so timings are the server's, without the network; pins the
+  // bench database (the user's default is whichever database was seeded last); lifts the profile's
+  // 10 s limit so a slow report is measured rather than cut off.
   const tagged: typeof fetch = (input, init) => {
     const target = new URL(String(input));
     target.searchParams.set("log_comment", tag);
     target.searchParams.set("database", database);
+    target.searchParams.set("max_execution_time", "120");
     return fetch(target, init);
   };
   const deps = {
@@ -143,7 +145,12 @@ async function main(): Promise<void> {
     const definition = reportDefinitionSchema.parse(input);
     const report = { name, checksum: "", clientMs: [] as number[], errors: 0 };
     tag = `${runId}:warmup:${name}`;
-    report.checksum = createHash("sha256").update(JSON.stringify(await runQuery(uncached as never, site, definition))).digest("hex").slice(0, 12);
+    try {
+      report.checksum = createHash("sha256").update(JSON.stringify(await runQuery(uncached as never, site, definition))).digest("hex").slice(0, 12);
+    } catch (error) {
+      report.errors++;
+      console.error(`${name} warm-up: ${(error as Error).message.slice(0, 200)}`);
+    }
     tag = `${runId}:timed:${name}`;
     for (let i = 0; i < runs; i++) {
       const started = performance.now();
