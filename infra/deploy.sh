@@ -43,6 +43,7 @@ CLICKHOUSE_PIPELINE_PASSWORD="$(out .clickhouse_role_passwords.value.pipeline)" 
 CLICKHOUSE_ANALYTICS_PASSWORD="$(out .clickhouse_role_passwords.value.analytics)" \
 CLICKHOUSE_CONTROL_PASSWORD="$(out .clickhouse_role_passwords.value.control)" \
 CLICKHOUSE_ANALYTICS_MAX_MEMORY="$(out .clickhouse_query_memory_bytes.value)" \
+CLICKHOUSE_ANALYTICS_MAX_THREADS="$(out ".clickhouse_query_threads.value // 2")" \
   pnpm -s ch:migrate
 
 echo "== Postgres migrations"

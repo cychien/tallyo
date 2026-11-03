@@ -6,6 +6,10 @@ output "clickhouse_query_memory_bytes" {
   value = var.clickhouse_query_memory_bytes
 }
 
+output "clickhouse_query_threads" {
+  value = var.clickhouse_query_threads
+}
+
 output "clickhouse_ip" {
   value = aws_lightsail_static_ip.clickhouse.ip_address
 }

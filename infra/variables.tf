@@ -30,6 +30,12 @@ variable "clickhouse_query_memory_bytes" {
   default     = 4000000000
 }
 
+variable "clickhouse_query_threads" {
+  description = "Threads one dashboard query may use; the bundle's dedicated cores (2 on medium_3_0, 4 on c_xlarge_1_0 measured 14-24% faster than 2)"
+  type        = number
+  default     = 2
+}
+
 variable "neon_org_id" {
   description = "The Neon organization that owns the project (Settings > General in the Neon console)"
   type        = string

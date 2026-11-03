@@ -10,7 +10,8 @@ import { migrate } from "./migrate.js";
  *
  *   CLICKHOUSE_URL, CLICKHOUSE_OWNER_USER (default tallyo_owner), CLICKHOUSE_OWNER_PASSWORD,
  *   CLICKHOUSE_DATABASE (default tallyo), CLICKHOUSE_{PIPELINE,ANALYTICS,CONTROL}_PASSWORD,
- *   CLICKHOUSE_ANALYTICS_MAX_MEMORY (bytes per dashboard query, sized to the host; default leaves 0004's)
+ *   CLICKHOUSE_ANALYTICS_MAX_MEMORY (bytes per dashboard query, sized to the host; default leaves 0004's),
+ *   CLICKHOUSE_ANALYTICS_MAX_THREADS (threads per dashboard query, the host's physical cores; default leaves 0005's)
  */
 const ROLES = ["pipeline", "analytics", "control"] as const;
 
@@ -57,4 +58,11 @@ if (analyticsMaxMemory !== undefined) {
   if (!/^[1-9]\d*$/.test(analyticsMaxMemory)) throw new Error(`CLICKHOUSE_ANALYTICS_MAX_MEMORY is bytes, not ${analyticsMaxMemory}`);
   await owner.command(`ALTER SETTINGS PROFILE tallyo_analytics_profile MODIFY SETTINGS max_memory_usage = ${analyticsMaxMemory}`);
   console.log(`analytics queries capped at ${analyticsMaxMemory} bytes`);
+}
+
+const analyticsMaxThreads = process.env.CLICKHOUSE_ANALYTICS_MAX_THREADS;
+if (analyticsMaxThreads !== undefined) {
+  if (!/^[1-9]\d*$/.test(analyticsMaxThreads)) throw new Error(`CLICKHOUSE_ANALYTICS_MAX_THREADS is a thread count, not ${analyticsMaxThreads}`);
+  await owner.command(`ALTER SETTINGS PROFILE tallyo_analytics_profile MODIFY SETTINGS max_threads = ${analyticsMaxThreads}`);
+  console.log(`analytics queries run on ${analyticsMaxThreads} threads`);
 }
