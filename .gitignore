@@ -14,3 +14,4 @@ infra/*.tfvars
 infra/backend.hcl
 infra/plan.out
 workers/collect/public/
+.claude/worktrees/
