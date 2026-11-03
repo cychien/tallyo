@@ -1,0 +1,8 @@
+# Backlog
+
+Bugs and ideas found outside the work in hand, with where they came from.
+
+- Retention and site deletion leave `person_overrides`, `first_touch` and `site_usage_hourly` rows behind, so identity mappings and first touches outlive the plan's retention and a deleted site. Found while grounding the all-time plan (`~/.agents/plans/tallyo-all-time/grounding.md`, Gotchas).
+- The parked-queue consumer runs beside the live consumer, so the event-id existence check that is race-free only with one consumer can let a redelivered event in twice when both queues hold it at once. Found while grounding the all-time plan.
+- `site_policy_dict` has no reader in the TypeScript code; check whether a query still uses it or drop it. Found while grounding the all-time plan.
+- A view's backfill in `clickhouse/migrations/0006-0008` keys on `inserted_at` (second precision), so an event inserted in the same second the view is created can be missed by both the view and the backfill. Production's counts matched after its migration. Found by the report-speed verification review (`~/.agents/verify/tallyo-9fde2f63/main/review.md`).
