@@ -43,6 +43,13 @@
       "when": 1793544779597,
       "tag": "0005_unwanted_referrers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793683134880,
+      "tag": "0006_usage_head_hour",
+      "breakpoints": true
     }
   ]
 }

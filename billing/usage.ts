@@ -25,10 +25,11 @@ export interface UsageDeps {
  *    org's period start, the periods passed from Postgres (the source of truth, so a renewal that
  *    the edge projection has not caught up with still counts from the new period).
  * 2. The head, [period_start, ceilHour(period_start)), counted from `site_events_receipt`
- *    (received_at only) for the orgs that need it: those whose `usageHeadEvents` is null. Once
- *    the head hour has passed, nothing can be received into it any more, so the count is stored
- *    on the account and never recomputed; while it is still open, the count is taken each cycle
- *    and not stored. A new period (applySubscription) nulls it.
+ *    (received_at only). Events received in it can still be written long after it closes (a
+ *    queue backlog, ClickHouse down, the parked queue), so a closed head's count is stored with
+ *    the `site_usage_hourly` total of its hour at the time, read in step 1 before the count, and
+ *    recounted whenever that total moves; while the head is open it is counted every cycle. A new
+ *    period (applySubscription) nulls both.
  *    usage = fullHours + head.
  * 3. For every billing account, `decide(account, usage, now)`. Accounts whose verdict changed are
  *    updated in one transaction each, with `usageEvents`/`usageAt` refreshed for all.
@@ -47,29 +48,36 @@ export async function runUsageCycle(
   const sitesOf = new Map<string, number[]>();
   for (const site of siteRows) sitesOf.set(site.scope, [...(sitesOf.get(site.scope) ?? []), site.chId]);
 
-  const periods = accounts.flatMap((account) => (sitesOf.get(account.scope) ?? []).map((chId) => ({ chId, from: ceilHour(account.periodStart) })));
+  const periods = accounts.flatMap((account) =>
+    (sitesOf.get(account.scope) ?? []).map((chId) => [chId, clickhouseTime(floorHour(account.periodStart)), clickhouseTime(ceilHour(account.periodStart))]),
+  );
   const fullHours = new Map<number, number>();
+  const headHours = new Map<number, number>();
   if (periods.length > 0) {
-    const rows = await deps.control.select<{ site_id: number; events: string }>(
-      `SELECT u.site_id AS site_id, sum(u.events) AS events
+    const rows = await deps.control.select<{ site_id: number; events: string; head_hour_events: string }>(
+      `SELECT u.site_id AS site_id, sumIf(u.events, u.hour >= pp.since) AS events, sumIf(u.events, u.hour = pp.head_hour) AS head_hour_events
        FROM site_usage_hourly AS u
        INNER JOIN periods AS pp ON pp.site_id = u.site_id
-       WHERE u.hour >= pp.since
+       WHERE u.hour >= pp.head_hour
        GROUP BY u.site_id`,
       new Map(),
-      { tables: { periods: { structure: "site_id UInt32, since DateTime", rows: periods.map((period) => [period.chId, clickhouseTime(period.from)]) } } },
+      { tables: { periods: { structure: "site_id UInt32, head_hour DateTime('UTC'), since DateTime('UTC')", rows: periods } } },
     );
-    for (const row of rows) fullHours.set(row.site_id, Number(row.events));
+    for (const row of rows) {
+      fullHours.set(row.site_id, Number(row.events));
+      headHours.set(row.site_id, Number(row.head_hour_events));
+    }
   }
 
   const changedOrgs: OrgId[] = [];
   for (const row of accounts) {
     const siteIds = sitesOf.get(row.scope) ?? [];
     const headClosed = now >= ceilHour(row.periodStart);
-    let head = row.usageHeadEvents;
-    if (head === null) {
-      head = siteIds.length === 0 ? 0 : await headEvents(deps.control, siteIds, row.periodStart, ceilHour(row.periodStart));
-    }
+    const headHourEvents = siteIds.reduce((sum, chId) => sum + (headHours.get(chId) ?? 0), 0);
+    const recount = !headClosed || row.usageHeadEvents === null || row.usageHeadHourEvents !== headHourEvents;
+    const head = recount
+      ? siteIds.length === 0 ? 0 : await headEvents(deps.control, siteIds, row.periodStart, ceilHour(row.periodStart))
+      : row.usageHeadEvents!;
     const usage = siteIds.reduce((sum, chId) => sum + (fullHours.get(chId) ?? 0), 0) + head;
     const account = accountOf(row);
     const verdict = decide(account, usage, now);
@@ -80,7 +88,7 @@ export async function runUsageCycle(
       .set({
         usageEvents: usage,
         usageAt: now,
-        ...(headClosed && row.usageHeadEvents === null ? { usageHeadEvents: head } : {}),
+        ...(headClosed && recount ? { usageHeadEvents: head, usageHeadHourEvents: headHourEvents } : {}),
         ...(changed ? { collecting: verdict.collecting, stopReason: verdict.stopReason, updatedAt: now } : {}),
         ...(notify ? { stopNotifiedFor: row.periodStart } : {}),
       })
@@ -89,6 +97,10 @@ export async function runUsageCycle(
     if (notify) await notifyOwners(deps, row.scope, verdict.stopReason!);
   }
   return { changedOrgs };
+}
+
+function floorHour(at: Date): Date {
+  return new Date(Math.floor(at.getTime() / 3_600_000) * 3_600_000);
 }
 
 function ceilHour(at: Date): Date {

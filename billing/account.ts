@@ -100,7 +100,7 @@ export async function applySubscription(
     cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
     subscriptionVersion: snapshot.version,
     usageEvents: usage,
-    ...(newPeriod ? { usageHeadEvents: null } : {}),
+    ...(newPeriod ? { usageHeadEvents: null, usageHeadHourEvents: null } : {}),
   };
   const verdict = decide(
     { ...accountOf(account), ...next, orgId: snapshot.orgId, trialEndsAt: null },

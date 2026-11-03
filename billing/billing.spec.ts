@@ -117,6 +117,29 @@ describe("billing end to end", () => {
     }
   });
 
+  test("D2 events received in the period's first partial hour but written after it closed still count", async () => {
+    const limit = PLANS.starter.monthlyEvents;
+    try {
+      const pipeline = await createRoleUser(ch, "tallyo_pipeline");
+      const hourStart = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+      await app.db.update(billingAccounts).set({ periodStart: new Date(hourStart - 30 * 60_000) }).where(eq(billingAccounts.scope, `org:${orgId}`));
+      const inHead = (minutesBeforeHour: number, who: string) => {
+        const seed = new Seed(chId);
+        seed.visit({ who, at: new Date(hourStart - minutesBeforeHour * 60_000).toISOString(), events: [{ path: "/" }, { path: "/a" }] });
+        return seed.write(pipeline);
+      };
+      await inHead(20, "early");
+      await minute();
+      const before = (await app.as("owner", orgId).call("getBilling", {})).usage.events;
+      (PLANS.starter as { monthlyEvents: number }).monthlyEvents = before + 1;
+      await inHead(10, "late");
+      await minute();
+      expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ collecting: false, stopReason: "over_quota", usage: { events: before + 2 } });
+    } finally {
+      (PLANS.starter as { monthlyEvents: number }).monthlyEvents = limit;
+    }
+  });
+
   test("a revoked subscription stops collection; reports stay readable", async () => {
     await webhook("subscription.revoked", subscription({ status: "canceled", ended_at: new Date().toISOString(), modified_at: new Date(Date.now() + 1000).toISOString(), current_period_start: new Date(Date.now() + 60_000).toISOString() }));
     expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ status: "canceled", collecting: false, stopReason: "no_plan" });

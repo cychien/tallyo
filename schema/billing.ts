@@ -32,8 +32,10 @@ export const billingAccounts = pgTable(
     stopReason: text("stop_reason").$type<StopReason>(),
     usageEvents: bigint("usage_events", { mode: "number" }).notNull().default(0),
     usageAt: timestamp("usage_at", { withTimezone: true }),
-    /** Events received between period_start and the next hour boundary; null until that hour closed. */
+    /** Events received between period_start and the next hour boundary, as last counted once that hour closed. */
     usageHeadEvents: bigint("usage_head_events", { mode: "number" }),
+    /** That hour's `site_usage_hourly` total when the head was counted; a different total means late events. */
+    usageHeadHourEvents: bigint("usage_head_hour_events", { mode: "number" }),
     /** Period start for which the owners were told collection stopped; notify once per period. */
     stopNotifiedFor: timestamp("stop_notified_for", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

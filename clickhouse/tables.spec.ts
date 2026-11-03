@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { migrationFiles, type TestClickHouse, testClickHouse } from "../test/clickhouse.js";
+import { createRoleUser, migrationFiles, type TestClickHouse, testClickHouse } from "../test/clickhouse.js";
 import { migrate, splitStatements } from "./migrate.js";
 import { EVENTS, FX_RATES, PERSON_OVERRIDES, SITE_POLICIES } from "./tables.js";
 
@@ -57,6 +57,12 @@ describe("ClickHouse schema", () => {
 
   test("every statement is idempotent: re-running each file's statements changes nothing", async () => {
     for (const file of migrationFiles()) for (const statement of splitStatements(file.sql.replaceAll("{{database}}", ch.database))) await ch.owner.command(statement);
+  });
+
+  test("dashboard queries run under the analytics profile: read-only, two threads, a ten-second limit", async () => {
+    const analytics = await createRoleUser(ch, "tallyo_analytics");
+    const [row] = await analytics.select<Record<string, number>>("SELECT getSetting('readonly') AS readonly, getSetting('max_threads') AS threads, getSetting('max_execution_time') AS seconds", new Map());
+    expect(row).toEqual({ readonly: 2, threads: 2, seconds: 10 });
   });
 
   test("tallyo_fx converts at the event day's rate, open-ended after the last published day", async () => {

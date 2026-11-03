@@ -59,6 +59,7 @@ export async function setup(project: TestProject): Promise<void> {
   <profiles><default/></profiles><quotas><default/></quotas>
   <user_directories><users_xml><path>config.xml</path></users_xml><local_directory><path>${dir}/access/</path></local_directory></user_directories>
   <mark_cache_size>268435456</mark_cache_size>
+  <timezone>UTC</timezone>
 </clickhouse>`,
   );
   // No watchdog fork, and a process group of its own, so teardown stops every process it started.
