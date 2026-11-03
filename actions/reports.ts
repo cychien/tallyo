@@ -1,16 +1,14 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, getTableName, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-  type QueryResult,
   type Range,
   type ReportDefinition,
   type ReportDefinitionInput,
   rangeSchema,
   reportDefinitionSchema,
-  runQuery,
 } from "../analytics/index.js";
 import { platform } from "../platform/index.js";
 import { dashboards, goals, reports } from "../schema/index.js";
@@ -25,7 +23,8 @@ import {
   siteIdSchema,
 } from "../tenancy/index.js";
 import { siteAction } from "./define.js";
-import { analyticsDeps } from "./query.js";
+import { FRESHNESS_NOTE } from "./query.js";
+import { type SnapshotResult, snapshotQuery, snapshotTags } from "./snapshots.js";
 
 export interface SavedReport {
   readonly id: ReportId;
@@ -174,15 +173,16 @@ export const reportActions = {
   runReport: siteAction({
     description:
       "Run a saved report, optionally over another range. A report that uses a deleted goal " +
-      "still runs and lists the goal under `issues`.",
+      "still runs and lists the goal under `issues`. " +
+      FRESHNESS_NOTE,
     role: "viewer",
     input: z.object({
       siteId: siteIdSchema,
       reportId: reportIdSchema,
       range: rangeSchema.optional(),
     }),
-    reads: [reports, goals],
-    run: async ({ siteId, reportId, range }, { db, org, site, signal }): Promise<QueryResult> => {
+    reads: ({ siteId }) => [[getTableName(reports)], [getTableName(goals)], ...snapshotTags(siteId)],
+    run: async ({ siteId, reportId, range }, { db, org, site }): Promise<SnapshotResult> => {
       const row = await reportRow(db, formatScope(org), siteId, reportId);
       const parsed = reportDefinitionSchema.safeParse({ ...row.definition, ...(range ? { range } : {}) });
       if (!parsed.success) {
@@ -191,7 +191,7 @@ export const reportActions = {
           `This saved report no longer fits the query model: ${parsed.error.issues[0]?.message ?? "invalid"}; open it and save it again.`,
         );
       }
-      return runQuery(analyticsDeps(db), site, parsed.data, { signal });
+      return snapshotQuery(db, site, parsed.data);
     },
   }),
 

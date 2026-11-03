@@ -1,3 +1,6 @@
+import type { Tag } from "@parlor/core";
+import type { PluginHost } from "@parlor/server";
+
 import { type AnalyticsClickHouse, analyticsClickHouse } from "../analytics/index.js";
 import { type PolarApi, polarApi } from "../billing/index.js";
 import { type ClickHouseHttp, createClickHouseHttp } from "../clickhouse/http.js";
@@ -17,6 +20,13 @@ export interface Platform {
   readonly now: () => Date;
   /** Public origin of the app, for links in emails and Polar return URLs. */
   readonly origin: string;
+  /**
+   * Keeps `work` running after the response is sent: `waitUntil` on Cloudflare holds the Durable
+   * Object until it settles (up to 15 minutes). `work` must handle its own failures.
+   */
+  readonly background: (work: Promise<unknown>) => void;
+  /** Tells every open page of `scope` that rows under `tags` changed outside an action, so its queries refetch. */
+  readonly announce: (scope: string, tags: readonly Tag[]) => Promise<void>;
 }
 
 /** Workers KV as the app uses it: the collect Worker's site configs. */
@@ -35,6 +45,13 @@ export function platform(): Platform {
   return new Proxy(current, {
     get: (target, key) => (key in swapped ? swapped[key as keyof Platform] : target[key as keyof Platform]),
   });
+}
+
+let host: Pick<PluginHost, "announce"> | undefined;
+
+/** The server's plugin host, which owns sync; the app's plugin attaches it at setup. */
+export function attachHost(attached: Pick<PluginHost, "announce">): void {
+  host = attached;
 }
 
 /** Specs swap adapters; returns the undo. */
@@ -68,6 +85,16 @@ function build(): Platform {
     mailer: process.env.MAIL_FROM ? cloudflareMailer({ from: process.env.MAIL_FROM }) : consoleMailer(),
     now: () => new Date(),
     origin: env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, ""),
+    background: (work) => {
+      void import("cloudflare:workers").then(
+        ({ waitUntil }) => waitUntil(work),
+        (error: unknown) => console.error(JSON.stringify({ event: "background_unavailable", error: String(error) })),
+      );
+    },
+    announce: async (scope, tags) => {
+      if (!host) throw new Error("No server host is attached; install tallyoRoutes()");
+      await host.announce(scope, tags);
+    },
   };
 }
 

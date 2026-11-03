@@ -6,7 +6,7 @@ import { z } from "zod";
 import { publishOrg } from "../edge/index.js";
 import { CURRENCIES, type Currency, UNWANTED_REFERRERS } from "../ingest/index.js";
 import { platform } from "../platform/index.js";
-import { billingAccounts, goals, sites } from "../schema/index.js";
+import { billingAccounts, goals, reportSnapshots, sites } from "../schema/index.js";
 import {
   formatScope,
   type GoalId,
@@ -19,6 +19,7 @@ import {
   siteIdSchema,
 } from "../tenancy/index.js";
 import { orgAction, siteAction } from "./define.js";
+import { deleteSiteSnapshots } from "./snapshots.js";
 
 export interface SiteSummary {
   readonly id: SiteId;
@@ -254,11 +255,12 @@ export const siteActions = {
       "Its analytics data is dropped by the retention job.",
     role: "owner",
     input: z.object({ siteId: siteIdSchema }),
-    writes: [sites],
+    writes: [sites, reportSnapshots],
     confirm: true,
     run: async ({ siteId }, { db, org }): Promise<{ readonly deleted: SiteId }> => {
       const scope = formatScope(org);
       await db.update(sites).set({ deletedAt: platform().now() }).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
+      await deleteSiteSnapshots(db, scope, siteId);
       await republish(db, org);
       return { deleted: siteId };
     },

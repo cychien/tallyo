@@ -16,7 +16,7 @@ export {
 export { analyticsClickHouse, type AnalyticsClickHouse } from "./clickhouse.js";
 export { describeQueryModel, type QueryModelDescription } from "./describe.js";
 export { listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";
-export { type AnalyticsDeps, runQuery } from "./engine.js";
+export { type AnalyticsDeps, type PreparedQuery, prepareQuery, runQuery } from "./engine.js";
 export {
   conditionSchema,
   describeMatcher,

@@ -1,34 +1,29 @@
-import type { Database } from "@parlor/data";
+import { getTableName } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-  type AnalyticsDeps,
   describeQueryModel,
   dimensionRefSchema,
   listEventNames,
   listPropertyKeys,
   type NameCount,
   type QueryModelDescription,
-  type QueryResult,
   queryInputSchema,
   rangeSchema,
-  runQuery,
   suggestValues,
 } from "../analytics/index.js";
-import { platform } from "../platform/index.js";
 import { goals, sites } from "../schema/index.js";
 import { siteIdSchema } from "../tenancy/index.js";
 import { siteAction, userAction } from "./define.js";
-import { goalRecords } from "./goal-records.js";
+import { analyticsDeps, type SnapshotResult, snapshotQuery, snapshotTags } from "./snapshots.js";
 
-/** The engine's dependencies for a call: the dashboard ClickHouse user and this call's db. */
-export function analyticsDeps(db: Database): AnalyticsDeps {
-  return {
-    clickhouse: platform().analytics,
-    goals: (site, ids) => goalRecords(db, site, ids),
-    now: () => platform().now(),
-  };
-}
+/** What `query` and `runReport` tell a caller about how old the numbers may be. */
+export const FRESHNESS_NOTE =
+  "Answers with the report's last computed result, shared by the organization, and `computedAt`, " +
+  "the instant it was computed. A result is fresh for 10 seconds when the range includes today and " +
+  "for 5 minutes otherwise; an older one is still returned at once, with `refreshing: true`, while " +
+  "a newer one is computed in the background (call again in a few seconds to get it). A report " +
+  "nobody ran before is computed before answering.";
 
 export const queryActions = {
   describeQueryModel: userAction({
@@ -45,12 +40,13 @@ export const queryActions = {
       "per value of a dimension, e.g. channels by revenue under an attribution model) or `funnel`. " +
       "Filters AND across dimensions and OR within one; they select sessions. Visitors are unique " +
       "persons across devices; rates use visitors as the denominator. The UI runs this same tool, " +
-      "so the numbers match the dashboard.",
+      "so the numbers match the dashboard. " +
+      FRESHNESS_NOTE,
     role: "viewer",
     input: queryInputSchema,
-    reads: [goals, sites],
-    run: ({ siteId: _siteId, ...definition }, { db, site, signal }): Promise<QueryResult> =>
-      runQuery(analyticsDeps(db), site, definition, { signal }),
+    // Reads, never writes: a stored result is a cache, announced by its refresh, not a change to refetch on.
+    reads: ({ siteId }) => [[getTableName(goals)], [getTableName(sites)], ...snapshotTags(siteId)],
+    run: ({ siteId: _siteId, ...definition }, { db, site }): Promise<SnapshotResult> => snapshotQuery(db, site, definition),
   }),
 
   listEventNames: siteAction({

@@ -50,6 +50,13 @@
       "when": 1793683134880,
       "tag": "0006_usage_head_hour",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1793709632868,
+      "tag": "0007_report_snapshots",
+      "breakpoints": true
     }
   ]
 }

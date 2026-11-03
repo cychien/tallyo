@@ -1,6 +1,6 @@
-import { index, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { index, json, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
-import type { Range, ReportDefinitionInput } from "../analytics/index.js";
+import type { QueryResult, Range, ReportDefinitionInput } from "../analytics/index.js";
 import { siteScopeFk } from "./sites.js";
 
 /**
@@ -48,5 +48,30 @@ export const dashboards = pgTable(
   (table) => [
     index("dashboards_site_idx").on(table.scope, table.siteId),
     siteScopeFk([table.scope, table.siteId], "dashboards_site_fk"),
+  ],
+);
+
+/**
+ * The last result of each report a site's viewers or agents ran, shared by the whole org, so a
+ * report opens at once and refreshes in the background (actions/snapshots.ts). `key` is the
+ * engine's `PreparedQuery.key`: a changed definition, goal, window or site setting is another key.
+ */
+export const reportSnapshots = pgTable(
+  "report_snapshots",
+  {
+    scope: text("scope").notNull(),
+    siteId: text("site_id").notNull(),
+    key: text("key").notNull(),
+    /** `json`, not `jsonb`: kept byte for byte as the engine shaped it, key order included. */
+    result: json("result").$type<QueryResult>().notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    refreshStartedAt: timestamp("refresh_started_at", { withTimezone: true }),
+    refreshFailedAt: timestamp("refresh_failed_at", { withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.scope, table.siteId, table.key] }),
+    index("report_snapshots_computed_at_idx").on(table.computedAt),
+    siteScopeFk([table.scope, table.siteId], "report_snapshots_site_fk"),
   ],
 );

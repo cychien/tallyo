@@ -2,11 +2,13 @@ import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS } from "./catalog.js";
 import type { AnalyticsClickHouse } from "./clickhouse.js";
 import { compileFunnel, compileRanking, compileTrend, type FunnelRow, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
+import type { TenantQuery } from "./compile/sql.js";
 import type { FunnelResult, MetricKey, MetricValues, QueryResult, RankingResult, ReportDefinition, ResultMeta, TrendResult } from "./model.js";
 import {
   addDays,
   type GoalRecord,
   type ResolvedMetric,
+  type ResolvedQuery,
   type ResolvedReport,
   referencedGoals,
   resolveQuery,
@@ -31,31 +33,80 @@ export async function runQuery(
   definition: ReportDefinition,
   options: { readonly signal?: AbortSignal | undefined } = {},
 ): Promise<QueryResult> {
+  return (await prepareQuery(deps, site, definition)).run(options);
+}
+
+/** A report resolved and compiled for one instant, ready to run. */
+export interface PreparedQuery {
+  /**
+   * SHA-256 of everything the result depends on besides the stored events: the compiled SQL and
+   * its parameters (site, window instants, timezone, currency, filters, inlined goal matchers) and
+   * the shaping inputs. Equal keys compute equal results from equal data.
+   */
+  readonly key: string;
+  /** The window's first instant, so a stored result can follow the site's data retention. */
+  readonly windowStart: Date;
+  /** How long a result of this query may be served again (`cacheSecondsFor`). */
+  readonly cacheSeconds: number;
+  run(options?: { readonly signal?: AbortSignal | undefined }): Promise<QueryResult>;
+}
+
+/** Bump when shaping or `QueryResult` changes without changing the SQL, so no stored result outlives its shape. */
+const RESULT_FORMAT = 1;
+
+/** `runQuery` up to the ClickHouse round trip: resolve and compile, without running. */
+export async function prepareQuery(deps: AnalyticsDeps, site: SiteHandle, definition: ReportDefinition): Promise<PreparedQuery> {
   const ids = referencedGoals(definition);
   const goals = ids.length > 0 ? new Map((await deps.goals(site, ids)).map((goal) => [goal.id, goal])) : new Map<GoalId, GoalRecord>();
   const resolved = resolveQuery(site, definition, goals, deps.now());
   const cacheSeconds = cacheSecondsFor(resolved.window);
-  const run = { cacheSeconds, signal: options.signal };
   const meta = { siteId: site.id, range: resolved.window.dates, currency: site.currency, cacheSeconds };
+  const plan = planOf(resolved, meta);
+  const key = await sha256Hex(
+    JSON.stringify([RESULT_FORMAT, meta, resolved.issues, resolved.report, plan.query ? [plan.query.text, [...plan.query.params]] : null]),
+  );
+  return {
+    key,
+    windowStart: resolved.window.start,
+    cacheSeconds,
+    run: async (options = {}) =>
+      plan.shape(plan.query ? await deps.clickhouse.run(plan.query, { cacheSeconds, signal: options.signal }) : []),
+  };
+}
+
+interface Plan {
+  readonly query: TenantQuery<never> | undefined;
+  readonly shape: (rows: readonly never[]) => QueryResult;
+}
+
+function planOf(resolved: ResolvedQuery, meta: ResultMeta): Plan {
   const report = resolved.report;
+  const plan = <Row>(query: TenantQuery<Row> | undefined, shape: (rows: readonly Row[]) => QueryResult): Plan => ({
+    query: query as TenantQuery<never> | undefined,
+    shape: shape as Plan["shape"],
+  });
   switch (report.kind) {
-    case "trend": {
-      const rows = await deps.clickhouse.run(compileTrend({ ...resolved, report }), run);
-      return shapeTrend(resolved.window, report, rows, { ...meta, ...attributionMeta(report.attribution) }, resolved.issues);
-    }
-    case "ranking": {
-      const rows = await deps.clickhouse.run(compileRanking({ ...resolved, report }), run);
-      return shapeRanking(report, rows, { ...meta, ...attributionMeta(report.attribution) }, resolved.issues);
-    }
+    case "trend":
+      return plan(compileTrend({ ...resolved, report }), (rows) =>
+        shapeTrend(resolved.window, report, rows, { ...meta, ...attributionMeta(report.attribution) }, resolved.issues),
+      );
+    case "ranking":
+      return plan(compileRanking({ ...resolved, report }), (rows) =>
+        shapeRanking(report, rows, { ...meta, ...attributionMeta(report.attribution) }, resolved.issues),
+      );
     case "funnel": {
       const funnelMeta = { ...meta, ...attributionMeta(report.attribution), windowDays: report.windowMs / DAY_MS };
       if (!report.steps) {
-        return { kind: "funnel", meta: funnelMeta, issues: resolved.issues, steps: [], total: { counts: [], conversion: null } };
+        return plan<FunnelRow>(undefined, () => ({ kind: "funnel", meta: funnelMeta, issues: resolved.issues, steps: [], total: { counts: [], conversion: null } }));
       }
-      const rows = await deps.clickhouse.run(compileFunnel({ ...resolved, report }), run);
-      return shapeFunnel(report, rows, funnelMeta, resolved.issues);
+      return plan(compileFunnel({ ...resolved, report }), (rows) => shapeFunnel(report, rows, funnelMeta, resolved.issues));
     }
   }
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 const DAY_MS = 86_400_000;

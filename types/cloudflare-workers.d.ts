@@ -12,4 +12,5 @@ declare module "cloudflare:workers" {
   export const env: {
     readonly EDGE_CONFIG: KVNamespace;
   };
+  export function waitUntil(promise: Promise<unknown>): void;
 }

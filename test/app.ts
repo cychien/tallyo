@@ -31,6 +31,8 @@ export interface TestApp {
   readonly mail: { to: readonly string[]; subject: string; text: string }[];
   /** The server itself, for routes that are not actions (webhooks, jobs). */
   fetch(request: Request): Promise<Response>;
+  /** Waits for the work actions handed to `platform().background`, including work it started. */
+  settled(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -64,6 +66,7 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
   const kv = new Map<string, string>();
   const policies: Record<string, unknown>[] = [];
   const mail: TestApp["mail"] = [];
+  const background: Promise<unknown>[] = [];
   const edge: EdgeStore = {
     put: async (key, value) => void kv.set(key, value),
     delete: async (key) => void kv.delete(key),
@@ -78,6 +81,7 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
     mailer: { send: async (message) => void mail.push({ ...message }) },
     now: () => new Date(),
     origin: "http://app.test",
+    background: (work) => void background.push(work),
     ...platform,
   });
   const server = createServer({
@@ -103,6 +107,9 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
     policies,
     mail,
     fetch: (request) => Promise.resolve(server.fetch(request)),
+    settled: async () => {
+      while (background.length > 0) await Promise.all(background.splice(0));
+    },
     close: async () => {
       restore();
       await server.close();
