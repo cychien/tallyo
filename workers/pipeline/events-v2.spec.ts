@@ -120,6 +120,15 @@ describe("dense numbers", () => {
     ]);
   });
 
+  test("a session's number outlives its start by the queue's 21 days: a late row weeks later keeps it", async () => {
+    const site = 213;
+    const session = uuid();
+    await writeEnvelopes(pipeline, [pageview(site, "slow", session, "2026-06-01T00:00:00Z", { entry: true })], { target: "events_v2", writer: "live" });
+    await ch.owner.command("OPTIMIZE TABLE session_numbers FINAL");
+    await writeEnvelopes(pipeline, [pageview(site, "slow", session, "2026-06-01T00:10:00Z")], { target: "events_v2", writer: "live" });
+    expect(await rows(`SELECT DISTINCT session_no FROM events_v2 WHERE site_id = ${site}`)).toEqual([{ session_no: 1 }]);
+  });
+
   test("two writers numbering one key at once both keep their numbers, and the larger becomes an alias of the smaller", async () => {
     const site = 212;
     const session = uuid();

@@ -80,6 +80,8 @@ export interface NumberWrites {
     readonly nos: readonly number[];
     readonly geos: readonly string[];
     readonly first_ts: string;
+    /** When the number was allocated: the TTL keeps it 35 days from here, the longest a late row can follow. */
+    readonly created_at: string;
   }[];
   /** Duplicates a lookup already saw (an earlier race), recorded with this batch. */
   readonly aliases: readonly NumberAlias[];
@@ -89,6 +91,8 @@ export interface NumberWrites {
 export interface Allocated {
   readonly visitors: ReadonlyMap<number, readonly string[]>;
   readonly sessions: ReadonlyMap<number, readonly string[]>;
+  /** Stored sessions whose rows agreed on geo until this batch: their earlier rows join geo_mixed_rows. */
+  readonly newlyMixed: ReadonlyMap<number, readonly string[]>;
 }
 
 const KIND_OF: Readonly<Record<string, NumberKind>> = { visitor: "visitor", session: "session" };
@@ -179,6 +183,7 @@ export function allocateNumbers(
   const aliases: NumberAlias[] = [];
   const allocatedVisitors = new Map<number, string[]>();
   const allocatedSessions = new Map<number, string[]>();
+  const newlyMixed = new Map<number, string[]>();
   const createdAt = now.toISOString().replace("T", " ").replace("Z", "");
   const aliasesOf = (siteId: number, kind: NumberKind, key: StoredKey) =>
     key.nos.filter((no) => no !== key.no).map((no) => ({ site_id: siteId, kind, from_no: no, to_no: key.no }));
@@ -207,9 +212,10 @@ export function allocateNumbers(
       const no = known?.no ?? nextSession++;
       sessionsOfSite.set(id, { no, geoMixed: geos.size > 1 });
       if (known) aliases.push(...aliasesOf(siteId, "session", known));
+      if (known && known.geos.length > 0 && new Set(known.geos).size === 1 && geos.size > 1) newlyMixed.set(siteId, [...(newlyMixed.get(siteId) ?? []), id]);
       else allocatedSessions.set(siteId, [...(allocatedSessions.get(siteId) ?? []), id]);
       if (!known || [...batch.geos].some((geo) => !known.geos.includes(geo))) {
-        sessions.push({ site_id: siteId, session_id: id, no, nos: [no], geos: [...batch.geos], first_ts: batch.firstTs });
+        sessions.push({ site_id: siteId, session_id: id, no, nos: [no], geos: [...batch.geos], first_ts: batch.firstTs, created_at: createdAt.slice(0, 19) });
       }
     }
     if (nextVisitor > Math.max(stored.counters.get(siteId)?.visitor ?? 0, base + 1)) {
@@ -234,7 +240,7 @@ export function allocateNumbers(
   return {
     numbers,
     writes: { counters, visitors, sessions, aliases },
-    allocated: { visitors: allocatedVisitors, sessions: allocatedSessions },
+    allocated: { visitors: allocatedVisitors, sessions: allocatedSessions, newlyMixed },
   };
 }
 
@@ -246,7 +252,7 @@ export async function writeNumbers(ch: ClickHouseHttp, writes: NumberWrites): Pr
     writes.sessions.length > 0
       ? ch.insert(
           "session_numbers",
-          writes.sessions.map((row) => ({ ...row, created_at: row.first_ts.slice(0, 19).replace("T", " ") })),
+          writes.sessions,
           { settings: { date_time_input_format: "best_effort" } },
         )
       : undefined,
