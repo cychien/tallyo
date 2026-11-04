@@ -6,10 +6,10 @@ import { createRoleUser, type TestClickHouse, testClickHouse, scoped } from "../
 import { consume, type ConsumerDeps, LIVE_RETRY } from "./consumer.js";
 
 let ch: TestClickHouse;
-let deps: ConsumerDeps;
+let pipeline: ConsumerDeps["ch"];
 beforeAll(async () => {
   ch = await testClickHouse();
-  deps = { ch: await createRoleUser(ch, "tallyo_pipeline"), now: () => new Date(), log: () => {} };
+  pipeline = await createRoleUser(ch, "tallyo_pipeline");
 });
 
 let counter = 0;
@@ -95,53 +95,6 @@ async function rows<T>(sql: string): Promise<readonly T[]> {
   return ch.owner.select<T>(sql, new Map());
 }
 
-describe("A15 exactly once", () => {
-  test("ClickHouse down: the batch is retried with backoff and nothing is acked; once it is back every event lands exactly once", async () => {
-    const site = 101;
-    const events = Array.from({ length: 5 }, (_, i) => track({ site, distinctId: "A", session: uuid(), at: T(i), entry: i === 0 }));
-    const body = envelope(site, events);
-    const down: ConsumerDeps = {
-      ...deps,
-      ch: scoped(createClickHouseHttp({ url: "http://127.0.0.1:1", user: "x", password: "x" }), ch.database),
-    };
-
-    for (const attempt of [1, 2, 3]) {
-      const failed = batchOf([body], attempt);
-      await consume(failed, down, LIVE_RETRY);
-      expect(failed.acked.size).toBe(0);
-      expect(failed.retried).toEqual([{ delaySeconds: [30, 60, 120][attempt - 1] }]);
-    }
-
-    const recovered = batchOf([body], 4);
-    await consume(recovered, deps, LIVE_RETRY);
-    expect([...recovered.acked]).toEqual(["m0"]);
-
-    const again = batchOf([body, body], 5);
-    await consume(again, deps, LIVE_RETRY);
-    expect(again.acked.size).toBe(2);
-
-    expect(await rows<{ n: string }>(`SELECT count() AS n FROM events WHERE site_id = ${site}`)).toEqual([{ n: "5" }]);
-    expect(LIVE_RETRY.delaySeconds(20)).toBe(900);
-  });
-
-  test("a script resend of a payload the collector answered 503 for is a fresh message and still stores nothing twice", async () => {
-    const site = 102;
-    const event = track({ site, distinctId: "B", session: uuid(), at: T(0), entry: true });
-    await consume(batchOf([envelope(site, [event])]), deps, LIVE_RETRY);
-    await consume(batchOf([envelope(site, [event, track({ site, distinctId: "B", session: uuid(), at: T(1) })])]), deps, LIVE_RETRY);
-    expect(await rows<{ n: string }>(`SELECT count() AS n FROM events WHERE site_id = ${site}`)).toEqual([{ n: "2" }]);
-  });
-
-  test("an undecodable message is acked and logged, never retried", async () => {
-    const logged: string[] = [];
-    const batch = batchOf([{ v: 99 }]);
-    await consume(batch, { ...deps, log: (event) => logged.push(event) }, LIVE_RETRY);
-    expect([...batch.acked]).toEqual(["m0"]);
-    expect(batch.retried).toEqual([]);
-    expect(logged).toEqual(["undecodable"]);
-  });
-});
-
 async function personOf(site: number, distinctId: string): Promise<string> {
   const [row] = await rows<{ key: string }>(
     `SELECT argMax(person_key, version) AS key FROM person_overrides WHERE site_id = ${site} AND distinct_id = '${distinctId}'`,
@@ -149,175 +102,229 @@ async function personOf(site: number, distinctId: string): Promise<string> {
   return row?.key ?? distinctId;
 }
 
-describe("identity", () => {
-  test("identify: the first identify of an anonymous id wins; events after it in the same batch carry the user's person", async () => {
-    const site = 103;
-    const s = uuid();
-    await consume(
-      batchOf([
-        envelope(site, [
-          track({ site, distinctId: "anon-1", session: s, at: T(0), entry: true }),
-          { kind: "identify", anonId: "anon-1", userId: "user-1", timestamp: T(1) },
-          track({ site, distinctId: "user-1", session: s, at: T(2) }),
-        ]),
-      ]),
-      deps,
-      LIVE_RETRY,
-    );
-    await consume(batchOf([envelope(site, [{ kind: "identify", anonId: "anon-1", userId: "user-2", timestamp: T(3) }])]), deps, LIVE_RETRY);
-    expect(await personOf(site, "anon-1")).toBe("user-1");
-    const stamped = await rows<{ distinct_id: string; same: number }>(
-      `SELECT distinct_id, person_id = cityHash64('user-1') AS same FROM events WHERE site_id = ${site} ORDER BY timestamp`,
-    );
-    expect(stamped).toEqual([
-      { distinct_id: "anon-1", same: 1 },
-      { distinct_id: "user-1", same: 1 },
-    ]);
-  });
+describe.each([
+  { target: "events", table: "events", base: 0, maxSelects: 5 },
+  { target: "events_v2", table: "events_v2", base: 100, maxSelects: 11 },
+] as const)("into $table", ({ target, table, base, maxSelects }) => {
+  const deps: ConsumerDeps = { get ch() { return pipeline; }, now: () => new Date(), log: () => {}, target };
 
-  test("D53/A23 two browsers with the same email hash become one person; a later identify makes the whole person that user, every target terminal", async () => {
-    const site = 104;
-    const email = "em_" + "a".repeat(64);
-    await consume(
-      batchOf([envelope(site, [track({ site, distinctId: "phone", anonId: "phone", emailKey: email, session: uuid(), at: T(0), entry: true, name: "purchase" })])]),
-      deps,
-      LIVE_RETRY,
-    );
-    await consume(
-      batchOf([envelope(site, [track({ site, distinctId: "laptop", anonId: "laptop", emailKey: email, session: uuid(), at: T(60), entry: true, name: "purchase" })])]),
-      deps,
-      LIVE_RETRY,
-    );
-    expect([await personOf(site, "phone"), await personOf(site, "laptop")]).toEqual([email, email]);
+  describe("A15 exactly once", () => {
+    test("ClickHouse down: the batch is retried with backoff and nothing is acked; once it is back every event lands exactly once", async () => {
+      const site = base + 101;
+      const events = Array.from({ length: 5 }, (_, i) => track({ site, distinctId: "A", session: uuid(), at: T(i), entry: i === 0 }));
+      const body = envelope(site, events);
+      const down: ConsumerDeps = {
+        ...deps,
+        ch: scoped(createClickHouseHttp({ url: "http://127.0.0.1:1", user: "x", password: "x" }), ch.database),
+      };
 
-    await consume(batchOf([envelope(site, [{ kind: "identify", anonId: "laptop", userId: "user-9", timestamp: T(120) }])]), deps, LIVE_RETRY);
-    expect([await personOf(site, "phone"), await personOf(site, "laptop"), await personOf(site, email)]).toEqual(["user-9", "user-9", "user-9"]);
-    const targets = await rows<{ key: string }>(
-      `SELECT DISTINCT argMax(person_key, version) AS key FROM person_overrides WHERE site_id = ${site} GROUP BY distinct_id`,
-    );
-    expect(targets).toEqual([{ key: "user-9" }]);
-  });
-});
+      for (const attempt of [1, 2, 3]) {
+        const failed = batchOf([body], attempt);
+        await consume(failed, down, LIVE_RETRY);
+        expect(failed.acked.size).toBe(0);
+        expect(failed.retried).toEqual([{ delaySeconds: [30, 60, 120][attempt - 1] }]);
+      }
 
-describe("server events (A16, D42)", () => {
-  test("a payment with a distinct_id inherits the visitor's latest browser session within 24 h, its channel and geo", async () => {
-    const site = 105;
-    const browserSession = uuid();
-    await consume(
-      batchOf([
-        envelope(site, [
-          track({ site, distinctId: "anon-7", session: browserSession, at: T(0), entry: true, channel: "Paid Search" }),
-          { kind: "identify", anonId: "anon-7", userId: "user-42", timestamp: T(1) },
-        ]),
-      ]),
-      deps,
-      LIVE_RETRY,
-    );
-    const payment: TrackedEvent = {
-      ...track({ site, distinctId: "user-42", session: "", at: T(600), name: "purchase", revenue: { orderId: "A-1001", amount: 1990, currency: "TWD" } }),
-      session: { inherit: true },
-      hostname: "",
-      path: "",
-    };
-    const orphan: TrackedEvent = { ...payment, eventId: uuid(), distinctId: "user-unknown", revenue: undefined, name: "signup" };
-    await consume(batchOf([envelope(site, [payment, orphan], "server")]), deps, LIVE_RETRY);
-    const stored = await rows<Record<string, unknown>>(
-      `SELECT distinct_id, toString(session_id) = '${browserSession}' AS same_session, is_session_entry, session_entry_channel, country, revenue, currency, order_id, source
-       FROM events WHERE site_id = ${site} AND source = 'server' ORDER BY distinct_id`,
-    );
-    expect(stored).toEqual([
-      { distinct_id: "user-42", same_session: 1, is_session_entry: 0, session_entry_channel: "Paid Search", country: "TW", revenue: 1990, currency: "TWD", order_id: "A-1001", source: "server" },
-      { distinct_id: "user-unknown", same_session: 0, is_session_entry: 0, session_entry_channel: "Unassigned", country: "", revenue: 0, currency: "", order_id: "", source: "server" },
-    ]);
-  });
+      const recovered = batchOf([body], 4);
+      await consume(recovered, deps, LIVE_RETRY);
+      expect([...recovered.acked]).toEqual(["m0"]);
 
-  test("a named session wins over the person's later session, up to 7 days back; a person's browser event older than 24 h is not inherited", async () => {
-    const site = 106;
-    const named = uuid();
-    const later = uuid();
-    await consume(
-      batchOf([
-        envelope(site, [
-          track({ site, distinctId: "anon-n", session: named, at: T(0), entry: true, channel: "Organic Social" }),
-          track({ site, distinctId: "anon-n", session: later, at: T(60), entry: true, channel: "Paid Search" }),
-          track({ site, distinctId: "anon-old", session: uuid(), at: T(0), entry: true, channel: "Paid Search" }),
-        ]),
-      ]),
-      deps,
-      LIVE_RETRY,
-    );
-    const server = (distinctId: string, at: string, sessionId?: string): TrackedEvent => ({
-      ...track({ site, distinctId, session: "", at, name: "signup" }),
-      session: { inherit: true, ...(sessionId ? { sessionId } : {}) },
-      hostname: "",
-      path: "",
+      const again = batchOf([body, body], 5);
+      await consume(again, deps, LIVE_RETRY);
+      expect(again.acked.size).toBe(2);
+
+      expect(await rows<{ n: string }>(`SELECT count() AS n FROM ${table} WHERE site_id = ${site}`)).toEqual([{ n: "5" }]);
+      expect(LIVE_RETRY.delaySeconds(20)).toBe(900);
     });
-    await consume(
-      batchOf([
-        envelope(
-          site,
-          [server("anon-n", T(6 * 24 * 60), named), server("anon-n", T(120)), server("anon-old", T(24 * 60 + 1)), server("anon-n", T(8 * 24 * 60), named)],
-          "server",
-        ),
-      ]),
-      deps,
-      LIVE_RETRY,
-    );
-    const stored = await rows<Record<string, unknown>>(
-      `SELECT distinct_id, toString(session_id) AS session, session_entry_channel AS channel, country
-       FROM events WHERE site_id = ${site} AND source = 'server' ORDER BY timestamp`,
-    );
-    expect(stored.map((row) => ({ ...row, session: row.session === named ? "named" : row.session === later ? "later" : "new" }))).toEqual([
-      { distinct_id: "anon-n", session: "later", channel: "Paid Search", country: "TW" },
-      { distinct_id: "anon-old", session: "new", channel: "Unassigned", country: "" },
-      { distinct_id: "anon-n", session: "named", channel: "Organic Social", country: "TW" },
-      { distinct_id: "anon-n", session: "named", channel: "Unassigned", country: "" },
-    ]);
+
+    test("a script resend of a payload the collector answered 503 for is a fresh message and still stores nothing twice", async () => {
+      const site = base + 102;
+      const event = track({ site, distinctId: "B", session: uuid(), at: T(0), entry: true });
+      await consume(batchOf([envelope(site, [event])]), deps, LIVE_RETRY);
+      await consume(batchOf([envelope(site, [event, track({ site, distinctId: "B", session: uuid(), at: T(1) })])]), deps, LIVE_RETRY);
+      expect(await rows<{ n: string }>(`SELECT count() AS n FROM ${table} WHERE site_id = ${site}`)).toEqual([{ n: "2" }]);
+    });
+
+    test("an undecodable message is acked and logged, never retried", async () => {
+      const logged: string[] = [];
+      const batch = batchOf([{ v: 99 }]);
+      await consume(batch, { ...deps, log: (event) => logged.push(event) }, LIVE_RETRY);
+      expect([...batch.acked]).toEqual(["m0"]);
+      expect(batch.retried).toEqual([]);
+      expect(logged).toEqual(["undecodable"]);
+    });
   });
 
-  test("a batch of 1,500 server events across two sites inherits with one lookup query per site", async () => {
-    const sites = [107, 108];
-    await consume(
-      batchOf(sites.map((site) => envelope(site, [track({ site, distinctId: `visitor-${site}`, session: uuid(), at: T(0), entry: true, channel: "Paid Search" })]))),
-      deps,
-      LIVE_RETRY,
-    );
-    const selects: string[] = [];
-    const failures: unknown[] = [];
-    const counting: ConsumerDeps = {
-      ...deps,
-      log: (event, detail) => event === "batch_failed" && failures.push(detail),
-      ch: { ...deps.ch, select: (text, params, options) => (selects.push(text), deps.ch.select(text, params, options)) },
-    };
-    const bodies = sites.flatMap((site) =>
-      Array.from({ length: 750 / 75 }, () =>
-        envelope(
-          site,
-          Array.from({ length: 75 }, (_, i) => ({
-            ...track({ site, distinctId: i % 2 ? `visitor-${site}` : `stranger-${i}`, session: "", at: T(30), name: "purchase" }),
-            session: { inherit: true } as const,
-            hostname: "",
-            path: "",
-          })),
-          "server",
+  describe("identity", () => {
+    test("identify: the first identify of an anonymous id wins; events after it in the same batch carry the user's person", async () => {
+      const site = base + 103;
+      const s = uuid();
+      await consume(
+        batchOf([
+          envelope(site, [
+            track({ site, distinctId: "anon-1", session: s, at: T(0), entry: true }),
+            { kind: "identify", anonId: "anon-1", userId: "user-1", timestamp: T(1) },
+            track({ site, distinctId: "user-1", session: s, at: T(2) }),
+          ]),
+        ]),
+        deps,
+        LIVE_RETRY,
+      );
+      await consume(batchOf([envelope(site, [{ kind: "identify", anonId: "anon-1", userId: "user-2", timestamp: T(3) }])]), deps, LIVE_RETRY);
+      expect(await personOf(site, "anon-1")).toBe("user-1");
+      const stamped = await rows<{ distinct_id: string; same: number }>(
+        `SELECT distinct_id, person_id = cityHash64('user-1') AS same FROM ${table} WHERE site_id = ${site} ORDER BY timestamp`,
+      );
+      expect(stamped).toEqual([
+        { distinct_id: "anon-1", same: 1 },
+        { distinct_id: "user-1", same: 1 },
+      ]);
+    });
+
+    test("D53/A23 two browsers with the same email hash become one person; a later identify makes the whole person that user, every target terminal", async () => {
+      const site = base + 104;
+      const email = "em_" + "a".repeat(64);
+      await consume(
+        batchOf([envelope(site, [track({ site, distinctId: "phone", anonId: "phone", emailKey: email, session: uuid(), at: T(0), entry: true, name: "purchase" })])]),
+        deps,
+        LIVE_RETRY,
+      );
+      await consume(
+        batchOf([envelope(site, [track({ site, distinctId: "laptop", anonId: "laptop", emailKey: email, session: uuid(), at: T(60), entry: true, name: "purchase" })])]),
+        deps,
+        LIVE_RETRY,
+      );
+      expect([await personOf(site, "phone"), await personOf(site, "laptop")]).toEqual([email, email]);
+
+      await consume(batchOf([envelope(site, [{ kind: "identify", anonId: "laptop", userId: "user-9", timestamp: T(120) }])]), deps, LIVE_RETRY);
+      expect([await personOf(site, "phone"), await personOf(site, "laptop"), await personOf(site, email)]).toEqual(["user-9", "user-9", "user-9"]);
+      const targets = await rows<{ key: string }>(
+        `SELECT DISTINCT argMax(person_key, version) AS key FROM person_overrides WHERE site_id = ${site} GROUP BY distinct_id`,
+      );
+      expect(targets).toEqual([{ key: "user-9" }]);
+    });
+  });
+
+  describe("server events (A16, D42)", () => {
+    test("a payment with a distinct_id inherits the visitor's latest browser session within 24 h, its channel and geo", async () => {
+      const site = base + 105;
+      const browserSession = uuid();
+      await consume(
+        batchOf([
+          envelope(site, [
+            track({ site, distinctId: "anon-7", session: browserSession, at: T(0), entry: true, channel: "Paid Search" }),
+            { kind: "identify", anonId: "anon-7", userId: "user-42", timestamp: T(1) },
+          ]),
+        ]),
+        deps,
+        LIVE_RETRY,
+      );
+      const payment: TrackedEvent = {
+        ...track({ site, distinctId: "user-42", session: "", at: T(600), name: "purchase", revenue: { orderId: "A-1001", amount: 1990, currency: "TWD" } }),
+        session: { inherit: true },
+        hostname: "",
+        path: "",
+      };
+      const orphan: TrackedEvent = { ...payment, eventId: uuid(), distinctId: "user-unknown", revenue: undefined, name: "signup" };
+      await consume(batchOf([envelope(site, [payment, orphan], "server")]), deps, LIVE_RETRY);
+      const stored = await rows<Record<string, unknown>>(
+        `SELECT distinct_id, toString(session_id) = '${browserSession}' AS same_session, is_session_entry, session_entry_channel, country, revenue, currency, order_id, source
+         FROM ${table} WHERE site_id = ${site} AND source = 'server' ORDER BY distinct_id`,
+      );
+      expect(stored).toEqual([
+        { distinct_id: "user-42", same_session: 1, is_session_entry: 0, session_entry_channel: "Paid Search", country: "TW", revenue: 1990, currency: "TWD", order_id: "A-1001", source: "server" },
+        { distinct_id: "user-unknown", same_session: 0, is_session_entry: 0, session_entry_channel: "Unassigned", country: "", revenue: 0, currency: "", order_id: "", source: "server" },
+      ]);
+    });
+
+    test("a named session wins over the person's later session, up to 7 days back; a person's browser event older than 24 h is not inherited", async () => {
+      const site = base + 106;
+      const named = uuid();
+      const later = uuid();
+      await consume(
+        batchOf([
+          envelope(site, [
+            track({ site, distinctId: "anon-n", session: named, at: T(0), entry: true, channel: "Organic Social" }),
+            track({ site, distinctId: "anon-n", session: later, at: T(60), entry: true, channel: "Paid Search" }),
+            track({ site, distinctId: "anon-old", session: uuid(), at: T(0), entry: true, channel: "Paid Search" }),
+          ]),
+        ]),
+        deps,
+        LIVE_RETRY,
+      );
+      const server = (distinctId: string, at: string, sessionId?: string): TrackedEvent => ({
+        ...track({ site, distinctId, session: "", at, name: "signup" }),
+        session: { inherit: true, ...(sessionId ? { sessionId } : {}) },
+        hostname: "",
+        path: "",
+      });
+      await consume(
+        batchOf([
+          envelope(
+            site,
+            [server("anon-n", T(6 * 24 * 60), named), server("anon-n", T(120)), server("anon-old", T(24 * 60 + 1)), server("anon-n", T(8 * 24 * 60), named)],
+            "server",
+          ),
+        ]),
+        deps,
+        LIVE_RETRY,
+      );
+      const stored = await rows<Record<string, unknown>>(
+        `SELECT distinct_id, toString(session_id) AS session, session_entry_channel AS channel, country
+         FROM ${table} WHERE site_id = ${site} AND source = 'server' ORDER BY timestamp`,
+      );
+      expect(stored.map((row) => ({ ...row, session: row.session === named ? "named" : row.session === later ? "later" : "new" }))).toEqual([
+        { distinct_id: "anon-n", session: "later", channel: "Paid Search", country: "TW" },
+        { distinct_id: "anon-old", session: "new", channel: "Unassigned", country: "" },
+        { distinct_id: "anon-n", session: "named", channel: "Organic Social", country: "TW" },
+        { distinct_id: "anon-n", session: "named", channel: "Unassigned", country: "" },
+      ]);
+    });
+
+    test("a batch of 1,500 server events across two sites inherits with one lookup query per site", async () => {
+      const sites = [base + 107, base + 108];
+      await consume(
+        batchOf(sites.map((site) => envelope(site, [track({ site, distinctId: `visitor-${site}`, session: uuid(), at: T(0), entry: true, channel: "Paid Search" })]))),
+        deps,
+        LIVE_RETRY,
+      );
+      const selects: string[] = [];
+      const failures: unknown[] = [];
+      const counting: ConsumerDeps = {
+        ...deps,
+        log: (event, detail) => event === "batch_failed" && failures.push(detail),
+        ch: { ...deps.ch, select: (text, params, options) => (selects.push(text), deps.ch.select(text, params, options)) },
+      };
+      const bodies = sites.flatMap((site) =>
+        Array.from({ length: 750 / 75 }, () =>
+          envelope(
+            site,
+            Array.from({ length: 75 }, (_, i) => ({
+              ...track({ site, distinctId: i % 2 ? `visitor-${site}` : `stranger-${i}`, session: "", at: T(30), name: "purchase" }),
+              session: { inherit: true } as const,
+              hostname: "",
+              path: "",
+            })),
+            "server",
+          ),
         ),
-      ),
-    );
-    const batch = batchOf(bodies);
-    await consume(batch, counting, LIVE_RETRY);
-    expect(failures).toEqual([]);
-    expect(batch.retried).toEqual([]);
-    expect(selects.filter((text) => text.includes("ASOF")).length).toBe(2);
-    expect(selects.length).toBeLessThanOrEqual(5);
-    const stored = await rows<{ site_id: number; channel: string; n: string }>(
-      `SELECT site_id, session_entry_channel AS channel, count() AS n FROM events
-       WHERE site_id IN (${sites.join(",")}) AND source = 'server' GROUP BY site_id, channel ORDER BY site_id, channel`,
-    );
-    expect(stored).toEqual([
-      { site_id: 107, channel: "Paid Search", n: "370" },
-      { site_id: 107, channel: "Unassigned", n: "380" },
-      { site_id: 108, channel: "Paid Search", n: "370" },
-      { site_id: 108, channel: "Unassigned", n: "380" },
-    ]);
+      );
+      const batch = batchOf(bodies);
+      await consume(batch, counting, LIVE_RETRY);
+      expect(failures).toEqual([]);
+      expect(batch.retried).toEqual([]);
+      expect(selects.filter((text) => text.includes("ASOF")).length).toBe(2);
+      expect(selects.length).toBeLessThanOrEqual(maxSelects);
+      const stored = await rows<{ site_id: number; channel: string; n: string }>(
+        `SELECT site_id, session_entry_channel AS channel, count() AS n FROM ${table}
+         WHERE site_id IN (${sites.join(",")}) AND source = 'server' GROUP BY site_id, channel ORDER BY site_id, channel`,
+      );
+      expect(stored).toEqual([
+        { site_id: base + 107, channel: "Paid Search", n: "370" },
+        { site_id: base + 107, channel: "Unassigned", n: "380" },
+        { site_id: base + 108, channel: "Paid Search", n: "370" },
+        { site_id: base + 108, channel: "Unassigned", n: "380" },
+      ]);
+    });
   });
 });

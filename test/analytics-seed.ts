@@ -3,7 +3,7 @@ import type { ReferenceData, ReferenceEvent } from "../analytics/reference.js";
 import type { GoalRecord } from "../analytics/resolve.js";
 import type { Channel, Currency, Geo, IngestEnvelope, IngestEvent, TrackedEvent } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/index.js";
-import { writeEnvelopes } from "../workers/pipeline/consumer.js";
+import { type WriteOptions, writeEnvelopes } from "../workers/pipeline/consumer.js";
 
 /**
  * Edge-shaped seeds for the analytics oracles: visits, identifies, emails and server payments,
@@ -51,7 +51,11 @@ export class Seed {
   private readonly browser: { at: number; envelope: IngestEnvelope }[] = [];
   private readonly server: { at: number; envelope: IngestEnvelope }[] = [];
 
-  constructor(readonly siteId: number, readonly currency: Currency = "TWD") {}
+  constructor(
+    readonly siteId: number,
+    readonly currency: Currency = "TWD",
+    readonly options: WriteOptions = { target: "events_v2", writer: "live" },
+  ) {}
 
   visit(visit: Visit): string {
     const session = visit.session ?? uuid();
@@ -123,8 +127,8 @@ export class Seed {
   /** Browser envelopes in time order in one batch, then server envelopes, as the queue would deliver them. */
   async write(pipeline: ClickHouseHttp): Promise<void> {
     const byTime = (a: { at: number }, b: { at: number }) => a.at - b.at;
-    if (this.browser.length > 0) await writeEnvelopes(pipeline, this.browser.sort(byTime).map((entry) => entry.envelope));
-    if (this.server.length > 0) await writeEnvelopes(pipeline, this.server.sort(byTime).map((entry) => entry.envelope));
+    if (this.browser.length > 0) await writeEnvelopes(pipeline, this.browser.sort(byTime).map((entry) => entry.envelope), this.options);
+    if (this.server.length > 0) await writeEnvelopes(pipeline, this.server.sort(byTime).map((entry) => entry.envelope), this.options);
   }
 }
 
@@ -159,7 +163,7 @@ export async function referenceData(
        session_entry_utm_term, session_entry_keyword, toString(session_landing_page) AS session_landing_page,
        toString(country) AS country, toString(region) AS region, toString(city) AS city,
        toFloat64(revenue) AS revenue, toString(currency) AS currency, order_id, properties
-     FROM events WHERE site_id = ${site.chId}`,
+     FROM site_events(site_id = ${site.chId})`,
     new Map(),
   );
   const links = await owner.select<{ distinct_id: string; key: string }>(

@@ -199,7 +199,7 @@ describe("conversion metrics from conversion_events", () => {
          WHERE site_id = ${SITE} AND distinct_id_hash IN (cityHash64('c-phone'), cityHash64('c-laptop')) AND event != '$pageview'`,
         new Map(),
       );
-    expect(await persons("events")).toEqual([{ persons: "1", cara: "2" }]);
+    expect(await persons("events_v2")).toEqual([{ persons: "1", cara: "2" }]);
     expect(await persons("conversion_events")).toEqual([{ persons: "1", cara: "2" }]);
     expect(await answers()).toEqual(EXPECTED);
   });

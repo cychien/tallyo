@@ -332,7 +332,7 @@ async function ingestBatch(): Promise<number> {
     }),
   }));
   const started = performance.now();
-  await writeEnvelopes(inDb, envelopes);
+  await writeEnvelopes(inDb, envelopes, { target: "events_v2", writer: "live" });
   return Math.round(performance.now() - started);
 }
 
