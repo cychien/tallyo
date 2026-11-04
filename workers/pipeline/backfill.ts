@@ -151,3 +151,59 @@ export async function copyMovedRows(ch: ClickHouseHttp, month: string): Promise<
        session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city ${moved} AND geo_mixed = 1`,
   );
 }
+
+export interface HistoryMove {
+  readonly moved: readonly string[];
+  readonly left: number;
+}
+
+/**
+ * Moves the old events table's history into events_v2, oldest month first, once the consumer writes
+ * events_v2: numbers it, then per month stages, checks the staged rows site by site against the
+ * source, attaches, flips events_migration and drops the source. Every step is safe to rerun: a
+ * month a crashed run attached but did not flip is cleared first.
+ */
+export async function moveHistory(
+  ch: ClickHouseHttp,
+  now: Date,
+  options: { readonly quietFor?: number; readonly months?: number; readonly log?: (line: string) => void } = {},
+): Promise<HistoryMove> {
+  const log = options.log ?? (() => undefined);
+  const quietMs = options.quietFor ?? 30 * 60_000;
+  const [latest] = await ch.select<{ at: string }>("SELECT toString(max(inserted_at)) AS at FROM events", new Map());
+  const lastWrite = Date.parse(`${latest!.at.replace(" ", "T")}Z`);
+  if (lastWrite > 0 && now.getTime() - lastWrite < quietMs) {
+    throw new Error(`events took a row at ${latest!.at}: switch the consumer to events_v2 (EVENTS_TABLE) and let it drain before moving history`);
+  }
+  const partitions = (await ch.select<{ partition: string }>("SELECT DISTINCT _partition_id AS partition FROM events ORDER BY partition", new Map())).map((row) => row.partition);
+  if (partitions.length === 0) return { moved: [], left: 0 };
+  const numbered = await numberHistory(ch, now);
+  log(`numbered ${numbered.visitors} persons and ${numbered.sessions} sessions`);
+  const moved: string[] = [];
+  for (const partition of partitions.slice(0, options.months ?? partitions.length)) {
+    const month = partition.replace(/[^0-9]/g, "");
+    const started = Date.now();
+    const [flipped] = await ch.select<{ n: string }>(`SELECT count() AS n FROM events_migration FINAL WHERE partition_id = '${month}' AND done = 1`, new Map());
+    if (Number(flipped!.n) > 0) {
+      await ch.command(`ALTER TABLE events DROP PARTITION ID '${month}'`);
+      await ch.command(`ALTER TABLE events_v2_staging DROP PARTITION ID '${month}'`);
+      moved.push(month);
+      continue;
+    }
+    const [attached] = await ch.select<{ n: string }>(`SELECT count() AS n FROM (SELECT 1 FROM events_v2 WHERE _partition_id = '${month}' AND backfilled = 1 LIMIT 1)`, new Map());
+    if (Number(attached!.n) > 0) await ch.command(`ALTER TABLE events_v2 DELETE WHERE _partition_id = '${month}' AND backfilled = 1`, { settings: { mutations_sync: 2 } });
+    await stageMonth(ch, partition);
+    const mismatched = await ch.select<{ site_id: number; source: string; staged: string }>(
+      `SELECT site_id, toString(sum(n_source)) AS source, toString(sum(n_staged)) AS staged FROM (
+         SELECT site_id, count() AS n_source, toUInt64(0) AS n_staged FROM events WHERE _partition_id = '${month}' GROUP BY site_id
+         UNION ALL SELECT site_id, toUInt64(0), count() FROM events_v2_staging WHERE _partition_id = '${month}' GROUP BY site_id)
+       GROUP BY site_id HAVING sum(n_source) != sum(n_staged)`,
+      new Map(),
+    );
+    if (mismatched.length > 0) throw new Error(`month ${month} staged ${JSON.stringify(mismatched)}: not moved`);
+    await moveMonth(ch, partition, now);
+    moved.push(month);
+    log(`moved ${month} in ${Math.round((Date.now() - started) / 1000)} s`);
+  }
+  return { moved, left: partitions.length - moved.length };
+}
