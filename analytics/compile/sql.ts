@@ -95,11 +95,6 @@ export function scalar(name: string, body: Sql): Sql {
   return { text: name, params: new Map(), scalars: new Map([[name, body]]) };
 }
 
-/** `value IN` a scalar array, as a set built once per statement. */
-export function inScalar(value: Sql, array: Sql): Sql {
-  return sql`${value} IN (SELECT arrayJoin(${array}))`;
-}
-
 function addScalars(into: Map<string, Sql>, fragment: Sql): void {
   for (const [name, body] of fragment.scalars ?? []) {
     const known = into.get(name);
@@ -278,7 +273,6 @@ export function visitorsOf(bitmap: Sql): Sql {
   return sql`bitmapCardinality(bitmapAndnot(bitmapTransform(bitmapTransform(${bitmap}, ${visitorAliasFrom}, ${visitorAliasTo}), ${visitorPendingFrom}, ${visitorPendingTo}), ${visitorTombstones}))`;
 }
 
-/** A session bitmap with every aliased session number replaced by the number it aliases. */
 export function canonicalSessions(bitmap: Sql): Sql {
   return sql`bitmapTransform(${bitmap}, ${sessionAliasFrom}, ${sessionAliasTo})`;
 }

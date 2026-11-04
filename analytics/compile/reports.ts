@@ -72,7 +72,6 @@ export function compileTrend(query: Query<"trend">, plan: VisitPlan = planVisits
   );
 }
 
-/** The coverage read a trend or ranking needs before it runs: when its conversions come from rollups. */
 export function coveragePrelude(query: ResolvedQuery): TenantQuery<CoverageRow> | undefined {
   if (query.report.kind === "funnel" || !hasConversions(query.report.metrics)) return undefined;
   const plan = planConversions(query);
