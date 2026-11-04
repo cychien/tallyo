@@ -166,6 +166,7 @@ describe("long-range conversions from conversion rollups equal the oracle", { ti
     late.visit({ who: "anon-9-0", at: "2026-08-15T10:00:00Z", channel: "Email", events: [{ name: "signup" }, { name: "purchase", revenue: { orderId: "R3", amount: 50, currency: "TWD" } }] });
     late.serverEvent("anon-8-0", "2026-09-01T10:00:00Z", { name: "purchase", revenue: { orderId: "MULTI", amount: 300, currency: "TWD" } });
     await late.write(pipeline);
+    await buildConversionRollups(pipeline, NOW, new Date(0));
     await compareAll();
     await buildConversionRollups(pipeline, NOW);
     await compareAll();
@@ -178,12 +179,13 @@ describe("long-range conversions from conversion rollups equal the oracle", { ti
     expect(await compareAll()).toBeGreaterThan(CASES.length * 0.5);
   });
 
-  test("on built days, an order's earlier row landing late re-keys the day of its next row", async () => {
+  test("on built days, an order's earlier row landing late re-keys the day of its next row once the builder marks it", async () => {
     const [covered] = await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM conversion_rollup_days FINAL WHERE site_id = ${SITE}`, new Map());
     expect(Number(covered!.n)).toBeGreaterThan(100);
     const earlier = new Seed(SITE);
     earlier.serverEvent("anon-8-0", "2026-08-25T10:00:00Z", { name: "purchase", revenue: { orderId: "MULTI", amount: 300, currency: "TWD" } });
     await earlier.write(pipeline);
+    await buildConversionRollups(pipeline, new Date(Date.now() + 3 * 60 * 60_000), new Date(0));
     await compareAll();
     await buildConversionRollups(pipeline, new Date(Date.now() + 3 * 60 * 60_000));
     await compareAll();

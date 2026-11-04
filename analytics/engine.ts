@@ -83,7 +83,7 @@ export async function prepareQuery(deps: AnalyticsDeps, site: SiteHandle, defini
     cacheSeconds,
     run: async (options = {}) => {
       const run = <Row>(query: TenantQuery<Row>) => deps.clickhouse.run(query, { cacheSeconds, executionSeconds, signal: options.signal });
-      const covered = prelude ? planOf(resolved, meta, coverageOf(resolved, (await run(prelude))[0])) : plan;
+      const covered = prelude ? planOf(resolved, meta, coverageOf(resolved, await run(prelude))) : plan;
       return covered.shape(covered.query ? await run(covered.query) : []);
     },
   };
