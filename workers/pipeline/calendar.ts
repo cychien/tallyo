@@ -31,10 +31,21 @@ export async function rebuildRollups(ch: ClickHouseHttp, now: Date): Promise<rea
     if (Number(unmoved?.n ?? 0) > 0) continue;
     const build = 1 + Math.floor(Math.random() * 2 ** 31);
     await ch.insert("rollup_builds", [{ site_id: site, gen, build, started_at: instant(now) }]);
-    await ch.command(
-      `INSERT INTO visit_rollups ${visitRollupSelect({ build, fold: false, where: `site_id = ${site} AND NOT (tz_gen = ${gen} AND backfilled = 0)` })}`,
-      { settings: { max_execution_time: 0 } },
+    // One UTC month per statement: a local month's states from two partitions merge in the table.
+    const partitions = await ch.select<{ partition: string }>(
+      `SELECT DISTINCT _partition_id AS partition FROM events_v2 WHERE site_id = ${site} AND NOT (tz_gen = ${gen} AND backfilled = 0) ORDER BY partition`,
+      new Map(),
     );
+    for (const { partition } of partitions) {
+      await ch.command(
+        `INSERT INTO visit_rollups ${visitRollupSelect({
+          build,
+          fold: false,
+          where: `_partition_id = '${partition.replace(/[^0-9]/g, "")}' AND site_id = ${site} AND NOT (tz_gen = ${gen} AND backfilled = 0)`,
+        })}`,
+        { settings: { max_execution_time: 0, max_bytes_ratio_before_external_group_by: 0.5 } },
+      );
+    }
     const [current] = await ch.select<{ gen: number }>(`SELECT dictGetOrDefault('site_calendar_dict', 'gen', toUInt64(${site}), now(), toUInt32(0)) AS gen`, new Map());
     if (Number(current?.gen) !== gen) continue;
     await ch.insert("rollup_builds", [{ site_id: site, gen, build, started_at: instant(now), completed_at: instant(new Date()) }]);

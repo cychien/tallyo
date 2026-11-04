@@ -7,7 +7,7 @@ import { type ClickHouseHttp, createClickHouseHttp, migrate } from "../clickhous
 import type { IngestEnvelope, TrackedEvent } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/index.js";
 import { calendarRows } from "../edge/index.js";
-import { numberHistory, moveMonth, stageMonth } from "../workers/pipeline/backfill.js";
+import { copyMovedRows, moveMonth, numberHistory, stageMonth } from "../workers/pipeline/backfill.js";
 import { rebuildRollups } from "../workers/pipeline/calendar.js";
 import { writeEnvelopes } from "../workers/pipeline/consumer.js";
 
@@ -385,6 +385,12 @@ async function main(): Promise<void> {
     console.log(`seeded in ${Math.round((Date.now() - started) / 1000)} s`);
   }
   if (!process.env.SKIP_MOVE) await moveHistory();
+  // History moved before the move also copied rows for session_hours and geo_mixed_rows.
+  if (process.env.COPY_MOVED) {
+    for (const { partition } of await inDb.select<{ partition: string }>("SELECT DISTINCT partition_id AS partition FROM events_migration FINAL WHERE done = 1 ORDER BY partition", new Map())) {
+      await copyMovedRows(inDb, partition);
+    }
+  }
   const [count] = await inDb.select<{ n: string; persons: string }>(`SELECT toString(count()) AS n, toString(uniqExact(person_id)) AS persons FROM site_events(site_id = ${SITE})`, new Map());
   site = await readySite();
   console.log(`site ${SITE}: ${count!.n} events, ${count!.persons} persons, ${months} months, ${threads} query threads, rollups ${JSON.stringify(site.rollups)}`);

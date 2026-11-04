@@ -125,6 +125,14 @@ export async function stageMonth(ch: ClickHouseHttp, partition: string): Promise
 export async function moveMonth(ch: ClickHouseHttp, partition: string, now: Date): Promise<void> {
   const month = partition.replace(/[^0-9]/g, "");
   await ch.command(`ALTER TABLE events_v2 ATTACH PARTITION ID '${month}' FROM events_v2_staging`);
+  await copyMovedRows(ch, month);
+  await ch.insert("events_migration", [{ partition_id: month, done: 1, at: now.toISOString().replace("T", " ").replace("Z", "") }]);
+  await ch.command(`ALTER TABLE events DROP PARTITION ID '${month}'`);
+  await ch.command(`ALTER TABLE events_v2_staging DROP PARTITION ID '${month}'`);
+}
+
+/** What the views give live rows, for a moved month: numbered session_hours rows and geo-mixed rows. */
+export async function copyMovedRows(ch: ClickHouseHttp, month: string): Promise<void> {
   const moved = `FROM events_v2 WHERE _partition_id = '${month}' AND backfilled = 1`;
   await ch.command(
     `INSERT INTO session_hours (site_id, hour, session_id, distinct_id_hash, session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
@@ -143,7 +151,4 @@ export async function moveMonth(ch: ClickHouseHttp, partition: string, now: Date
        session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
        session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city ${moved} AND geo_mixed = 1`,
   );
-  await ch.insert("events_migration", [{ partition_id: month, done: 1, at: now.toISOString().replace("T", " ").replace("Z", "") }]);
-  await ch.command(`ALTER TABLE events DROP PARTITION ID '${month}'`);
-  await ch.command(`ALTER TABLE events_v2_staging DROP PARTITION ID '${month}'`);
 }
