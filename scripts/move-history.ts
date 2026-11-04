@@ -7,7 +7,8 @@ import { moveHistory } from "../workers/pipeline/backfill.js";
  * refuses otherwise. Safe to stop and rerun. Reports and collection keep running throughout.
  *
  *   CLICKHOUSE_URL, CLICKHOUSE_OWNER_USER (default tallyo_owner), CLICKHOUSE_OWNER_PASSWORD,
- *   CLICKHOUSE_DATABASE (default tallyo), MONTHS (how many months this run moves, default all)
+ *   CLICKHOUSE_DATABASE (default tallyo), MONTHS (how many months this run moves, default all),
+ *   QUIET_MINUTES (how long the old table must have taken no row, default 30)
  */
 const env = (name: string, fallback?: string): string => {
   const value = process.env[name] ?? fallback;
@@ -24,5 +25,6 @@ const ch = {
   command: (text: string, options?: { settings?: Record<string, unknown> }) => owner.command(text, { settings: settings(options?.settings) }),
 };
 const months = process.env.MONTHS === undefined ? undefined : Number(process.env.MONTHS);
-const result = await moveHistory(ch as never, new Date(), { ...(months === undefined ? {} : { months }), log: (line) => console.log(line) });
+const quietFor = Number(process.env.QUIET_MINUTES ?? 30) * 60_000;
+const result = await moveHistory(ch as never, new Date(), { ...(months === undefined ? {} : { months }), quietFor, log: (line) => console.log(line) });
 console.log(result.left === 0 ? `history moved (${result.moved.length} months this run)` : `${result.moved.length} months moved, ${result.left} left: rerun to continue`);
