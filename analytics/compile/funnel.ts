@@ -7,22 +7,11 @@ import { join, p, raw, SharedSubqueries, type Sql, sql, type TenantQuery, tenant
 
 type FunnelQuery = ResolvedQuery & { readonly report: Extract<ResolvedReport, { kind: "funnel" }> };
 
+/** A person's attempts as (level, first step-1 time, value): furthest level, then earliest, then smallest value first, as the oracle ranks them. */
+const BEST_ATTEMPT_FIRST = "x -> (-toInt16(x.1), x.2, x.3)";
+
 export type FunnelRow = Readonly<Record<`step_${number}`, string>> & { readonly value: string; readonly is_total: number };
 
-/**
- * D19 person-based funnel. Step 1 is an event in the window whose session the filters select,
- * credited by the model like a conversion (A10); later steps are events strictly later than the
- * step before and within the funnel's window from step 1 (D54), other events allowed between:
- * `windowFunnel(windowMs, 'strict_increase', 'strict_once')` per person, so one event never fills two
- * steps (A9 repeated steps). With a breakdown, a person counts once, under the value whose attempts
- * got furthest, then the earliest such step 1, then the smallest value. The first row
- * (`is_total = 1`) is the whole funnel.
- *
- * Every row matching any step is read once with a flag per step (`s1` also requires the window and
- * the filters), so overlapping steps need no event id. Credit runs only when something is credited.
- * Persons with no step-2 row stop at step 1 and are counted without windowFunnel; only the others
- * are evaluated, with a breakdown per person over arrays rather than ARRAY JOINs.
- */
 export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(query)): TenantQuery<FunnelRow> {
   const report = query.report;
   const steps = report.steps!;
@@ -43,14 +32,12 @@ export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(
       raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"),
       sql`${firstStep} AS s1`,
       ...steps.slice(1).map((step, index) => sql`${matcherPredicate(step.matcher)} AS ${raw(names[index + 1]!)}`),
-      ...(plan.credited ? [raw("e.timestamp AS ts"), ...credited.map((column) => sql`${dimensionExpr(column.dimension)} AS own_${raw(column.name)}`)] : []),
+      ...(plan.creditsFirstStep ? [raw("e.timestamp AS ts"), ...credited.map((column) => sql`${dimensionExpr(column.dimension)} AS own_${raw(column.name)}`)] : []),
     ],
     where: sql`(${join(steps.map((step) => matcherPredicate(step.matcher)), " OR ")})`,
   });
-  // Read once: step 1, the later steps and the step-2 persons all come from one materialized relation,
-  // the credited candidates when something is credited, else the candidates themselves.
   let rows: Sql;
-  if (plan.credited) {
+  if (plan.creditsFirstStep) {
     const credit = creditAndFilter(
       query,
       candidateRows,
@@ -100,7 +87,7 @@ CROSS JOIN (
     .join("")})`;
   const firstOfValue = "arrayMin(arrayMap(x -> x.1, arrayFilter(x -> x.2 AND x.3 = bv, ev)))";
   const evaluated = sql`SELECT pid, best.1 AS best_level, best.3 AS value FROM (
-  SELECT pid, arraySort(x -> (-toInt16(x.1), x.2, x.3), arrayMap(bv -> (${raw(levelOfValue)}, ${raw(firstOfValue)}, bv), arrayDistinct(arrayMap(x -> x.3, arrayFilter(x -> x.2, ev)))))[1] AS best
+  SELECT pid, arraySort(${raw(BEST_ATTEMPT_FIRST)}, arrayMap(bv -> (${raw(levelOfValue)}, ${raw(firstOfValue)}, bv), arrayDistinct(arrayMap(x -> x.3, arrayFilter(x -> x.2, ev)))))[1] AS best
   FROM (SELECT pid, groupArray((t, s1, v${raw(names.slice(1).map((name) => `, ${name}`).join(""))})) AS ev FROM (${flagged}) WHERE pid IN (SELECT pid FROM ${reachesStep2}) GROUP BY pid HAVING max(s1))
 )`;
   const stoppedAtFirst = sql`SELECT pid, toUInt8(1) AS best_level, argMin(v, (t, v)) AS value FROM (${starters}) WHERE pid NOT IN (SELECT pid FROM ${reachesStep2}) GROUP BY pid`;

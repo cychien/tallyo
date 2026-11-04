@@ -215,12 +215,11 @@ export interface LastNonDirectCreditOptions {
    * persons, where it costs more than it saves, so the compiler turns it off then.
    */
   readonly convertersOnly: boolean;
-  /**
-   * A boolean column of the conversions: only rows where it holds look a touch up, the others match
-   * none (a funnel's later-step rows travel with its step-1 rows but are never credited).
-   */
   readonly creditedWhere?: string | undefined;
 }
+
+/** A person id no row carries (cityHash64 of a person key is never 0 in practice), so a row keyed by it joins no touch. */
+const NO_PERSON = "toUInt64(0)";
 
 export function lastNonDirectCredit(options: LastNonDirectCreditOptions): Sql {
   const lookbackStart = new Date(options.window.start.getTime() - options.lookbackDays * 86_400_000);
@@ -239,6 +238,6 @@ export function lastNonDirectCredit(options: LastNonDirectCreditOptions): Sql {
     ],
     ", ",
   )}
-FROM (${options.creditedWhere ? sql`SELECT *, if(${raw(options.creditedWhere)}, pid, toUInt64(0)) AS credit_pid FROM (${options.conversions})` : options.conversions}) AS c
+FROM (${options.creditedWhere ? sql`SELECT *, if(${raw(options.creditedWhere)}, pid, ${raw(NO_PERSON)}) AS credit_pid FROM (${options.conversions})` : options.conversions}) AS c
 ASOF LEFT JOIN (${restricted}) AS t ON ${raw(options.creditedWhere ? "c.credit_pid" : "c.pid")} = t.pid AND c.ts >= t.ts`;
 }

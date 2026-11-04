@@ -9,21 +9,11 @@ import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/ind
 import { writeEnvelopes } from "../workers/pipeline/consumer.js";
 
 /**
- * The all-time gate (plan AT3-AT5, AT9, AT10), frozen so every phase runs the same measurement: one
- * synthetic site with MONTHS months of history at EVENTS_PER_MONTH events a month (persons return
- * across months, Zipf pages over 10,000 paths, 2,000 cities), then each report through `runQuery`
- * as the analytics user pinned to the production host's query threads, RUNS times, with server-side
- * p50 and p95, CPU and rows read from query_log against its budget; the stored size of every table;
- * and one 10,000-event batch through the consumer's `writeEnvelopes`.
- *
  *   CLICKHOUSE_URL=... CLICKHOUSE_OWNER_PASSWORD=... [BENCH_ANALYTICS_PASSWORD=...] [MONTHS=38] [EVENTS_PER_MONTH=10000000]
  *   [RUNS=10] [THREADS=4] [SUITE=30d|all_time|all] [ONLY=<regex of report names>] [SKIP_SEED=1 | UNMERGED=1] [BENCH_OUT=file.json] [BENCH_BASELINE=file.json] pnpm bench
  *
- * Locally the budgets are judged on CPU (the research's host projection is about 2.2x local wall at
- * 4 threads); point CLICKHOUSE_URL at a host twin to judge wall. BENCH_BASELINE compares each report
- * with a run saved by BENCH_OUT (AT5: the 30-day suite on main), failing one more than 10% slower.
- * UNMERGED seeds without OPTIMIZE and with merges on session_hours stopped until the timings are
- * done: the worst case of a live table fed by small inserts.
+ * BENCH_BASELINE compares each report with a run saved by BENCH_OUT, failing one more than 10% slower.
+ * UNMERGED seeds without OPTIMIZE and with merges on session_hours stopped until the timings are done.
  */
 const url = process.env.CLICKHOUSE_URL ?? "http://127.0.0.1:18123";
 const ownerUser = process.env.CLICKHOUSE_OWNER_USER ?? "default";
@@ -40,8 +30,9 @@ const SITE = 900;
 const INGEST_SITE = 901;
 const NOW = new Date("2026-11-01T04:00:00Z");
 const START = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() - months, 1));
-/** Events per person number of the generator (13.57 measured at 38 months), so the seed lands near the target. */
-const EVENTS_PER_PERSON = 13;
+const MEASURED_EVENTS_PER_PERSON = 13;
+/** Above the analytics profile's 10 s, so a slow report is measured rather than cut off. */
+const BENCH_QUERY_LIMIT_S = 120;
 const PERSONS_PER_CHUNK = 1_000_000;
 const SEEDED_TABLES = ["events", "session_entries", "session_hours", "conversion_events", "first_touch"];
 
@@ -66,18 +57,13 @@ async function migrateBench(): Promise<void> {
   await inDb.command("SYSTEM RELOAD DICTIONARY fx_dict");
 }
 
-/**
- * Persons, each with a start in the range, about three sessions a personal gap of 2-42 days apart,
- * a channel per session and a country and city per person; sessions of about 4.5 events 30 s apart,
- * the first a pageview entry, later ones 5.5% signups and 2.75% purchases (the prototype's generator).
- */
 async function seed(): Promise<void> {
   for (const table of SEEDED_TABLES) {
     await inDb.command(`ALTER TABLE ${table} DELETE WHERE site_id = ${SITE}`, { settings: { mutations_sync: 2 } });
   }
   if (unmerged) await inDb.command("SYSTEM STOP MERGES session_hours");
   const rangeSeconds = Math.round((NOW.getTime() - START.getTime()) / 1000);
-  const persons = Math.round((months * perMonth) / EVENTS_PER_PERSON);
+  const persons = Math.round((months * perMonth) / MEASURED_EVENTS_PER_PERSON);
   const start = START.toISOString().slice(0, 19).replace("T", " ");
   const path = (rank: string) =>
     `multiIf(${rank} = 0, '/', ${rank} = 1, '/pricing', ${rank} = 2, '/signup', ${rank} = 3, '/checkout', ${rank} = 4, '/docs', concat(['/blog/', '/docs/', '/product/', '/help/', '/changelog/'][${rank} % 5 + 1], toString(${rank})))`;
@@ -159,55 +145,54 @@ const OVERVIEW = ["visitors", "sessions", "pageviews", "revenue", "revenue_rate"
 const PRICING = { match: { kind: "pageview", path: "/pricing" } } as const;
 const PURCHASE = { match: { kind: "event", event: "purchase" } } as const;
 
-/** One report and the server-side p95 it must meet: the plan's budget class (AT-D3, AT-D8, AT-D9). */
 interface BenchQuery {
   readonly suite: "30d" | "all_time";
-  readonly budgetMs: number;
+  readonly p95BudgetMs: number;
   readonly definition: ReportDefinitionInput;
 }
 
 const QUERIES: Readonly<Record<string, BenchQuery>> = {
-  "overview, 30 d": { suite: "30d", budgetMs: 300, definition: { range: { last: "30d" }, report: { kind: "trend", interval: "day", metrics: [...OVERVIEW] } } },
+  "overview, 30 d": { suite: "30d", p95BudgetMs: 300, definition: { range: { last: "30d" }, report: { kind: "trend", interval: "day", metrics: [...OVERVIEW] } } },
   "overview filtered (channel + country), 30 d": {
     suite: "30d",
-    budgetMs: 3000,
+    p95BudgetMs: 3000,
     definition: {
       range: { last: "30d" },
       filters: [{ dimension: "channel", op: "is", values: ["Organic Search", "Paid Social"] }, { dimension: "country", op: "is", values: ["TW"] }],
       report: { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "revenue", "paying_visitors", { goal: SIGNUP, measure: "rate" }] },
     },
   },
-  "channel ranking, 30 d": { suite: "30d", budgetMs: 300, definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "paying_visitors", "revenue", { goal: SIGNUP, measure: "conversions" }], sort: "revenue" } } },
-  "city ranking, page filter, 30 d": { suite: "30d", budgetMs: 3000, definition: { range: { last: "30d" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "revenue"], sort: "revenue" } } },
-  "campaign ranking, first touch, 30 d": { suite: "30d", budgetMs: 3000, definition: { range: { last: "30d" }, attribution: "first_touch", report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "revenue"] } } },
+  "channel ranking, 30 d": { suite: "30d", p95BudgetMs: 300, definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "paying_visitors", "revenue", { goal: SIGNUP, measure: "conversions" }], sort: "revenue" } } },
+  "city ranking, page filter, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "revenue"], sort: "revenue" } } },
+  "campaign ranking, first touch, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, attribution: "first_touch", report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "revenue"] } } },
   "funnel, channel breakdown, country filter, 30 d": {
     suite: "30d",
-    budgetMs: 3000,
+    p95BudgetMs: 3000,
     definition: { range: { last: "30d" }, filters: [{ dimension: "country", op: "is", values: ["TW"] }], report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE], breakdown: "channel" } },
   },
-  "funnel, 30 d": { suite: "30d", budgetMs: 3000, definition: { range: { last: "30d" }, report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE] } } },
+  "funnel, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE] } } },
 
-  "overview, all time": { suite: "all_time", budgetMs: 300, definition: { range: ALL_TIME, report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
-  "overview, channel filter, all time": { suite: "all_time", budgetMs: 300, definition: { range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
-  "overview, country filter, all time": { suite: "all_time", budgetMs: 300, definition: { range: ALL_TIME, filters: [{ dimension: "country", op: "is", values: ["TW"] }], report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
-  "channel ranking, all time": { suite: "all_time", budgetMs: 300, definition: { range: ALL_TIME, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "sessions", "orders", "revenue", { goal: SIGNUP, measure: "conversions" }] } } },
-  "country ranking, channel filter, all time": { suite: "all_time", budgetMs: 300, definition: { range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Paid Search"] }], report: { kind: "ranking", dimension: "country", metrics: ["visitors", "revenue"] } } },
-  "page ranking, all time": { suite: "all_time", budgetMs: 1000, definition: { range: ALL_TIME, report: { kind: "ranking", dimension: "page", metrics: ["pageviews", "visitors"], sort: "pageviews" } } },
-  "city ranking, all time": { suite: "all_time", budgetMs: 1000, definition: { range: ALL_TIME, report: { kind: "ranking", dimension: "city", metrics: ["pageviews", "visitors"], sort: "pageviews" } } },
-  "page ranking by visitors, all time": { suite: "all_time", budgetMs: 3000, definition: { range: ALL_TIME, report: { kind: "ranking", dimension: "page", metrics: ["visitors", "pageviews"], sort: "visitors" } } },
+  "overview, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
+  "overview, channel filter, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
+  "overview, country filter, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, filters: [{ dimension: "country", op: "is", values: ["TW"] }], report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
+  "channel ranking, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "sessions", "orders", "revenue", { goal: SIGNUP, measure: "conversions" }] } } },
+  "country ranking, channel filter, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Paid Search"] }], report: { kind: "ranking", dimension: "country", metrics: ["visitors", "revenue"] } } },
+  "page ranking, all time": { suite: "all_time", p95BudgetMs: 1000, definition: { range: ALL_TIME, report: { kind: "ranking", dimension: "page", metrics: ["pageviews", "visitors"], sort: "pageviews" } } },
+  "city ranking, all time": { suite: "all_time", p95BudgetMs: 1000, definition: { range: ALL_TIME, report: { kind: "ranking", dimension: "city", metrics: ["pageviews", "visitors"], sort: "pageviews" } } },
+  "page ranking by visitors, all time": { suite: "all_time", p95BudgetMs: 3000, definition: { range: ALL_TIME, report: { kind: "ranking", dimension: "page", metrics: ["visitors", "pageviews"], sort: "visitors" } } },
   "overview, page and channel filters, all time": {
     suite: "all_time",
-    budgetMs: 3000,
+    p95BudgetMs: 3000,
     definition: { range: ALL_TIME, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }, { dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } },
   },
   "steep funnel, channel breakdown, all time": {
     suite: "all_time",
-    budgetMs: 3000,
+    p95BudgetMs: 3000,
     definition: { range: ALL_TIME, report: { kind: "funnel", steps: [PRICING, { match: { kind: "pageview", path: "/docs/1001" } }, PURCHASE], breakdown: "channel" } },
   },
   "wide funnel, channel breakdown, all time": {
     suite: "all_time",
-    budgetMs: 8000,
+    p95BudgetMs: 8000,
     definition: { range: ALL_TIME, report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE], breakdown: "channel" } },
   },
 };
@@ -215,7 +200,7 @@ const QUERIES: Readonly<Record<string, BenchQuery>> = {
 interface Measured {
   readonly name: string;
   readonly suite: BenchQuery["suite"];
-  readonly budgetMs: number;
+  readonly p95BudgetMs: number;
   readonly p50: number;
   readonly p95: number;
   readonly cpuMs: number;
@@ -227,18 +212,15 @@ interface Measured {
 async function measureReports(): Promise<Measured[]> {
   const runId = `bench_${Date.now().toString(36)}`;
   let tag = "";
-  // Tags every query in system.query_log, so timings are the server's, without the network; pins the
-  // bench database and the production host's query threads; lifts the profile's 10 s limit so a slow
-  // report is measured rather than cut off.
-  const tagged: typeof fetch = (input, init) => {
+  const benchFetch: typeof fetch = (input, init) => {
     const target = new URL(String(input));
     target.searchParams.set("log_comment", tag);
     target.searchParams.set("database", database);
     target.searchParams.set("max_threads", String(threads));
-    target.searchParams.set("max_execution_time", "120");
+    target.searchParams.set("max_execution_time", String(BENCH_QUERY_LIMIT_S));
     return fetch(target, init);
   };
-  const analytics = analyticsClickHouse({ url, user: process.env.BENCH_ANALYTICS_USER ?? "bench_analytics", password: analyticsPassword, fetch: tagged });
+  const analytics = analyticsClickHouse({ url, user: process.env.BENCH_ANALYTICS_USER ?? "bench_analytics", password: analyticsPassword, fetch: benchFetch });
   // The query cache would answer repeats; the bench measures the query, so it bypasses the cache.
   const deps = {
     clickhouse: { run: <Row>(query: Parameters<typeof analytics.run>[0], options: { signal?: AbortSignal | undefined }) => analytics.run<Row>(query as never, { ...options, cacheSeconds: 0 }) },
@@ -277,7 +259,7 @@ async function measureReports(): Promise<Measured[]> {
     return {
       name,
       suite: query.suite,
-      budgetMs: query.budgetMs,
+      p95BudgetMs: query.p95BudgetMs,
       p50: percentile(timing?.ms ?? [], 0.5),
       p95: percentile(timing?.ms ?? [], 0.95),
       cpuMs: percentile(timing?.cpuMs ?? [], 0.5),
@@ -293,7 +275,6 @@ function percentile(values: readonly number[], q: number): number {
   return Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)] ?? NaN);
 }
 
-/** Server-side duration, CPU and rows read of each report's timed runs, summed over a report's statements. */
 async function serverTimings(runId: string): Promise<Map<string, { ms: number[]; cpuMs: number[]; rows: number }>> {
   const result = new Map<string, { ms: number[]; cpuMs: number[]; rows: number }>();
   await owner.command("SYSTEM FLUSH LOGS");
@@ -309,7 +290,6 @@ async function serverTimings(runId: string): Promise<Map<string, { ms: number[];
   return result;
 }
 
-/** Compressed bytes and rows of every table in the bench database (AT10 compares them with events). */
 async function storage(): Promise<{ table: string; rows: number; bytes: number }[]> {
   const rows = await owner.select<{ table: string; rows: string; bytes: string }>(
     `SELECT table, toString(sum(rows)) AS rows, toString(sum(data_compressed_bytes)) AS bytes
@@ -319,10 +299,6 @@ async function storage(): Promise<{ table: string; rows: number; bytes: number }
   return rows.map((row) => ({ table: row.table, rows: Number(row.rows), bytes: Number(row.bytes) }));
 }
 
-/**
- * AT9: one queue batch's worth of 10,000 events (100 envelopes of 25 four-event sessions), end to end
- * through the consumer into a site of its own, so the measured site's numbers stay fixed.
- */
 async function ingestBatch(): Promise<number> {
   for (const table of SEEDED_TABLES) await inDb.command(`ALTER TABLE ${table} DELETE WHERE site_id = ${INGEST_SITE}`, { settings: { mutations_sync: 2 } });
   const at = Date.now();
@@ -381,12 +357,12 @@ async function main(): Promise<void> {
   for (const report of reports) {
     const before = baseline.find((entry) => entry.name === report.name);
     const slower = before !== undefined && report.p95 > before.p95 * 1.1;
-    const verdict = report.errors > 0 ? "ERROR" : report.p95 > report.budgetMs || slower ? "FAIL" : "ok";
+    const verdict = report.errors > 0 ? "ERROR" : report.p95 > report.p95BudgetMs || slower ? "FAIL" : "ok";
     if (verdict !== "ok") failures++;
     errors += report.errors;
     console.log(
       `${report.name.padEnd(48)} p50 ${String(report.p50).padStart(6)}  p95 ${String(report.p95).padStart(6)} ms  cpu ${String(report.cpuMs).padStart(6)} ms  ` +
-        `rows ${(report.rows / 1e6).toFixed(1).padStart(6)}M  budget ${String(report.budgetMs).padStart(5)}${before ? `  main p95 ${before.p95}` : ""}  ${verdict}  ${report.checksum}`,
+        `rows ${(report.rows / 1e6).toFixed(1).padStart(6)}M  budget ${String(report.p95BudgetMs).padStart(5)}${before ? `  main p95 ${before.p95}` : ""}  ${verdict}  ${report.checksum}`,
     );
   }
   const events = tables.find((table) => table.table === "events")?.bytes ?? 0;

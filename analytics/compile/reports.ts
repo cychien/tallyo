@@ -316,7 +316,6 @@ export function creditAndFilter(
     readonly attributedGroups: readonly FilterGroup[];
     readonly passthrough: readonly string[];
     readonly convertersOnly: boolean;
-    /** Under last non-direct, only rows where this column holds are credited (`lastNonDirectCredit`). */
     readonly creditedWhere?: string;
   },
   shared: SharedSubqueries,
