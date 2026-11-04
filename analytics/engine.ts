@@ -1,5 +1,5 @@
 import type { GoalId, SiteHandle } from "../tenancy/index.js";
-import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS } from "./catalog.js";
+import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS, ROWS_MAX_DAYS } from "./catalog.js";
 import type { AnalyticsClickHouse } from "./clickhouse.js";
 import { compileFunnel, type FunnelRow } from "./compile/funnel.js";
 import { type ConversionCoverage, coverageOf } from "./compile/conversions.js";
@@ -61,7 +61,8 @@ export async function prepareQuery(deps: AnalyticsDeps, site: SiteHandle, defini
   const ids = referencedGoals(definition);
   const goals = ids.length > 0 ? new Map((await deps.goals(site, ids)).map((goal) => [goal.id, goal])) : new Map<GoalId, GoalRecord>();
   const resolved = resolveQuery(site, definition, goals, deps.now());
-  const cacheSeconds = cacheSecondsFor(resolved.window);
+  const cacheSeconds = cacheSecondsFor(resolved);
+  const executionSeconds = executionSecondsFor(resolved);
   const meta = { siteId: site.id, range: resolved.window.dates, currency: site.currency, cacheSeconds };
   const prelude = coveragePrelude(resolved);
   // Compiled with every day uncovered: the coverage read changes how a report is computed, never its result.
@@ -81,7 +82,7 @@ export async function prepareQuery(deps: AnalyticsDeps, site: SiteHandle, defini
     windowStart: resolved.window.start,
     cacheSeconds,
     run: async (options = {}) => {
-      const run = <Row>(query: TenantQuery<Row>) => deps.clickhouse.run(query, { cacheSeconds, signal: options.signal });
+      const run = <Row>(query: TenantQuery<Row>) => deps.clickhouse.run(query, { cacheSeconds, executionSeconds, signal: options.signal });
       const covered = prelude ? planOf(resolved, meta, coverageOf(resolved, (await run(prelude))[0])) : plan;
       return covered.shape(covered.query ? await run(covered.query) : []);
     },
@@ -258,8 +259,19 @@ function bucketStart(date: string, interval: "day" | "week" | "month"): string {
 /**
  * Freshness policy (A2: an event shows in reports within 60 s). A window that reaches today is
  * live: cache 10 s, so ingest delay plus cache stays far under a minute. A closed window only
- * changes by late events: cache 300 s.
+ * changes by late events: cache 300 s. A funnel over more than ROWS_MAX_DAYS refreshes every 10
+ * minutes (AT-D9), so its first open pays the long read and later opens are instant.
  */
-export function cacheSecondsFor(window: UtcWindow): number {
-  return window.live ? 10 : 300;
+export function cacheSecondsFor(query: Pick<ResolvedQuery, "window" | "report">): number {
+  if (query.report.kind === "funnel" && longWindow(query.window)) return 600;
+  return query.window.live ? 10 : 300;
+}
+
+/** ClickHouse's limit for one query: 10 s, and 30 s for a funnel over more than ROWS_MAX_DAYS (AT-D9). */
+export function executionSecondsFor(query: Pick<ResolvedQuery, "window" | "report">): number {
+  return query.report.kind === "funnel" && longWindow(query.window) ? 30 : 10;
+}
+
+function longWindow(window: UtcWindow): boolean {
+  return Math.round((Date.parse(window.dates.to) - Date.parse(window.dates.from)) / DAY_MS) + 1 > ROWS_MAX_DAYS;
 }

@@ -28,7 +28,7 @@ export type SnapshotResult = QueryResult & {
   readonly refreshing: boolean;
 };
 
-/** ClickHouse stops a dashboard query at 10 s; a refresh not done by then has failed. */
+/** ClickHouse stops a dashboard query at 30 s at most (executionSecondsFor); a refresh not done by then has failed. */
 const REFRESH_LEASE_MS = 60_000;
 const RETRY_AFTER_FAILURE_MS = 60_000;
 /** A snapshot is recomputed whenever it is opened past its freshness, so this is "not opened for". */

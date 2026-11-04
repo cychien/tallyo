@@ -1,5 +1,5 @@
 import { PAGEVIEW_EVENT } from "../../ingest/index.js";
-import { type FirstTouchField, METRICS, type MetricName } from "../catalog.js";
+import { type FirstTouchField, METRICS, type MetricName, ROWS_MAX_DAYS } from "../catalog.js";
 import { cannotMatchPageview } from "../matcher.js";
 import type { MetricKey } from "../model.js";
 import {
@@ -17,20 +17,24 @@ import {
   attributedFilter,
   CONVERSION_EVENTS,
   EVENTS,
+  EVENTS_V2,
   eventSelection,
   firstTouchFieldOf,
   firstTouchSource,
   firstTouchValue,
   inSessionHours,
+  isSessionLevel,
   lastNonDirectCredit,
   rowsSource,
   SESSION_HOURS,
   selectSessions,
 } from "./source.js";
-import { planConversions, planVisits, type VisitPlan } from "../plan.js";
+import { planConversions, planVisits, type VisitPlan, windowDays } from "../plan.js";
 import { type ConversionCoverage, conversionCoverageQuery, type CoverageRow, rollupConversionSide, uncovered } from "./conversions.js";
+import { anyPending, pendingDevices, pendingRow } from "./conversions.js";
 import { rollupVisitSide } from "./rollup.js";
-import { join, p, raw, SharedSubqueries, type Sql, sql, type TenantQuery, tenantQuery } from "./sql.js";
+import { stampedValue, stampHasTouch, stampsCredit } from "./stamp.js";
+import { join, p, raw, SharedSubqueries, sessionsOf, SITE_PARAM, type Sql, sql, type TenantQuery, tenantQuery, visitorsOf } from "./sql.js";
 
 type Report<K extends ResolvedReport["kind"]> = Extract<ResolvedReport, { kind: K }>;
 type Query<K extends ResolvedReport["kind"]> = ResolvedQuery & { readonly report: Report<K> };
@@ -56,7 +60,7 @@ export function compileTrend(query: Query<"trend">, plan: VisitPlan = planVisits
   const visitSide =
     plan.source === "rollups"
       ? rollupVisitSide(query, plan, { kind: "trend", interval: report.interval })
-      : sql`SELECT ${bucket} AS bucket, ${VISIT_AGGREGATES} FROM (${visitRows(query, { ts: true }, conversions && shared)}) GROUP BY GROUPING SETS ((bucket), ())`;
+      : sql`SELECT ${bucket} AS bucket, ${visitAggregates(query)} FROM (${visitRows(query, { ts: true }, conversions && shared)}) GROUP BY GROUPING SETS ((bucket), ())`;
   const select = finalMetrics(report.metrics);
   if (!conversionPlan) {
     return tenantQuery(query.site, sql`SELECT v.bucket AS bucket, ${select} FROM (${visitSide}) AS v`);
@@ -105,7 +109,7 @@ export function compileRanking(query: Query<"ranking">, plan: VisitPlan = planVi
       ? rollupVisitSide(query, plan, { kind: "ranking", sort: report.sort, order: report.order, limit: report.limit })
       : report.attribution === "first_touch"
         ? firstTouchVisits(query, firstTouchFieldOf(dimension)!, conversions && shared)
-        : sql`SELECT value_text AS value, ${VISIT_AGGREGATES} FROM (${visitRows(query, { value: dimensionExpr(dimension) }, conversions && shared)}) GROUP BY value`;
+        : sql`SELECT value_text AS value, ${visitAggregates(query)} FROM (${visitRows(query, { value: dimensionExpr(dimension) }, conversions && shared)}) GROUP BY value`;
   const select = finalMetrics(report.metrics);
   const totals = conversionPlan
     ? raw(
@@ -130,7 +134,21 @@ LIMIT ${p.uint32(report.limit + 1)}`,
 
 // ---------------------------------------------------------------------------------------------
 
-const VISIT_AGGREGATES = raw("uniqExact(pid) AS visitors, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews");
+const ROW_VISIT_AGGREGATES = raw("uniqExact(pid) AS visitors, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews");
+const NUMBERED_VISIT_AGGREGATES = sql`${visitorsOf(raw("groupBitmapStateIf(visitor_no, visitor_no != 0)"))} AS visitors, ${sessionsOf(raw("groupBitmapStateIf(session_no, session_no != 0)"))} AS sessions, sum(pageviews) AS pageviews`;
+
+/**
+ * Past ROWS_MAX_DAYS on a site whose history is numbered, visit rows count persons and sessions by
+ * their numbers, relabelled as the rollups are, and select sessions by number bitmaps.
+ */
+function countsByNumber(query: ResolvedQuery): boolean {
+  const report = query.report;
+  return query.site.rollups.ready && windowDays(query) > ROWS_MAX_DAYS && !(report.kind !== "funnel" && report.attribution === "first_touch");
+}
+
+function visitAggregates(query: ResolvedQuery): Sql {
+  return countsByNumber(query) ? NUMBERED_VISIT_AGGREGATES : ROW_VISIT_AGGREGATES;
+}
 
 function dayBucket(interval: "day" | "week" | "month", day: Sql): Sql {
   const start = interval === "day" ? day : interval === "week" ? sql`toMonday(${day})` : sql`toStartOfMonth(${day})`;
@@ -151,8 +169,10 @@ function bucketExpr(interval: "day" | "week" | "month", timezone: string): Sql {
  */
 export function readsSessionHours(query: ResolvedQuery): boolean {
   const report = query.report;
+  // Counted by number, an event-level filter selects sessions by a bitmap built from the events, so it needs no column here.
+  const numbered = countsByNumber(query);
   const dimensions = [
-    ...query.filters.map((group) => group.dimension),
+    ...query.filters.map((group) => group.dimension).filter((dimension) => !numbered || isSessionLevel(dimension) || inSessionHours(dimension)),
     ...(report.kind === "ranking" && report.attribution !== "first_touch" ? [report.dimension] : []),
   ];
   return dimensions.every(inSessionHours) && midnightsOnWholeHours(query.window);
@@ -178,15 +198,17 @@ function visitRows(query: ResolvedQuery, wanted: { readonly ts?: boolean; readon
   const report = query.report;
   const firstTouch = report.kind !== "funnel" && report.attribution === "first_touch";
   const hourly = readsSessionHours(query);
-  const source = hourly ? SESSION_HOURS : EVENTS;
+  const numbered = countsByNumber(query);
+  const source = hourly ? SESSION_HOURS : numbered ? EVENTS_V2 : EVENTS;
   // Session sets over session_hours are read by the visit side only, so there is nothing to share.
-  const selection = selectSessions(query.filters, query.window, { firstTouch, source }, hourly ? undefined : shared);
+  const selection = selectSessions(query.filters, query.window, { firstTouch, source, numbered }, hourly ? undefined : shared);
   const dimensionCarries = report.kind === "ranking" && !firstTouch ? carries(report.dimension) : undefined;
   const rows = rowsSource(source, {
     window: query.window,
     columns: [
       ...(wanted.ts ? [raw(`e.${source.time} AS ts`)] : []),
       raw("e.session_id AS session_id"),
+      ...(numbered ? [raw("e.visitor_no AS visitor_no"), raw("e.session_no AS session_no")] : []),
       hourly ? raw("e.pageviews AS pageviews") : sql`toUInt64(e.event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews`,
       ...(wanted.value ? [sql`${wanted.value} AS value_text`] : []),
     ],
@@ -277,7 +299,8 @@ function conversionSide(
     " OR ",
   );
   const amount = sql`if(e.order_id = '', 0, toFloat64(e.revenue) * if(e.currency = ${p.string(query.site.currency)}, 1, tallyo_fx(e.currency, ${p.string(query.site.currency)}, toDate(e.timestamp))))`;
-  const inner = rowsSource(cannotMatchPageview(goals.map((goal) => goal.matcher)) ? CONVERSION_EVENTS : EVENTS, {
+  const devices = stampsCredit(query, attribution, credited.map((column) => column.dimension)) ? pendingDevices() : undefined;
+  const inner = rowsSource(devices ? EVENTS_V2 : cannotMatchPageview(goals.map((goal) => goal.matcher)) ? CONVERSION_EVENTS : EVENTS, {
     window: query.window,
     columns: [
       raw("e.timestamp AS ts"),
@@ -288,33 +311,57 @@ function conversionSide(
       sql`${amount} AS amount`,
       ...goalFlags,
       ...credited.map((column) => sql`${dimensionExpr(column.dimension)} AS own_${raw(column.name)}`),
+      ...(devices
+        ? [
+            sql`${pendingRow("e", devices)} AS pending`,
+            raw("e.session_no AS session_no"),
+            sql`${stampHasTouch(lookbackDays)} AS st_touch`,
+            ...credited.map((column) => sql`${stampedValue(column.dimension, attribution, lookbackDays)} AS st_${raw(column.name)}`),
+          ]
+        : []),
     ],
-    where: sql`(${isConversion})`,
+    // Past ROWS_MAX_DAYS the selection applies as the rows are read; an order's first row in the window comes from order_index.
+    where: devices ? and([sql`(${isConversion})`, eventSelection(otherGroups, query.window, "e", shared, EVENTS, true)]) : sql`(${isConversion})`,
   });
   const goalNames = goals.map((_, index) => `g_${index}`);
-  const conversionRows = orders && goals.length > 0 ? sql`SELECT * FROM ${shared.share({}, inner)}` : inner;
+  // Selected rows are few enough to hold; a long window's unselected conversions are read again instead.
+  const conversionRows = (orders && goals.length > 0 && !devices) || (devices && otherGroups.length > 0) ? sql`SELECT * FROM ${shared.share({}, inner)}` : inner;
   const goalRows = sql`SELECT *, 0 AS is_order FROM (${conversionRows})${orders ? raw(" WHERE order_id = ''") : raw("")}`;
-  const orderRows = sql`SELECT *, row_number() OVER (PARTITION BY order_id ORDER BY ts, event_id) = 1 AS is_order FROM (${conversionRows}) WHERE order_id != ''`;
+  const firstInWindow = sql`SELECT order_id, min((timestamp, event_id)) AS first FROM site_order_index(site_id = ${SITE_PARAM})
+    WHERE timestamp >= ${p.instant(query.window.start)} AND timestamp < ${p.instant(query.window.end)}${
+      otherGroups.length > 0 ? sql` AND order_id IN (SELECT order_id FROM (${conversionRows}) WHERE order_id != '')` : raw("")
+    }
+    GROUP BY order_id`;
+  const orderRows = devices
+    ? sql`SELECT c.*, (c.ts, c.event_id) = f.first AS is_order FROM (${conversionRows}) AS c INNER JOIN (${firstInWindow}) AS f ON f.order_id = c.order_id WHERE c.order_id != ''`
+    : sql`SELECT *, row_number() OVER (PARTITION BY order_id ORDER BY ts, event_id) = 1 AS is_order FROM (${conversionRows}) WHERE order_id != ''`;
   const deduped = !orders ? goalRows : goals.length === 0 ? orderRows : sql`${goalRows} UNION ALL ${orderRows}`;
   const base = sql`SELECT * FROM (${deduped}) WHERE ${and([
     raw(`(${[...goalNames, "is_order"].join(" OR ")})`),
-    eventSelection(otherGroups, query.window, "", shared),
+    devices ? undefined : eventSelection(otherGroups, query.window, "", shared, EVENTS),
   ])}`;
 
   const passthrough = ["pid", "ts", "session_id", "own_channel", "is_order", "amount", ...goalNames];
-  const rows = creditAndFilter(
+  const queryTime = creditAndFilter(
     query,
-    base,
+    devices ? sql`SELECT * FROM (${base}) WHERE pending` : base,
     {
       attribution,
       lookbackDays,
       credited,
       attributedGroups,
       passthrough,
-      convertersOnly: !goals.some((goal) => goal.matcher.kind === "pageview"),
+      convertersOnly: devices !== undefined || !goals.some((goal) => goal.matcher.kind === "pageview"),
+      touchesWhen: devices && anyPending(devices),
     },
     shared,
   );
+  // Stamped rows carry their credit; the rows of persons whose stamp may be stale are credited from the touches.
+  const rows = devices
+    ? sql`SELECT ${raw([...passthrough, ...credited.map((column) => `st_${column.name} AS cr_${column.name}`), "st_touch AS has_touch"].join(", "))}
+        FROM (${base}) WHERE NOT pending${attributedGroups.length > 0 ? sql` AND ${and(attributedGroups.map((group, index) => groupPredicate(group, raw(`st_f${index}`))))}` : raw("")}
+        UNION ALL ${queryTime}`
+    : queryTime;
 
   const aggregates = join(
     [
@@ -343,6 +390,7 @@ export function creditAndFilter(
     readonly passthrough: readonly string[];
     readonly convertersOnly: boolean;
     readonly creditedWhere?: string;
+    readonly touchesWhen?: Sql | undefined;
   },
   shared: SharedSubqueries,
 ): Sql {
@@ -359,6 +407,7 @@ export function creditAndFilter(
       passthrough,
       convertersOnly: options.convertersOnly,
       creditedWhere: options.creditedWhere,
+      touchesWhen: options.touchesWhen,
     });
   } else if (options.attribution === "first_touch") {
     rows = sql`SELECT ${join(

@@ -1,8 +1,11 @@
-import { type FunnelPlan, planFunnel } from "../plan.js";
+import { ROWS_MAX_DAYS } from "../catalog.js";
+import { type FunnelPlan, planFunnel, windowDays } from "../plan.js";
 import type { ResolvedQuery, ResolvedReport } from "../resolve.js";
 import { and, dimensionExpr, groupPredicate, matcherPredicate } from "./predicates.js";
 import { creditAndFilter } from "./reports.js";
-import { attributedFilter, CONVERSION_EVENTS, EVENTS, eventSelection, rowsSource } from "./source.js";
+import { anyPending, pendingDevices, pendingRow } from "./conversions.js";
+import { stampedValue } from "./stamp.js";
+import { attributedFilter, CONVERSION_EVENTS, EVENTS, EVENTS_V2, eventSelection, rowsSource } from "./source.js";
 import { join, p, raw, SharedSubqueries, type Sql, sql, type TenantQuery, tenantQuery } from "./sql.js";
 
 type FunnelQuery = ResolvedQuery & { readonly report: Extract<ResolvedReport, { kind: "funnel" }> };
@@ -25,20 +28,30 @@ export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(
   const names = steps.map((_, index) => `s${index + 1}`);
   const laterNames = names.slice(1).join(", ");
 
-  const firstStep = and([matcherPredicate(steps[0]!.matcher), sql`e.timestamp < ${p.instant(query.window.end)}`, eventSelection(otherGroups, query.window)]);
-  const candidateRows = rowsSource(plan.source === "conversion_events" ? CONVERSION_EVENTS : EVENTS, {
-    window: { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) },
-    columns: [
-      raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"),
-      sql`${firstStep} AS s1`,
-      ...steps.slice(1).map((step, index) => sql`${matcherPredicate(step.matcher)} AS ${raw(names[index + 1]!)}`),
-      ...(plan.creditsFirstStep ? [raw("e.timestamp AS ts"), ...credited.map((column) => sql`${dimensionExpr(column.dimension)} AS own_${raw(column.name)}`)] : []),
-    ],
-    where: sql`(${join(steps.map((step) => matcherPredicate(step.matcher)), " OR ")})`,
-  });
+  const firstStep = and([
+    matcherPredicate(steps[0]!.matcher),
+    sql`e.timestamp < ${p.instant(query.window.end)}`,
+    eventSelection(otherGroups, query.window, "e", undefined, EVENTS, plan.source === "events_v2"),
+  ]);
+  const source = plan.source === "events_v2" ? EVENTS_V2 : plan.source === "conversion_events" ? CONVERSION_EVENTS : EVENTS;
+  const stepRows = sql`(${join(steps.map((step) => matcherPredicate(step.matcher)), " OR ")})`;
+  const devices = plan.credit === "stamped" ? pendingDevices() : undefined;
+  const candidatesWhere = (where: Sql | undefined, stampColumns: boolean) =>
+    rowsSource(source, {
+      window: { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) },
+      columns: [
+        raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"),
+        sql`${firstStep} AS s1`,
+        ...steps.slice(1).map((step, index) => sql`${matcherPredicate(step.matcher)} AS ${raw(names[index + 1]!)}`),
+        ...(plan.creditsFirstStep ? [raw("e.timestamp AS ts"), ...credited.map((column) => sql`${dimensionExpr(column.dimension)} AS own_${raw(column.name)}`)] : []),
+        ...(stampColumns ? credited.map((column) => sql`${stampedValue(column.dimension, report.attribution, report.lookbackDays)} AS cr_${raw(column.name)}`) : []),
+      ],
+      where: where ? sql`${stepRows} AND ${where}` : stepRows,
+    });
+  const candidateRows = devices ? candidatesWhere(pendingRow("e", devices), false) : candidatesWhere(undefined, false);
   let rows: Sql;
   if (plan.creditsFirstStep) {
-    const credit = creditAndFilter(
+    const queryTime = creditAndFilter(
       query,
       candidateRows,
       {
@@ -47,21 +60,36 @@ export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(
         credited,
         attributedGroups: [],
         passthrough: ["pid", "t", ...names],
-        convertersOnly: steps[0]!.matcher.kind !== "pageview",
+        convertersOnly: devices !== undefined || steps[0]!.matcher.kind !== "pageview",
+        touchesWhen: devices && anyPending(devices),
         creditedWhere: "s1",
       },
       shared,
     );
+    // Stamped rows carry their credit; the rows of persons whose stamp may be stale are credited from the touches.
+    const credit = devices
+      ? sql`SELECT pid, t, ${raw(names.join(", "))}, ${raw(credited.map((column) => `cr_${column.name}`).join(", "))}, 0 AS has_touch
+          FROM (${candidatesWhere(sql`NOT ${pendingRow("e", devices)}`, true)})
+          UNION ALL ${queryTime}`
+      : queryTime;
     const passes = and([raw("s1"), ...attributedGroups.map((group, index) => groupPredicate(group, raw(`cr_f${index}`)))]);
     const value = report.breakdown ? raw("cr_dim") : raw("''");
     rows = sql`SELECT pid, t, ${passes} AS first, ${laterNames ? raw(`${laterNames}, `) : raw("")}if(first, ${value}, '') AS v FROM (${credit})`;
   } else {
     rows = sql`SELECT pid, t, s1 AS first, ${laterNames ? raw(`${laterNames}, `) : raw("")}'' AS v FROM (${candidateRows})`;
   }
-  const candidates = shared.share("funnel_candidates", sql`SELECT pid, t, first AS s1, ${laterNames ? raw(`${laterNames}, `) : raw("")}v FROM (${rows})`);
+  const candidateSelect = sql`SELECT pid, t, first AS s1, ${laterNames ? raw(`${laterNames}, `) : raw("")}v FROM (${rows})`;
+  // Past ROWS_MAX_DAYS the candidates are read again per use instead of held in memory, and step-2 persons come from step-2 rows alone.
+  const streaming = windowDays(query) > ROWS_MAX_DAYS;
+  const candidates = streaming ? sql`(${candidateSelect})` : shared.share("funnel_candidates", candidateSelect);
   const flagged = sql`SELECT pid, t, ${raw(names.join(", "))}, v FROM ${candidates}`;
   const starters = sql`SELECT pid, t, v FROM ${candidates} WHERE s1`;
-  const reachesStep2 = shared.share("funnel_reach2", sql`SELECT DISTINCT pid FROM ${candidates} WHERE s2`);
+  const reachesStep2 = shared.share(
+    "funnel_reach2",
+    streaming
+      ? sql`SELECT DISTINCT pid FROM (${rowsSource(source, { window: { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) }, columns: [], where: matcherPredicate(steps[1]!.matcher) })})`
+      : sql`SELECT DISTINCT pid FROM ${candidates} WHERE s2`,
+  );
   const windowFunnel = `windowFunnel(${Math.trunc(report.windowMs)}, 'strict_increase', 'strict_once')`;
 
   if (!report.breakdown) {

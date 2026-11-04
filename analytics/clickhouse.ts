@@ -13,6 +13,8 @@ export interface RunOptions {
   readonly signal?: AbortSignal | undefined;
   /** ClickHouse query cache TTL; 0 bypasses it. */
   readonly cacheSeconds: number;
+  /** The query's time limit; the analytics profile's 10 s when omitted. */
+  readonly executionSeconds?: number | undefined;
 }
 
 export function analyticsClickHouse(config: ClickHouseConfig): AnalyticsClickHouse {
@@ -27,6 +29,7 @@ export function analyticsClickHouse(config: ClickHouseConfig): AnalyticsClickHou
           query_cache_ttl: Math.max(options.cacheSeconds, 1),
           query_cache_nondeterministic_function_handling: "save",
           enable_materialized_cte: 1,
+          ...(options.executionSeconds ? { max_execution_time: options.executionSeconds } : {}),
         },
       }),
   };

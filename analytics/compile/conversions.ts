@@ -43,22 +43,19 @@ function conversionRows(where: Sql): Sql {
   return sql`(${join(CONVERSION_ROW_BRANCHES.map((branch) => sql`SELECT * FROM site_events_v2(site_id = ${SITE_PARAM}) AS e WHERE ${raw(branch)} AND ${where}`), " UNION ALL ")})`;
 }
 
-/** Rows whose stored credit may be stale: a pending merge's devices, and a credit-pending person's rows from its new touch on. */
-function pendingRow(alias: string, devices: { readonly merged: Sql; readonly stale: Sql; readonly persons: Sql; readonly from: Sql }): Sql {
-  const pid = sql`transform(${raw(alias)}.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, ${raw(alias)}.person_id)`;
-  return sql`(${raw(alias)}.distinct_id_hash IN (SELECT arrayJoin(${devices.merged})) OR (${raw(alias)}.distinct_id_hash IN (SELECT arrayJoin(${devices.stale}))
-      AND ${raw(alias)}.timestamp >= transform(${pid}, ${devices.persons}, ${devices.from}, toDateTime64('2200-01-01 00:00:00', 3, 'UTC'))))`;
+export interface PendingDevices {
+  readonly merged: Sql;
+  readonly stale: Sql;
+  readonly persons: Sql;
+  readonly from: Sql;
 }
 
-export function conversionCoverageQuery(query: ResolvedQuery, plan: ConversionRollupPlan): Sql {
-  const from = p.string(query.window.dates.from);
-  const to = p.string(query.window.dates.to);
-  const window = sql`e.timestamp >= ${p.instant(query.window.start)} AND e.timestamp < ${p.instant(query.window.end)}`;
-  const gen = p.uint32(plan.gen);
+/** The devices whose stamped credit may be stale, as scalars of the statement. */
+export function pendingDevices(): PendingDevices {
   const mergedPersons = `SELECT person_id FROM site_overrides_pending(site_id = ${SITE_PARAM.text}) WHERE person_id != 0`;
   const stalePending = `SELECT person_id, stale_from FROM site_credit_pending(site_id = ${SITE_PARAM.text}) ORDER BY person_id`;
   const stale = scalar("cov_stale", raw(`SELECT (groupArray(person_id), groupArray(stale_from)) FROM (${stalePending})`));
-  const devices = {
+  return {
     merged: scalar(
       "cov_merged_devices",
       raw(`SELECT groupArray(DISTINCT h) FROM (
@@ -75,6 +72,26 @@ export function conversionCoverageQuery(query: ResolvedQuery, plan: ConversionRo
     persons: sql`${stale}.1`,
     from: sql`${stale}.2`,
   };
+}
+
+/** Whether any device's stamped credit may be stale: false, it lets a statement skip the touches read. */
+export function anyPending(devices: PendingDevices): Sql {
+  return sql`(length(${devices.merged}) + length(${devices.stale}) > 0)`;
+}
+
+/** Rows whose stored credit may be stale: a pending merge's devices, and a credit-pending person's rows from its new touch on. */
+export function pendingRow(alias: string, devices: PendingDevices): Sql {
+  const pid = sql`transform(${raw(alias)}.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, ${raw(alias)}.person_id)`;
+  return sql`(${raw(alias)}.distinct_id_hash IN (SELECT arrayJoin(${devices.merged})) OR (${raw(alias)}.distinct_id_hash IN (SELECT arrayJoin(${devices.stale}))
+      AND ${raw(alias)}.timestamp >= transform(${pid}, ${devices.persons}, ${devices.from}, toDateTime64('2200-01-01 00:00:00', 3, 'UTC'))))`;
+}
+
+export function conversionCoverageQuery(query: ResolvedQuery, plan: ConversionRollupPlan): Sql {
+  const from = p.string(query.window.dates.from);
+  const to = p.string(query.window.dates.to);
+  const window = sql`e.timestamp >= ${p.instant(query.window.start)} AND e.timestamp < ${p.instant(query.window.end)}`;
+  const gen = p.uint32(plan.gen);
+  const devices = pendingDevices();
   const pendingDays = scalar(
     "cov_pending_days",
     sql`SELECT groupArray(DISTINCT ${LOCAL_DAY("e.timestamp")}) FROM ${conversionRows(sql`${window} AND ${pendingRow("e", devices)}`)} AS e`,
@@ -170,7 +187,7 @@ export function rollupConversionSide(
   const end = p.instant(query.window.end);
   const gen = p.uint32(plan.gen);
   const window = sql`e.timestamp >= ${start} AND e.timestamp < ${end}`;
-  const devices = {
+  const devices: PendingDevices = {
     merged: sql`${p.uint64s(coverage.mergedDevices)}`,
     stale: sql`${p.uint64s(coverage.staleDevices)}`,
     persons: sql`${p.uint64s(coverage.stalePersons)}`,

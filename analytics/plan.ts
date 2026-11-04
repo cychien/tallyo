@@ -10,6 +10,7 @@ import {
 } from "./catalog.js";
 import { CREDIT_PAIR_FILTERS, CREDIT_PAIRED, CREDITED_COLUMNS, type CreditedDimension } from "../clickhouse/conversion-days.js";
 import { attributedFilter } from "./compile/source.js";
+import { stampsCredit } from "./compile/stamp.js";
 import { cannotMatchPageview } from "./matcher.js";
 import type { ResolvedRange } from "./model.js";
 import { addDays, type FilterGroup, localMidnight, type ResolvedDimension, type ResolvedQuery, type ResolvedReport } from "./resolve.js";
@@ -17,16 +18,26 @@ import { addDays, type FilterGroup, localMidnight, type ResolvedDimension, type 
 type FunnelQuery = ResolvedQuery & { readonly report: Extract<ResolvedReport, { kind: "funnel" }> };
 
 export interface FunnelPlan {
-  readonly source: "events" | "conversion_events";
+  readonly source: "events" | "conversion_events" | "events_v2";
   readonly creditsFirstStep: boolean;
+  /**
+   * `stamped` past ROWS_MAX_DAYS on a ready site: first-step credit from each row's stored touch,
+   * and from the touches at query time only for persons whose stamp may be stale.
+   */
+  readonly credit: "query_time" | "stamped";
 }
 
 export function planFunnel(query: FunnelQuery): FunnelPlan {
   const report = query.report;
   const steps = report.steps ?? [];
+  const creditsFirstStep = report.breakdown !== undefined || query.filters.some((group) => attributedFilter(group.dimension));
+  const creditedDimensions = [...query.filters.filter((group) => attributedFilter(group.dimension)).map((group) => group.dimension), ...(report.breakdown ? [report.breakdown.dimension] : [])];
+  if (creditsFirstStep && stampsCredit(query, report.attribution, creditedDimensions)) return { source: "events_v2", creditsFirstStep, credit: "stamped" };
+  if (query.site.rollups.ready && windowDays(query) > ROWS_MAX_DAYS) return { source: "events_v2", creditsFirstStep, credit: "query_time" };
   return {
     source: steps.length > 0 && cannotMatchPageview(steps.map((step) => step.matcher)) ? "conversion_events" : "events",
-    creditsFirstStep: report.breakdown !== undefined || query.filters.some((group) => attributedFilter(group.dimension)),
+    creditsFirstStep,
+    credit: "query_time",
   };
 }
 
