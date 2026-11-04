@@ -18,7 +18,7 @@ export interface NameCount {
 }
 
 async function names(deps: AnalyticsDeps, site: SiteHandle, range: Range, body: (window: Sql) => Sql): Promise<readonly NameCount[]> {
-  const window = resolveRange(range, site.timezone, deps.now());
+  const window = resolveRange(range, site.timezone, deps.now(), site.history);
   const rows = await deps.clickhouse.run<{ name: string; events: string }>(tenantQuery(site, body(windowPredicate(window))), {
     cacheSeconds: window.live ? 10 : 300,
   });

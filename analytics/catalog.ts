@@ -127,3 +127,51 @@ export type GoalMeasure = (typeof GOAL_MEASURES)[number];
 
 export const OPERATORS = ["is", "is_not", "contains", "regex"] as const;
 export type Operator = (typeof OPERATORS)[number];
+
+/**
+ * The visit rollups (AT-D1, AT-D11): every built-in dimension is a one-dimension slice of
+ * `visit_rollups` per local month, plus `total`. `daily` slices also keep a row per local day, so a
+ * day or week series and a window's edges read rollup rows; the others read their `fine` source for
+ * the edges (`session_hours` for session-level and geo values, `events` for page, event and
+ * hostname). Which slices are daily is a storage policy trimmed by measured cost at the AT3 size;
+ * `analytics/rollups.spec.ts` pins this list to migration 0015, which a migration cannot import.
+ */
+export type RollupDimension = DimensionName | "total";
+
+export interface RollupSlice {
+  readonly daily: boolean;
+  readonly fine: "session_hours" | "events";
+}
+
+export const ROLLUP_DIMENSIONS: Readonly<Record<RollupDimension, RollupSlice>> = {
+  total: { daily: true, fine: "session_hours" },
+  channel: { daily: true, fine: "session_hours" },
+  referrer: { daily: false, fine: "session_hours" },
+  utm_source: { daily: false, fine: "session_hours" },
+  utm_medium: { daily: false, fine: "session_hours" },
+  campaign: { daily: false, fine: "session_hours" },
+  utm_content: { daily: false, fine: "session_hours" },
+  utm_term: { daily: false, fine: "session_hours" },
+  search_keyword: { daily: false, fine: "session_hours" },
+  landing_page: { daily: false, fine: "session_hours" },
+  country: { daily: true, fine: "session_hours" },
+  region: { daily: false, fine: "session_hours" },
+  city: { daily: false, fine: "session_hours" },
+  page: { daily: false, fine: "events" },
+  event: { daily: false, fine: "events" },
+  hostname: { daily: false, fine: "events" },
+};
+
+/**
+ * One-filter pair rows (AT3, AT-D11): month rows of every other slice keyed by one value of a pair
+ * filter, so a ranking of D with one filter on F reads rollups. Visitors and pageviews only, no
+ * sessions, so a filtered ranking that shows or sorts by sessions reads rows.
+ */
+export const ROLLUP_PAIRS = ["channel", "country"] as const satisfies readonly DimensionName[];
+export type PairFilterDimension = (typeof ROLLUP_PAIRS)[number];
+
+/** Dimensions with thousands of values: their rankings decode visitors for the shown rows only (AT-D8). */
+export const WIDE_DIMENSIONS: readonly DimensionName[] = ["page", "city"];
+
+/** Ranges up to this many days keep today's row path and query-time credit, so recent views are exact at once (AT-D4). */
+export const ROWS_MAX_DAYS = 90;

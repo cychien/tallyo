@@ -1,5 +1,5 @@
 import { addDays, localDate, localMidnight } from "../ingest/index.js";
-import type { GoalId, SiteHandle } from "../tenancy/index.js";
+import type { GoalId, SiteHandle, SiteHistory } from "../tenancy/index.js";
 
 export { addDays, localDate, localMidnight };
 import {
@@ -34,6 +34,8 @@ import {
 export interface ResolvedQuery {
   readonly site: SiteHandle;
   readonly window: UtcWindow;
+  /** The first local day the site retains (AT-D2), undefined while it holds no event. */
+  readonly firstRetainedDay: string | undefined;
   readonly filters: readonly FilterGroup[];
   readonly report: ResolvedReport;
   readonly issues: readonly ResultIssue[];
@@ -141,7 +143,7 @@ export function resolveQuery(
   goals: ReadonlyMap<GoalId, GoalRecord>,
   now: Date,
 ): ResolvedQuery {
-  const window = resolveRange(definition.range, site.timezone, now);
+  const window = resolveRange(definition.range, site.timezone, now, site.history);
   const issues: ResultIssue[] = [];
   const noteIssue = (goalId: GoalId): GoalRecord | undefined => {
     const goal = goals.get(goalId);
@@ -218,7 +220,7 @@ export function resolveQuery(
       break;
     }
   }
-  return { site, window, filters: groupFilters(definition.filters), report: resolved, issues };
+  return { site, window, firstRetainedDay: allTimeFrom(site.timezone, now, site.history), filters: groupFilters(definition.filters), report: resolved, issues };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -251,10 +253,22 @@ export function groupFilters(filters: readonly Filter[]): readonly FilterGroup[]
 }
 
 /**
+ * AT-D2: the first local day of the site's retained history, the later of its first stored event's
+ * day and the retention cut's (the day the pipeline's retention keeps from, workers/pipeline/
+ * maintenance.ts retentionCut); undefined while the site holds no event.
+ */
+export function allTimeFrom(timezone: string, now: Date, history: SiteHistory | undefined): string | undefined {
+  if (!history?.firstEventAt) return undefined;
+  const first = localDate(history.firstEventAt, timezone);
+  const cut = localDate(new Date(now.getTime() - history.retentionDays * DAY_MS), timezone);
+  return first > cut ? first : cut;
+}
+
+/**
  * D13: dates are site-local. `last: 30d` is the 30 local days ending today; `this_month` runs to
  * today. Both ends are inclusive local dates; the UTC window is [start of from, start of to+1).
  */
-export function resolveRange(range: Range, timezone: string, now: Date): UtcWindow {
+export function resolveRange(range: Range, timezone: string, now: Date, history?: SiteHistory): UtcWindow {
   const today = localDate(now, timezone);
   let from: string;
   let to: string;
@@ -284,6 +298,10 @@ export function resolveRange(range: Range, timezone: string, now: Date): UtcWind
       }
       case "this_year":
         from = `${today.slice(0, 4)}-01-01`;
+        to = today;
+        break;
+      case "all_time":
+        from = allTimeFrom(timezone, now, history) ?? today;
         to = today;
         break;
     }
