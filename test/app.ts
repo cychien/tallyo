@@ -28,7 +28,6 @@ export interface TestApp {
   withKey(secret: string, orgId?: string): App;
   readonly kv: Map<string, string>;
   readonly policies: Record<string, unknown>[];
-  /** site_calendars rows edge published, in order. */
   readonly calendars: Record<string, unknown>[];
   readonly mail: { to: readonly string[]; subject: string; text: string }[];
   /** The server itself, for routes that are not actions (webhooks, jobs). */

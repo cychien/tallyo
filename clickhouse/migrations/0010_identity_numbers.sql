@@ -1,16 +1,6 @@
--- Dense per-site numbers for persons and sessions (AT-D1): visitor and session sets are roaring
--- bitmaps over UInt32, compact only when the numbers are dense and allocated in arrival order.
---
--- Allocation (workers/pipeline/numbers.ts) is per writer, with no coordination: the top two bits of
--- a number name the writer (0 live consumer, 1 parked consumer, 2 maintenance), so two writers never
--- hand out the same number. Two writers may still number the same key concurrently; every number a
--- key received is kept (`nos`), the smallest is canonical, and the others become aliases.
-
 CREATE TABLE IF NOT EXISTS visitor_numbers
 (
     site_id UInt32,
-    -- The writer sends the person key; ClickHouse hashes it, as on events, so cityHash64 lives in one
-    -- place. An unmerged distinct id's person key is the distinct id itself.
     person_key String EPHEMERAL,
     person_id UInt64 DEFAULT cityHash64(person_key),
     no SimpleAggregateFunction(min, UInt32),
@@ -20,10 +10,6 @@ CREATE TABLE IF NOT EXISTS visitor_numbers
 ENGINE = AggregatingMergeTree
 ORDER BY (site_id, person_id);
 
--- A session receives rows for at most 8 days after it starts (24 h browser cap, 168 h server
--- inheritance) and a row lands at most 21 days after its timestamp (7 d server bound + 14 d queue
--- retention), so a session's number is never looked up 35 days after it was allocated. The geos
--- its rows carried say whether the session's rows disagree on geo (events_v2.geo_mixed).
 CREATE TABLE IF NOT EXISTS session_numbers
 (
     site_id UInt32,
@@ -38,8 +24,6 @@ ENGINE = AggregatingMergeTree
 ORDER BY (site_id, session_id)
 TTL created_at + INTERVAL 35 DAY;
 
--- Each writer's next free number per site, reserved before any row carries it (a crash wastes a
--- range, never reuses one).
 CREATE TABLE IF NOT EXISTS number_counters
 (
     site_id UInt32,
@@ -50,7 +34,6 @@ CREATE TABLE IF NOT EXISTS number_counters
 ENGINE = AggregatingMergeTree
 ORDER BY (site_id, kind, writer);
 
--- A number that lost an allocation race: queries map it to the canonical number.
 CREATE TABLE IF NOT EXISTS number_aliases
 (
     site_id UInt32,
@@ -73,8 +56,6 @@ GRANT SELECT, INSERT, ALTER DELETE ON session_numbers TO role_pipeline;
 GRANT SELECT, INSERT, ALTER DELETE ON number_counters TO role_pipeline;
 GRANT SELECT, INSERT, ALTER DELETE ON number_aliases TO role_pipeline;
 
--- The squash's number working set, beside squash_dict (0002): for each device in the snapshot, the
--- canonical number of its new person, which the mutation writes to visitor_no.
 CREATE DICTIONARY IF NOT EXISTS squash_numbers_dict
 (
     site_id UInt32,

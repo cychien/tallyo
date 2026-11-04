@@ -1,16 +1,3 @@
--- Stored attribution credit (AT-D4). events_v2 carries each row's last non-Direct touch, stamped by
--- the consumer from `device_touches`. A stamp goes stale in two ways, and both are pending until
--- the hourly squash restamps, as person ids are today:
---  * a merge: the merged persons are in person_overrides_pending already;
---  * a touch that landed after rows it precedes: the consumer records (person, touch time) in
---    credit_pending for every non-Direct entry it writes.
--- Long-range reports credit pending persons' rows at query time and everyone else's from the stamp.
-
--- Non-Direct session entries by device, any age: the consumer's stamp lookup, the squash's restamp
--- and the query-time credit of pending persons. Keyed by device because a person's devices are
--- known per batch and a device never changes, while person_id is rewritten by the squash. Fed from
--- both event tables, so it is complete whichever one the consumer writes; a duplicate from the
--- backfill below collapses by key.
 CREATE TABLE IF NOT EXISTS device_touches
 (
     site_id UInt32,
@@ -70,15 +57,12 @@ CREATE TABLE IF NOT EXISTS credit_pending
     site_id UInt32,
     person_key String EPHEMERAL,
     person_id UInt64 DEFAULT cityHash64(person_key),
-    -- Rows of the person at or after this instant may carry a stale stamp.
-    from_ts DateTime64(3, 'UTC'),
+    stale_from DateTime64(3, 'UTC'),
     created_at DateTime64(3, 'UTC') DEFAULT now64()
 )
 ENGINE = ReplacingMergeTree
-ORDER BY (site_id, person_id, from_ts);
+ORDER BY (site_id, person_id, stale_from);
 
--- Event names that carried an order, so a long-range order scan prunes by events_v2's key. Fed from
--- both tables; a name is a set member, so the backfill may run beside the views.
 CREATE TABLE IF NOT EXISTS order_events
 (
     site_id UInt32,
@@ -95,14 +79,12 @@ SELECT DISTINCT site_id, event FROM events WHERE order_id != '';
 
 INSERT INTO order_events SELECT DISTINCT site_id, event FROM events WHERE order_id != '';
 
--- The squash's restamp working set: each affected person's touch timeline as half-open intervals
--- [valid_from, valid_to) in epoch ms, so a row's stamp is one range lookup by its own time.
 CREATE TABLE IF NOT EXISTS restamp_timeline
 (
     site_id UInt32,
     person_id UInt64,
-    valid_from UInt64,
-    valid_to UInt64,
+    valid_from_ms UInt64,
+    valid_until_ms UInt64,
     touch_ts DateTime64(3, 'UTC'),
     session_id UUID,
     channel LowCardinality(String),
@@ -119,7 +101,7 @@ CREATE TABLE IF NOT EXISTS restamp_timeline
     city LowCardinality(String)
 )
 ENGINE = MergeTree
-ORDER BY (site_id, person_id, valid_from);
+ORDER BY (site_id, person_id, valid_from_ms);
 
 CREATE DICTIONARY IF NOT EXISTS restamp_dict
 (
@@ -143,7 +125,7 @@ CREATE DICTIONARY IF NOT EXISTS restamp_dict
     city String
 )
 PRIMARY KEY site_id, person_id
-SOURCE(CLICKHOUSE(QUERY 'SELECT site_id, person_id, valid_from, valid_to - 1 AS valid_to, touch_ts, session_id, channel, referrer_domain, utm_source, utm_medium, utm_campaign, utm_content, utm_term, keyword, landing_page, country, region, city FROM {{database}}.restamp_timeline'))
+SOURCE(CLICKHOUSE(QUERY 'SELECT site_id, person_id, valid_from_ms AS valid_from, valid_until_ms - 1 AS valid_to, touch_ts, session_id, channel, referrer_domain, utm_source, utm_medium, utm_campaign, utm_content, utm_term, keyword, landing_page, country, region, city FROM {{database}}.restamp_timeline'))
 LAYOUT(COMPLEX_KEY_RANGE_HASHED())
 RANGE(MIN valid_from MAX valid_to)
 LIFETIME(0);
@@ -154,7 +136,7 @@ AS SELECT * FROM device_touches WHERE site_id = {site_id:UInt32};
 
 CREATE VIEW IF NOT EXISTS site_credit_pending
 DEFINER = tallyo_owner SQL SECURITY DEFINER
-AS SELECT person_id, min(from_ts) AS from_ts FROM credit_pending FINAL WHERE site_id = {site_id:UInt32} GROUP BY person_id;
+AS SELECT person_id, min(stale_from) AS stale_from FROM credit_pending FINAL WHERE site_id = {site_id:UInt32} GROUP BY person_id;
 
 CREATE VIEW IF NOT EXISTS site_order_events
 DEFINER = tallyo_owner SQL SECURITY DEFINER

@@ -1,27 +1,11 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { writerBase } from "./numbers.js";
 
-/**
- * Moving history from `events` into events_v2 without stopping ingest or reports, one UTC month at a
- * time, every site at once:
- *
- * 1. `numberHistory`: the maintenance writer numbers every person and session of `events` that has
- *    no number yet, in first-appearance order, from its own namespace (counters first, as the
- *    consumer does), one month per statement. Merge targets are numbered too, so the squash can
- *    write them onto merged rows.
- * 2. `stageMonth`: the month's rows go to events_v2_staging with their numbers, their session's
- *    geo-mixed flag and their touch stamp computed set-wise (the latest non-Direct entry of the
- *    person at or before the row, ties by event id), and `backfilled = 1`.
- * 3. `moveMonth`: ATTACH the staged partition (no view fires), flip its visibility with one insert
- *    into events_migration, then drop the month from `events`. Reports read both tables through the
- *    cut-over rule, so each step shows every event exactly once.
- */
 export async function numberHistory(ch: ClickHouseHttp, now: Date): Promise<{ readonly visitors: number; readonly sessions: number }> {
   const at = now.toISOString().replace("T", " ").replace("Z", "");
   const months = (await ch.select<{ month: number }>("SELECT DISTINCT toYYYYMM(timestamp) AS month FROM events ORDER BY month", new Map())).map((row) => Number(row.month));
   let visitors = 0;
   let sessions = 0;
-  // Month by month in order, so each statement reads a month and numbers still follow first appearance.
   for (const month of months) {
     const ofMonth = `toYYYYMM(timestamp) = ${month}`;
     const following = `toYYYYMM(timestamp) IN (${month}, toYYYYMM(addMonths(toDate('${String(month).slice(0, 4)}-${String(month).slice(4)}-01'), 1)))`;
@@ -38,7 +22,6 @@ export async function numberHistory(ch: ClickHouseHttp, now: Date): Promise<{ re
       candidates: `SELECT site_id, session_id, min(timestamp) AS first FROM events WHERE ${ofMonth} GROUP BY site_id, session_id`,
       known: `SELECT site_id, session_id FROM history_session_numbers WHERE (site_id, session_id) IN (SELECT DISTINCT site_id, session_id FROM events WHERE ${ofMonth})`,
       key: "session_id",
-      // A session lasts at most 8 days, so its rows are in its first month or the next.
       insert: (from) =>
         `INSERT INTO history_session_numbers (site_id, session_id, no, geo_mixed)
          SELECT n.site_id, n.session_id, n.no, g.mixed FROM (${from}) AS n
@@ -108,7 +91,6 @@ const EVENT_COLUMNS = [
   "country", "region", "city", "revenue", "currency", "order_id", "properties", "inserted_at",
 ] as const;
 
-/** A month's rows of `events` into events_v2_staging with numbers and stamps, every site at once. */
 export async function stageMonth(ch: ClickHouseHttp, partition: string): Promise<void> {
   const month = Number(partition.replace(/[^0-9]/g, ""));
   const persons = `SELECT DISTINCT site_id, person_id FROM events WHERE toYYYYMM(timestamp) = ${month}`;
@@ -140,7 +122,6 @@ export async function stageMonth(ch: ClickHouseHttp, partition: string): Promise
   );
 }
 
-/** Attach a staged month, make it visible in one insert, then drop it from `events`. */
 export async function moveMonth(ch: ClickHouseHttp, partition: string, now: Date): Promise<void> {
   const month = partition.replace(/[^0-9]/g, "");
   await ch.command(`ALTER TABLE events_v2 ATTACH PARTITION ID '${month}' FROM events_v2_staging`);

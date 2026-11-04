@@ -132,7 +132,6 @@ describe("dense numbers", () => {
   test("two writers numbering one key at once both keep their numbers, and the larger becomes an alias of the smaller", async () => {
     const site = 212;
     const session = uuid();
-    // The maintenance writer numbers the same new person and session between the live writer's lookup and its verify.
     const racing: ClickHouseHttp = {
       ...pipeline,
       insert: async (table, rows, options) => {
@@ -153,7 +152,6 @@ describe("dense numbers", () => {
   });
 });
 
-/** The oracle's last non-Direct touch of every row, over the final identity map, as `analytics/reference.ts` touchOf picks it. */
 async function oracleTouches(site: number): Promise<Map<string, string>> {
   const events = await rows<{ event_id: string; distinct_id: string; ts: string; entry: number; channel: string; source: string }>(
     `SELECT toString(event_id) AS event_id, distinct_id, formatDateTime(timestamp, '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC') AS ts, is_session_entry AS entry,
@@ -195,11 +193,9 @@ describe("touch stamps", () => {
     await seed.write(pipeline);
     expect(await stampedTouches(site)).toEqual(await oracleTouches(site));
 
-    // The laptop identifies as the phone's user: until the squash, the laptop's rows miss the phone's touches.
     const merge = new Seed(site);
     merge.identify("phone", "user-1", "2026-09-26T10:00:00Z");
     merge.identify("laptop", "user-1", "2026-09-26T10:05:00Z");
-    // A late entry for the tablet, earlier than its stored rows.
     merge.visit({ who: "tablet", at: "2026-09-01T09:00:00Z", channel: "Paid Search", referrer: "google.com", events: [{ path: "/" }] });
     await merge.write(pipeline);
     expect(await stampedTouches(site)).not.toEqual(await oracleTouches(site));
@@ -285,7 +281,6 @@ describe("AT12: across the move to events_v2 every event is stored, billed and r
     expect(await state()).toEqual(before);
     await pipeline.command("ALTER TABLE events DROP PARTITION ID '202610'");
     expect(await state()).toEqual(before);
-    // The moved rows carry numbers and the oracle's touches, as the consumer would have written them.
     expect(await rows(`SELECT countIf(visitor_no = 0) AS unnumbered, countIf(session_no = 0) AS sessionless FROM events_v2 WHERE site_id = ${site}`)).toEqual([{ unnumbered: "0", sessionless: "0" }]);
     expect(await stampedTouches(site)).toEqual(await oracleTouches(site));
   });

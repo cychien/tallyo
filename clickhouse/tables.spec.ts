@@ -5,7 +5,6 @@ import { createRoleUser, migrationFiles, type TestClickHouse, testClickHouse } f
 import { migrate, splitStatements } from "./migrate.js";
 import { EVENTS, EVENTS_V2, FX_RATES, PERSON_OVERRIDES, SITE_CALENDARS, SITE_POLICIES } from "./tables.js";
 
-// The 0006-0008 backfills copy history from `events`, so these seeds are written there, as before the cut-over.
 const PRE_CUTOVER = { target: "events", writer: "live" } as const;
 
 let ch: TestClickHouse;

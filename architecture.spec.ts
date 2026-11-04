@@ -48,12 +48,6 @@ test("modules are imported only through their public entries", () => {
   expect(violations).toEqual([]);
 });
 
-/**
- * The cut-over rule (AT12): until every month has moved, an event is in `events` or `events_v2`, so a
- * reader that names `events` alone silently stops seeing new rows. Every read of the old table goes
- * through the rule: the views of migrations 0011 and 0012 (both tables, `events_migration` decides),
- * or one of the readers below, which read both. A new reader fails here.
- */
 const OLD_TABLE_READERS: Readonly<Record<string, string>> = {
   "workers/pipeline/consumer.ts": "the exactly-once lookup reads both tables",
   "scripts/bench.ts": "seeds the old table, as production history before the move",

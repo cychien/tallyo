@@ -1,9 +1,3 @@
--- Site calendars (AT-D6, D13): each site's UTC offsets as intervals, computed by the app with Intl
--- (ingest/calendar.ts) and published by edge, so ClickHouse, the compiler, the retention cut and the
--- oracle cut local days with one tz database. A timezone change publishes a new generation; a row is
--- stamped with the generation in force when it lands (events_v2.local_day, tz_gen). Generation 0
--- means no calendar yet: UTC.
-
 CREATE TABLE IF NOT EXISTS site_calendars
 (
     site_id UInt32,
@@ -18,7 +12,6 @@ CREATE TABLE IF NOT EXISTS site_calendars
 ENGINE = ReplacingMergeTree(published_at)
 ORDER BY (site_id, gen, valid_from);
 
--- Each site's latest generation only: an insert stamps the calendar in force when it lands.
 CREATE DICTIONARY IF NOT EXISTS site_calendar_dict
 (
     site_id UInt64,
@@ -36,7 +29,6 @@ LAYOUT(RANGE_HASHED())
 RANGE(MIN valid_from MAX valid_to)
 LIFETIME(MIN 30 MAX 60);
 
--- The app publishes calendars; it never reads event data.
 GRANT SELECT, INSERT ON site_calendars TO role_control;
 GRANT SELECT ON site_calendars TO role_pipeline;
 GRANT dictGet ON site_calendar_dict TO role_pipeline;

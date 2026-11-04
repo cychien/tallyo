@@ -16,9 +16,7 @@ interface PipelineEnv {
   readonly JOBS_SECRET: string;
   readonly FX_API_KEY?: string;
   readonly MAX_RETENTION_DAYS: string;
-  /** The cut-over switch: `events` until history moves to events_v2, then `events_v2`. */
   readonly EVENTS_TABLE: EventsTarget;
-  /** The live queue, for the parked queue to send its messages back to. */
   readonly LIVE: LiveQueue;
 }
 

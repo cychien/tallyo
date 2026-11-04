@@ -1,11 +1,3 @@
-/**
- * Local time for a site's timezone, the one implementation every deployable uses: the app resolves
- * report windows with it, edge publishes each site's calendar from it (site_calendars, from which
- * ClickHouse stamps `local_day`), and the pipeline cuts retention on its local midnights. One tz
- * database (the runtime's Intl) for all of them, so a window, a stamped row and a retention cut agree
- * on where a local day begins.
- */
-
 /** The local date (YYYY-MM-DD) of an instant in a timezone. */
 export function localDate(instant: Date, timezone: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(instant);
@@ -62,7 +54,6 @@ export interface CalendarInterval {
   readonly offsetSeconds: number;
 }
 
-/** The span every published calendar covers, so every event a site can hold falls in one interval. */
 export const CALENDAR_FROM = new Date("2000-01-01T00:00:00Z");
 export const CALENDAR_TO = new Date("2100-01-01T00:00:00Z");
 

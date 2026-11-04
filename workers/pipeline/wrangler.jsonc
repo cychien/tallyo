@@ -19,7 +19,6 @@
         "queue": "tallyo-events-parked",
         "max_batch_size": 100,
         "max_batch_timeout": 60,
-        // never writes: forwards each message back to the live queue an hour later (consumer.ts forwardParked)
         "max_retries": 100,
         "max_concurrency": 1
       }
@@ -29,7 +28,6 @@
   // Must equal the keys of SCHEDULE in schedule.ts (schedule.spec.ts checks).
   "triggers": { "crons": ["* * * * *", "17 * * * *", "5 1 * * *"] },
   // MAX_RETENTION_DAYS: the longest plan's retention (billing/plans.ts; schedule.spec.ts checks).
-  // EVENTS_TABLE: the cut-over switch; `events_v2` once the history backfill has started.
   "vars": { "CLICKHOUSE_URL": "https://ch.tallyo.internal:8443", "APP_ORIGIN": "https://app.gettallyo.com", "MAX_RETENTION_DAYS": "1125", "EVENTS_TABLE": "events" },
   "observability": { "enabled": true }
 }

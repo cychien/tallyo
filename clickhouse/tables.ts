@@ -101,10 +101,6 @@ export const EVENTS = {
   inserted_at: { type: "DateTime", write: "derived" },
 } as const satisfies Record<string, Column>;
 
-/**
- * AT-D10's events table (0011): the events columns plus what the consumer stamps on each row (dense
- * numbers, the touch stamp, geo-mixed) and what ClickHouse stamps from the site calendar.
- */
 export const EVENTS_V2 = {
   event_id: EVENTS.event_id,
   site_id: EVENTS.site_id,
@@ -159,7 +155,6 @@ export const EVENTS_V2 = {
   inserted_at: EVENTS.inserted_at,
 } as const satisfies Record<string, Column>;
 
-/** Written by the Tallyo app only (edge): each site's UTC offsets per calendar generation (0009). */
 export const SITE_CALENDARS = {
   site_id: { type: "UInt32", write: "input" },
   gen: { type: "UInt32", write: "input" },

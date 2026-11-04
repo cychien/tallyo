@@ -135,7 +135,6 @@ async function seed(): Promise<void> {
   }
 }
 
-/** The seeded history into events_v2 the way production's moves: numbered, stamped, one month at a time. */
 async function moveHistory(): Promise<void> {
   const [left] = await inDb.select<{ n: string }>(`SELECT toString(count()) AS n FROM events WHERE site_id = ${SITE}`, new Map());
   if (Number(left!.n) === 0) return;
@@ -171,7 +170,6 @@ const OVERVIEW = ["visitors", "sessions", "pageviews", "revenue", "revenue_rate"
 const PRICING = { match: { kind: "pageview", path: "/pricing" } } as const;
 const PURCHASE = { match: { kind: "event", event: "purchase" } } as const;
 
-/** A 30-day report has no budget of its own: it must meet main's p95 (BENCH_BASELINE). */
 interface BenchQuery {
   readonly suite: "30d" | "all_time";
   readonly p95BudgetMs?: number;

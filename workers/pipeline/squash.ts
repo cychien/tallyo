@@ -2,26 +2,8 @@ import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { EVENT_TABLES, REWRITTEN } from "./derived.js";
 
 /**
- * D35 squash, hourly: folds pending identity merges into every derived table's person columns,
- * restamps the touches of the persons whose stamps may be stale, then removes what it applied from
- * the pending tables, so query-time corrections stay small.
- *
- * 1. Snapshot pending overrides created before `now - GRACE` into `squash_snapshot`. The grace
- *    outlasts any consumer's lookup-to-insert window, so no event can be stamped with a pre-merge
- *    person after its override left the pending table.
- * 2. Reload squash_dict and squash_numbers_dict (sources: the snapshot).
- * 3. The UTC-month partitions holding the snapshot's devices, on both event tables.
- * 4. Per partition, on every `REWRITTEN` table (DERIVED_TABLES): ALTER TABLE ... UPDATE of its
- *    person columns IN PARTITION with mutations_sync = 2.
- * 5. Restamp: the snapshot's persons and the credit-pending persons marked before the cutoff get
- *    their touch timeline from device_touches (by now carrying the merged persons), and their
- *    events_v2 rows in the partitions they have rows in are restamped from it (restamp_dict).
- * 6. Delete the applied rows from person_overrides_pending and credit_pending; rows that arrived
- *    after the snapshot or the cutoff stay.
- *
  * Idempotent: a run that dies at any step leaves pending rows in place and the next run reapplies
- * the same mapping and the same stamps. Concurrent runs are prevented by the cron spacing plus a
- * check for running mutations at step 1.
+ * the same mapping.
  */
 export const SQUASH_GRACE_MS = 10 * 60 * 1000;
 
@@ -91,7 +73,6 @@ export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashRepor
   return { merges, partitions, restamped };
 }
 
-/** The persons whose stamps may be stale: merged in this snapshot, or marked credit-pending before the cutoff. */
 const STALE_PERSONS = (cutoff: string) => `
   SELECT site_id, argMax(person_id, version) AS person_id FROM squash_snapshot GROUP BY site_id, distinct_id_hash
   UNION DISTINCT
@@ -112,20 +93,15 @@ const TOUCH_VALUES = [
   ["city", "city"],
 ] as const;
 
-/**
- * Recomputes the touch stamp of every events_v2 row of the stale persons, from their complete touch
- * timeline: each person's non-Direct entries over all their devices, one per instant (the largest
- * event id, as the oracle orders ties), as half-open intervals so a row's touch is one range lookup.
- */
 async function restamp(ch: ClickHouseHttp, cutoff: string): Promise<number> {
   await ch.command("TRUNCATE TABLE restamp_timeline");
   await ch.command(
     `INSERT INTO restamp_timeline
-     SELECT site_id, person_id, valid_from,
-       leadInFrame(valid_from, 1, toUInt64(18446744073709551615)) OVER (PARTITION BY site_id, person_id ORDER BY valid_from ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) AS valid_to,
+     SELECT site_id, person_id, valid_from_ms,
+       leadInFrame(valid_from_ms, 1, toUInt64(18446744073709551615)) OVER (PARTITION BY site_id, person_id ORDER BY valid_from_ms ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING) AS valid_until_ms,
        touch_ts, session_id, ${TOUCH_VALUES.map(([name]) => name).join(", ")}
      FROM (
-       SELECT site_id, person_id, timestamp AS touch_ts, toUInt64(toUnixTimestamp64Milli(timestamp)) AS valid_from,
+       SELECT site_id, person_id, timestamp AS touch_ts, toUInt64(toUnixTimestamp64Milli(timestamp)) AS valid_from_ms,
          argMax(session_id, event_id) AS session_id, ${TOUCH_VALUES.map(([name]) => `argMax(${name}, event_id) AS ${name}`).join(", ")}
        FROM device_touches FINAL
        WHERE (site_id, person_id) IN (${STALE_PERSONS(cutoff)})

@@ -14,7 +14,7 @@ import {
   overrideVersion,
   personKeyAtIngest,
 } from "../../ingest/index.js";
-import { allocateNumbers, geoKey, lookupNumbers, type NumberRequest, verifyAllocations, type Writer, writeNumbers } from "./numbers.js";
+import { allocateNumbers, geoKey, lookupNumbers, type NumberRequest, reserveCounters, verifyAllocations, type Writer, writeNumberMaps } from "./numbers.js";
 import { lookupTouches, stampOf, type Touch, type TouchValues } from "./touches.js";
 
 /**
@@ -55,7 +55,6 @@ export interface ConsumerDeps {
   readonly ch: ClickHouseHttp;
   readonly now: () => Date;
   readonly log: (event: string, detail: Readonly<Record<string, unknown>>) => void;
-  /** The cut-over switch (`EVENTS_TABLE` in wrangler.jsonc). */
   readonly target: EventsTarget;
 }
 
@@ -72,7 +71,6 @@ export const LIVE_RETRY: RetryPolicy = {
   delaySeconds: (attempts) => Math.min(30 * 2 ** (attempts - 1), 900),
 };
 
-/** The live consumer is the only writer of event data, so its numbers come from the live namespace. */
 export async function consume(
   batch: MessageBatch<unknown>,
   deps: ConsumerDeps,
@@ -106,17 +104,9 @@ export async function consume(
   }
 }
 
-/** Parked messages go back to the live queue an hour later, for as long as the queue retention bound allows. */
 export const PARKED_DELAY_SECONDS = 3600;
-/** An event lands at most this long after its receipt (14 days of queue retention), which the session and number TTLs rely on. */
 export const PARKED_MAX_AGE_MS = 14 * 86_400_000;
 
-/**
- * The parked queue (dead letters of the live one) never writes: it sends each message back to the
- * live queue with a delay, so ClickHouse event data has one writer and persons only ever merge.
- * A message received longer ago than the queue retention is dropped and logged, as the parked
- * queue's own retention dropped it before.
- */
 export interface LiveQueue {
   sendBatch(messages: readonly { readonly body: unknown; readonly delaySeconds: number }[]): Promise<void>;
 }
@@ -140,16 +130,6 @@ export async function forwardParked(batch: MessageBatch<unknown>, live: LiveQueu
   deps.log("parked_forwarded", { messages: forward.length });
 }
 
-/**
- * Writes one batch's envelopes: lookups, identity links, override rows, event rows. Idempotent:
- * events already stored are skipped by id, and override rows are versioned so a replay writes the
- * same rows again, which ReplacingMergeTree collapses.
- */
-/**
- * Where event rows go and who writes them. `events` until the cut-over (EVENTS_TABLE); `events_v2`
- * after, where each row also carries its dense numbers from the writer's namespace, its touch stamp
- * and its geo-mixed flag, and ClickHouse stamps its calendar.
- */
 export interface WriteOptions {
   readonly target: EventsTarget;
   readonly writer: Writer;
@@ -157,6 +137,11 @@ export interface WriteOptions {
 
 export type EventsTarget = "events" | "events_v2";
 
+/**
+ * Writes one batch's envelopes: lookups, identity links, override rows, event rows. Idempotent:
+ * events already stored are skipped by id, and override rows are versioned so a replay writes the
+ * same rows again, which ReplacingMergeTree collapses.
+ */
 export async function writeEnvelopes(
   ch: ClickHouseHttp,
   envelopes: readonly IngestEnvelope[],
@@ -221,13 +206,6 @@ export async function writeEnvelopes(
   return { events: rows.length, duplicates: tracks.length - rows.length, overrides: overrides.length };
 }
 
-/**
- * The events_v2 half of a batch, after identity links and inheritance are applied: one parallel
- * round for the rows' stored numbers and their persons' touches, then the counters and number maps,
- * credit_pending, the override rows, and only then the events, so every number and pending mark is
- * stored before a row carries it; last, when the batch allocated numbers, one round to record an
- * alias for any key another writer numbered at the same time.
- */
 async function writeStampedRows(
   ch: ClickHouseHttp,
   rows: readonly EventInsertRow[],
@@ -255,7 +233,6 @@ async function writeStampedRows(
     devices.set(row.site_id, persons);
     if (!persons.has(row.person_key)) persons.set(row.person_key, [...new Set([row.person_key, ...maps.get(row.site_id)!.membersOf(row.person_key)])]);
   }
-  // A merge's target needs its number before the squash writes it onto the merged rows.
   for (const override of overrides) addPerson(override.site_id, override.person_key);
   if (rows.length === 0 && overrides.length === 0) return;
 
@@ -267,12 +244,13 @@ async function writeStampedRows(
   const entries = rows.filter((row) => row.source === "browser" && row.is_session_entry === 1 && row.session_entry_channel !== "Direct");
   for (const row of entries) touches.add(row.site_id, row.person_key, { ts: new Date(row.timestamp).toISOString(), eventId: row.event_id, sessionId: row.session_id, values: valuesOf(row) });
 
-  await writeNumbers(ch, writes);
+  await reserveCounters(ch, writes);
+  await writeNumberMaps(ch, writes);
   await Promise.all([
     entries.length > 0
       ? ch.insert(
           "credit_pending",
-          entries.map((row) => ({ site_id: row.site_id, person_key: row.person_key, from_ts: row.timestamp })),
+          entries.map((row) => ({ site_id: row.site_id, person_key: row.person_key, stale_from: row.timestamp })),
           { settings: { date_time_input_format: "best_effort" } },
         )
       : undefined,
@@ -300,7 +278,6 @@ function valuesOf(row: EventInsertRow): TouchValues {
   };
 }
 
-/** `toRow` plus what events_v2 stamps per row: its numbers, its session's geo-mixed flag and its touch. */
 export function toStampedRow(
   row: EventInsertRow,
   visitorNo: number,
@@ -415,11 +392,6 @@ async function lookupMembers(
   return result;
 }
 
-/**
- * Which of these event ids are already stored, in either event table: until every month has moved,
- * an event's original may be in `events` or `events_v2` (the cut-over rule). Pruned by site and day,
- * or by month on events_v2, before the bloom filter.
- */
 async function storedEventIds(
   ch: ClickHouseHttp,
   events: readonly { readonly siteId: number; readonly eventId: string; readonly timestamp: string }[],

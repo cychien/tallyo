@@ -1,7 +1,3 @@
--- Moving history into events_v2 (workers/pipeline/backfill.ts). The maintenance writer numbers the
--- persons and sessions of `events` set-wise, in first-appearance order, from its own namespace.
--- Session numbers of history are kept here rather than in session_numbers, whose 35-day TTL serves
--- live sessions only; each session also says whether its rows disagree on geo.
 CREATE TABLE IF NOT EXISTS history_session_numbers
 (
     site_id UInt32,

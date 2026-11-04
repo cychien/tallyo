@@ -180,7 +180,6 @@ test("retention drops a month past the longest plan from events and its copies a
 test("retention cuts at the site's local midnight, so the oldest kept day is whole in its timezone", async () => {
   const { enforceRetention } = await import("./maintenance.js");
   const seed = new Seed(66);
-  // One day kept at 2026-11-01 08:30 in Taipei: the cut is 2026-10-31 00:00 local, 2026-10-30 16:00 UTC.
   seed.visit({ who: "before", at: "2026-10-30T15:59:00Z" });
   seed.visit({ who: "after", at: "2026-10-30T16:00:00Z" });
   await seed.write(pipeline);

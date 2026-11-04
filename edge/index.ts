@@ -10,10 +10,9 @@ import { formatScope, type OrgId } from "../tenancy/index.js";
 
 /**
  * The data plane's copy of tenant settings, derived, never edited: for each site, the KV config
- * the collect Worker reads, the ClickHouse `site_policies` row the pipeline and the usage query
- * read, and the site's calendar (`site_calendars`) ClickHouse stamps local days with. All come from
- * one pure projection of the site row and its org's billing account, so they cannot disagree, and
- * the only writer of any is this module.
+ * the collect Worker reads and the ClickHouse `site_policies` row the pipeline and the usage
+ * query read. Both come from one pure projection of the site row and its org's billing account,
+ * so they cannot disagree, and the only writer of either is this module.
  */
 
 /** The inputs, as rows: a site joined to its org's billing account. */

@@ -1,17 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import type { TouchKind } from "../../clickhouse/tables.js";
 
-/**
- * Each row's last non-Direct touch, stamped at ingest (AT-D4, AT-D10): the latest non-Direct
- * session entry of any of the person's devices at or before the row, of any age, the last by
- * (time, event id) as the oracle orders rows. The 90-day lookback is not applied here: a stamp stays
- * true as time passes, and a query applies the lookback from `touch_age_ms`.
- *
- * A stamp is only as current as the touches visible when the row was written. A merge makes it
- * stale (the merged persons are pending overrides), and so does a touch written after rows it
- * precedes: every non-Direct entry a batch writes becomes a `credit_pending` row (person, entry
- * time). Queries credit pending persons at query time until the squash restamps them.
- */
 export interface TouchValues {
   readonly channel: string;
   readonly referrerDomain: string;
@@ -35,16 +24,11 @@ export interface Touch {
   readonly values: TouchValues;
 }
 
-/**
- * `same` when the touch is the row's own session and carries the row's own values, so no values
- * are stored; `other` with the values; `none` without a touch. The age is stored for both kinds.
- */
 export type TouchStamp =
   | { readonly kind: Extract<TouchKind, "none"> }
   | { readonly kind: Extract<TouchKind, "same">; readonly ageMs: number }
   | { readonly kind: Extract<TouchKind, "other">; readonly ageMs: number; readonly values: TouchValues };
 
-/** The batch's touches by site and person key, stored and the batch's own, each list sorted. */
 export class TouchHistory {
   private readonly touches = new Map<string, Touch[]>();
 
@@ -55,7 +39,6 @@ export class TouchHistory {
     this.touches.set(key, list);
   }
 
-  /** The latest touch at or before `at`, ties by event id, as the oracle's `touchOf`. */
   touchAt(siteId: number, personKey: string, at: string): Touch | undefined {
     const time = Date.parse(at);
     let found: Touch | undefined;
@@ -68,10 +51,6 @@ export class TouchHistory {
   }
 }
 
-/**
- * The stored touches of the batch's persons, from `device_touches` by its key prefix: per device,
- * the latest touch before the batch's earliest row and every touch from it on.
- */
 export async function lookupTouches(
   ch: ClickHouseHttp,
   devicesByPerson: ReadonlyMap<number, ReadonlyMap<string, readonly string[]>>,
@@ -154,7 +133,6 @@ function touchOf(row: TouchRow): Touch {
   };
 }
 
-/** Pure: the stamp of one row, given its person's touch at or before it. */
 export function stampOf(row: { readonly ts: string; readonly sessionId: string; readonly own: TouchValues }, touch: Touch | undefined): TouchStamp {
   if (!touch) return { kind: "none" };
   const ageMs = Date.parse(row.ts) - Date.parse(touch.ts);

@@ -53,18 +53,6 @@ export function exchangeRateApi(apiKey: string, fetchImpl: typeof fetch = fetch)
   };
 }
 
-/**
- * D23 retention, daily, over every table in DERIVED_TABLES:
- * - A deleted site (its policy says 0 days) loses every row of every registry table.
- * - Every other site with a policy is cut at the local midnight that starts its oldest retained
- *   day (`retentionCut`), so "All time", day boundaries and the cut agree with the rows: event-time
- *   tables lose the rows before it (hour tables before its hour), and first touch is re-derived at
- *   it, each device getting its earliest retained entry.
- * - Whole UTC-month partitions older than the longest plan's retention (`MAX_RETENTION_DAYS`,
- *   checked against billing/plans.ts by schedule.spec.ts) are dropped from every time-cut table, and
- *   first touch is re-derived at that horizon for every site. Sites with no policy keep their data
- *   until then.
- */
 export async function enforceRetention(
   ch: ClickHouseHttp,
   now: Date,
@@ -78,7 +66,7 @@ export async function enforceRetention(
   for (const policy of policies) {
     const site = Number(policy.site_id);
     if (policy.retention_days === 0) {
-      if (await removeSite(ch, site)) sites++;
+      if ((await removeSite(ch, site)) === "removed") sites++;
       continue;
     }
     const cut = retentionCut(now, policy.retention_days, policy.timezone || "UTC");
@@ -113,16 +101,10 @@ export async function enforceRetention(
   return { sites, partitions };
 }
 
-/** The local midnight starting the oldest day a site keeps: the day `retentionDays` before now, in its timezone. */
 export function retentionCut(now: Date, retentionDays: number, timezone: string): Date {
   return localMidnight(localDate(new Date(now.getTime() - retentionDays * DAY_MS), timezone), timezone);
 }
 
-/**
- * For every device whose stored first touch precedes the cut, its earliest browser entry at or after
- * the cut, with the same version rule as the views; then the rows before the cut go. Insert first, so
- * a run that dies between the two finds the same devices again by their old rows.
- */
 async function rederiveFirstTouch(ch: ClickHouseHttp, table: string, cut: Date, site?: number): Promise<void> {
   const ofSite = site === undefined ? "" : `site_id = ${site} AND `;
   await ch.command(
@@ -140,15 +122,14 @@ async function rederiveFirstTouch(ch: ClickHouseHttp, table: string, cut: Date, 
   await ch.command(`DELETE FROM ${table} WHERE ${ofSite}first_seen < ${instant(cut)}`);
 }
 
-/** A deleted site's rows out of every table that holds them; true when there was anything to remove. */
-async function removeSite(ch: ClickHouseHttp, site: number): Promise<boolean> {
+async function removeSite(ch: ClickHouseHttp, site: number): Promise<"removed" | "already_gone"> {
   const [left] = await ch.select<{ n: string }>(
     `SELECT count() AS n FROM (${SITE_TABLES.map((entry) => `SELECT 1 FROM ${entry.table} WHERE site_id = ${site} LIMIT 1`).join(" UNION ALL ")})`,
     new Map(),
   );
-  if (Number(left?.n ?? 0) === 0) return false;
+  if (Number(left?.n ?? 0) === 0) return "already_gone";
   for (const entry of SITE_TABLES) await ch.command(`DELETE FROM ${entry.table} WHERE site_id = ${site}`);
-  return true;
+  return "removed";
 }
 
 function instant(at: Date): string {
