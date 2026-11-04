@@ -57,6 +57,7 @@ export const DERIVED_TABLES = [
   { table: "visitor_numbers", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "session_numbers", time: { kind: "ttl" }, identity: { kind: "none" } },
   { table: "number_counters", time: { kind: "site_state" }, identity: { kind: "none" } },
+  { table: "history_session_numbers", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "number_aliases", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "credit_pending", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "order_events", time: { kind: "site_state" }, identity: { kind: "none" } },

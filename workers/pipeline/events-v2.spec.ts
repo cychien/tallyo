@@ -8,6 +8,7 @@ import { calendarRows } from "../../edge/index.js";
 import type { IngestEnvelope, TrackedEvent } from "../../ingest/index.js";
 import { type FxRate, Seed, siteHandle, writeFxRates } from "../../test/analytics-seed.js";
 import { createRoleUser, roleCredentials, type TestClickHouse, testClickHouse } from "../../test/clickhouse.js";
+import { numberHistory, stageMonth } from "./backfill.js";
 import { writeEnvelopes } from "./consumer.js";
 import { squash } from "./squash.js";
 
@@ -267,20 +268,16 @@ describe("AT12: across the move to events_v2 every event is stored, billed and r
     expect(before.head).toEqual([{ n: "16" }]);
     expect(before.visible).toEqual([{ n: "16", ids: "16" }]);
 
-    await ch.owner.command(
-      `INSERT INTO events_v2_staging (event_id, site_id, timestamp, received_at, source, event, distinct_id, person_id, session_id, is_session_entry, hostname, url_path,
-         session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content,
-         session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city, revenue, currency, order_id, properties, backfilled)
-       SELECT event_id, site_id, timestamp, received_at, source, event, distinct_id, person_id, session_id, is_session_entry, hostname, url_path,
-         session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content,
-         session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city, revenue, currency, order_id, properties, 1
-       FROM events WHERE toYYYYMM(timestamp) = 202610`,
-    );
-    await ch.owner.command("ALTER TABLE events_v2 ATTACH PARTITION 202610 FROM events_v2_staging");
+    await numberHistory(pipeline, new Date());
+    await stageMonth(pipeline, "202610");
+    await pipeline.command("ALTER TABLE events_v2 ATTACH PARTITION ID '202610' FROM events_v2_staging");
     expect(await state()).toEqual(before);
-    await ch.owner.command("INSERT INTO events_migration VALUES ('202610', 1, now64())");
+    await pipeline.insert("events_migration", [{ partition_id: "202610", done: 1, at: "2026-11-01 00:00:00.000" }]);
     expect(await state()).toEqual(before);
-    await ch.owner.command("ALTER TABLE events DROP PARTITION 202610");
+    await pipeline.command("ALTER TABLE events DROP PARTITION ID '202610'");
     expect(await state()).toEqual(before);
+    // The moved rows carry numbers and the oracle's touches, as the consumer would have written them.
+    expect(await rows(`SELECT countIf(visitor_no = 0) AS unnumbered, countIf(session_no = 0) AS sessionless FROM events_v2 WHERE site_id = ${site}`)).toEqual([{ unnumbered: "0", sessionless: "0" }]);
+    expect(await stampedTouches(site)).toEqual(await oracleTouches(site));
   });
 });

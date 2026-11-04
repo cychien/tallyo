@@ -57,6 +57,7 @@ test("modules are imported only through their public entries", () => {
 const OLD_TABLE_READERS: Readonly<Record<string, string>> = {
   "workers/pipeline/consumer.ts": "the exactly-once lookup reads both tables",
   "scripts/bench.ts": "seeds the old table, as production history before the move",
+  "workers/pipeline/backfill.ts": "the history move reads the old table month by month",
 };
 
 test("no code or later migration reads the old events table outside the cut-over rule", () => {
