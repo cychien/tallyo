@@ -211,7 +211,7 @@ function ThreadEmpty() {
     <p className={className}>
       {agents.length === 0
         ? "Your conversation with an agent shows up here."
-        : "Ask your agent to do something in this app, like adding a todo."}
+        : "Ask your agent to do something in this app, like comparing this week's visitors with last week's."}
     </p>
   );
 }
