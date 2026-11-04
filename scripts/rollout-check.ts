@@ -1,8 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { analyticsClickHouse } from "../analytics/clickhouse.js";
-import { runQuery } from "../analytics/engine.js";
-import { type ReportDefinitionInput, reportDefinitionSchema } from "../analytics/model.js";
+import { analyticsClickHouse, type ReportDefinitionInput, reportDefinitionSchema, runQuery } from "../analytics/index.js";
 import { createClickHouseHttp } from "../clickhouse/index.js";
 import { addDays, localDate } from "../ingest/index.js";
 import type { SiteHandle } from "../tenancy/index.js";
