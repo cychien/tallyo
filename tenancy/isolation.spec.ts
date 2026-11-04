@@ -187,3 +187,19 @@ describe("D38: keys are first-class principals with visibility and a confirmatio
     await expect(app.withKey(attended).call("deleteGoal", { siteId: site.id, goalId: kept.id })).rejects.toMatchObject({ code: "confirmation_unavailable" });
   });
 });
+
+describe("a member of several orgs and their sidebar agent", () => {
+  test("a turn acts in its conversation's org, whatever org header its agent sends", async () => {
+    const second = (await app.as("alice").call("createOrg", { name: "A Labs" })).id;
+    await app.as("alice", second).call("createSite", { name: "Labs shop", domain: "labs.example.com" });
+    for (const header of [undefined, second]) {
+      const sites = await app.inTurn("alice", `org:${orgA}`, header).call("listSites", {});
+      expect(sites.map((site) => site.id), header).toEqual([siteA]);
+    }
+  });
+
+  test("a turn naming an org its user left, or never joined, is refused", async () => {
+    await expect(app.inTurn("alice", `org:${orgB}`).call("listSites", {})).rejects.toMatchObject({ code: "forbidden" });
+    await expect(app.inTurn("alice", "user:bob").call("listSites", {})).rejects.toMatchObject({ code: "forbidden" });
+  });
+});

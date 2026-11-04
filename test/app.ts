@@ -24,6 +24,8 @@ export interface TestApp {
   readonly db: Database;
   /** A signed-in user, optionally acting in an org (the x-tallyo-org header). */
   as(userId: string, orgId?: string): App;
+  /** The user's inline agent inside a chat turn whose conversation is in `scope`. */
+  inTurn(userId: string, scope: string, orgId?: string): App;
   /** A caller with an API key. */
   withKey(secret: string, orgId?: string): App;
   readonly kv: Map<string, string>;
@@ -52,6 +54,16 @@ function testAuth(db: () => Database): AuthProvider {
       }
       const user = request.headers.get("x-test-user");
       if (!user) return { kind: "anonymous" } satisfies Principal;
+      const turnScope = request.headers.get("x-test-turn-scope");
+      if (turnScope) {
+        return {
+          kind: "agent",
+          userId: asId("user", user),
+          grantId: asId("grant", `grant-${user}`),
+          agent: { name: "Claude Code", verified: true },
+          turn: { threadId: asId("thread", "thread-1"), turnId: asId("turn", "turn-1"), hostId: asId("host", `mac-${user}`), clientId: "tab", scope: turnScope },
+        } satisfies Principal;
+      }
       return { kind: "user", userId: asId("user", user), sessionId: `session-${user}` };
     },
     challenge: () => new Response(null, { status: 401 }),
@@ -104,6 +116,8 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
   return {
     db: database.db,
     as: (userId, orgId) => client({ "x-test-user": userId, ...(orgId ? { "x-tallyo-org": orgId } : {}) }),
+    inTurn: (userId, scope, orgId) =>
+      client({ "x-test-user": userId, "x-test-turn-scope": scope, ...(orgId ? { "x-tallyo-org": orgId } : {}) }),
     withKey: (secret, orgId) => client({ authorization: `Bearer ${secret}`, ...(orgId ? { "x-tallyo-org": orgId } : {}) }),
     kv,
     policies,
