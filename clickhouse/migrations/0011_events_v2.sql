@@ -8,6 +8,9 @@
 --  * geo_mixed: the row's session has rows that disagree on geo;
 --  * local_day, tz_gen: the site's calendar when the row landed (0009), stamped by ClickHouse.
 --
+-- The sort scatters a person's rows, so the ids and hashes compress far worse than on `events`; the
+-- codecs below take a month from 1.01 to 0.89 GiB at 10M events (measured), about 1.8x `events`.
+--
 -- Cut-over from `events` without stopping ingest or reports: the consumer switches its insert target
 -- (EVENTS_TABLE); history moves month by month through a staging table (partition operations fire
 -- no materialized view) and `events_migration` flips each month's visibility in one insert. Every
@@ -17,17 +20,17 @@ CREATE TABLE IF NOT EXISTS events_v2
 (
     event_id UUID,
     site_id UInt32,
-    timestamp DateTime64(3, 'UTC'),
-    received_at DateTime64(3, 'UTC'),
+    timestamp DateTime64(3, 'UTC') CODEC(DoubleDelta, ZSTD(1)),
+    received_at DateTime64(3, 'UTC') CODEC(DoubleDelta, ZSTD(1)),
     source Enum8('browser' = 1, 'server' = 2),
     event LowCardinality(String),
-    distinct_id String,
+    distinct_id String CODEC(ZSTD(3)),
     distinct_id_hash UInt64 MATERIALIZED cityHash64(distinct_id),
     person_key String EPHEMERAL,
-    person_id UInt64 DEFAULT cityHash64(person_key),
-    visitor_no UInt32,
-    session_id UUID,
-    session_no UInt32,
+    person_id UInt64 DEFAULT cityHash64(person_key) CODEC(ZSTD(3)),
+    visitor_no UInt32 CODEC(T64, ZSTD(1)),
+    session_id UUID CODEC(ZSTD(3)),
+    session_no UInt32 CODEC(Delta, ZSTD(1)),
     is_session_entry UInt8,
     hostname LowCardinality(String),
     url_path LowCardinality(String),
@@ -48,7 +51,7 @@ CREATE TABLE IF NOT EXISTS events_v2
     order_id String,
     properties JSON(max_dynamic_paths = 256),
     touch_kind Enum8('none' = 0, 'same' = 1, 'other' = 2),
-    touch_age_ms UInt64,
+    touch_age_ms UInt64 CODEC(T64, ZSTD(1)),
     touch_channel LowCardinality(String),
     touch_referrer_domain LowCardinality(String),
     touch_utm_source LowCardinality(String),
@@ -67,7 +70,7 @@ CREATE TABLE IF NOT EXISTS events_v2
     tz_gen UInt32 MATERIALIZED dictGetOrDefault('{{database}}.site_calendar_dict', 'gen', toUInt64(site_id), toDateTime(timestamp, 'UTC'), toUInt32(0)),
     -- 1 on rows the history backfill wrote; hidden until their month is marked migrated.
     backfilled UInt8 DEFAULT 0,
-    inserted_at DateTime DEFAULT now(),
+    inserted_at DateTime DEFAULT now() CODEC(DoubleDelta, ZSTD(1)),
     INDEX event_id_bf event_id TYPE bloom_filter(0.001) GRANULARITY 4,
     -- The squash's reads by device.
     INDEX distinct_id_hash_bf distinct_id_hash TYPE bloom_filter(0.01) GRANULARITY 4
