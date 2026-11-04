@@ -3,6 +3,7 @@ import { type ConsumerDeps, consume, type EventsTarget, forwardParked, LIVE_RETR
 import { enforceRetention, exchangeRateApi, type FxSource, refreshFxRates } from "./maintenance.js";
 import { type JobName, jobsFor } from "./schedule.js";
 import { rebuildRollups } from "./calendar.js";
+import { buildConversionRollups } from "./conversions.js";
 import { squash } from "./squash.js";
 
 /**
@@ -66,6 +67,7 @@ async function run(job: JobName, env: PipelineEnv): Promise<void> {
       return refreshFxRates(ch, fxSource(env));
     case "rollupBuilds":
       await rebuildRollups(ch, new Date());
+      await buildConversionRollups(ch, new Date());
       return;
     case "retention":
       await enforceRetention(ch, new Date(), Number(env.MAX_RETENTION_DAYS));

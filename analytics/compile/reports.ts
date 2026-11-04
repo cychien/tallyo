@@ -27,7 +27,8 @@ import {
   SESSION_HOURS,
   selectSessions,
 } from "./source.js";
-import { planVisits, type VisitPlan } from "../plan.js";
+import { planConversions, planVisits, type VisitPlan } from "../plan.js";
+import { rollupConversionSide } from "./conversions.js";
 import { rollupVisitSide } from "./rollup.js";
 import { join, p, raw, SharedSubqueries, type Sql, sql, type TenantQuery, tenantQuery } from "./sql.js";
 
@@ -59,7 +60,11 @@ export function compileTrend(query: Query<"trend">, plan: VisitPlan = planVisits
   if (!conversions) {
     return tenantQuery(query.site, sql`SELECT v.bucket AS bucket, ${select} FROM (${visitSide}) AS v`);
   }
-  const conversionAggregate = sql`SELECT ${bucket} AS bucket, ${conversions.aggregates} FROM (${conversions.rows}) GROUP BY GROUPING SETS ((bucket), ())`;
+  const conversionPlan = planConversions(query);
+  const conversionAggregate =
+    conversionPlan.source === "rollups"
+      ? rollupConversionSide(query, conversionPlan, { kind: "trend", bucket: (day) => dayBucket(report.interval, day) })
+      : sql`SELECT ${bucket} AS bucket, ${conversions.aggregates} FROM (${conversions.rows}) GROUP BY GROUPING SETS ((bucket), ())`;
   return tenantQuery(
     query.site,
     sql`SELECT bucket, ${select} FROM (${visitSide}) AS v FULL OUTER JOIN (${conversionAggregate}) AS c USING (bucket)`,
@@ -100,9 +105,12 @@ export function compileRanking(query: Query<"ranking">, plan: VisitPlan = planVi
         "count() OVER () AS total_values, sum(c.n_conv) OVER () AS total_conversions, sum(c.only_direct) OVER () AS total_only_direct, sum(c.from_earlier) OVER () AS total_from_earlier",
       )
     : raw("count() OVER () AS total_values, 0 AS total_conversions, 0 AS total_only_direct, 0 AS total_from_earlier");
-  const from = conversions
-    ? sql`(${visitSide}) AS v FULL OUTER JOIN (SELECT cr_dim AS value, ${conversions.aggregates} FROM (${conversions.rows}) GROUP BY value) AS c USING (value)`
-    : sql`(${visitSide}) AS v`;
+  const conversionPlan = conversions ? planConversions(query) : undefined;
+  const conversionAggregate =
+    conversionPlan?.source === "rollups"
+      ? rollupConversionSide(query, conversionPlan, { kind: "ranking", bucket: (day) => day })
+      : conversions && sql`SELECT cr_dim AS value, ${conversions.aggregates} FROM (${conversions.rows}) GROUP BY value`;
+  const from = conversionAggregate ? sql`(${visitSide}) AS v FULL OUTER JOIN (${conversionAggregate}) AS c USING (value)` : sql`(${visitSide}) AS v`;
   const sortExpr = raw(`\`${report.sort}\``);
   return tenantQuery(
     query.site,
@@ -117,6 +125,12 @@ LIMIT ${p.uint32(report.limit + 1)}`,
 // ---------------------------------------------------------------------------------------------
 
 const VISIT_AGGREGATES = raw("uniqExact(pid) AS visitors, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews");
+
+/** A local day as a series bucket, as `bucketExpr` writes it. */
+function dayBucket(interval: "day" | "week" | "month", day: Sql): Sql {
+  const start = interval === "day" ? day : interval === "week" ? sql`toMonday(${day})` : sql`toStartOfMonth(${day})`;
+  return sql`toString(${start})`;
+}
 
 function bucketExpr(interval: "day" | "week" | "month", timezone: string): Sql {
   const date = sql`toDate(ts, ${p.string(timezone)})`;

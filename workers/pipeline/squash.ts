@@ -1,5 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { EVENT_TABLES, FOLDED, REWRITTEN } from "./derived.js";
+import { markChangedDays } from "./conversions.js";
 import { visitRollupSelect } from "./rollups.js";
 
 /**
@@ -80,6 +81,7 @@ export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashRepor
   }
 
   const restamped = await restamp(ch, cutoff);
+  await markChangedDays(ch, STALE_PERSONS(cutoff), new Date());
 
   if (merges > 0) {
     await ch.command(

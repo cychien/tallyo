@@ -8,6 +8,7 @@ import {
   ROWS_MAX_DAYS,
   WIDE_DIMENSIONS,
 } from "./catalog.js";
+import { CREDITED_COLUMNS, type CreditedDimension } from "../clickhouse/conversion-days.js";
 import { attributedFilter } from "./compile/source.js";
 import { cannotMatchPageview } from "./matcher.js";
 import type { ResolvedRange } from "./model.js";
@@ -204,4 +205,58 @@ function midnightsOnWholeHours(dates: ResolvedRange): boolean {
 export function windowDays(query: Pick<ResolvedQuery, "window">): number {
   const { from, to } = query.window.dates;
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+}
+
+/**
+ * The conversion side of a ready site's window over ROWS_MAX_DAYS: from the conversion rollups when
+ * they hold the answer, else rows with the reason. Rollups hold orders, revenue and paying visitors
+ * per day under the last non-direct and converting-session models for `total` and every credited
+ * dimension, and converters of each event name for `total` only. So they answer a trend with no
+ * filter (with event-name goals) or one attributed filter (without goals), and a ranking of a credited
+ * dimension, unfiltered or filtered on itself, without goals. First touch, page, event, hostname and
+ * property filters, other dimensions, conditioned or pageview goals read rows.
+ */
+export type ConversionPlan = ConversionRollupPlan | { readonly source: "rows"; readonly why: ConversionRowsReason };
+
+export interface ConversionRollupPlan {
+  readonly source: "rollups";
+  readonly gen: number;
+  readonly model: "any" | "last_non_direct" | "converting_session";
+  readonly dim: CreditedDimension | "total";
+  readonly values: FilterGroup | undefined;
+  /** The event of each goal metric, in the order the compiler numbers goals. */
+  readonly goalEvents: readonly string[];
+}
+
+export type ConversionRowsReason = "not_ready" | "recent" | "other_timezone" | "first_touch" | "event_level_filter" | "two_dimensions" | "uncredited_dimension" | "goals";
+
+export function planConversions(query: ResolvedQuery): ConversionPlan {
+  const report = query.report;
+  if (report.kind === "funnel") throw new Error("planConversions: a funnel has no conversion side");
+  const rollups = query.site.rollups;
+  if (!rollups.ready) return { source: "rows", why: "not_ready" };
+  if (windowDays(query) <= ROWS_MAX_DAYS) return { source: "rows", why: "recent" };
+  if (query.window.dates.timezone !== rollups.timezone) return { source: "rows", why: "other_timezone" };
+  if (report.attribution === "first_touch") return { source: "rows", why: "first_touch" };
+  if (query.filters.length > 1) return { source: "rows", why: "two_dimensions" };
+  const group = query.filters[0];
+  const credited = (dimension: ResolvedDimension): CreditedDimension | undefined =>
+    dimension.kind === "builtin" && dimension.key in CREDITED_COLUMNS ? (dimension.key as CreditedDimension) : undefined;
+  if (group && !credited(group.dimension)) return { source: "rows", why: "event_level_filter" };
+  const goals = report.metrics.flatMap((metric) => (metric.kind === "goal" ? [metric] : []));
+  const uniqueGoals = goals.filter((goal, index) => goals.findIndex((other) => other.goalId === goal.goalId) === index);
+  if (report.kind === "ranking") {
+    const dim = credited(report.dimension);
+    if (!dim) return { source: "rows", why: "uncredited_dimension" };
+    if (group && credited(group.dimension) !== dim) return { source: "rows", why: "two_dimensions" };
+    if (uniqueGoals.length > 0) return { source: "rows", why: "goals" };
+    return { source: "rollups", gen: rollups.gen, model: report.attribution, dim, values: group, goalEvents: [] };
+  }
+  if (uniqueGoals.length > 0) {
+    const events = uniqueGoals.map((goal) => (goal.matcher.kind === "event" && goal.matcher.where.length === 0 && goal.matcher.event !== "$pageview" ? goal.matcher.event : undefined));
+    if (group || events.some((event) => event === undefined)) return { source: "rows", why: "goals" };
+    return { source: "rollups", gen: rollups.gen, model: "any", dim: "total", values: undefined, goalEvents: events as string[] };
+  }
+  if (!group) return { source: "rollups", gen: rollups.gen, model: "any", dim: "total", values: undefined, goalEvents: [] };
+  return { source: "rollups", gen: rollups.gen, model: report.attribution, dim: credited(group.dimension)!, values: group, goalEvents: [] };
 }
