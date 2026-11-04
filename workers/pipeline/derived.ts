@@ -6,6 +6,8 @@ export interface DerivedTable {
 
 export type TimeKeying =
   | { readonly kind: "event_time"; readonly column: "timestamp" }
+  /** Keyed for lookups by another column, so not partitioned by month: the horizon deletes its rows. */
+  | { readonly kind: "event_time_unpartitioned"; readonly column: "timestamp" }
   | { readonly kind: "event_hour"; readonly column: "hour" }
   | { readonly kind: "local_bucket"; readonly column: "bucket" }
   | { readonly kind: "earliest_retained"; readonly column: "first_seen"; readonly source: "session_entries" }
@@ -29,10 +31,9 @@ export const DERIVED_TABLES = [
   { table: "geo_mixed_rows", time: { kind: "event_time", column: "timestamp" }, identity: { kind: "rewrite", columns: ["person_id", "visitor_no"] } },
   { table: "visit_rollups", time: { kind: "local_bucket", column: "bucket" }, identity: { kind: "fold" } },
   { table: "credit_rollups", time: { kind: "local_bucket", column: "bucket" }, identity: { kind: "none" } },
-  { table: "goal_rollups", time: { kind: "local_bucket", column: "bucket" }, identity: { kind: "none" } },
   { table: "conversion_rollup_days", time: { kind: "local_bucket", column: "bucket" }, identity: { kind: "none" } },
   { table: "conversion_rollup_dirty", time: { kind: "site_state" }, identity: { kind: "none" } },
-  { table: "order_index", time: { kind: "event_time", column: "timestamp" }, identity: { kind: "none" } },
+  { table: "order_index", time: { kind: "event_time_unpartitioned", column: "timestamp" }, identity: { kind: "none" } },
   { table: "first_touch", time: { kind: "earliest_retained", column: "first_seen", source: "session_entries" }, identity: { kind: "none" } },
   { table: "visitor_numbers", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "session_numbers", time: { kind: "ttl" }, identity: { kind: "none" } },
@@ -64,6 +65,8 @@ export const LOCAL_CUT: readonly DerivedTable[] = DERIVED_TABLES.filter((entry: 
 export const TIME_CUT: readonly DerivedTable[] = DERIVED_TABLES.filter(
   (entry: DerivedTable) => entry.time.kind === "event_time" || entry.time.kind === "event_hour",
 );
+
+export const UNPARTITIONED_TIME_CUT: readonly DerivedTable[] = DERIVED_TABLES.filter((entry: DerivedTable) => entry.time.kind === "event_time_unpartitioned");
 
 export const REDERIVED_AT_CUT: readonly DerivedTable[] = DERIVED_TABLES.filter((entry: DerivedTable) => entry.time.kind === "earliest_retained");
 

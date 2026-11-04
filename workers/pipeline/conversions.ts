@@ -1,22 +1,9 @@
-import { creditDaysSelect, CREDITED_COLUMNS, type CreditedDimension, type CreditModel, goalDaysSelect } from "../../clickhouse/conversion-days.js";
+import { conversionRows, CREDIT_SLICES, creditDaysSelect } from "../../clickhouse/conversion-days.js";
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { addDays, localDate, localMidnight } from "../../ingest/index.js";
 
-/**
- * The conversion rollup builder, every five minutes beside the visit rollup builds: for each site whose
- * history is in events_v2, at its current calendar generation G, it closes the local days after G's
- * last built day once they are CLOSE_GRACE_MS old, oldest first, and rebuilds the days marked dirty
- * since they were built (late rows, merges, restamps). A day is built whole under a fresh version and
- * one ledger insert flips readers to it; the rows of the version it replaced are deleted after.
- */
 export const CLOSE_GRACE_MS = 60 * 60 * 1000;
 export const BUILD_BUDGET_MS = 4 * 60 * 1000;
-
-/** Every slice a day is built for: `total`, and each credited dimension under both stored models. */
-export const CREDIT_SLICES: readonly { readonly model: CreditModel; readonly dim: CreditedDimension | "total" }[] = [
-  { model: "any", dim: "total" },
-  ...(["last_non_direct", "converting_session"] as const).flatMap((model) => (Object.keys(CREDITED_COLUMNS) as CreditedDimension[]).map((dim) => ({ model, dim }))),
-];
 
 export interface ConversionBuildReport {
   readonly built: number;
@@ -62,8 +49,65 @@ export async function buildConversionRollups(ch: ClickHouseHttp, now: Date): Pro
       await buildConversionDay(ch, { siteId, gen, timezone: site.timezone }, day);
       built++;
     }
+    for (const month of await staleMonths(ch, siteId, gen)) {
+      if (Date.now() - started > BUILD_BUDGET_MS) return { built };
+      await buildConversionMonth(ch, { siteId, gen }, month);
+      built++;
+    }
   }
   return { built };
+}
+
+/** Months whose every day is built and unmarked, and whose month row is missing or older than a day of it. */
+async function staleMonths(ch: ClickHouseHttp, siteId: number, gen: number): Promise<string[]> {
+  const rows = await ch.select<{ month: string }>(
+    `SELECT toString(d.month) AS month
+     FROM (SELECT toStartOfMonth(l.bucket) AS month, count() AS days, max(l.built_at) AS last_built, countIf(m.marked_at > l.built_at) AS marked
+           FROM (SELECT bucket, built_at FROM conversion_rollup_days FINAL WHERE site_id = ${siteId} AND tz_gen = ${gen} AND tier = 'day') AS l
+           LEFT JOIN (SELECT day, max(marked_at) AS marked_at FROM conversion_rollup_dirty WHERE site_id = ${siteId} AND tz_gen = ${gen} GROUP BY day) AS m ON m.day = l.bucket
+           GROUP BY month) AS d
+     LEFT JOIN (SELECT bucket, built_at FROM conversion_rollup_days FINAL WHERE site_id = ${siteId} AND tz_gen = ${gen} AND tier = 'month') AS mo ON mo.bucket = d.month
+     WHERE d.days = toDayOfMonth(toLastDayOfMonth(d.month)) AND d.marked = 0 AND mo.built_at <= d.last_built
+     ORDER BY d.month`,
+    new Map(),
+  );
+  return rows.map((row) => row.month);
+}
+
+/** A month row sums its day rows: continuation entries keep their keys, so a window still filters them by its start. */
+export async function buildConversionMonth(ch: ClickHouseHttp, site: { readonly siteId: number; readonly gen: number }, month: string): Promise<void> {
+  const version = BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000));
+  const builtAt = new Date().toISOString().replace("T", " ").replace("Z", "");
+  await ch.command(
+    `INSERT INTO credit_rollups
+     SELECT site_id, model, dim, fdim, tz_gen, tier, bucket, version, value, fvalue, event, conversions, conversions_only_direct, conversions_from_earlier,
+       converters, orders_new, only_direct_new, from_earlier_new, orders_cont, revenue_new, revenue_cont, paying_new, paying_cont
+     FROM (SELECT ${site.siteId} AS site_id, r.model AS model, r.dim AS dim, r.fdim AS fdim, r.tz_gen AS tz_gen, 'month' AS tier, toDate('${month}') AS bucket, toUInt64(${version}) AS version,
+       r.value AS value, r.fvalue AS fvalue, r.event AS event,
+       sum(r.conversions) AS conversions, sum(r.conversions_only_direct) AS conversions_only_direct, sum(r.conversions_from_earlier) AS conversions_from_earlier,
+       groupBitmapMergeState(r.converters) AS converters,
+       sum(r.orders_new) AS orders_new, sum(r.only_direct_new) AS only_direct_new, sum(r.from_earlier_new) AS from_earlier_new,
+       sumMap(mapKeys(r.orders_cont), arrayMap(x -> x.1, mapValues(r.orders_cont)), arrayMap(x -> x.2, mapValues(r.orders_cont)), arrayMap(x -> x.3, mapValues(r.orders_cont))) AS oc,
+       CAST(mapFromArrays(oc.1, arrayZip(oc.2, oc.3, oc.4)), 'Map(Date, Tuple(UInt64, UInt64, UInt64))') AS orders_cont,
+       sumMap(mapKeys(r.revenue_new), mapValues(r.revenue_new)) AS rn,
+       CAST(mapFromArrays(rn.1, rn.2), 'Map(Tuple(Date, String), Decimal(18, 4))') AS revenue_new,
+       sumMap(mapKeys(r.revenue_cont), mapValues(r.revenue_cont)) AS rc,
+       CAST(mapFromArrays(rc.1, rc.2), 'Map(Tuple(Date, Date, String), Decimal(18, 4))') AS revenue_cont,
+       groupBitmapMergeState(r.paying_new) AS paying_new,
+       groupArrayArray(arrayFlatten(arrayMap((k, vs) -> arrayMap(v -> (k, v), vs), mapKeys(r.paying_cont), mapValues(r.paying_cont)))) AS payers,
+       arraySort(arrayDistinct(arrayMap(x -> x.1, payers))) AS payer_days,
+       CAST(mapFromArrays(payer_days, arrayMap(k -> arraySort(arrayDistinct(arrayMap(x -> x.2, arrayFilter(x -> x.1 = k, payers)))), payer_days)), 'Map(Date, Array(UInt32))') AS paying_cont
+     FROM credit_rollups AS r
+     INNER JOIN (SELECT bucket, version FROM conversion_rollup_days FINAL WHERE site_id = ${site.siteId} AND tz_gen = ${site.gen} AND tier = 'day' AND toStartOfMonth(bucket) = toDate('${month}')) AS v
+       ON v.bucket = r.bucket AND v.version = r.version
+     WHERE r.site_id = ${site.siteId} AND r.tz_gen = ${site.gen} AND r.tier = 'day' AND toStartOfMonth(r.bucket) = toDate('${month}')
+     GROUP BY model, dim, fdim, tz_gen, value, fvalue, event)`,
+    { settings: { max_execution_time: 0 } },
+  );
+  await ch.insert("conversion_rollup_days", [{ site_id: site.siteId, tz_gen: site.gen, tier: "month", bucket: month, version: version.toString(), reason: "build", built_at: builtAt }]);
+  const replaced = `site_id = ${site.siteId} AND tz_gen = ${site.gen} AND tier = 'month' AND bucket = toDate('${month}') AND version != ${version}`;
+  const [stale] = await ch.select<{ n: string }>(`SELECT count() AS n FROM (SELECT 1 FROM credit_rollups WHERE ${replaced} LIMIT 1)`, new Map());
+  if (Number(stale?.n ?? 0) > 0) await ch.command(`DELETE FROM credit_rollups WHERE ${replaced}`);
 }
 
 export async function buildConversionDay(ch: ClickHouseHttp, site: { readonly siteId: number; readonly gen: number; readonly timezone: string }, day: string): Promise<void> {
@@ -73,20 +117,16 @@ export async function buildConversionDay(ch: ClickHouseHttp, site: { readonly si
   const common = { site: String(site.siteId), start, end, days: `day = toDate('${day}')`, gen: String(site.gen), version: String(version) };
   const builtAt = new Date().toISOString().replace("T", " ").replace("Z", "");
   await ch.command(
-    `INSERT INTO credit_rollups ${creditDaysSelect({ ...common, events: `(SELECT * FROM events_v2 WHERE site_id = ${site.siteId})`, orderIndex: `(SELECT * FROM order_index FINAL WHERE site_id = ${site.siteId})`, slices: CREDIT_SLICES })}`,
+    `INSERT INTO credit_rollups ${creditDaysSelect({ ...common, events: `(${conversionRows("events_v2", `site_id = ${site.siteId} AND timestamp >= ${start} AND timestamp < ${end}`)})`, orderIndex: `(SELECT * FROM order_index FINAL WHERE site_id = ${site.siteId})`, slices: CREDIT_SLICES })}`,
     { settings: { max_execution_time: 0 } },
   );
-  await ch.command(`INSERT INTO goal_rollups ${goalDaysSelect({ ...common, events: `(SELECT * FROM events_v2 WHERE site_id = ${site.siteId})` })}`);
   await ch.insert("conversion_rollup_days", [{ site_id: site.siteId, tz_gen: site.gen, tier: "day", bucket: day, version: version.toString(), reason: "build", built_at: builtAt }]);
-  for (const table of ["credit_rollups", "goal_rollups"]) {
-    await ch.command(`DELETE FROM ${table} WHERE site_id = ${site.siteId} AND tz_gen = ${site.gen} AND tier = 'day' AND bucket = toDate('${day}') AND version != ${version}`);
-  }
+  const replaced = `site_id = ${site.siteId} AND tz_gen = ${site.gen} AND tier = 'day' AND bucket = toDate('${day}') AND version != ${version}`;
+  const [stale] = await ch.select<{ n: string }>(`SELECT count() AS n FROM (SELECT 1 FROM credit_rollups WHERE ${replaced} LIMIT 1)`, new Map());
+  if (Number(stale?.n ?? 0) > 0) await ch.command(`DELETE FROM credit_rollups WHERE ${replaced}`);
 }
 
-/**
- * A late row of an order changes where the order's later rows count, so every day holding a row of an
- * order that has a row on a day marked since its build is marked too.
- */
+/** A late row of an order moves where its later rows count, so their days are marked too. */
 async function markRekeyedDays(ch: ClickHouseHttp, siteId: number, gen: number): Promise<void> {
   const day = (time: string) =>
     `toDate(toDateTime(${time}, 'UTC') + toIntervalSecond(dictGetOrDefault('site_calendar_dict', 'offset_s', toUInt64(site_id), toDateTime(${time}, 'UTC'), toInt32(0))), 'UTC')`;
@@ -103,18 +143,13 @@ async function markRekeyedDays(ch: ClickHouseHttp, siteId: number, gen: number):
   );
 }
 
-/**
- * Marks the conversion days a squash changes: every day holding a conversion row of a merged device
- * or a restamped person. Until rebuilt, readers answer those days from rows.
- */
 export async function markChangedDays(ch: ClickHouseHttp, persons: string, now: Date): Promise<void> {
   await ch.command(
     `INSERT INTO conversion_rollup_dirty
      SELECT site_id, dictGetOrDefault('site_calendar_dict', 'gen', toUInt64(site_id), toDateTime(timestamp, 'UTC'), toUInt32(0)) AS tz_gen,
        toDate(toDateTime(timestamp, 'UTC') + toIntervalSecond(dictGetOrDefault('site_calendar_dict', 'offset_s', toUInt64(site_id), toDateTime(timestamp, 'UTC'), toInt32(0))), 'UTC') AS day,
        'squash' AS reason, ${instant(now)} AS marked_at
-     FROM events_v2
-     WHERE (event != '$pageview' OR order_id != '') AND (site_id, person_id) IN (${persons})
+     FROM (${conversionRows("events_v2", `(site_id, person_id) IN (${persons})`)})
      GROUP BY site_id, tz_gen, day`,
   );
 }

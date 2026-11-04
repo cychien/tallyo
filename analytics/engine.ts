@@ -2,7 +2,8 @@ import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS } from "./catalog.js";
 import type { AnalyticsClickHouse } from "./clickhouse.js";
 import { compileFunnel, type FunnelRow } from "./compile/funnel.js";
-import { compileRanking, compileTrend, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
+import { type ConversionCoverage, coverageOf } from "./compile/conversions.js";
+import { compileRanking, compileTrend, coveragePrelude, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
 import type { TenantQuery } from "./compile/sql.js";
 import type { FunnelResult, MetricKey, MetricValues, QueryResult, RankingResult, ReportDefinition, ResultMeta, TrendResult } from "./model.js";
 import {
@@ -24,9 +25,9 @@ export interface AnalyticsDeps {
 }
 
 /**
- * Runs any report for one site: resolve (dates, goals, defaults), compile to one ClickHouse query,
- * execute, shape. Two round trips at most: one Postgres read for the goals a report names
- * (skipped when it names none) and one ClickHouse query.
+ * Runs any report for one site: resolve (dates, goals, defaults), compile, execute, shape. Three
+ * round trips at most: one Postgres read for the goals a report names (skipped when it names none),
+ * the conversion-rollup coverage of a long window (skipped otherwise), and the report query.
  */
 export async function runQuery(
   deps: AnalyticsDeps,
@@ -62,16 +63,28 @@ export async function prepareQuery(deps: AnalyticsDeps, site: SiteHandle, defini
   const resolved = resolveQuery(site, definition, goals, deps.now());
   const cacheSeconds = cacheSecondsFor(resolved.window);
   const meta = { siteId: site.id, range: resolved.window.dates, currency: site.currency, cacheSeconds };
+  const prelude = coveragePrelude(resolved);
+  // Compiled with every day uncovered: the coverage read changes how a report is computed, never its result.
   const plan = planOf(resolved, meta);
   const key = await sha256Hex(
-    JSON.stringify([RESULT_FORMAT, meta, resolved.issues, resolved.report, plan.query ? [plan.query.text, [...plan.query.params]] : null]),
+    JSON.stringify([
+      RESULT_FORMAT,
+      meta,
+      resolved.issues,
+      resolved.report,
+      plan.query ? [plan.query.text, [...plan.query.params]] : null,
+      prelude ? [prelude.text, [...prelude.params]] : null,
+    ]),
   );
   return {
     key,
     windowStart: resolved.window.start,
     cacheSeconds,
-    run: async (options = {}) =>
-      plan.shape(plan.query ? await deps.clickhouse.run(plan.query, { cacheSeconds, signal: options.signal }) : []),
+    run: async (options = {}) => {
+      const run = <Row>(query: TenantQuery<Row>) => deps.clickhouse.run(query, { cacheSeconds, signal: options.signal });
+      const covered = prelude ? planOf(resolved, meta, coverageOf(resolved, (await run(prelude))[0])) : plan;
+      return covered.shape(covered.query ? await run(covered.query) : []);
+    },
   };
 }
 
@@ -80,7 +93,7 @@ interface Plan {
   readonly shape: (rows: readonly never[]) => QueryResult;
 }
 
-function planOf(resolved: ResolvedQuery, meta: ResultMeta): Plan {
+function planOf(resolved: ResolvedQuery, meta: ResultMeta, coverage?: ConversionCoverage): Plan {
   const report = resolved.report;
   const plan = <Row>(query: TenantQuery<Row> | undefined, shape: (rows: readonly Row[]) => QueryResult): Plan => ({
     query: query as TenantQuery<never> | undefined,
@@ -88,11 +101,11 @@ function planOf(resolved: ResolvedQuery, meta: ResultMeta): Plan {
   });
   switch (report.kind) {
     case "trend":
-      return plan(compileTrend({ ...resolved, report }), (rows) =>
+      return plan(compileTrend({ ...resolved, report }, undefined, coverage), (rows) =>
         shapeTrend(resolved.window, report, rows, { ...meta, ...attributionMeta(report.attribution) }, resolved.issues),
       );
     case "ranking":
-      return plan(compileRanking({ ...resolved, report }), (rows) =>
+      return plan(compileRanking({ ...resolved, report }, undefined, coverage), (rows) =>
         shapeRanking(report, rows, { ...meta, ...attributionMeta(report.attribution) }, resolved.issues),
       );
     case "funnel": {

@@ -1,26 +1,22 @@
--- Conversion rollups (AT-D3, AT-D4, AT-D5): orders, revenue, paying visitors and event-name goal
--- converters per local day and month, so a report over 90 days reads its conversions from buckets.
---
--- Written by a builder (workers/pipeline/conversions.ts), never by a view: credit changes after the
--- fact (a merge, a late earlier touch, a restamp), and an order's earlier rows decide where it counts.
--- The unit is one (site, local day, calendar generation), rebuilt whole under a fresh `version` from
--- the stamped credit on events_v2 rows; one insert into conversion_rollup_days flips readers to it.
---
--- Orders count once, at their earliest row inside the window, with that row's revenue and credit.
--- Buckets stay additive through continuation maps: an order's first row in a bucket counts in the
--- `_new` columns when it is the order's first stored row, else in the `_cont` maps keyed by the local
--- day of the order's previous stored row. A window starting at S counts `_new` plus the `_cont`
--- entries keyed before S (analytics/compile/rollup.ts ordersInRange).
+-- Built by a job, not a view: credit changes after the fact, and an order's earlier rows decide where it counts.
+-- A window starting on S counts `_new` plus the `_cont` entries keyed before S (clickhouse/conversion-days.ts).
 CREATE TABLE IF NOT EXISTS credit_rollups
 (
     site_id UInt32,
     model Enum8('any' = 0, 'last_non_direct' = 1, 'converting_session' = 3),
     dim LowCardinality(String),
+    fdim LowCardinality(String),
     tz_gen UInt32,
     tier Enum8('day' = 1, 'month' = 2),
     bucket Date,
     version UInt64,
     value String,
+    fvalue String,
+    event LowCardinality(String),
+    conversions UInt64,
+    conversions_only_direct UInt64,
+    conversions_from_earlier UInt64,
+    converters AggregateFunction(groupBitmap, UInt32),
     orders_new UInt64,
     only_direct_new UInt64,
     from_earlier_new UInt64,
@@ -32,23 +28,9 @@ CREATE TABLE IF NOT EXISTS credit_rollups
 )
 ENGINE = MergeTree
 PARTITION BY toYYYYMM(bucket)
-ORDER BY (site_id, model, dim, tz_gen, tier, bucket, value, version);
+ORDER BY (site_id, model, dim, fdim, tz_gen, tier, bucket, fvalue, value, event, version)
+SETTINGS index_granularity = 256;
 
-CREATE TABLE IF NOT EXISTS goal_rollups
-(
-    site_id UInt32,
-    tz_gen UInt32,
-    event LowCardinality(String),
-    tier Enum8('day' = 1, 'month' = 2),
-    bucket Date,
-    version UInt64,
-    converters AggregateFunction(groupBitmap, UInt32)
-)
-ENGINE = MergeTree
-PARTITION BY toYYYYMM(bucket)
-ORDER BY (site_id, event, tz_gen, tier, bucket, version);
-
--- Every stored order row, by order: the builder's lookup of each row's previous stored row.
 CREATE TABLE IF NOT EXISTS order_index
 (
     site_id UInt32,
@@ -57,8 +39,8 @@ CREATE TABLE IF NOT EXISTS order_index
     event_id UUID
 )
 ENGINE = ReplacingMergeTree
-PARTITION BY toYYYYMM(timestamp)
-ORDER BY (site_id, order_id, timestamp, event_id);
+ORDER BY (site_id, order_id, timestamp, event_id)
+SETTINGS index_granularity = 64, min_compress_block_size = 4096, max_compress_block_size = 16384;
 
 CREATE MATERIALIZED VIEW IF NOT EXISTS order_index_v2_mv TO order_index AS
 SELECT site_id, order_id, timestamp, event_id FROM events_v2 WHERE order_id != '' AND backfilled = 0;
@@ -69,7 +51,6 @@ SELECT site_id, order_id, timestamp, event_id FROM events WHERE order_id != '';
 INSERT INTO order_index SELECT site_id, order_id, timestamp, event_id FROM events WHERE order_id != '';
 INSERT INTO order_index SELECT site_id, order_id, timestamp, event_id FROM events_v2 WHERE order_id != '';
 
--- The ledger: the trusted version of each built bucket, and why it was last built.
 CREATE TABLE IF NOT EXISTS conversion_rollup_days
 (
     site_id UInt32,
@@ -84,8 +65,7 @@ ENGINE = ReplacingMergeTree(version)
 PARTITION BY toYYYYMM(bucket)
 ORDER BY (site_id, tz_gen, tier, bucket);
 
--- Days whose built rows may be stale. A mark is consumed by a ledger row built after it; until then
--- readers answer the day from rows.
+-- A mark newer than the day's build makes readers compute that day from rows.
 CREATE TABLE IF NOT EXISTS conversion_rollup_dirty
 (
     site_id UInt32,
@@ -98,7 +78,6 @@ ENGINE = ReplacingMergeTree(marked_at)
 PARTITION BY toYYYYMM(day)
 ORDER BY (site_id, tz_gen, day, reason);
 
--- A conversion row older than the close grace (conversions.ts CLOSE_GRACE_MS) may land in a built day.
 CREATE MATERIALIZED VIEW IF NOT EXISTS conversion_rollup_late_mv TO conversion_rollup_dirty AS
 SELECT site_id, tz_gen, local_day AS day, 'late_rows' AS reason, max(toDateTime64(inserted_at, 3, 'UTC')) AS marked_at
 FROM events_v2
@@ -113,14 +92,6 @@ AS SELECT r.* FROM credit_rollups AS r
      ON v.tz_gen = r.tz_gen AND v.tier = r.tier AND v.bucket = r.bucket AND v.version = r.version
    WHERE r.site_id = {site_id:UInt32};
 
-CREATE VIEW IF NOT EXISTS site_goal_rollups
-DEFINER = tallyo_owner SQL SECURITY DEFINER
-AS SELECT r.* FROM goal_rollups AS r
-   INNER JOIN (SELECT tz_gen, tier, bucket, version FROM conversion_rollup_days FINAL WHERE site_id = {site_id:UInt32}) AS v
-     ON v.tz_gen = r.tz_gen AND v.tier = r.tier AND v.bucket = r.bucket AND v.version = r.version
-   WHERE r.site_id = {site_id:UInt32};
-
--- What a reader needs before it trusts a day: the built days and the days marked since they were built.
 CREATE VIEW IF NOT EXISTS site_conversion_coverage
 DEFINER = tallyo_owner SQL SECURITY DEFINER
 AS SELECT l.tz_gen AS tz_gen, l.bucket AS day
@@ -129,18 +100,27 @@ AS SELECT l.tz_gen AS tz_gen, l.bucket AS day
      ON m.tz_gen = l.tz_gen AND m.day = l.bucket
    WHERE m.marked_at IS NULL OR m.marked_at = toDateTime64(0, 3, 'UTC') OR m.marked_at < l.built_at;
 
--- Reports compute the days rollups do not cover with the builder's own select.
+CREATE VIEW IF NOT EXISTS site_conversion_months
+DEFINER = tallyo_owner SQL SECURITY DEFINER
+AS SELECT mo.tz_gen AS tz_gen, mo.bucket AS month
+   FROM (SELECT tz_gen, bucket, built_at FROM conversion_rollup_days FINAL WHERE site_id = {site_id:UInt32} AND tier = 'month') AS mo
+   INNER JOIN (SELECT tz_gen, toStartOfMonth(bucket) AS month, count() AS days, max(built_at) AS last_built
+               FROM conversion_rollup_days FINAL WHERE site_id = {site_id:UInt32} AND tier = 'day' GROUP BY tz_gen, month) AS d
+     ON d.tz_gen = mo.tz_gen AND d.month = mo.bucket
+   WHERE d.days = toDayOfMonth(toLastDayOfMonth(mo.bucket)) AND mo.built_at > d.last_built;
+
 CREATE VIEW IF NOT EXISTS site_order_index
 DEFINER = tallyo_owner SQL SECURITY DEFINER
 AS SELECT * FROM order_index FINAL WHERE site_id = {site_id:UInt32};
 
 GRANT SELECT ON site_order_index TO role_analytics;
 GRANT SELECT ON site_credit_rollups TO role_analytics;
-GRANT SELECT ON site_goal_rollups TO role_analytics;
 GRANT SELECT ON site_conversion_coverage TO role_analytics;
+GRANT SELECT ON site_conversion_months TO role_analytics;
 
 GRANT SELECT, INSERT, ALTER DELETE ON credit_rollups TO role_pipeline;
-GRANT SELECT, INSERT, ALTER DELETE ON goal_rollups TO role_pipeline;
 GRANT SELECT, INSERT, ALTER DELETE ON order_index TO role_pipeline;
 GRANT SELECT, INSERT, ALTER DELETE ON conversion_rollup_days TO role_pipeline;
 GRANT SELECT, INSERT, ALTER DELETE ON conversion_rollup_dirty TO role_pipeline;
+
+ALTER TABLE events_v2 ADD INDEX IF NOT EXISTS order_id_mm order_id TYPE minmax GRANULARITY 1;

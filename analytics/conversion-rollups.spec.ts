@@ -1,14 +1,16 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
+import { LOOKBACK_MS } from "../clickhouse/conversion-days.js";
 import type { ClickHouseHttp } from "../clickhouse/index.js";
 import { calendarRows } from "../edge/index.js";
 import { referenceData, Seed, siteHandle, writeFxRates } from "../test/analytics-seed.js";
 import { createRoleUser, roleCredentials, type TestClickHouse, testClickHouse } from "../test/clickhouse.js";
-import { CHANNELS, FX, GOALS, generate, PRO, prng, SIGNUP } from "../test/random-site.js";
-import type { SiteHandle } from "../tenancy/index.js";
+import { CHANNELS, FX, GOALS as SITE_GOALS, generate, PRO, prng, SIGNUP } from "../test/random-site.js";
+import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import { rebuildRollups } from "../workers/pipeline/calendar.js";
 import { buildConversionRollups } from "../workers/pipeline/conversions.js";
 import { squash } from "../workers/pipeline/squash.js";
+import { LAST_NON_DIRECT_LOOKBACK_DAYS } from "./catalog.js";
 import { analyticsClickHouse } from "./clickhouse.js";
 import { type AnalyticsDeps, runQuery } from "./engine.js";
 import { type QueryResult, type ReportDefinitionInput, reportDefinitionSchema } from "./model.js";
@@ -17,6 +19,8 @@ import { evaluateReference } from "./reference.js";
 import { resolveQuery } from "./resolve.js";
 
 const SITE = 46;
+const PURCHASE = "goal_purchase46" as GoalId;
+const GOALS = new Map([...SITE_GOALS, [PURCHASE, { id: PURCHASE, name: "Purchase", matcher: { kind: "event" as const, event: "purchase", where: [] }, deletedAt: null }]]);
 const NOW = new Date("2026-11-05T04:00:00Z");
 
 let ch: TestClickHouse;
@@ -89,6 +93,15 @@ function cases(): readonly ReportDefinitionInput[] {
     }
   }
   out.push({ range: { preset: "all_time" }, report: { kind: "trend", interval: "month", metrics: [...CONVERSIONS, { goal: PRO, measure: "conversions" }] } });
+  const goals = [{ goal: SIGNUP, measure: "conversions" }, { goal: PURCHASE, measure: "conversions" }, { goal: PURCHASE, measure: "rate" }] as const;
+  for (const dimension of ["channel", "country", "campaign"] as const) {
+    out.push({ range: { preset: "all_time" }, report: { kind: "ranking", dimension, metrics: [...CONVERSIONS, ...goals], sort: "orders", limit: 6 } });
+  }
+  out.push({ range: { from: "2026-07-01", to: "2026-10-31" }, attribution: "converting_session", report: { kind: "ranking", dimension: "channel", metrics: [...CONVERSIONS, ...goals], limit: 6 } });
+  out.push({ range: { preset: "all_time" }, filters: [{ dimension: "channel", op: "is", values: ["Email", "Paid Search"] }], report: { kind: "ranking", dimension: "country", metrics: [...CONVERSIONS, ...goals], limit: 6 } });
+  out.push({ range: { preset: "all_time" }, attribution: "converting_session", filters: [{ dimension: "country", op: "is_not", values: ["TW"] }], report: { kind: "ranking", dimension: "campaign", metrics: [...CONVERSIONS], limit: 6 } });
+  out.push({ range: { preset: "all_time" }, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "trend", interval: "month", metrics: [...CONVERSIONS, ...goals] } });
+  out.push({ range: { preset: "all_time" }, report: { kind: "trend", interval: "week", metrics: [...CONVERSIONS, ...goals] } });
   return out;
 }
 
@@ -107,20 +120,31 @@ async function compareAll(): Promise<number> {
   return fromRollups;
 }
 
-async function builtDays(): Promise<number> {
-  const [row] = await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM conversion_rollup_days FINAL WHERE site_id = ${SITE}`, new Map());
+async function built(tier: "day" | "month"): Promise<number> {
+  const [row] = await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM conversion_rollup_days FINAL WHERE site_id = ${SITE} AND tier = '${tier}'`, new Map());
   return Number(row!.n);
 }
 
+test("stored credit uses the reports' last non-direct lookback", () => {
+  expect(LOOKBACK_MS).toBe(LAST_NON_DIRECT_LOOKBACK_DAYS * 86_400_000);
+});
+
 describe("long-range conversions from conversion rollups equal the oracle", { timeout: 300_000 }, () => {
+  test("rankings and filtered trends with event-name goals, and rankings on a pair filter, plan onto rollups", () => {
+    const tail = CASES.slice(-8).map((input) => planConversions(resolveQuery(site, reportDefinitionSchema.parse(input), GOALS, NOW)));
+    expect(tail.map((plan) => plan.source)).toEqual(Array(8).fill("rollups"));
+    expect(tail.map((plan) => (plan.source === "rollups" ? plan.fdim : null)).filter(Boolean)).toEqual(["channel", "country"]);
+  });
+
   test("before any day is built, every day computed on the fly", async () => {
-    expect(await builtDays()).toBe(0);
+    expect(await built("day")).toBe(0);
     expect(await compareAll()).toBeGreaterThan(CASES.length * 0.5);
   });
 
   test("once the builder closed every day, with merges still pending", async () => {
     await buildConversionRollups(pipeline, NOW);
-    expect(await builtDays()).toBeGreaterThan(100);
+    expect(await built("day")).toBeGreaterThan(100);
+    expect(await built("month")).toBe(3);
     await compareAll();
   });
 
