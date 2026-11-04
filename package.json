@@ -12,6 +12,8 @@
     "db:migrate": "parlor db migrate",
     "build:script": "esbuild script/src/tallyo.ts --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=workers/collect/public/t.js",
     "ch:migrate": "tsx clickhouse/cli.ts",
+    "ch:move-history": "tsx scripts/move-history.ts",
+    "ch:rollout-check": "tsx scripts/rollout-check.ts",
     "seed:site": "tsx scripts/seed-site.ts",
     "query": "tsx scripts/query.ts",
     "bench": "tsx scripts/bench.ts"
