@@ -27,6 +27,8 @@ const site = {
   timezone: flag("tz", "Asia/Taipei")!,
   currency: flag("currency", "TWD") as Currency,
   pinnedGoals: [],
+  history: { firstEventAt: undefined, retentionDays: 1125 },
+  rollups: { ready: false },
 } as unknown as SiteHandle;
 
 const result = await runQuery(
