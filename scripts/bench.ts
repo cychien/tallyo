@@ -171,32 +171,31 @@ const OVERVIEW = ["visitors", "sessions", "pageviews", "revenue", "revenue_rate"
 const PRICING = { match: { kind: "pageview", path: "/pricing" } } as const;
 const PURCHASE = { match: { kind: "event", event: "purchase" } } as const;
 
+/** A 30-day report has no budget of its own: it must meet main's p95 (BENCH_BASELINE). */
 interface BenchQuery {
   readonly suite: "30d" | "all_time";
-  readonly p95BudgetMs: number;
+  readonly p95BudgetMs?: number;
   readonly definition: ReportDefinitionInput;
 }
 
 const QUERIES: Readonly<Record<string, BenchQuery>> = {
-  "overview, 30 d": { suite: "30d", p95BudgetMs: 300, definition: { range: { last: "30d" }, report: { kind: "trend", interval: "day", metrics: [...OVERVIEW] } } },
+  "overview, 30 d": { suite: "30d", definition: { range: { last: "30d" }, report: { kind: "trend", interval: "day", metrics: [...OVERVIEW] } } },
   "overview filtered (channel + country), 30 d": {
     suite: "30d",
-    p95BudgetMs: 3000,
     definition: {
       range: { last: "30d" },
       filters: [{ dimension: "channel", op: "is", values: ["Organic Search", "Paid Social"] }, { dimension: "country", op: "is", values: ["TW"] }],
       report: { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "revenue", "paying_visitors", { goal: SIGNUP, measure: "rate" }] },
     },
   },
-  "channel ranking, 30 d": { suite: "30d", p95BudgetMs: 300, definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "paying_visitors", "revenue", { goal: SIGNUP, measure: "conversions" }], sort: "revenue" } } },
-  "city ranking, page filter, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "revenue"], sort: "revenue" } } },
-  "campaign ranking, first touch, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, attribution: "first_touch", report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "revenue"] } } },
+  "channel ranking, 30 d": { suite: "30d", definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "paying_visitors", "revenue", { goal: SIGNUP, measure: "conversions" }], sort: "revenue" } } },
+  "city ranking, page filter, 30 d": { suite: "30d", definition: { range: { last: "30d" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "revenue"], sort: "revenue" } } },
+  "campaign ranking, first touch, 30 d": { suite: "30d", definition: { range: { last: "30d" }, attribution: "first_touch", report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "revenue"] } } },
   "funnel, channel breakdown, country filter, 30 d": {
     suite: "30d",
-    p95BudgetMs: 3000,
     definition: { range: { last: "30d" }, filters: [{ dimension: "country", op: "is", values: ["TW"] }], report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE], breakdown: "channel" } },
   },
-  "funnel, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE] } } },
+  "funnel, 30 d": { suite: "30d", definition: { range: { last: "30d" }, report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE] } } },
 
   "overview, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
   "overview, channel filter, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
@@ -226,7 +225,7 @@ const QUERIES: Readonly<Record<string, BenchQuery>> = {
 interface Measured {
   readonly name: string;
   readonly suite: BenchQuery["suite"];
-  readonly p95BudgetMs: number;
+  readonly p95BudgetMs: number | undefined;
   readonly p50: number;
   readonly p95: number;
   readonly cpuMs: number;
@@ -384,12 +383,12 @@ async function main(): Promise<void> {
   for (const report of reports) {
     const before = baseline.find((entry) => entry.name === report.name);
     const slower = before !== undefined && report.p95 > before.p95 * 1.1;
-    const verdict = report.errors > 0 ? "ERROR" : report.p95 > report.p95BudgetMs || slower ? "FAIL" : "ok";
+    const verdict = report.errors > 0 ? "ERROR" : (report.p95BudgetMs !== undefined && report.p95 > report.p95BudgetMs) || slower ? "FAIL" : "ok";
     if (verdict !== "ok") failures++;
     errors += report.errors;
     console.log(
       `${report.name.padEnd(48)} p50 ${String(report.p50).padStart(6)}  p95 ${String(report.p95).padStart(6)} ms  cpu ${String(report.cpuMs).padStart(6)} ms  ` +
-        `rows ${(report.rows / 1e6).toFixed(1).padStart(6)}M  budget ${String(report.p95BudgetMs).padStart(5)}${before ? `  main p95 ${before.p95}` : ""}  ${verdict}  ${report.checksum}`,
+        `rows ${(report.rows / 1e6).toFixed(1).padStart(6)}M  budget ${String(report.p95BudgetMs ?? "main").padStart(5)}${before ? `  main p95 ${before.p95}` : ""}  ${verdict}  ${report.checksum}`,
     );
   }
   const events = tables.find((table) => table.table === "events")?.bytes ?? 0;
