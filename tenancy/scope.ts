@@ -25,7 +25,10 @@ export interface UserScope {
   readonly userId: UserId;
 }
 
-/** Picks the org for a signed-in member: the header, else `?org=` (MCP URLs), else their only org. */
+/**
+ * Picks the org for a signed-in member: an inline agent's turn, which acts only in its
+ * conversation's org, else the header, else `?org=` (MCP URLs), else their only org.
+ */
 export const ORG_HEADER = "x-tallyo-org";
 export const ORG_QUERY = "org";
 
@@ -80,7 +83,10 @@ export function createScopeResolver(db: () => Database): ScopeResolver {
     const caller = callerOf(principal);
     if (caller.kind === "key") return formatScope({ kind: "org", orgId: caller.orgId });
     if (caller.kind === "anonymous") return formatScope({ kind: "anonymous" });
-    const picked = request.headers.get(ORG_HEADER) ?? new URL(request.url).searchParams.get(ORG_QUERY);
+    const turn = principal.kind === "agent" && principal.turn?.scope !== undefined ? parseScope(principal.turn.scope) : undefined;
+    if (turn?.kind === "user" && turn.userId === caller.userId) return formatScope(turn);
+    if (turn !== undefined && turn.kind !== "org") throw new ActionError("forbidden", "This turn belongs to another account.");
+    const picked = turn?.orgId ?? request.headers.get(ORG_HEADER) ?? new URL(request.url).searchParams.get(ORG_QUERY);
     const rows = await db()
       .select({ scope: memberships.scope, role: memberships.role })
       .from(memberships)
