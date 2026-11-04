@@ -7,7 +7,8 @@ import { writerBase } from "./numbers.js";
  *
  * 1. `numberHistory`: the maintenance writer numbers every person and session of `events` that has
  *    no number yet, in first-appearance order, from its own namespace (counters first, as the
- *    consumer does). Merge targets are numbered too, so the squash can write them onto merged rows.
+ *    consumer does), one month per statement. Merge targets are numbered too, so the squash can
+ *    write them onto merged rows.
  * 2. `stageMonth`: the month's rows go to events_v2_staging with their numbers, their session's
  *    geo-mixed flag and their touch stamp computed set-wise (the latest non-Direct entry of the
  *    person at or before the row, ties by event id), and `backfilled = 1`.
@@ -17,27 +18,44 @@ import { writerBase } from "./numbers.js";
  */
 export async function numberHistory(ch: ClickHouseHttp, now: Date): Promise<{ readonly visitors: number; readonly sessions: number }> {
   const at = now.toISOString().replace("T", " ").replace("Z", "");
-  const visitors = await numberSet(ch, {
+  const months = (await ch.select<{ month: number }>("SELECT DISTINCT toYYYYMM(timestamp) AS month FROM events ORDER BY month", new Map())).map((row) => Number(row.month));
+  let visitors = 0;
+  let sessions = 0;
+  // Month by month in order, so each statement reads a month and numbers still follow first appearance.
+  for (const month of months) {
+    const ofMonth = `toYYYYMM(timestamp) = ${month}`;
+    const following = `toYYYYMM(timestamp) IN (${month}, toYYYYMM(addMonths(toDate('${String(month).slice(0, 4)}-${String(month).slice(4)}-01'), 1)))`;
+    visitors += await numberSet(ch, {
+      kind: "visitor",
+      candidates: `SELECT site_id, person_id, min(timestamp) AS first FROM events WHERE ${ofMonth} GROUP BY site_id, person_id`,
+      known: `SELECT site_id, person_id FROM visitor_numbers WHERE (site_id, person_id) IN (SELECT DISTINCT site_id, person_id FROM events WHERE ${ofMonth})`,
+      key: "person_id",
+      insert: (from) =>
+        `INSERT INTO visitor_numbers (site_id, person_id, no, nos, created_at) SELECT site_id, person_id, no, [no], toDateTime64('${at}', 3, 'UTC') FROM (${from})`,
+    });
+    sessions += await numberSet(ch, {
+      kind: "session",
+      candidates: `SELECT site_id, session_id, min(timestamp) AS first FROM events WHERE ${ofMonth} GROUP BY site_id, session_id`,
+      known: `SELECT site_id, session_id FROM history_session_numbers WHERE (site_id, session_id) IN (SELECT DISTINCT site_id, session_id FROM events WHERE ${ofMonth})`,
+      key: "session_id",
+      // A session lasts at most 8 days, so its rows are in its first month or the next.
+      insert: (from) =>
+        `INSERT INTO history_session_numbers (site_id, session_id, no, geo_mixed)
+         SELECT n.site_id, n.session_id, n.no, g.mixed FROM (${from}) AS n
+         INNER JOIN (
+           SELECT site_id, session_id, toUInt8(uniqExact(country, region, city) > 1) AS mixed FROM events
+           WHERE ${following} AND (site_id, session_id) IN (SELECT DISTINCT site_id, session_id FROM events WHERE ${ofMonth})
+           GROUP BY site_id, session_id
+         ) AS g ON g.site_id = n.site_id AND g.session_id = n.session_id`,
+    });
+  }
+  visitors += await numberSet(ch, {
     kind: "visitor",
-    candidates: `
-      SELECT site_id, person_id, min(timestamp) AS first FROM events GROUP BY site_id, person_id
-      UNION ALL
-      SELECT site_id, cityHash64(argMax(person_key, version)) AS person_id, min(created_at) AS first FROM person_overrides GROUP BY site_id, distinct_id`,
-    known: "SELECT site_id, person_id FROM visitor_numbers",
+    candidates: "SELECT site_id, cityHash64(argMax(person_key, version)) AS person_id, min(created_at) AS first FROM person_overrides GROUP BY site_id, distinct_id",
+    known: "SELECT site_id, person_id FROM visitor_numbers WHERE (site_id, person_id) IN (SELECT site_id, cityHash64(person_key) FROM person_overrides)",
     key: "person_id",
     insert: (from) =>
       `INSERT INTO visitor_numbers (site_id, person_id, no, nos, created_at) SELECT site_id, person_id, no, [no], toDateTime64('${at}', 3, 'UTC') FROM (${from})`,
-  });
-  const sessions = await numberSet(ch, {
-    kind: "session",
-    candidates: "SELECT site_id, session_id, min(timestamp) AS first FROM events GROUP BY site_id, session_id",
-    known: "SELECT site_id, session_id FROM history_session_numbers",
-    key: "session_id",
-    insert: (from) =>
-      `INSERT INTO history_session_numbers (site_id, session_id, no, geo_mixed)
-       SELECT n.site_id, n.session_id, n.no, g.mixed FROM (${from}) AS n
-       INNER JOIN (SELECT site_id, session_id, toUInt8(uniqExact(country, region, city) > 1) AS mixed FROM events GROUP BY site_id, session_id) AS g
-         ON g.site_id = n.site_id AND g.session_id = n.session_id`,
   });
   return { visitors, sessions };
 }
