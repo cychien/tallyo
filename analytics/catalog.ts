@@ -127,3 +127,37 @@ export type GoalMeasure = (typeof GOAL_MEASURES)[number];
 
 export const OPERATORS = ["is", "is_not", "contains", "regex"] as const;
 export type Operator = (typeof OPERATORS)[number];
+
+export type RollupDimension = DimensionName | "total";
+
+export interface RollupSlice {
+  readonly daily: boolean;
+  readonly paired: boolean;
+  readonly fine: "session_hours" | "events";
+}
+
+export const ROLLUP_DIMENSIONS: Readonly<Record<RollupDimension, RollupSlice>> = {
+  total: { paired: false, daily: true, fine: "session_hours" },
+  channel: { paired: true, daily: true, fine: "session_hours" },
+  referrer: { paired: false, daily: false, fine: "session_hours" },
+  utm_source: { paired: true, daily: false, fine: "session_hours" },
+  utm_medium: { paired: true, daily: false, fine: "session_hours" },
+  campaign: { paired: true, daily: false, fine: "session_hours" },
+  utm_content: { paired: true, daily: false, fine: "session_hours" },
+  utm_term: { paired: false, daily: false, fine: "session_hours" },
+  search_keyword: { paired: false, daily: false, fine: "session_hours" },
+  landing_page: { paired: false, daily: false, fine: "session_hours" },
+  country: { paired: true, daily: true, fine: "session_hours" },
+  region: { paired: false, daily: false, fine: "session_hours" },
+  city: { paired: false, daily: false, fine: "session_hours" },
+  page: { paired: false, daily: false, fine: "events" },
+  event: { paired: true, daily: false, fine: "events" },
+  hostname: { paired: true, daily: false, fine: "events" },
+};
+
+export const ROLLUP_PAIRS = ["channel", "country"] as const satisfies readonly DimensionName[];
+export type PairFilterDimension = (typeof ROLLUP_PAIRS)[number];
+
+export const WIDE_DIMENSIONS: readonly DimensionName[] = ["page", "city"];
+
+export const ROWS_MAX_DAYS = 90;

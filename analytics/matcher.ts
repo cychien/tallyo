@@ -50,3 +50,7 @@ export function describeMatcher(matcher: Matcher): string {
   const where = matcher.where.map((condition) => `${condition.property} ${condition.op.replace("_", " ")} ${condition.values.join(" | ")}`);
   return where.length === 0 ? base : `${base} where ${where.join(" and ")}`;
 }
+
+export function cannotMatchPageview(matchers: readonly Matcher[]): boolean {
+  return matchers.every((matcher) => matcher.kind === "event" && matcher.event !== "$pageview");
+}

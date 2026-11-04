@@ -37,4 +37,4 @@ export {
   requireOrgScope,
   type Scope,
 } from "./scope.js";
-export { resolveSite, type SiteHandle } from "./site.js";
+export { type RollupReadiness, resolveSite, type SiteHandle, type SiteHistory } from "./site.js";

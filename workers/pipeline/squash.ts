@@ -1,5 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
-import { EVENT_TABLES, REWRITTEN } from "./derived.js";
+import { EVENT_TABLES, FOLDED, REWRITTEN } from "./derived.js";
+import { visitRollupSelect } from "./rollups.js";
 
 /**
  * Idempotent: a run that dies at any step leaves pending rows in place and the next run reapplies
@@ -14,7 +15,7 @@ export interface SquashReport {
 }
 
 export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashReport> {
-  const watched = [...REWRITTEN.map((entry) => entry.table), "person_overrides_pending", "credit_pending"];
+  const watched = [...REWRITTEN.map((entry) => entry.table), ...FOLDED.map((entry) => entry.table), "person_overrides_pending", "credit_pending"];
   const [running] = await ch.select<{ n: string }>(
     `SELECT count() AS n FROM system.mutations WHERE database = currentDatabase() AND table IN (${watched.map((table) => `'${table}'`).join(", ")}) AND NOT is_done`,
     new Map(),
@@ -41,9 +42,16 @@ export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashRepor
         new Map(),
       )
     ).map((row) => row.partition);
+    await ch.command(
+      `INSERT INTO number_tombstones
+       SELECT site_id, 'visitor', groupBitmapState(visitor_no) FROM events_v2
+       WHERE (site_id, distinct_id_hash) IN (SELECT site_id, distinct_id_hash FROM squash_snapshot)
+         AND visitor_no != 0 AND visitor_no != dictGetOrDefault('squash_numbers_dict', 'visitor_no', (site_id, distinct_id_hash), visitor_no)
+       GROUP BY site_id`,
+    );
     for (const partition of partitions) {
       for (const entry of REWRITTEN) {
-        if (entry.identity.kind === "none") continue;
+        if (entry.identity.kind !== "rewrite" && entry.identity.kind !== "restamp") continue;
         const sets = entry.identity.columns.map((column) =>
           column === "person_id"
             ? "person_id = dictGet('squash_dict', 'person_id', (site_id, distinct_id_hash))"
@@ -56,6 +64,18 @@ export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashRepor
           { settings: { mutations_sync: 2 } },
         );
       }
+    }
+  }
+
+  if (merges > 0) {
+    for (const entry of FOLDED) {
+      await ch.command(
+        `INSERT INTO ${entry.table} ${visitRollupSelect({
+          build: 0,
+          fold: true,
+          where: "(site_id, distinct_id_hash) IN (SELECT site_id, distinct_id_hash FROM squash_snapshot) AND visitor_no != 0",
+        })}`,
+      );
     }
   }
 

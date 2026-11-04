@@ -2,6 +2,7 @@ import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
 import { and, eq, isNull } from "drizzle-orm";
 
+import { edgePublications } from "../schema/edge.js";
 import { sites } from "../schema/sites.js";
 import type { Currency } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteId } from "./ids.js";
@@ -26,8 +27,19 @@ export interface SiteHandle {
   readonly currency: Currency;
   /** The goals the overview pins, at most three, in order (D9). */
   readonly pinnedGoals: readonly GoalId[];
+  readonly history: SiteHistory;
+  readonly rollups: RollupReadiness;
   readonly [resolved]: true;
 }
+
+export interface SiteHistory {
+  readonly firstEventAt: Date | undefined;
+  readonly retentionDays: number;
+}
+
+export type RollupReadiness =
+  | { readonly ready: false }
+  | { readonly ready: true; readonly gen: number; readonly build: number; readonly timezone: string };
 
 /**
  * Loads the site only if it belongs to `scope`'s org and is not deleted, in one query.
@@ -38,17 +50,19 @@ export async function resolveSite(
   scope: OrgScope,
   siteId: SiteId,
 ): Promise<SiteHandle> {
-  const [row] = await db
-    .select()
+  const [found] = await db
+    .select({ site: sites, publication: edgePublications })
     .from(sites)
+    .leftJoin(edgePublications, eq(edgePublications.siteId, sites.id))
     .where(and(eq(sites.id, siteId), eq(sites.scope, formatScope(scope)), isNull(sites.deletedAt)))
     .limit(1);
-  if (!row) throw new ActionError("not_found", `No site ${siteId} in this organization.`);
-  return siteHandleOf(row);
+  if (!found) throw new ActionError("not_found", `No site ${siteId} in this organization.`);
+  return siteHandleOf(found.site, found.publication);
 }
 
 /** Internal to tenancy: the handle of a row `resolveSite` just loaded for the caller's org. */
-function siteHandleOf(row: typeof sites.$inferSelect): SiteHandle {
+function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePublications.$inferSelect | null): SiteHandle {
+  const ready = publication?.rollupGen != null && publication.rollupBuild != null && publication.rollupGen === row.calendarGen;
   return {
     id: row.id as SiteId,
     orgId: (parseScope(row.scope) as OrgScope).orgId,
@@ -58,5 +72,7 @@ function siteHandleOf(row: typeof sites.$inferSelect): SiteHandle {
     timezone: row.timezone,
     currency: row.currency,
     pinnedGoals: row.pinnedGoalIds as GoalId[],
+    history: { firstEventAt: publication?.firstEventAt ?? undefined, retentionDays: publication?.retentionDays ?? 395 },
+    rollups: ready ? { ready: true, gen: publication.rollupGen!, build: publication.rollupBuild!, timezone: row.timezone } : { ready: false },
   } as unknown as SiteHandle;
 }

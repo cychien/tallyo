@@ -14,6 +14,7 @@ import {
   type DimensionRef,
   dimensionKey,
   type Filter,
+  MAX_RANGE_DAYS,
   type MetricKey,
   metricKey,
   type MetricRef,
@@ -63,7 +64,7 @@ export interface ReferenceEvent {
 }
 
 export interface ReferenceData {
-  readonly site: { readonly timezone: string; readonly currency: string };
+  readonly site: { readonly timezone: string; readonly currency: string; readonly retentionDays?: number };
   readonly events: readonly ReferenceEvent[];
   /** distinct id -> its person key, the final identity map (targets are terminal). */
   readonly identities: ReadonlyMap<string, string>;
@@ -95,7 +96,11 @@ const FIRST_TOUCH_COLUMN: Record<FirstTouchField, keyof ReferenceEvent> = {
 };
 
 export function evaluateReference(data: ReferenceData, definition: ReportDefinition, now: Date): QueryResult {
-  const window = resolveRange(definition.range, data.site.timezone, now);
+  const firstEvent = data.events.reduce<number | undefined>((min, event) => Math.min(min ?? Infinity, Date.parse(event.timestamp)), undefined);
+  const window = resolveRange(definition.range, data.site.timezone, now, {
+    firstEventAt: firstEvent === undefined ? undefined : new Date(firstEvent),
+    retentionDays: data.site.retentionDays ?? MAX_RANGE_DAYS,
+  });
   const start = window.start.getTime();
   const end = window.end.getTime();
   const attribution = definition.attribution ?? DEFAULT_ATTRIBUTION;

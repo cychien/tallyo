@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { bigint, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { orgScopeFk } from "./orgs.js";
 
@@ -14,6 +14,10 @@ export const edgePublications = pgTable(
     scope: text("scope").notNull(),
     fingerprint: text("fingerprint").notNull(),
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    retentionDays: integer("retention_days").notNull().default(395),
+    firstEventAt: timestamp("first_event_at", { withTimezone: true }),
+    rollupGen: integer("rollup_gen"),
+    rollupBuild: bigint("rollup_build", { mode: "number" }),
   },
   (table) => [orgScopeFk([table.scope], "edge_publications_scope_fk")],
 );

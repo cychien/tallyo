@@ -73,6 +73,6 @@ export function describeQueryModel(): QueryModelDescription {
       lastNonDirectLookbackDays: LAST_NON_DIRECT_LOOKBACK_DAYS,
     },
     funnelWindowDays: { default: DEFAULT_FUNNEL_WINDOW_DAYS, max: MAX_FUNNEL_WINDOW_DAYS },
-    ranges: ["{ last: 7d | 14d | 30d | 90d | 12mo }", "{ preset: today | yesterday | this_month | last_month | this_year }", "{ from: YYYY-MM-DD, to: YYYY-MM-DD }"],
+    ranges: ["{ last: 7d | 14d | 30d | 90d | 12mo }", "{ preset: today | yesterday | this_month | last_month | this_year | all_time }", "{ from: YYYY-MM-DD, to: YYYY-MM-DD }"],
   };
 }

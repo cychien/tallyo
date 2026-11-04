@@ -149,8 +149,11 @@ async function write(db: Database, platform: Platform, projections: readonly { r
   for (const { facts, projection } of projections) {
     await db
       .insert(edgePublications)
-      .values({ siteId: facts.site.id, scope: facts.site.scope, fingerprint: projection.fingerprint, publishedAt })
-      .onConflictDoUpdate({ target: edgePublications.siteId, set: { fingerprint: projection.fingerprint, publishedAt } });
+      .values({ siteId: facts.site.id, scope: facts.site.scope, fingerprint: projection.fingerprint, publishedAt, retentionDays: facts.account.planRetentionDays })
+      .onConflictDoUpdate({
+        target: edgePublications.siteId,
+        set: { fingerprint: projection.fingerprint, publishedAt, retentionDays: facts.account.planRetentionDays },
+      });
   }
 }
 
@@ -206,3 +209,5 @@ export async function retireOrg(db: Database, platform: Platform, orgId: OrgId):
     facts.map((fact) => ({ ...project({ ...fact, site: { ...fact.site, deletedAt: platform.now() } }).policy, version })),
   );
 }
+
+export { parseRollupGate, type RollupGate, syncDataPlane } from "./data-plane.js";

@@ -33,7 +33,7 @@ export interface TestClickHouse {
 }
 
 /** A fresh database with every migration applied, plus the role users, for one spec file. */
-export async function testClickHouse(): Promise<TestClickHouse> {
+export async function testClickHouse(options: { readonly through?: string } = {}): Promise<TestClickHouse> {
   const url = inject("clickhouseUrl");
   const admin = createClickHouseHttp({ url, user: "default", password: "" });
   const database = `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -41,7 +41,7 @@ export async function testClickHouse(): Promise<TestClickHouse> {
   await admin.command("GRANT CURRENT GRANTS ON *.* TO tallyo_owner WITH GRANT OPTION");
   await admin.command(`CREATE DATABASE ${database}`);
   const owner = scoped(createClickHouseHttp({ url, user: "tallyo_owner", password: "" }), database);
-  await migrate(owner, migrationFiles(), database);
+  await migrate(owner, migrationFiles().filter((file) => options.through === undefined || file.id <= options.through), database);
   const users = new Map<string, ClickHouseHttp>();
   return {
     url,

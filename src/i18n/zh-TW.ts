@@ -68,6 +68,7 @@ export const zhTW = {
   "range.this_month": "本月",
   "range.last_month": "上個月",
   "range.12mo": "近 12 個月",
+  "range.all_time": "全部時間",
   "freshness.just_now": "剛剛更新",
   "freshness.seconds": "更新於 {n} 秒前",
   "freshness.minutes": "更新於 {n} 分鐘前",

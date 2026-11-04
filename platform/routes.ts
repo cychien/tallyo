@@ -3,7 +3,7 @@ import type { ServerPlugin } from "@parlor/server";
 
 import { pruneSnapshots } from "../actions/snapshots.js";
 import { handlePolarWebhook, runUsageCycle } from "../billing/index.js";
-import { publishChanged, publishOrg } from "../edge/index.js";
+import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
 import { attachHost, platform } from "./index.js";
 
 /**
@@ -14,7 +14,7 @@ import { attachHost, platform } from "./index.js";
  * - `POST /_parlor/tallyo/jobs/minute` (public route, `Authorization: Bearer $JOBS_SECRET`): the
  *   pipeline Worker's cron calls it, because Parlor has no scheduler and its Worker's own
  *   `scheduled()` is inert. minute = billing.runUsageCycle -> edge.publishOrg for each changed
- *   org -> edge.publishChanged (D37) -> pruneSnapshots.
+ *   org -> edge.publishChanged (D37) -> edge.syncDataPlane -> pruneSnapshots.
  *
  * Each handler is a few lines of wiring: the policy lives in `billing/`, `edge/` and `actions/`.
  * Setup also hands the host to `platform()`, whose `announce` is the host's.
@@ -39,8 +39,9 @@ export function tallyoRoutes(): ServerPlugin {
                 const { changedOrgs } = await runUsageCycle({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin }, outside.now());
                 for (const orgId of changedOrgs) await publishOrg(db, outside, orgId);
                 const { written } = await publishChanged(db, outside);
+                const { changed } = await syncDataPlane(db, outside, parseRollupGate(process.env.ALL_TIME_ROLLUPS));
                 const prunedSnapshots = await pruneSnapshots(db, outside.now());
-                return Response.json({ changedOrgs: changedOrgs.length, published: written, prunedSnapshots });
+                return Response.json({ changedOrgs: changedOrgs.length, published: written, synced: changed, prunedSnapshots });
               } catch (error) {
                 console.error(JSON.stringify({ event: "job_failed", job: "minute", error: String(error) }));
                 return new Response(null, { status: 500 });

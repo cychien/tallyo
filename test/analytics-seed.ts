@@ -3,7 +3,8 @@ import type { ReferenceData, ReferenceEvent } from "../analytics/reference.js";
 import type { GoalRecord } from "../analytics/resolve.js";
 import type { Channel, Currency, Geo, IngestEnvelope, IngestEvent, TrackedEvent } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/index.js";
-import { type WriteOptions, writeEnvelopes } from "../workers/pipeline/consumer.js";
+import { toRow, type WriteOptions, writeEnvelopes } from "../workers/pipeline/consumer.js";
+import type { EventInsertRow } from "../clickhouse/index.js";
 
 /**
  * Edge-shaped seeds for the analytics oracles: visits, identifies, emails and server payments,
@@ -124,6 +125,12 @@ export class Seed {
     return { v: 1, site: { chId: this.siteId, currency: this.currency }, receivedAt: events[0]!.timestamp, source, geo, events };
   }
 
+  rows(): readonly EventInsertRow[] {
+    return [...this.browser, ...this.server].flatMap(({ envelope }) =>
+      envelope.events.flatMap((event) => (event.kind === "track" ? [toRow(envelope, event, new Map(), undefined)] : [])),
+    );
+  }
+
   /** Browser envelopes in time order in one batch, then server envelopes, as the queue would deliver them. */
   async write(pipeline: ClickHouseHttp): Promise<void> {
     const byTime = (a: { at: number }, b: { at: number }) => a.at - b.at;
@@ -179,7 +186,12 @@ export async function referenceData(
   };
 }
 
-export function siteHandle(chId: number, timezone = "Asia/Taipei", currency: Currency = "TWD"): SiteHandle {
+export function siteHandle(
+  chId: number,
+  timezone = "Asia/Taipei",
+  currency: Currency = "TWD",
+  data: Partial<Pick<SiteHandle, "history" | "rollups">> = {},
+): SiteHandle {
   return {
     id: `site_test${chId}` as SiteId,
     orgId: "org_test" as OrgId,
@@ -189,5 +201,7 @@ export function siteHandle(chId: number, timezone = "Asia/Taipei", currency: Cur
     timezone,
     currency,
     pinnedGoals: [],
+    history: data.history ?? { firstEventAt: undefined, retentionDays: 1125 },
+    rollups: data.rollups ?? { ready: false },
   } as unknown as SiteHandle;
 }

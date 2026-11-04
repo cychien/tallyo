@@ -30,10 +30,12 @@ const isoDate = z.iso.date().describe("YYYY-MM-DD in the site's timezone");
 export const rangeSchema = z
   .union([
     z.object({ last: z.enum(["7d", "14d", "30d", "90d", "12mo"]) }),
-    z.object({ preset: z.enum(["today", "yesterday", "this_month", "last_month", "this_year"]) }),
+    z.object({ preset: z.enum(["today", "yesterday", "this_month", "last_month", "this_year", "all_time"]) }),
     z.object({ from: isoDate, to: isoDate }).describe("Inclusive on both ends"),
   ])
-  .describe("Dates are cut in the site's timezone. `last: 30d` is the 30 days ending today.");
+  .describe(
+    "Dates are cut in the site's timezone. `last: 30d` is the 30 days ending today. `all_time` runs from the site's first retained event to today.",
+  );
 
 export const dimensionRefSchema = z
   .union([z.enum(DIMENSION_NAMES), z.object({ property: propertyKeySchema })])
@@ -140,7 +142,7 @@ export type QuerySpec = z.output<typeof queryInputSchema>;
  * Rules the shapes cannot express, all derived from the catalog:
  * - `first_touch` with a dimension the first-touch tuple does not record (`supportsFirstTouch`);
  * - a ranking `sort` that is not one of its `metrics`;
- * - an explicit range longer than 400 days or with `from` after `to`.
+ * - an explicit range longer than the longest plan's retention or with `from` after `to`.
  */
 function checkAgainstCatalog(
   definition: {
@@ -179,7 +181,7 @@ function checkAgainstCatalog(
   }
 }
 
-const MAX_RANGE_DAYS = 400;
+export const MAX_RANGE_DAYS = 1125;
 
 function firstTouchDimension(ref: DimensionRef): boolean {
   return typeof ref === "string" && supportsFirstTouch(DIMENSIONS[ref]);
