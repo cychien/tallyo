@@ -9,6 +9,7 @@ import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/ind
 import { calendarRows } from "../edge/index.js";
 import { copyMovedRows, moveMonth, numberHistory, stageMonth } from "../workers/pipeline/backfill.js";
 import { rebuildRollups } from "../workers/pipeline/calendar.js";
+import { buildConversionRollups } from "../workers/pipeline/conversions.js";
 import { writeEnvelopes } from "../workers/pipeline/consumer.js";
 
 /**
@@ -138,6 +139,12 @@ async function seed(): Promise<void> {
 
 async function readySite(): Promise<SiteHandle> {
   await rebuildRollups(inDb, new Date(Date.now() + 10 * 60_000));
+  await inDb.insert("site_policies", [{ site_id: SITE, org_id: "org_bench01", retention_days: 1125, period_start: "2026-10-01 00:00:00", version: "1", timezone: site.timezone }]);
+  for (let started = Date.now(); ; ) {
+    const { built } = await buildConversionRollups(inDb, new Date());
+    if (built === 0) break;
+    console.log(`built ${built} conversion days (${Math.round((Date.now() - started) / 1000)} s)`);
+  }
   const [extent] = await inDb.select<{ first: string }>(
     `SELECT formatDateTime(min(first_event_at), '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC') AS first FROM site_extents WHERE site_id = ${SITE}`,
     new Map(),

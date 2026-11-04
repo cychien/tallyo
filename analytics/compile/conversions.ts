@@ -41,21 +41,26 @@ export function rollupConversionSide(query: ResolvedQuery, plan: ConversionRollu
     raw(`toDate(toDateTime(${time}, 'UTC') + toIntervalSecond(dictGetOrDefault('site_calendar_dict', 'offset_s', toUInt64({site_id:UInt32}), toDateTime(${time}, 'UTC'), toInt32(0))), 'UTC')`);
   const pendingDays = sql`SELECT DISTINCT ${localDay("e.timestamp")} FROM site_events_v2(site_id = ${SITE_PARAM}) AS e
     WHERE e.distinct_id_hash IN ${pendingDevices} AND ${window} AND ${conversionRow} AND ${pendingRow("e")}`;
-  const built = sql`(SELECT day FROM site_conversion_coverage(site_id = ${SITE_PARAM})
+  // Each set is one scalar array of the statement, evaluated once wherever it is read.
+  const windowDays = sql`arrayMap(i -> toDate(${from}) + i, range(toUInt32(dateDiff('day', toDate(${from}), toDate(${to})) + 1)))`;
+  const built = sql`(SELECT groupArray(day) FROM site_conversion_coverage(site_id = ${SITE_PARAM})
     WHERE tz_gen = ${gen} AND day BETWEEN toDate(${from}) AND toDate(${to}) AND day NOT IN (${pendingDays}))`;
+  const builtMonths = sql`arrayDistinct(arrayMap(d -> toYYYYMM(d), arrayFilter(d -> NOT has(${built}, d), ${windowDays})))`;
   // An order with a row on a day computed now may have changed where its other rows count (a late
   // earlier row), so every day holding a row of such an order is computed too.
-  const rekeyed = sql`SELECT DISTINCT ${localDay("o.timestamp")} FROM site_order_index(site_id = ${SITE_PARAM}) AS o
+  const rekeyed = sql`(SELECT groupArray(DISTINCT ${localDay("o.timestamp")}) FROM site_order_index(site_id = ${SITE_PARAM}) AS o
     WHERE o.order_id IN (SELECT e.order_id FROM site_events_v2(site_id = ${SITE_PARAM}) AS e
-      WHERE ${window} AND e.order_id != '' AND ${localDay("e.timestamp")} NOT IN ${built})`;
-  const covered = sql`(SELECT day FROM ${built} WHERE day NOT IN (${rekeyed}))`;
+      WHERE ${window} AND has(${builtMonths}, toYYYYMM(e.timestamp)) AND e.order_id != '' AND NOT has(${built}, ${localDay("e.timestamp")})))`;
+  const coveredDays = sql`arrayFilter(d -> NOT has(${rekeyed}, d), ${built})`;
+  const computedMonths = sql`arrayDistinct(arrayMap(d -> toYYYYMM(d), arrayFilter(d -> NOT has(${coveredDays}, d), ${windowDays})))`;
+  const computedWindow = sql`${window} AND has(${computedMonths}, toYYYYMM(e.timestamp))`;
 
   const own = Object.values(CREDITED_COLUMNS).map(([column]) => column);
   const touch = Object.values(CREDITED_COLUMNS).map(([, column]) => column);
   const columns = ["timestamp", "event_id", "event", "order_id", "revenue", "currency", "visitor_no", "session_id", ...own];
   const stored = sql`SELECT ${raw([...columns, "touch_kind", "touch_age_ms", ...touch].map((column) => `e.${column} AS ${column}`).join(", "))}
     FROM site_events_v2(site_id = ${SITE_PARAM}) AS e
-    WHERE ${window} AND ${conversionRow} AND NOT ${pendingRow("e")}`;
+    WHERE ${computedWindow} AND ${conversionRow} AND NOT ${pendingRow("e")}`;
   const touches = sql`SELECT transform(t.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, t.person_id) AS pid, t.timestamp AS ts, t.session_id AS touch_session,
       ${raw(Object.values(CREDITED_COLUMNS).map(([column], index) => `toString(t.${["channel", "referrer_domain", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "keyword", "landing_page", "country", "region", "city"][index]}) AS t_${column}`).join(", "))}
     FROM site_device_touches(site_id = ${SITE_PARAM}) AS t
@@ -66,7 +71,7 @@ export function rollupConversionSide(query: ResolvedQuery, plan: ConversionRollu
       if(c.ts = toDateTime64(0, 3, 'UTC'), toUInt64(0), toUInt64(toUnixTimestamp64Milli(r.timestamp) - toUnixTimestamp64Milli(c.ts))) AS touch_age_ms,
       ${raw(own.map((column, index) => `c.t_${column} AS ${touch[index]}`).join(", "))}
     FROM (SELECT e.*, transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id) AS pid FROM site_events_v2(site_id = ${SITE_PARAM}) AS e
-          WHERE ${window} AND ${conversionRow} AND e.distinct_id_hash IN ${pendingDevices} AND ${pendingRow("e")}) AS r
+          WHERE ${computedWindow} AND ${conversionRow} AND e.distinct_id_hash IN ${pendingDevices} AND ${pendingRow("e")}) AS r
     ASOF LEFT JOIN (${touches}) AS c ON r.pid = c.pid AND r.timestamp >= c.ts`;
   const events = sql`(${stored} UNION ALL ${restamped})`;
 
@@ -78,7 +83,7 @@ export function rollupConversionSide(query: ResolvedQuery, plan: ConversionRollu
       site: "{site_id:UInt32}",
       start: "__START__",
       end: "__END__",
-      days: "day NOT IN __COVERED__",
+      days: "NOT has(__COVERED__, day)",
       slices: [slice],
       gen: "0",
       version: "0",
@@ -89,9 +94,9 @@ export function rollupConversionSide(query: ResolvedQuery, plan: ConversionRollu
       sql`SELECT bucket, value, orders_new, only_direct_new, from_earlier_new, orders_cont, revenue_new, revenue_cont, paying_new, paying_cont
         FROM site_credit_rollups(site_id = ${SITE_PARAM})
         WHERE model = ${p.string(plan.model)} AND dim = ${p.string(plan.dim)} AND tz_gen = ${gen} AND tier = 'day'
-          AND bucket BETWEEN toDate(${from}) AND toDate(${to}) AND bucket IN ${covered}`,
+          AND bucket BETWEEN toDate(${from}) AND toDate(${to}) AND has(${coveredDays}, bucket)`,
       sql`SELECT bucket, value, orders_new, only_direct_new, from_earlier_new, orders_cont, revenue_new, revenue_cont, paying_new, paying_cont
-        FROM (${substitute(computedCredit, { __EVENTS__: events, __START__: sql`${start}`, __END__: sql`${end}`, __COVERED__: covered })})`,
+        FROM (${substitute(computedCredit, { __EVENTS__: events, __START__: sql`${start}`, __END__: sql`${end}`, __COVERED__: coveredDays })})`,
     ],
     "\nUNION ALL\n",
   );
@@ -111,16 +116,16 @@ export function rollupConversionSide(query: ResolvedQuery, plan: ConversionRollu
   const creditSide = sql`SELECT ${creditAggregates} FROM (${credit})${valueFilter} ${grouping}`;
   if (plan.goalEvents.length === 0) return sql`SELECT k AS ${raw(shape.kind === "trend" ? "bucket" : "value")}, orders, revenue_raw, paying, n_conv, only_direct, from_earlier FROM (${creditSide})`;
 
-  const computedGoals = raw(goalDaysSelect({ events: "__EVENTS__", site: "{site_id:UInt32}", start: "__START__", end: "__END__", days: "day NOT IN __COVERED__", gen: "0", version: "0" }));
+  const computedGoals = raw(goalDaysSelect({ events: "__EVENTS__", site: "{site_id:UInt32}", start: "__START__", end: "__END__", days: "NOT has(__COVERED__, day)", gen: "0", version: "0" }));
   const goals = join(
     [
       sql`SELECT bucket, event, converters FROM site_goal_rollups(site_id = ${SITE_PARAM})
-        WHERE tz_gen = ${gen} AND tier = 'day' AND event IN ${p.strings(plan.goalEvents)} AND bucket BETWEEN toDate(${from}) AND toDate(${to}) AND bucket IN ${covered}`,
+        WHERE tz_gen = ${gen} AND tier = 'day' AND event IN ${p.strings(plan.goalEvents)} AND bucket BETWEEN toDate(${from}) AND toDate(${to}) AND has(${coveredDays}, bucket)`,
       sql`SELECT bucket, event, converters FROM (${substitute(computedGoals, {
-        __EVENTS__: sql`(SELECT * FROM site_events_v2(site_id = ${SITE_PARAM}) WHERE event IN ${p.strings(plan.goalEvents)})`,
+        __EVENTS__: sql`(SELECT * FROM site_events_v2(site_id = ${SITE_PARAM}) AS e WHERE e.event IN ${p.strings(plan.goalEvents)} AND ${computedWindow})`,
         __START__: sql`${start}`,
         __END__: sql`${end}`,
-        __COVERED__: covered,
+        __COVERED__: coveredDays,
       })})`,
     ],
     "\nUNION ALL\n",
