@@ -2,8 +2,8 @@ import { createClickHouseHttp } from "../../clickhouse/http.js";
 import { type ConsumerDeps, consume, type EventsTarget, forwardParked, LIVE_RETRY, type LiveQueue, PARKED_QUEUE } from "./consumer.js";
 import { enforceRetention, exchangeRateApi, type FxSource, refreshFxRates } from "./maintenance.js";
 import { type JobName, jobsFor } from "./schedule.js";
-import { rebuildRollups } from "./calendar.js";
-import { buildConversionRollups } from "./conversions.js";
+import { pruneGenerations, rebuildRollups } from "./calendar.js";
+import { BUILD_BUDGET_MS, buildConversionRollups } from "./conversions.js";
 import { squash } from "./squash.js";
 
 /**
@@ -65,10 +65,14 @@ async function run(job: JobName, env: PipelineEnv): Promise<void> {
       return;
     case "fxRates":
       return refreshFxRates(ch, fxSource(env));
-    case "rollupBuilds":
-      await rebuildRollups(ch, new Date());
-      await buildConversionRollups(ch, new Date());
+    case "rollupBuilds": {
+      // One budget for both builders, under the five-minute cron interval, so runs never overlap.
+      const deadline = new Date(Date.now() + BUILD_BUDGET_MS);
+      await rebuildRollups(ch, new Date(), deadline);
+      await buildConversionRollups(ch, new Date(), deadline);
+      await pruneGenerations(ch, new Date());
       return;
+    }
     case "retention":
       await enforceRetention(ch, new Date(), Number(env.MAX_RETENTION_DAYS));
       return;

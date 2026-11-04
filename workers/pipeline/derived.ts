@@ -40,6 +40,7 @@ export const DERIVED_TABLES = [
   { table: "number_counters", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "number_tombstones", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "rollup_builds", time: { kind: "site_state" }, identity: { kind: "none" } },
+  { table: "rollup_build_chunks", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "history_session_numbers", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "number_aliases", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "credit_pending", time: { kind: "site_state" }, identity: { kind: "none" } },

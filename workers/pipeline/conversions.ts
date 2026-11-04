@@ -9,8 +9,7 @@ export interface ConversionBuildReport {
   readonly built: number;
 }
 
-export async function buildConversionRollups(ch: ClickHouseHttp, now: Date): Promise<ConversionBuildReport> {
-  const started = Date.now();
+export async function buildConversionRollups(ch: ClickHouseHttp, now: Date, deadline = new Date(Date.now() + BUILD_BUDGET_MS)): Promise<ConversionBuildReport> {
   const sites = await ch.select<{ site_id: number; gen: number; timezone: string; first: string; retention_days: number }>(
     `SELECT c.site_id AS site_id, c.g AS gen, c.tz AS timezone, p.retention_days AS retention_days,
        formatDateTime(e.first, '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC') AS first
@@ -45,12 +44,12 @@ export async function buildConversionRollups(ch: ClickHouseHttp, now: Date): Pro
       new Map(),
     );
     for (const day of [...due, ...dirty.map((row) => row.day)]) {
-      if (Date.now() - started > BUILD_BUDGET_MS) return { built };
+      if (Date.now() >= deadline.getTime()) return { built };
       await buildConversionDay(ch, { siteId, gen, timezone: site.timezone }, day);
       built++;
     }
     for (const month of await staleMonths(ch, siteId, gen)) {
-      if (Date.now() - started > BUILD_BUDGET_MS) return { built };
+      if (Date.now() >= deadline.getTime()) return { built };
       await buildConversionMonth(ch, { siteId, gen }, month);
       built++;
     }
