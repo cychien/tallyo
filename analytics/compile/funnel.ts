@@ -37,7 +37,7 @@ export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(
   const laterNames = names.slice(1).join(", ");
 
   const firstStep = and([matcherPredicate(steps[0]!.matcher), sql`e.timestamp < ${p.instant(query.window.end)}`, eventSelection(otherGroups, query.window)]);
-  const candidates = rowsSource(plan.source === "conversion_events" ? CONVERSION_EVENTS : EVENTS, {
+  const candidateRows = rowsSource(plan.source === "conversion_events" ? CONVERSION_EVENTS : EVENTS, {
     window: { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) },
     columns: [
       raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"),
@@ -47,35 +47,34 @@ export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(
     ],
     where: sql`(${join(steps.map((step) => matcherPredicate(step.matcher)), " OR ")})`,
   });
-
-  let flagged: Sql;
-  let starters: Sql;
+  // Read once: step 1, the later steps and the step-2 persons all come from one materialized relation,
+  // the credited candidates when something is credited, else the candidates themselves.
+  let rows: Sql;
   if (plan.credited) {
-    const starts = creditAndFilter(
+    const credit = creditAndFilter(
       query,
-      sql`SELECT * FROM (${candidates}) WHERE s1`,
+      candidateRows,
       {
         attribution: report.attribution,
         lookbackDays: report.lookbackDays,
         credited,
         attributedGroups: [],
-        passthrough: ["pid", "t", ...names.slice(1)],
+        passthrough: ["pid", "t", ...names],
         convertersOnly: steps[0]!.matcher.kind !== "pageview",
+        creditedWhere: "s1",
       },
       shared,
     );
-    const passes = and(attributedGroups.map((group, index) => groupPredicate(group, raw(`cr_f${index}`))));
+    const passes = and([raw("s1"), ...attributedGroups.map((group, index) => groupPredicate(group, raw(`cr_f${index}`)))]);
     const value = report.breakdown ? raw("cr_dim") : raw("''");
-    const credit = shared.share("funnel_starts", sql`SELECT pid, t, ${laterNames ? raw(`${laterNames}, `) : raw("")}${attributedGroups.length > 0 ? passes : raw("1")} AS s1, ${value} AS v FROM (${starts})`);
-    flagged = sql`SELECT pid, t, ${raw(names.join(", "))}, if(s1, v, '') AS v FROM ${credit}
-UNION ALL
-SELECT pid, t, ${raw(names.join(", "))}, '' AS v FROM (${candidates}) WHERE NOT s1`;
-    starters = sql`SELECT pid, t, v FROM ${credit} WHERE s1`;
+    rows = sql`SELECT pid, t, ${passes} AS first, ${laterNames ? raw(`${laterNames}, `) : raw("")}if(first, ${value}, '') AS v FROM (${credit})`;
   } else {
-    flagged = sql`SELECT pid, t, ${raw(names.join(", "))}, '' AS v FROM (${candidates})`;
-    starters = sql`SELECT pid, t, '' AS v FROM (${candidates}) WHERE s1`;
+    rows = sql`SELECT pid, t, s1 AS first, ${laterNames ? raw(`${laterNames}, `) : raw("")}'' AS v FROM (${candidateRows})`;
   }
-  const reachesStep2 = shared.share("funnel_reach2", sql`SELECT DISTINCT pid FROM (${candidates}) WHERE s2`);
+  const candidates = shared.share("funnel_candidates", sql`SELECT pid, t, first AS s1, ${laterNames ? raw(`${laterNames}, `) : raw("")}v FROM (${rows})`);
+  const flagged = sql`SELECT pid, t, ${raw(names.join(", "))}, v FROM ${candidates}`;
+  const starters = sql`SELECT pid, t, v FROM ${candidates} WHERE s1`;
+  const reachesStep2 = shared.share("funnel_reach2", sql`SELECT DISTINCT pid FROM ${candidates} WHERE s2`);
   const windowFunnel = `windowFunnel(${Math.trunc(report.windowMs)}, 'strict_increase', 'strict_once')`;
 
   if (!report.breakdown) {

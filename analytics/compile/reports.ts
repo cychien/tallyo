@@ -316,6 +316,8 @@ export function creditAndFilter(
     readonly attributedGroups: readonly FilterGroup[];
     readonly passthrough: readonly string[];
     readonly convertersOnly: boolean;
+    /** Under last non-direct, only rows where this column holds are credited (`lastNonDirectCredit`). */
+    readonly creditedWhere?: string;
   },
   shared: SharedSubqueries,
 ): Sql {
@@ -331,6 +333,7 @@ export function creditAndFilter(
       columns: credited.map((column) => ({ name: column.name, expr: dimensionExpr(column.dimension) })),
       passthrough,
       convertersOnly: options.convertersOnly,
+      creditedWhere: options.creditedWhere,
     });
   } else if (options.attribution === "first_touch") {
     rows = sql`SELECT ${join(

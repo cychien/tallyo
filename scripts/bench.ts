@@ -17,7 +17,7 @@ import { writeEnvelopes } from "../workers/pipeline/consumer.js";
  * and one 10,000-event batch through the consumer's `writeEnvelopes`.
  *
  *   CLICKHOUSE_URL=... CLICKHOUSE_OWNER_PASSWORD=... [BENCH_ANALYTICS_PASSWORD=...] [MONTHS=38] [EVENTS_PER_MONTH=10000000]
- *   [RUNS=10] [THREADS=4] [SUITE=30d|all_time|all] [SKIP_SEED=1 | UNMERGED=1] [BENCH_OUT=file.json] [BENCH_BASELINE=file.json] pnpm bench
+ *   [RUNS=10] [THREADS=4] [SUITE=30d|all_time|all] [ONLY=<regex of report names>] [SKIP_SEED=1 | UNMERGED=1] [BENCH_OUT=file.json] [BENCH_BASELINE=file.json] pnpm bench
  *
  * Locally the budgets are judged on CPU (the research's host projection is about 2.2x local wall at
  * 4 threads); point CLICKHOUSE_URL at a host twin to judge wall. BENCH_BASELINE compares each report
@@ -248,6 +248,7 @@ async function measureReports(): Promise<Measured[]> {
   const reports: { name: string; query: BenchQuery; checksum: string; errors: number }[] = [];
   for (const [name, query] of Object.entries(QUERIES)) {
     if (suite !== "all" && query.suite !== suite) continue;
+    if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) continue;
     const report = { name, query, checksum: "", errors: 0 };
     const run = async () => createHash("sha256").update(JSON.stringify(await runQuery(deps as never, site, reportDefinitionSchema.parse(query.definition)))).digest("hex").slice(0, 12);
     tag = `${runId}:warmup:${name}`;
