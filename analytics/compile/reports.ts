@@ -18,7 +18,6 @@ import {
   CONVERSION_EVENTS,
   EVENTS,
   eventSelection,
-  eventsSource,
   firstTouchFieldOf,
   firstTouchSource,
   firstTouchValue,
@@ -109,100 +108,9 @@ LIMIT ${p.uint32(report.limit + 1)}`,
   );
 }
 
-export type FunnelRow = Readonly<Record<`step_${number}`, string>> & { readonly value: string; readonly is_total: number };
-
-/**
- * D19 person-based funnel. Step 1 is an event in the window whose session the filters select,
- * credited by the model like a conversion (A10); later steps are events strictly later than the
- * step before and within the funnel's window from step 1 (D54), other events allowed between:
- * `windowFunnel(windowMs, 'strict_increase', 'strict_once')` per person, so one event never fills two steps
- * (A9 repeated steps). With a breakdown, each step-1 event carries its credited value and a
- * person counts once, under the value whose attempts got furthest (the earliest such step 1 on
- * ties). The first row (`is_total = 1`) is the whole funnel. Later steps that cannot match a pageview
- * or step 1's event are read from conversion_events instead of the events.
- */
-export function compileFunnel(query: Query<"funnel">): TenantQuery<FunnelRow> {
-  const report = query.report;
-  const shared = new SharedSubqueries();
-  const steps = report.steps!;
-  const attributedGroups = query.filters.filter((group) => attributedFilter(group.dimension));
-  const otherGroups = query.filters.filter((group) => !attributedFilter(group.dimension));
-  const credited = [
-    ...attributedGroups.map((group, index) => ({ name: `f${index}`, dimension: group.dimension })),
-    ...(report.breakdown ? [{ name: "dim", dimension: report.breakdown.dimension }] : []),
-  ];
-  const laterSteps = steps.slice(1);
-  const stepNames = laterSteps.map((_, index) => `s${index + 2}`);
-  const stepFlags = laterSteps.map((step, index) => sql`${matcherPredicate(step.matcher)} AS ${raw(stepNames[index]!)}`);
-  const overlaps = laterSteps.some((step) => eventNameOf(step.matcher) === eventNameOf(steps[0]!.matcher));
-  const firstStep = eventsSource({
-    window: query.window,
-    columns: [
-      raw("e.timestamp AS ts"),
-      raw("e.event_id AS event_id"),
-      raw("e.session_id AS session_id"),
-      ...stepFlags,
-      ...credited.map((column) => sql`${dimensionExpr(column.dimension)} AS own_${raw(column.name)}`),
-    ],
-    where: matcherPredicate(steps[0]!.matcher),
-  });
-  const base = sql`SELECT * FROM (${firstStep})${otherGroups.length > 0 ? sql` WHERE ${eventSelection(otherGroups, query.window, "")!}` : raw("")}`;
-  const starts = creditAndFilter(query, base, {
-    attribution: report.attribution,
-    lookbackDays: report.lookbackDays,
-    credited,
-    attributedGroups,
-    passthrough: ["pid", "ts", "event_id", ...stepNames],
-    convertersOnly: steps[0]!.matcher.kind !== "pageview",
-  }, shared);
-  const later = { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) };
-  const startEvents = overlaps ? shared.share("funnel_starts", starts) : sql`(${starts})`;
-  const laterEvents = rowsSource(!overlaps && cannotMatchPageview(laterSteps.map((step) => step.matcher)) ? CONVERSION_EVENTS : EVENTS, {
-    window: later,
-    columns: [raw("toUInt64(toUnixTimestamp64Milli(e.timestamp)) AS t"), ...stepFlags],
-    where: and([
-      sql`(${join(laterSteps.map((step) => matcherPredicate(step.matcher)), " OR ")})`,
-      overlaps ? sql`e.event_id NOT IN (SELECT event_id FROM ${startEvents})` : undefined,
-    ]),
-  });
-  const rows = sql`SELECT pid, toUInt64(toUnixTimestamp64Milli(ts)) AS t, 1 AS s1, ${raw(stepNames.join(", "))}, ${raw(report.breakdown ? "cr_dim" : "''")} AS v FROM ${startEvents}
-UNION ALL
-SELECT pid, t, 0 AS s1, ${raw(stepNames.join(", "))}, '' AS v FROM (${laterEvents})`;
-  const window = p.uint64(report.windowMs);
-  const counts = (level: string) => steps.map((_, index) => `countIf(${level} >= ${index + 1}) AS step_${index}`).join(", ");
-  if (!report.breakdown) {
-    return tenantQuery(
-      query.site,
-      sql`SELECT 1 AS is_total, '' AS value, ${raw(counts("level"))} FROM (
-  SELECT pid, windowFunnel(${window}, 'strict_increase', 'strict_once')(t, s1, ${raw(stepNames.join(", "))}) AS level FROM (${rows}) GROUP BY pid
-)`,
-      shared,
-    );
-  }
-  const tuple = ["t", "s1", "v", ...stepNames].join(", ");
-  const perPerson = sql`SELECT pid, groupArray((${raw(tuple)})) AS evs, groupUniqArrayIf(v, s1) AS vs FROM (${rows}) GROUP BY pid HAVING notEmpty(vs)`;
-  const later_steps = stepNames.map((_, index) => `ev.${index + 4}`).join(", ");
-  const perValue = sql`SELECT pid, bv, windowFunnel(${window}, 'strict_increase', 'strict_once')(ev.1, ev.2 AND ev.3 = bv, ${raw(later_steps)}) AS level, minIf(ev.1, ev.2 AND ev.3 = bv) AS t1
-FROM (${perPerson}) ARRAY JOIN vs AS bv ARRAY JOIN evs AS ev
-GROUP BY pid, bv`;
-  const best = sql`SELECT pid, argMax(bv, (level, -toInt64(t1))) AS value, max(level) AS best_level FROM (${perValue}) GROUP BY pid`;
-  return tenantQuery(
-    query.site,
-    sql`SELECT grouping(value) AS is_total, value, ${raw(counts("best_level"))} FROM (${best})
-GROUP BY GROUPING SETS ((value), ())
-ORDER BY is_total DESC, step_0 DESC, value ASC
-LIMIT ${p.uint32(report.breakdown.limit + 1)}`,
-    shared,
-  );
-}
-
 // ---------------------------------------------------------------------------------------------
 
 const VISIT_AGGREGATES = raw("uniqExact(pid) AS visitors, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews");
-
-function eventNameOf(matcher: Matcher): string {
-  return matcher.kind === "event" ? matcher.event : PAGEVIEW_EVENT;
-}
 
 function bucketExpr(interval: "day" | "week" | "month", timezone: string): Sql {
   const date = sql`toDate(ts, ${p.string(timezone)})`;
@@ -308,7 +216,7 @@ export function readsConversionEvents(query: ResolvedQuery): boolean {
   return report.kind !== "funnel" && cannotMatchPageview(goalMetrics(report.metrics).map((goal) => goal.matcher));
 }
 
-function cannotMatchPageview(matchers: readonly Matcher[]): boolean {
+export function cannotMatchPageview(matchers: readonly Matcher[]): boolean {
   return matchers.every((matcher) => matcher.kind === "event" && matcher.event !== PAGEVIEW_EVENT);
 }
 
@@ -398,7 +306,7 @@ function conversionSide(
  * `credited` (`cr_<name>`), then keeps those whose attributed values pass the session-level and geo
  * filter groups (A10). `base` yields `pid`, `ts`, `own_channel` and `own_<name>` per credited column.
  */
-function creditAndFilter(
+export function creditAndFilter(
   query: ResolvedQuery,
   base: Sql,
   options: {

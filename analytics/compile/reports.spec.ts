@@ -5,7 +5,8 @@ import type { GoalId } from "../../tenancy/index.js";
 import type { Matcher } from "../matcher.js";
 import { type ReportDefinitionInput, reportDefinitionSchema } from "../model.js";
 import { type GoalRecord, resolveQuery } from "../resolve.js";
-import { compileFunnel, compileRanking, compileTrend, readsConversionEvents, readsSessionHours } from "./reports.js";
+import { compileFunnel } from "./funnel.js";
+import { compileRanking, compileTrend, readsConversionEvents, readsSessionHours } from "./reports.js";
 
 const NOW = new Date("2026-11-01T04:00:00Z");
 const TREND: ReportDefinitionInput["report"] = { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "pageviews", "revenue"] };
@@ -89,32 +90,58 @@ describe("the conversion side reads conversion_events exactly when no goal can m
 
 type FunnelSteps = Extract<ReportDefinitionInput["report"], { kind: "funnel" }>["steps"];
 
-function funnelSources(steps: FunnelSteps) {
-  const query = resolveQuery(siteHandle(1), reportDefinitionSchema.parse({ range: { last: "30d" }, report: { kind: "funnel", steps } }), GOALS, NOW);
+function funnelSources(steps: FunnelSteps, extra: Partial<Extract<ReportDefinitionInput["report"], { kind: "funnel" }>> = {}, filters: ReportDefinitionInput["filters"] = [], attribution: ReportDefinitionInput["attribution"] = "last_non_direct") {
+  const query = resolveQuery(siteHandle(1), reportDefinitionSchema.parse({ range: { last: "30d" }, filters, attribution, report: { kind: "funnel", steps, ...extra } }), GOALS, NOW);
   const report = query.report;
   if (report.kind !== "funnel") throw new Error("not a funnel");
   const text = compileFunnel({ ...query, report }).text;
-  return { events: text.includes("site_events("), conversionEvents: text.includes("site_conversion_events(") };
+  return {
+    events: text.includes("site_events("),
+    conversionEvents: text.includes("site_conversion_events("),
+    creditJoin: text.includes("ASOF LEFT JOIN"),
+  };
 }
 
-describe("a funnel reads its later steps from conversion_events exactly when none can match a pageview or the first step", () => {
-  test("pageview, then event steps", () => {
-    expect(funnelSources([{ match: { kind: "pageview", path: "/pricing" } }, { goal: "goal_signup" }, { match: { kind: "event", event: "purchase" } }])).toEqual({ events: true, conversionEvents: true });
+const PRICING_STEP = { match: { kind: "pageview", path: "/pricing" } } as const;
+
+describe("a funnel reads every step's rows in one scan, from conversion_events exactly when no step can match a pageview", () => {
+  test("a pageview first step reads the events only", () => {
+    expect(funnelSources([PRICING_STEP, { goal: "goal_signup" }, { match: { kind: "event", event: "purchase" } }])).toEqual({ events: true, conversionEvents: false, creditJoin: false });
   });
 
-  test("an event first step and a different event step", () => {
-    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "event", event: "purchase" } }])).toEqual({ events: true, conversionEvents: true });
+  test("event steps read conversion_events only", () => {
+    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "event", event: "purchase" } }])).toEqual({ events: false, conversionEvents: true, creditJoin: false });
+  });
+
+  test("an event step on the first step's event reads conversion_events too", () => {
+    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "event", event: "signup" } }])).toEqual({ events: false, conversionEvents: true, creditJoin: false });
   });
 
   test("a later pageview step reads the events", () => {
-    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "pageview", path: "/thanks" } }])).toEqual({ events: true, conversionEvents: false });
+    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "pageview", path: "/thanks" } }])).toEqual({ events: true, conversionEvents: false, creditJoin: false });
   });
 
   test("a later step that is the pageview goal reads the events", () => {
-    expect(funnelSources([{ match: { kind: "event", event: "purchase" } }, { goal: "goal_pricing" }])).toEqual({ events: true, conversionEvents: false });
+    expect(funnelSources([{ match: { kind: "event", event: "purchase" } }, { goal: "goal_pricing" }])).toEqual({ events: true, conversionEvents: false, creditJoin: false });
+  });
+});
+
+describe("a funnel credits step 1 only when something is credited", () => {
+  const steps: FunnelSteps = [PRICING_STEP, { goal: "goal_signup" }];
+
+  test("no breakdown and no attributed filter: no credit join", () => {
+    expect(funnelSources(steps, {}, [{ dimension: "page", op: "contains", values: ["pricing"] }]).creditJoin).toBe(false);
   });
 
-  test("a later step on the first step's event reads the events", () => {
-    expect(funnelSources([{ goal: "goal_signup" }, { match: { kind: "event", event: "signup" } }])).toEqual({ events: true, conversionEvents: false });
+  test("a channel breakdown under last non-direct joins the touches", () => {
+    expect(funnelSources(steps, { breakdown: "channel" }).creditJoin).toBe(true);
+  });
+
+  test("a country filter under last non-direct joins the touches", () => {
+    expect(funnelSources(steps, {}, [{ dimension: "country", op: "is", values: ["TW"] }]).creditJoin).toBe(true);
+  });
+
+  test("a breakdown under the converting session reads its own row", () => {
+    expect(funnelSources(steps, { breakdown: "channel" }, [], "converting_session").creditJoin).toBe(false);
   });
 });
