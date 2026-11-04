@@ -5,11 +5,12 @@
  * appMinute calls the Tallyo app (`POST /_parlor/tallyo/jobs/minute`), which owns Postgres and
  * billing policy: the usage cycle and edge publishing every minute (D37). The rest is data-plane work this Worker does against ClickHouse itself.
  */
-export type JobName = "appMinute" | "squash" | "fxRates" | "retention";
+export type JobName = "appMinute" | "squash" | "fxRates" | "retention" | "rollupBuilds";
 
 export const SCHEDULE = {
   "* * * * *": ["appMinute"],
   "17 * * * *": ["squash"],
+  "*/5 * * * *": ["rollupBuilds"],
   "5 1 * * *": ["fxRates", "retention"],
 } as const satisfies Readonly<Record<string, readonly JobName[]>>;
 

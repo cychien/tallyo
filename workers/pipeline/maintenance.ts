@@ -1,6 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { CURRENCIES, localDate, localMidnight } from "../../ingest/index.js";
-import { EVENT_TABLES, REDERIVED_AT_CUT, SITE_TABLES, TIME_CUT } from "./derived.js";
+import { EVENT_TABLES, LOCAL_CUT, REDERIVED_AT_CUT, SITE_TABLES, TIME_CUT } from "./derived.js";
 
 /**
  * D12 rates: once a day, the provider's latest rates for every supported currency, as units per
@@ -81,6 +81,12 @@ export async function enforceRetention(
         await ch.command(`DELETE FROM ${entry.table} WHERE site_id = ${site} AND ${entry.time.column} < ${instant(bound)}`);
       }
     }
+    const cutDay = localDate(cut, policy.timezone || "UTC");
+    for (const entry of LOCAL_CUT) {
+      await ch.command(
+        `DELETE FROM ${entry.table} WHERE site_id = ${site} AND ((tier = 'day' AND bucket < toDate('${cutDay}')) OR (tier = 'month' AND bucket < toStartOfMonth(toDate('${cutDay}'))))`,
+      );
+    }
     for (const entry of REDERIVED_AT_CUT) await rederiveFirstTouch(ch, entry.table, cut, site);
     sites++;
   }
@@ -98,6 +104,16 @@ export async function enforceRetention(
     for (const entry of TIME_CUT) await ch.command(`ALTER TABLE ${entry.table} DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
   }
   if (partitions.length > 0) for (const entry of REDERIVED_AT_CUT) await rederiveFirstTouch(ch, entry.table, horizon);
+  // A local month row never outlives the last day it counts: its partition goes a month after the horizon's.
+  const localHorizon = new Date(horizon.getTime() - 31 * DAY_MS).toISOString().slice(0, 10);
+  for (const entry of LOCAL_CUT) {
+    const old = await ch.select<{ partition: string }>(
+      `SELECT partition_id AS partition FROM system.parts WHERE database = currentDatabase() AND table = '${entry.table}' AND active
+       GROUP BY partition_id HAVING max(max_date) < toDate('${localHorizon}') ORDER BY partition_id`,
+      new Map(),
+    );
+    for (const { partition } of old) await ch.command(`ALTER TABLE ${entry.table} DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
+  }
   return { sites, partitions };
 }
 

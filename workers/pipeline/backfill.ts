@@ -125,6 +125,24 @@ export async function stageMonth(ch: ClickHouseHttp, partition: string): Promise
 export async function moveMonth(ch: ClickHouseHttp, partition: string, now: Date): Promise<void> {
   const month = partition.replace(/[^0-9]/g, "");
   await ch.command(`ALTER TABLE events_v2 ATTACH PARTITION ID '${month}' FROM events_v2_staging`);
+  const moved = `FROM events_v2 WHERE _partition_id = '${month}' AND backfilled = 1`;
+  await ch.command(
+    `INSERT INTO session_hours (site_id, hour, session_id, distinct_id_hash, session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
+       session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page,
+       country, region, city, person_id, pageviews, inserted_at, visitor_no, session_no)
+     SELECT site_id, toStartOfHour(timestamp), session_id, distinct_id_hash, session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
+       session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page,
+       country, region, city, person_id, toUInt64(0), inserted_at, visitor_no, session_no ${moved}`,
+    { settings: { max_execution_time: 0 } },
+  );
+  await ch.command(
+    `INSERT INTO geo_mixed_rows (site_id, session_no, timestamp, event_id, distinct_id_hash, person_id, visitor_no, tz_gen, local_day, event, hostname, url_path,
+       session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
+       session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city)
+     SELECT site_id, session_no, timestamp, event_id, distinct_id_hash, person_id, visitor_no, tz_gen, local_day, event, hostname, url_path,
+       session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
+       session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city ${moved} AND geo_mixed = 1`,
+  );
   await ch.insert("events_migration", [{ partition_id: month, done: 1, at: now.toISOString().replace("T", " ").replace("Z", "") }]);
   await ch.command(`ALTER TABLE events DROP PARTITION ID '${month}'`);
   await ch.command(`ALTER TABLE events_v2_staging DROP PARTITION ID '${month}'`);

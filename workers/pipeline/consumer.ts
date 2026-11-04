@@ -258,8 +258,29 @@ async function writeStampedRows(
   ]);
   const stamped = rows.map((row) => toStampedRow(row, numbers.visitor(row.site_id, row.person_key), numbers.session(row.site_id, row.session_id), touches.touchAt(row.site_id, row.person_key, new Date(row.timestamp).toISOString())));
   if (stamped.length > 0) await ch.insert("events_v2", stamped, { settings: { async_insert: 1, date_time_input_format: "best_effort" } });
-  await verifyAllocations(ch, allocated, writer);
+  await Promise.all([verifyAllocations(ch, allocated, writer), copyNewlyMixed(ch, allocated.newlyMixed)]);
 }
+
+/**
+ * A session whose rows agreed on geo until this batch: the rows it stored before join
+ * geo_mixed_rows, so a geo filter adds them back (this batch's rows arrive there by view).
+ */
+async function copyNewlyMixed(ch: ClickHouseHttp, sessions: ReadonlyMap<number, readonly string[]>): Promise<void> {
+  const pairs = [...sessions].flatMap(([siteId, ids]) => ids.filter((id) => UUID.test(id)).map((id) => `(${Number(siteId)}, toUUID('${id}'))`));
+  if (pairs.length === 0) return;
+  await ch.command(
+    `INSERT INTO geo_mixed_rows (site_id, session_no, timestamp, event_id, distinct_id_hash, person_id, visitor_no, tz_gen, local_day, event, hostname, url_path,
+       session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
+       session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city)
+     SELECT site_id, session_no, timestamp, event_id, distinct_id_hash, person_id, visitor_no, tz_gen, local_day, event, hostname, url_path,
+       session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
+       session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city
+     FROM events_v2
+     WHERE (site_id, session_id) IN (${pairs.join(", ")}) AND geo_mixed = 0`,
+  );
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function valuesOf(row: EventInsertRow): TouchValues {
   return {
