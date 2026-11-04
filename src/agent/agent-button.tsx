@@ -77,11 +77,11 @@ export function AgentButton() {
         type="button"
         aria-expanded={open}
         aria-controls={regionId}
-        aria-label={pending > 0 ? `Agent, ${pending} pending` : undefined}
+        aria-label={pending > 0 ? `AI 助理，${pending} 項待核准` : undefined}
         onClick={toggle}
         className="inline-flex items-center gap-2 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 aria-expanded:bg-zinc-900 aria-expanded:text-white"
       >
-        Agent
+        AI 助理
         {pending > 0 ? (
           <span className="rounded-full bg-amber-500 px-1.5 text-xs text-white">
             {pending}
@@ -97,20 +97,14 @@ export function AgentButton() {
           hidden={!open}
           className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-zinc-200 bg-white shadow-xl"
         >
-          <header className="flex items-center justify-between border-b border-zinc-200 px-4 py-3">
-            <h2 id={titleId} className="font-semibold">
-              Agent
-            </h2>
-            <button
-              type="button"
-              onClick={close}
-              className="rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100"
-            >
-              Close
-            </button>
-          </header>
-          <Suspense fallback={<p className="p-4 text-sm text-zinc-500">Loading...</p>}>
-            {everOpened ? <AgentSidebar /> : null}
+          <Suspense
+            fallback={
+              <h2 id={titleId} className="p-4 text-sm text-zinc-500">
+                AI 助理載入中…
+              </h2>
+            }
+          >
+            {everOpened ? <AgentSidebar titleId={titleId} onClose={close} /> : null}
           </Suspense>
         </section>,
         document.body,
