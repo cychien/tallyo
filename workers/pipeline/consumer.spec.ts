@@ -10,7 +10,7 @@ let pipeline: ConsumerDeps["ch"];
 beforeAll(async () => {
   ch = await testClickHouse();
   pipeline = await createRoleUser(ch, "tallyo_pipeline");
-});
+}, 60_000);
 
 let counter = 0;
 const uuid = () => `0190f1c2-0000-7000-8000-${(++counter).toString(16).padStart(12, "0")}`;

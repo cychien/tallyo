@@ -138,7 +138,17 @@ async function seed(): Promise<void> {
 }
 
 async function readySite(): Promise<SiteHandle> {
-  await rebuildRollups(inDb, new Date(Date.now() + 10 * 60_000));
+  const builtCurrent = async () =>
+    Number(
+      (
+        await inDb.select<{ n: string }>(
+          `SELECT toString(count()) AS n FROM rollup_builds FINAL WHERE site_id = ${SITE} AND completed_at IS NOT NULL
+           AND gen = (SELECT max(gen) FROM site_calendars WHERE site_id = ${SITE})`,
+          new Map(),
+        )
+      )[0]!.n,
+    ) > 0;
+  while (!(await builtCurrent())) await rebuildRollups(inDb, new Date(Date.now() + 10 * 60_000));
   await inDb.insert("site_policies", [{ site_id: SITE, org_id: "org_bench01", retention_days: 1125, period_start: "2026-10-01 00:00:00", version: "1", timezone: site.timezone }]);
   for (let started = Date.now(); ; ) {
     const { built } = await buildConversionRollups(inDb, NOW);
@@ -154,11 +164,13 @@ async function readySite(): Promise<SiteHandle> {
     new Map(),
   );
   const [built] = await inDb.select<{ build: number; n: string }>(
-    `SELECT min(build) AS build, toString(count()) AS n FROM rollup_builds FINAL WHERE site_id = ${SITE} AND gen = 1 AND completed_at IS NOT NULL`,
+    `SELECT min(build) AS build, toString(count()) AS n FROM rollup_builds FINAL
+     WHERE site_id = ${SITE} AND gen = (SELECT max(gen) FROM site_calendars WHERE site_id = ${SITE}) AND completed_at IS NOT NULL`,
     new Map(),
   );
   const history = { firstEventAt: new Date(extent!.first.replace(/(\.\d{3})\d*Z$/, "$1Z")), retentionDays: 1125 };
-  const rollups = Number(built!.n) > 0 ? { ready: true, gen: 1, build: Number(built!.build), timezone: site.timezone } : { ready: false };
+  const [calendar] = await inDb.select<{ gen: number }>(`SELECT max(gen) AS gen FROM site_calendars WHERE site_id = ${SITE}`, new Map());
+  const rollups = Number(built!.n) > 0 ? { ready: true, gen: Number(calendar!.gen), build: Number(built!.build), timezone: site.timezone } : { ready: false };
   return { ...site, history, rollups } as unknown as SiteHandle;
 }
 
