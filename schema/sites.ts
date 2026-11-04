@@ -2,6 +2,7 @@ import {
   type AnyPgColumn,
   foreignKey,
   index,
+  integer,
   jsonb,
   pgTable,
   serial,
@@ -27,6 +28,8 @@ export const sites = pgTable(
     name: text("name").notNull(),
     domain: text("domain").notNull(),
     timezone: text("timezone").notNull(),
+    /** Bumped on every timezone change: the generation of the calendar ClickHouse stamps local days with. */
+    calendarGen: integer("calendar_gen").notNull().default(1),
     currency: text("currency").$type<Currency>().notNull(),
     excludedIps: jsonb("excluded_ips").$type<string[]>().notNull().default([]),
     excludedHostnames: jsonb("excluded_hostnames").$type<string[]>().notNull().default([]),

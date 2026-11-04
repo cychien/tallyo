@@ -2,17 +2,18 @@ import type { Database } from "@parlor/data";
 import { eq } from "drizzle-orm";
 
 import { PLANS } from "../billing/index.js";
-import type { SitePolicyInsertRow } from "../clickhouse/index.js";
-import { type EdgeSiteConfig, siteConfigKey } from "../ingest/index.js";
+import type { SiteCalendarInsertRow, SitePolicyInsertRow } from "../clickhouse/index.js";
+import { CALENDAR_FROM, CALENDAR_TO, type CalendarInterval, calendarIntervals, type EdgeSiteConfig, siteConfigKey } from "../ingest/index.js";
 import type { Platform } from "../platform/index.js";
 import { billingAccounts, edgePublications, sites } from "../schema/index.js";
 import { formatScope, type OrgId } from "../tenancy/index.js";
 
 /**
  * The data plane's copy of tenant settings, derived, never edited: for each site, the KV config
- * the collect Worker reads and the ClickHouse `site_policies` row the pipeline and the usage
- * query read. Both come from one pure projection of the site row and its org's billing account,
- * so they cannot disagree, and the only writer of either is this module.
+ * the collect Worker reads, the ClickHouse `site_policies` row the pipeline and the usage query
+ * read, and the site's calendar (`site_calendars`) ClickHouse stamps local days with. All come from
+ * one pure projection of the site row and its org's billing account, so they cannot disagree, and
+ * the only writer of any is this module.
  */
 
 /** The inputs, as rows: a site joined to its org's billing account. */
@@ -23,6 +24,8 @@ export interface SiteFacts {
     readonly chId: number;
     readonly publicKey: string;
     readonly currency: EdgeSiteConfig["currency"];
+    readonly timezone: string;
+    readonly calendarGen: number;
     readonly excludedIps: readonly string[];
     readonly excludedHostnames: readonly string[];
     readonly unwantedReferrers: readonly string[];
@@ -41,7 +44,8 @@ export interface Projection {
   readonly config: EdgeSiteConfig;
   /** The writer adds `version` (publish time in ms), so the latest publish wins in ClickHouse. */
   readonly policy: Omit<SitePolicyInsertRow, "version">;
-  /** Stable hash of config and policy; equal fingerprints need no write. */
+  readonly calendar: { readonly timezone: string; readonly gen: number };
+  /** Stable hash of config, policy and calendar; equal fingerprints need no write. */
   readonly fingerprint: string;
 }
 
@@ -63,8 +67,38 @@ export function project(facts: SiteFacts): Projection {
     org_id: site.scope.replace(/^org:/, ""),
     retention_days: deleted ? 0 : account.planRetentionDays,
     period_start: account.periodStart.toISOString().slice(0, 19).replace("T", " "),
+    timezone: site.timezone,
   };
-  return { kvKey: siteConfigKey(site.publicKey), config, policy, fingerprint: fingerprintOf(JSON.stringify([config, policy])) };
+  const calendar = { timezone: site.timezone, gen: site.calendarGen };
+  return { kvKey: siteConfigKey(site.publicKey), config, policy, calendar, fingerprint: fingerprintOf(JSON.stringify([config, policy, calendar])) };
+}
+
+/**
+ * A site's calendar rows for one generation: its offsets from 2000 to 2100 as RANGE_HASHED
+ * intervals, whose bounds are inclusive, so each ends one second before the next begins.
+ */
+export function calendarRows(chId: number, calendar: Projection["calendar"], publishedAt: Date): readonly SiteCalendarInsertRow[] {
+  const at = (instant: Date) => instant.toISOString().slice(0, 19).replace("T", " ");
+  return intervalsOf(calendar.timezone).map((interval) => ({
+    site_id: chId,
+    gen: calendar.gen,
+    timezone: calendar.timezone,
+    valid_from: at(interval.validFrom),
+    valid_to: at(new Date(interval.validTo.getTime() - 1000)),
+    offset_s: interval.offsetSeconds,
+    published_at: publishedAt.toISOString().replace("T", " ").replace("Z", ""),
+  }));
+}
+
+const intervalCache = new Map<string, readonly CalendarInterval[]>();
+
+function intervalsOf(timezone: string): readonly CalendarInterval[] {
+  let intervals = intervalCache.get(timezone);
+  if (!intervals) {
+    intervals = calendarIntervals(timezone, CALENDAR_FROM, CALENDAR_TO);
+    intervalCache.set(timezone, intervals);
+  }
+  return intervals;
 }
 
 /** A stable 106-bit hash (two cyrb53 lanes) of the projection; not a security boundary. */
@@ -109,6 +143,10 @@ async function write(db: Database, platform: Platform, projections: readonly { r
     projections.map(({ projection }) => ({ ...projection.policy, version })),
   );
   const publishedAt = platform.now();
+  await platform.control.insert(
+    "site_calendars",
+    projections.flatMap(({ facts, projection }) => calendarRows(facts.site.chId, projection.calendar, publishedAt)),
+  );
   for (const { facts, projection } of projections) {
     await db
       .insert(edgePublications)

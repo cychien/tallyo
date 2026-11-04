@@ -1,6 +1,6 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { publishOrg } from "../edge/index.js";
@@ -205,7 +205,10 @@ export const siteActions = {
     writes: [sites],
     run: async ({ siteId, ...changes }, { db, org }): Promise<SiteDetail> => {
       const scope = formatScope(org);
-      const set = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
+      const set: Record<string, unknown> = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
+      if (changes.timezone !== undefined && changes.timezone !== (await siteRow(db, scope, siteId)).timezone) {
+        set.calendarGen = sql`${sites.calendarGen} + 1`;
+      }
       if (Object.keys(set).length > 0) await db.update(sites).set(set).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
       await republish(db, org);
       return detailOf(db, await siteRow(db, scope, siteId));

@@ -28,6 +28,8 @@ export interface TestApp {
   withKey(secret: string, orgId?: string): App;
   readonly kv: Map<string, string>;
   readonly policies: Record<string, unknown>[];
+  /** site_calendars rows edge published, in order. */
+  readonly calendars: Record<string, unknown>[];
   readonly mail: { to: readonly string[]; subject: string; text: string }[];
   /** The server itself, for routes that are not actions (webhooks, jobs). */
   fetch(request: Request): Promise<Response>;
@@ -65,6 +67,7 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
   });
   const kv = new Map<string, string>();
   const policies: Record<string, unknown>[] = [];
+  const calendars: Record<string, unknown>[] = [];
   const mail: TestApp["mail"] = [];
   const background: Promise<unknown>[] = [];
   const edge: EdgeStore = {
@@ -74,7 +77,7 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
   const restore = overridePlatform({
     edge,
     control: {
-      insert: async (_table, rows) => void policies.push(...(rows as Record<string, unknown>[])),
+      insert: async (table, rows) => void (table === "site_calendars" ? calendars : policies).push(...(rows as Record<string, unknown>[])),
       select: async () => [],
       command: async () => {},
     },
@@ -105,6 +108,7 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
     withKey: (secret, orgId) => client({ authorization: `Bearer ${secret}`, ...(orgId ? { "x-tallyo-org": orgId } : {}) }),
     kv,
     policies,
+    calendars,
     mail,
     fetch: (request) => Promise.resolve(server.fetch(request)),
     settled: async () => {
