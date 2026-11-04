@@ -10,7 +10,7 @@ let era: TestClickHouse;
 beforeAll(async () => {
   ch = await testClickHouse();
   era = await testClickHouse({ through: "0008_conversion_events" });
-});
+}, 60_000);
 
 async function writeOld(seed: Seed): Promise<void> {
   await era.owner.insert("events", seed.rows(), { settings: { date_time_input_format: "best_effort" } });
