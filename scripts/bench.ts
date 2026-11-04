@@ -8,6 +8,7 @@ import type { IngestEnvelope, TrackedEvent } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/index.js";
 import { calendarRows } from "../edge/index.js";
 import { numberHistory, moveMonth, stageMonth } from "../workers/pipeline/backfill.js";
+import { rebuildRollups } from "../workers/pipeline/calendar.js";
 import { writeEnvelopes } from "../workers/pipeline/consumer.js";
 
 /**
@@ -41,7 +42,7 @@ const MEASURED_EVENTS_PER_PERSON = 13;
 const BENCH_QUERY_LIMIT_S = 120;
 const PERSONS_PER_CHUNK = 1_000_000;
 const SEEDED_TABLES = ["events", "session_entries", "session_hours", "conversion_events", "first_touch"];
-const MOVED_TABLES = ["events_v2", "device_touches", "visitor_numbers", "history_session_numbers", "number_counters", "site_extents", "recent_browser_events"];
+const MOVED_TABLES = ["events_v2", "device_touches", "visitor_numbers", "history_session_numbers", "number_counters", "site_extents", "recent_browser_events", "visit_rollups", "geo_mixed_rows", "rollup_builds"];
 
 const owner = createClickHouseHttp({ url, user: ownerUser, password: ownerPassword });
 const inDb: ClickHouseHttp = {
@@ -135,6 +136,21 @@ async function seed(): Promise<void> {
   }
 }
 
+async function readySite(): Promise<SiteHandle> {
+  await rebuildRollups(inDb, new Date(Date.now() + 10 * 60_000));
+  const [extent] = await inDb.select<{ first: string }>(
+    `SELECT formatDateTime(min(first_event_at), '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC') AS first FROM site_extents WHERE site_id = ${SITE}`,
+    new Map(),
+  );
+  const [built] = await inDb.select<{ build: number; n: string }>(
+    `SELECT min(build) AS build, toString(count()) AS n FROM rollup_builds FINAL WHERE site_id = ${SITE} AND gen = 1 AND completed_at IS NOT NULL`,
+    new Map(),
+  );
+  const history = { firstEventAt: new Date(extent!.first.replace(/(\.\d{3})\d*Z$/, "$1Z")), retentionDays: 1125 };
+  const rollups = Number(built!.n) > 0 ? { ready: true, gen: 1, build: Number(built!.build), timezone: site.timezone } : { ready: false };
+  return { ...site, history, rollups } as unknown as SiteHandle;
+}
+
 async function moveHistory(): Promise<void> {
   const [left] = await inDb.select<{ n: string }>(`SELECT toString(count()) AS n FROM events WHERE site_id = ${SITE}`, new Map());
   if (Number(left!.n) === 0) return;
@@ -153,7 +169,7 @@ async function moveHistory(): Promise<void> {
   await inDb.command("OPTIMIZE TABLE events_v2 FINAL", { settings: { max_threads: 8, max_execution_time: 0 } }).catch(() => undefined);
 }
 
-const site = {
+let site = {
   id: "site_bench01" as SiteId,
   orgId: "org_bench01" as OrgId,
   chId: SITE as ChSiteId,
@@ -162,10 +178,12 @@ const site = {
   timezone: "Asia/Taipei",
   currency: "TWD",
   pinnedGoals: [],
+  history: { firstEventAt: undefined, retentionDays: 1125 },
+  rollups: { ready: false },
 } as unknown as SiteHandle;
 
 const SIGNUP = "goal_benchsignup" as GoalId;
-const ALL_TIME = { from: START.toISOString().slice(0, 10), to: new Date(NOW.getTime() - 86_400_000).toISOString().slice(0, 10) };
+const ALL_TIME = { preset: "all_time" } as const;
 const OVERVIEW = ["visitors", "sessions", "pageviews", "revenue", "revenue_rate", { goal: SIGNUP, measure: "rate" }] as const;
 const PRICING = { match: { kind: "pageview", path: "/pricing" } } as const;
 const PURCHASE = { match: { kind: "event", event: "purchase" } } as const;
@@ -368,7 +386,8 @@ async function main(): Promise<void> {
   }
   if (!process.env.SKIP_MOVE) await moveHistory();
   const [count] = await inDb.select<{ n: string; persons: string }>(`SELECT toString(count()) AS n, toString(uniqExact(person_id)) AS persons FROM site_events(site_id = ${SITE})`, new Map());
-  console.log(`site ${SITE}: ${count!.n} events, ${count!.persons} persons, ${months} months from ${ALL_TIME.from}, ${threads} query threads`);
+  site = await readySite();
+  console.log(`site ${SITE}: ${count!.n} events, ${count!.persons} persons, ${months} months, ${threads} query threads, rollups ${JSON.stringify(site.rollups)}`);
 
   const reports = await measureReports();
   if (unmerged) await inDb.command("SYSTEM START MERGES session_hours");
