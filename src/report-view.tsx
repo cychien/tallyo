@@ -21,7 +21,7 @@ import { Button, cx, formatMoney, formatNumber, formatPercent, Input, Select } f
  * What every site page shares: the range, the attribution model and the filters, kept in the URL
  * so a view can be linked, reloaded or opened by an agent. Every report on the page reads them.
  */
-export const RANGE_KEYS = ["today", "yesterday", "7d", "30d", "90d", "this_month", "last_month", "12mo"] as const;
+export const RANGE_KEYS = ["today", "yesterday", "7d", "30d", "90d", "this_month", "last_month", "12mo", "all_time"] as const;
 export type RangeKey = (typeof RANGE_KEYS)[number];
 
 export function rangeOf(key: RangeKey): Range {
@@ -30,6 +30,7 @@ export function rangeOf(key: RangeKey): Range {
     case "yesterday":
     case "this_month":
     case "last_month":
+    case "all_time":
       return { preset: key };
     default:
       return { last: key };

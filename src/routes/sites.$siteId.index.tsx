@@ -24,7 +24,7 @@ import { Card, cx, ErrorText, Notice } from "../ui.js";
 const overviewView = defineAgentView({
   name: "overview",
   description:
-    "The site overview's report settings. range is one of today, yesterday, 7d, 30d, 90d, this_month, last_month, 12mo; attribution is last_non_direct, first_touch or converting_session. Set them to change what the page shows; the numbers come from the query tool with the same arguments.",
+    "The site overview's report settings. range is one of today, yesterday, 7d, 30d, 90d, this_month, last_month, 12mo, all_time; attribution is last_non_direct, first_touch or converting_session. Set them to change what the page shows; the numbers come from the query tool with the same arguments.",
   schema: z.object({ range: z.string(), attribution: z.string() }),
   writable: ["range", "attribution"],
 });
