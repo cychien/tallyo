@@ -125,10 +125,6 @@ export class Seed {
     return { v: 1, site: { chId: this.siteId, currency: this.currency }, receivedAt: events[0]!.timestamp, source, geo, events };
   }
 
-  /**
-   * The seeded events as `events` rows, without the consumer: every distinct id its own person and no
-   * server event inheriting. For a spec of a migration that ran before the consumer's later tables existed.
-   */
   rows(): readonly EventInsertRow[] {
     return [...this.browser, ...this.server].flatMap(({ envelope }) =>
       envelope.events.flatMap((event) => (event.kind === "track" ? [toRow(envelope, event, new Map(), undefined)] : [])),

@@ -131,7 +131,6 @@ export async function moveMonth(ch: ClickHouseHttp, partition: string, now: Date
   await ch.command(`ALTER TABLE events_v2_staging DROP PARTITION ID '${month}'`);
 }
 
-/** What the views give live rows, for a moved month: numbered session_hours rows and geo-mixed rows. */
 export async function copyMovedRows(ch: ClickHouseHttp, month: string): Promise<void> {
   const moved = `FROM events_v2 WHERE _partition_id = '${month}' AND backfilled = 1`;
   await ch.command(

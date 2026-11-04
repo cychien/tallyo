@@ -3,10 +3,6 @@ import type { GoalRecord } from "../analytics/resolve.js";
 import type { GoalId } from "../tenancy/index.js";
 import type { FxRate, Seed, VisitEvent } from "./analytics-seed.js";
 
-/**
- * A seeded random site for the oracle property specs: visitors with one or two devices, identities,
- * email keys, server payments, orders in several currencies and per-event geo, over 2026-07 to 2026-11.
- */
 export function prng(seed: number) {
   let state = seed;
   const next = () => {

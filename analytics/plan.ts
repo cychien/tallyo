@@ -13,12 +13,6 @@ import { cannotMatchPageview } from "./matcher.js";
 import type { ResolvedRange } from "./model.js";
 import { addDays, type FilterGroup, localMidnight, type ResolvedDimension, type ResolvedQuery, type ResolvedReport } from "./resolve.js";
 
-/**
- * Path selection (AT-D7): which stored rows answer a report, decided once from the resolved query and
- * the site's rollup readiness, before any SQL is written. Pure, so specs can enumerate the plans a
- * definition gets and require each to equal the raw-event oracle; the compiler reads the plan and
- * never re-decides.
- */
 type FunnelQuery = ResolvedQuery & { readonly report: Extract<ResolvedReport, { kind: "funnel" }> };
 
 export interface FunnelPlan {
@@ -35,22 +29,6 @@ export function planFunnel(query: FunnelQuery): FunnelPlan {
   };
 }
 
-/**
- * The visit side of a trend or ranking: `rollups` when that is provably identical to the rows, else
- * `rows` with the reason. The conversion side keeps today's rows and query-time credit here.
- *
- * Rollups answer a ready site's window over ROWS_MAX_DAYS (shorter ones keep today's rows, so recent
- * views stay exactly as fast and as fresh as today, AT5) when:
- * - one slice holds the answer: a trend with no filter or one group on a session-level or geo
- *   dimension; a ranking of a built-in dimension, not grouped by first touch, with no filter or one
- *   group on its own session-level or geo dimension;
- * - or one pair: a ranking of D with one group on a pair filter F != D (ROLLUP_PAIRS), from the month
- *   rows keyed by F's values; pair rows hold no sessions, so a ranking that shows them reads rows.
- * A session-level group is a row predicate, so its slice rows are the selected rows. A geo group
- * selects sessions by containment: over the window visitors and sessions equal the slice, and the
- * other rows of geo-mixed sessions are added back (`geoContainment`). A page, event, hostname or
- * property filter selects sessions by containment the slices cannot see, and reads rows.
- */
 export type VisitPlan = RollupVisits | RowVisits;
 
 export interface RowVisits {
@@ -71,58 +49,39 @@ export type RowsReason =
 
 export interface RollupVisits {
   readonly source: "rollups";
-  /** Rows of build 0 and of this build are trusted. */
   readonly build: number;
-  /** The one slice read: the ranking's dimension, else the trend's filter dimension, else `total`. */
   readonly slice: RollupDimension;
-  /** The filter group on the slice, applied to its values; undefined when unfiltered or for a pair. */
   readonly values: FilterGroup | undefined;
-  /** A ranking filtered on a pair dimension: its month rows `fdim = filter` with the group on `fvalue`. */
   readonly pair: { readonly filter: PairFilterDimension; readonly values: FilterGroup } | undefined;
   readonly segments: readonly RangeSegment[];
-  /** A geo filter: the other rows of geo-mixed sessions are added back. */
   readonly geoContainment: FilterGroup | undefined;
-  /** Rankings only: `shown_rows` ranks a wide dimension by its additive sort first, then decodes visitors for the shown values. */
   readonly decode: "all_values" | "shown_rows" | undefined;
 }
 
-/**
- * The calendar a rollup row was bucketed under. Only rollup segments carry one, and the compiler reads
- * `tz_gen` from the segment it compiles, so no statement can read rows bucketed in another timezone
- * than the window it answers (AT-D6).
- */
 export interface LocalCalendar {
   readonly gen: number;
   readonly timezone: string;
 }
 
-/** A run of whole local days, inclusive at both ends. */
 export interface DayRun {
   readonly from: string;
   readonly to: string;
 }
 
-/** A whole local month (its first day), read from month rows of `calendar`. */
 export interface LocalMonthSegment {
   readonly kind: "local_month";
   readonly month: string;
   readonly calendar: LocalCalendar;
 }
 
-/** A run of whole local days read from day rows of `calendar`. */
 export interface LocalDaysSegment extends DayRun {
   readonly kind: "local_days";
   readonly calendar: LocalCalendar;
 }
 
-/**
- * A run of local days read from a calendar-free source, bucketed at query time with the published
- * calendar: `session_hours` (UTC hours, only where local midnights are whole UTC hours) or `events`.
- */
 export interface FineDaysSegment extends DayRun {
   readonly kind: "fine_days";
   readonly source: FineSource;
-  /** The run as UTC instants, [start, end). */
   readonly start: Date;
   readonly end: Date;
 }
@@ -132,14 +91,8 @@ export type LocalSegment = LocalMonthSegment | LocalDaysSegment;
 export type RangeSegment = LocalSegment | FineDaysSegment;
 
 export interface SplitShape {
-  /** Whether whole months read month rows; a day or week series reads day rows throughout. */
   readonly months: boolean;
-  /** Whether the edges read day rows, or a fine source. */
   readonly days: "rollup" | FineSource;
-  /**
-   * The first local day whose month row may be read: a month the retention cut passes through holds
-   * deleted days in its month row, so it is read as days.
-   */
   readonly firstWholeDay: string | undefined;
 }
 
@@ -198,7 +151,6 @@ function builtinName(dimension: ResolvedDimension): DimensionName | undefined {
   return dimension.kind === "builtin" ? (dimension.key as DimensionName) : undefined;
 }
 
-/** Session-level values are on every row of a session, so a filter on one is a row predicate. */
 function selectsByRow(dimension: ResolvedDimension): boolean {
   return dimension.kind === "builtin" && dimension.spec.level === "session";
 }
@@ -207,22 +159,10 @@ function isGeo(dimension: ResolvedDimension): boolean {
   return dimension.kind === "builtin" && dimension.spec.level === "event" && dimension.spec.firstTouch !== undefined;
 }
 
-/** A ranking sorted by an additive metric can be ranked before any bitmap is decoded. */
 function sortsAdditively(sort: string): boolean {
   return sort === "pageviews" || (sort in METRICS && METRICS[sort as keyof typeof METRICS].attributed);
 }
 
-/**
- * Cuts a window of local dates into whole local months and at most two edge runs. Rollup pieces
- * carry `calendar`, and the window must have been resolved in that calendar's timezone, else this
- * throws: a window of Tokyo days is never answered by rows bucketed in Taipei days.
- *
- * With days "rollup": 2024-03-15..2026-11-04 -> local_days 2024-03-15..2024-03-31, local_month
- * 2024-04-01 .. 2026-10-01, local_days 2026-11-01..2026-11-04; 2026-10-01..2026-10-31 -> one
- * local_month; 2026-10-03..2026-10-20 -> one local_days. With a fine source the edge runs are
- * fine_days. Months before `firstWholeDay`'s month, or that it falls inside after their first day,
- * are read as days.
- */
 export function splitRange(dates: ResolvedRange, calendar: LocalCalendar, shape: SplitShape): readonly RangeSegment[] {
   if (dates.timezone !== calendar.timezone) {
     throw new Error(`splitRange: a window in ${dates.timezone} cannot read rollups bucketed in ${calendar.timezone}`);
@@ -261,7 +201,6 @@ function midnightsOnWholeHours(dates: ResolvedRange): boolean {
   return true;
 }
 
-/** Length of the window in local days, both ends included. */
 export function windowDays(query: Pick<ResolvedQuery, "window">): number {
   const { from, to } = query.window.dates;
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;

@@ -261,10 +261,6 @@ async function writeStampedRows(
   await Promise.all([verifyAllocations(ch, allocated, writer), copyNewlyMixed(ch, allocated.newlyMixed)]);
 }
 
-/**
- * A session whose rows agreed on geo until this batch: the rows it stored before join
- * geo_mixed_rows, so a geo filter adds them back (this batch's rows arrive there by view).
- */
 async function copyNewlyMixed(ch: ClickHouseHttp, sessions: ReadonlyMap<number, readonly string[]>): Promise<void> {
   const pairs = [...sessions].flatMap(([siteId, ids]) => ids.filter((id) => UUID.test(id)).map((id) => `(${Number(siteId)}, toUUID('${id}'))`));
   if (pairs.length === 0) return;

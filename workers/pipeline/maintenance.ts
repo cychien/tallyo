@@ -104,7 +104,6 @@ export async function enforceRetention(
     for (const entry of TIME_CUT) await ch.command(`ALTER TABLE ${entry.table} DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
   }
   if (partitions.length > 0) for (const entry of REDERIVED_AT_CUT) await rederiveFirstTouch(ch, entry.table, horizon);
-  // A local month row never outlives the last day it counts: its partition goes a month after the horizon's.
   const localHorizon = new Date(horizon.getTime() - 31 * DAY_MS).toISOString().slice(0, 10);
   for (const entry of LOCAL_CUT) {
     const old = await ch.select<{ partition: string }>(

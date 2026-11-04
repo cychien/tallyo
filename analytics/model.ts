@@ -181,7 +181,6 @@ function checkAgainstCatalog(
   }
 }
 
-/** The longest plan's retention (billing/plans.ts): no site holds more days than this. */
 export const MAX_RANGE_DAYS = 1125;
 
 function firstTouchDimension(ref: DimensionRef): boolean {

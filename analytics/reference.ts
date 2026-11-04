@@ -64,7 +64,6 @@ export interface ReferenceEvent {
 }
 
 export interface ReferenceData {
-  /** `retentionDays` (default the longest plan's) cuts where "All time" starts, after the first stored event. */
   readonly site: { readonly timezone: string; readonly currency: string; readonly retentionDays?: number };
   readonly events: readonly ReferenceEvent[];
   /** distinct id -> its person key, the final identity map (targets are terminal). */

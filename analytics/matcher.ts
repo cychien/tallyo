@@ -51,7 +51,6 @@ export function describeMatcher(matcher: Matcher): string {
   return where.length === 0 ? base : `${base} where ${where.join(" and ")}`;
 }
 
-/** Whether none of these can match a pageview, so their rows are all in conversion_events. */
 export function cannotMatchPageview(matchers: readonly Matcher[]): boolean {
   return matchers.every((matcher) => matcher.kind === "event" && matcher.event !== "$pageview");
 }

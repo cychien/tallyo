@@ -32,10 +32,7 @@ export interface TestClickHouse {
   as(role: "tallyo_pipeline" | "tallyo_analytics" | "tallyo_control"): ClickHouseHttp;
 }
 
-/**
- * A fresh database with every migration applied, plus the role users, for one spec file. `through`
- * stops after that migration id, for a spec about a migration as it ran in its time.
- */
+/** A fresh database with every migration applied, plus the role users, for one spec file. */
 export async function testClickHouse(options: { readonly through?: string } = {}): Promise<TestClickHouse> {
   const url = inject("clickhouseUrl");
   const admin = createClickHouseHttp({ url, user: "default", password: "" });

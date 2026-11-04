@@ -89,7 +89,7 @@ WHERE backfilled = 0
 GROUP BY site_id, fdim, fvalue, dim, tz_gen, build, value, tier, bucket;
 
 -- One row per build attempt. `build` is unique per attempt; the trusted build of a (site, gen) is the
--- smallest completed one, a rule the app and cleanup share (workers/pipeline/calendar.ts).
+-- smallest completed one, a rule edge's readiness publication follows (edge/data-plane.ts).
 CREATE TABLE IF NOT EXISTS rollup_builds
 (
     site_id UInt32,

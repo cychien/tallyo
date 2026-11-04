@@ -210,4 +210,4 @@ export async function retireOrg(db: Database, platform: Platform, orgId: OrgId):
   );
 }
 
-export { parseRollupGate, type RollupGate, ROLLOUT_GATES, syncDataPlane } from "./data-plane.js";
+export { parseRollupGate, type RollupGate, syncDataPlane } from "./data-plane.js";

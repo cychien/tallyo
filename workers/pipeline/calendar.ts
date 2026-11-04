@@ -1,17 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { visitRollupSelect } from "./rollups.js";
 
-/**
- * Visit rollup builds, every five minutes. The view of migration 0015 writes rollup rows for every
- * live row under the calendar generation in force when it lands; a build writes, under a fresh build
- * id, exactly the rows the view did not cover at the site's current generation G: rows the history
- * move brought in (`backfilled`) and rows stamped under an older calendar. Readers trust build 0 plus
- * the smallest completed build of (site, G), a rule edge's readiness publication shares, so a repeated
- * or abandoned attempt is never counted twice and no lock is needed.
- *
- * A site is built once its history has left `events` (rows there have no numbers) and its calendar
- * has been in force for GRACE_MS, so no consumer still stamps rows under the previous generation.
- */
 export const GRACE_MS = 3 * 60 * 1000;
 
 export async function rebuildRollups(ch: ClickHouseHttp, now: Date): Promise<readonly { readonly site: number; readonly gen: number; readonly build: number }[]> {
@@ -31,7 +20,6 @@ export async function rebuildRollups(ch: ClickHouseHttp, now: Date): Promise<rea
     if (Number(unmoved?.n ?? 0) > 0) continue;
     const build = 1 + Math.floor(Math.random() * 2 ** 31);
     await ch.insert("rollup_builds", [{ site_id: site, gen, build, started_at: instant(now) }]);
-    // A week of one UTC month per statement: states of one local bucket from several statements merge in the table.
     const partitions = await ch.select<{ partition: string }>(
       `SELECT DISTINCT _partition_id AS partition FROM events_v2 WHERE site_id = ${site} AND NOT (tz_gen = ${gen} AND backfilled = 0) ORDER BY partition`,
       new Map(),

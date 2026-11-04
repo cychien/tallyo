@@ -34,7 +34,6 @@ import {
 export interface ResolvedQuery {
   readonly site: SiteHandle;
   readonly window: UtcWindow;
-  /** The first local day the site retains (AT-D2), undefined while it holds no event. */
   readonly firstRetainedDay: string | undefined;
   readonly filters: readonly FilterGroup[];
   readonly report: ResolvedReport;
@@ -252,11 +251,6 @@ export function groupFilters(filters: readonly Filter[]): readonly FilterGroup[]
     }));
 }
 
-/**
- * AT-D2: the first local day of the site's retained history, the later of its first stored event's
- * day and the retention cut's (the day the pipeline's retention keeps from, workers/pipeline/
- * maintenance.ts retentionCut); undefined while the site holds no event.
- */
 export function allTimeFrom(timezone: string, now: Date, history: SiteHistory | undefined): string | undefined {
   if (!history?.firstEventAt) return undefined;
   const first = localDate(history.firstEventAt, timezone);

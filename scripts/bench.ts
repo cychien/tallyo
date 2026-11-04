@@ -385,7 +385,6 @@ async function main(): Promise<void> {
     console.log(`seeded in ${Math.round((Date.now() - started) / 1000)} s`);
   }
   if (!process.env.SKIP_MOVE) await moveHistory();
-  // History moved before the move also copied rows for session_hours and geo_mixed_rows.
   if (process.env.COPY_MOVED) {
     for (const { partition } of await inDb.select<{ partition: string }>("SELECT DISTINCT partition_id AS partition FROM events_migration FINAL WHERE done = 1 ORDER BY partition", new Map())) {
       await copyMovedRows(inDb, partition);

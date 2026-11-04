@@ -5,16 +5,6 @@ import type { FilterGroup, ResolvedQuery } from "../resolve.js";
 import { and, groupPredicate } from "./predicates.js";
 import { canonicalSession, join, p, raw, SITE_PARAM, type Sql, sql, sessionsOf, visitorsOf } from "./sql.js";
 
-/**
- * The visit side of a trend or ranking read from the visit rollups (migration 0015), in exactly the
- * columns today's visit side has, so the conversion side, the final metrics and the result shaping
- * are the same whichever path answered: `bucket` ('' for the range total) or `value`, then
- * `visitors`, `sessions`, `pageviews`.
- *
- * Rows of the plan's local segments come from rollup rows, rows of its fine segments from
- * session_hours or events_v2, both as (key, visitor set, session set, pageviews); the sets are unioned
- * per key and counted once at the top, after aliases, pending merges and tombstones.
- */
 export interface RollupShape {
   readonly kind: "trend" | "ranking";
   readonly interval?: "day" | "week" | "month" | undefined;
@@ -37,7 +27,6 @@ export function rollupVisitSide(query: ResolvedQuery, plan: RollupVisits, shape:
     return sql`SELECT k AS bucket, ${counted} FROM (${rows}) GROUP BY GROUPING SETS ((k), ())`;
   }
   if (plan.decode !== "shown_rows") return sql`SELECT k AS value, ${counted} FROM (${rows}) GROUP BY k`;
-  // Wide dimensions ranked by pageviews: every value's pageviews, sets decoded for the shown values only.
   const additive = sql`SELECT k, sum(pageviews) AS pageviews FROM (${join(parts.map((part) => withoutSets(part)), "\nUNION ALL\n")}) GROUP BY k`;
   const shown = sql`SELECT k FROM (${additive}) ORDER BY pageviews ${raw(shape.order === "asc" ? "ASC" : "DESC")}, k ASC LIMIT ${p.uint32(shape.limit! + 1)}`;
   const decoded = sql`SELECT k, ${visitorsOf(raw("groupBitmapMergeState(visitors)"))} AS visitors, ${sessionsOf(raw("groupBitmapMergeState(sessions)"))} AS sessions
@@ -49,18 +38,15 @@ FROM (${join(
 FROM (${additive}) AS a LEFT JOIN (${decoded}) AS d ON d.k = a.k`;
 }
 
-/** The same part with its sets left out, so ranking every value by pageviews reads no bitmap. */
 function withoutSets(part: Sql): Sql {
   return sql`SELECT k, pageviews FROM (${part})`;
 }
 
-/** The value of the slice as text on a session_hours or events_v2 row ('' for `total`). */
 function sliceValue(slice: RollupDimension, alias = "e"): Sql {
   if (slice === "total") return raw("''");
   return raw(`toString(${alias}.${DIMENSIONS[slice].column})`);
 }
 
-/** A local day as the key of a series bucket: itself, its Monday or its month. */
 function bucketKey(day: Sql, interval: RollupShape["interval"]): Sql {
   if (interval === "day") return sql`toString(${day})`;
   if (interval === "week") return sql`toString(toMonday(${day}))`;
@@ -70,12 +56,6 @@ function bucketKey(day: Sql, interval: RollupShape["interval"]): Sql {
 const LOCAL_DAY = (time: string) =>
   `toDate(toDateTime(${time}, 'UTC') + toIntervalSecond(dictGetOrDefault('site_calendar_dict', 'offset_s', toUInt64({site_id:UInt32}), toDateTime(${time}, 'UTC'), toInt32(0))), 'UTC')`;
 
-/**
- * Rows of local segments from the rollups: `dim = slice`, the trusted builds, the segment's own
- * generation, and either the one-dimension rows filtered on their value or a pair's rows filtered on
- * the pair value. A pair group of several values unions its fvalues: visitors by set union (a person
- * under two channels counts once), pageviews by sum (a row has one channel and one country).
- */
 function sliceRows(plan: RollupVisits, segments: readonly LocalSegment[], shape: RollupShape): Sql {
   const buckets = join(
     segments.map((segment) =>
@@ -94,12 +74,6 @@ FROM site_visit_rollups(site_id = ${SITE_PARAM}) AS r
 WHERE r.dim = ${p.string(plan.slice)} AND r.build IN (0, ${p.uint32(plan.build)}) AND ${filter} AND (${buckets})`;
 }
 
-/**
- * The same columns for a fine day run: session_hours for session-level and geo values and `total`
- * where local midnights are whole UTC hours, events_v2 for page, event and hostname (and every slice
- * in a 30- or 45-minute timezone). A pair's group is a row predicate there; a geo group stays
- * row-level, and `geoContainment` adds back the rest of the selected sessions.
- */
 function fineRows(plan: RollupVisits, segment: FineDaysSegment, shape: RollupShape): Sql {
   const filters = [plan.values, plan.pair?.values].filter((group): group is FilterGroup => group !== undefined);
   const predicates = filters.map((group) => groupPredicate(group, raw(`toString(e.${DIMENSIONS[group.dimension.key as DimensionName].column})`)));
@@ -123,13 +97,6 @@ WHERE ${and([
 GROUP BY k`;
 }
 
-/**
- * Containment for a geo filter (D41): S = the sessions with a row passing the group anywhere in the
- * window, from the group dimension's own slice; the rows of geo-mixed sessions in S that do not pass
- * are the only difference between containment and the row-level slice, so they are added back per
- * key. Over the whole window their sets add nothing; a bucket, or another value of a ranking, gains
- * them, as the oracle counts a session's every row once one of its rows matches.
- */
 function geoContainment(query: ResolvedQuery, plan: RollupVisits, shape: RollupShape): Sql {
   const group = plan.geoContainment!;
   const geo = group.dimension.key as DimensionName;

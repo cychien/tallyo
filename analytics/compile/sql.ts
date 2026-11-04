@@ -199,15 +199,6 @@ const PENDING_DEFINITIONS: readonly Sql[] = [
   raw(`(SELECT groupArray(person_id) FROM ${PENDING_SORTED}) AS ${PENDING_PERSONS.text}`),
 ];
 
-/**
- * The scalars that make a set of dense numbers name today's persons and sessions (AT6), defined once
- * at the top of a statement that reads numbers:
- * - aliases: a number that lost an allocation race maps to the canonical one;
- * - pending merges: every number carried by a device whose override is still pending (the squash has
- *   not folded it yet) maps to the number of the person it now belongs to;
- * - tombstones: numbers of persons merged away by an earlier squash, which the fold replaced.
- * Persons only ever merge, never split, so relabelling a number is right in every bucket it is in.
- */
 const NUMBERS_MARK = "visitor_alias_from";
 const PENDING_DEVICES = `(SELECT distinct_id_hash FROM site_overrides_pending(site_id = ${SITE_PARAM.text}) WHERE person_id != 0)`;
 const VISITOR_ALIASES = `(SELECT from_no, to_no FROM site_number_aliases(site_id = ${SITE_PARAM.text}) WHERE kind = 'visitor' ORDER BY from_no)`;
@@ -233,17 +224,14 @@ const NUMBER_DEFINITIONS: readonly Sql[] = [
   raw(`(SELECT CAST(groupArray(to_no), 'Array(UInt32)') FROM ${SESSION_ALIASES}) AS session_alias_to`),
 ];
 
-/** The persons a visitor bitmap holds today, after aliases, pending merges and tombstones. */
 export function visitorsOf(bitmap: Sql): Sql {
   return sql`bitmapCardinality(bitmapAndnot(bitmapTransform(bitmapTransform(${bitmap}, ${raw(NUMBERS_MARK)}, visitor_alias_to), visitor_pending_from, visitor_pending_to), visitor_tombstones))`;
 }
 
-/** The sessions a session bitmap holds, after aliases. */
 export function sessionsOf(bitmap: Sql): Sql {
   return sql`bitmapCardinality(bitmapTransform(${bitmap}, session_alias_from, session_alias_to))`;
 }
 
-/** A session number as the canonical one, to test against a set built from `sessionsOf`'s relabelling. */
 export function canonicalSession(column: Sql): Sql {
   return sql`transform(${column}, session_alias_from, session_alias_to, ${column})`;
 }

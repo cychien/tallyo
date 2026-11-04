@@ -14,8 +14,7 @@ import { attachHost, platform } from "./index.js";
  * - `POST /_parlor/tallyo/jobs/minute` (public route, `Authorization: Bearer $JOBS_SECRET`): the
  *   pipeline Worker's cron calls it, because Parlor has no scheduler and its Worker's own
  *   `scheduled()` is inert. minute = billing.runUsageCycle -> edge.publishOrg for each changed
- *   org -> edge.publishChanged (D37) -> edge.syncDataPlane (first events and rollup readiness, behind
- *   the `ALL_TIME_ROLLUPS` gate) -> pruneSnapshots.
+ *   org -> edge.publishChanged (D37) -> edge.syncDataPlane -> pruneSnapshots.
  *
  * Each handler is a few lines of wiring: the policy lives in `billing/`, `edge/` and `actions/`.
  * Setup also hands the host to `platform()`, whose `announce` is the host's.

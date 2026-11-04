@@ -71,7 +71,6 @@ beforeAll(async () => {
   const seed = new Seed(SITE);
   generate(seed, prng(20261102));
   await seed.write(pipeline);
-  // Merges in a later batch than the devices' rows, so those rows keep their old numbers until the squash.
   const merges = new Seed(SITE);
   for (const person of [1, 2, 5, 8, 13]) merges.identify(`anon-${person}-0`, `late-user-${person % 2}`, "2026-11-01T10:00:00Z");
   await merges.write(pipeline);
@@ -115,7 +114,6 @@ const VALUES: Partial<Record<DimensionName, readonly string[]>> = {
   city: ["Taipei", "Tokyo"],
 };
 
-/** Long-range visit reports of every shape the rollups answer, plus some they refuse. */
 function cases(): readonly ReportDefinitionInput[] {
   const random = prng(11);
   const ranges = [{ preset: "all_time" }, { from: "2026-07-01", to: "2026-10-31" }, { from: "2026-07-20", to: "2026-11-04" }] as const;
@@ -169,7 +167,6 @@ async function compareAll(): Promise<number> {
   return fromRollups;
 }
 
-// Each test compares every case with the oracle, a few hundred statements.
 describe("long-range visit reports from rollups equal the oracle", { timeout: 180_000 }, () => {
   test("with identity merges still pending", async () => {
     const [pending] = await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM person_overrides_pending WHERE site_id = ${SITE}`, new Map());
@@ -193,7 +190,6 @@ describe("long-range visit reports from rollups equal the oracle", { timeout: 18
     late.visit({ who: "anon-3-0", at: "2026-08-14T03:00:00Z", channel: "Email", geo: { country: "JP", region: "JP-13", city: "Tokyo" }, events: [{ path: "/pricing" }, { path: "/blog/a", geo: { country: "TW", region: "TW-TPE", city: "Taipei" } }] });
     const session = late.visit({ who: "anon-4-0", at: "2026-09-02T03:00:00Z", channel: "Paid Search", referrer: "google.com", geo: { country: "TW", region: "TW-KHH", city: "Kaohsiung" }, events: [{ path: "/" }, { path: "/pricing" }] });
     await late.write(pipeline);
-    // The same session later shows another geo, in a batch of its own: its earlier rows must join geo_mixed_rows.
     const moved = new Seed(SITE);
     moved.visit({ who: "anon-4-0", session, at: "2026-09-02T03:20:00Z", channel: "Paid Search", referrer: "google.com", landing: "/", geo: { country: "JP", region: "JP-13", city: "Tokyo" }, events: [{ path: "/blog/b" }] });
     await moved.write(pipeline);

@@ -1,11 +1,3 @@
-/**
- * The visit rollup rows of a set of events_v2 rows, as the view of migration 0015 writes them, for the
- * jobs that write rollups after the fact: a build (history and rows stamped under an older calendar)
- * and the squash's fold (a merged person's number where the absorbed device's events are). Rows are
- * bucketed with the calendar in force now, the generation readers trust, whatever generation stamped
- * them. analytics/rollups.spec.ts pins these slices to the view and to the catalog, and proves a
- * build of rows equals what the view wrote for them.
- */
 export const VISIT_SLICES = [
   ["total", "''", "1"],
   ["channel", "toString(session_entry_channel)", "1"],
@@ -32,15 +24,10 @@ export const PAIR_FILTERS = [
   ["country", "toString(country)"],
 ] as const;
 
-/** Today's calendar offset of a row, from the published calendar of its site (0009). */
 const OFFSET = "dictGetOrDefault('site_calendar_dict', 'offset_s', toUInt64(site_id), toDateTime(timestamp, 'UTC'), toInt32(0))";
 export const CURRENT_LOCAL_DAY = `toDate(toDateTime(timestamp, 'UTC') + toIntervalSecond(${OFFSET}), 'UTC')`;
 export const CURRENT_GEN = "dictGetOrDefault('site_calendar_dict', 'gen', toUInt64(site_id), toDateTime(timestamp, 'UTC'), toUInt32(0))";
 
-/**
- * SELECT ... FROM events_v2 WHERE <where> in the columns of visit_rollups. `fold` zeroes the additive
- * columns and the sessions, keeping only the visitor sets, so inserting it adds numbers and nothing else.
- */
 export function visitRollupSelect(options: { readonly build: number; readonly where: string; readonly fold: boolean }): string {
   const slices = VISIT_SLICES.map(([name, value, carries]) => `('${name}', ${value}, toUInt8(${carries}))`).join(",\n    ");
   const pairs = ["('', '')", ...PAIR_FILTERS.map(([name, value]) => `('${name}', ${value})`)].join(", ");

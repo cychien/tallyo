@@ -6,10 +6,6 @@ import { orgScopeFk } from "./orgs.js";
  * What `edge/` last wrote to KV and ClickHouse for each site, as a fingerprint of the projection.
  * The projection is derived from `sites` and `billing_accounts` on every sweep; a site is written
  * again only when its fingerprint changed. Owned by `edge/` alone.
- *
- * It also holds what edge copies back from ClickHouse about the site's data (`syncDataPlane`), which
- * `resolveSite` hands the report engine: the first stored event ("All time" starts there), the plan's
- * retention, and the calendar generation and build of rollups that are complete and admitted.
  */
 export const edgePublications = pgTable(
   "edge_publications",

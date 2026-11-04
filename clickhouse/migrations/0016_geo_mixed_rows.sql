@@ -8,7 +8,7 @@
 --
 -- The consumer flags a row geo_mixed when its session's numbering record shows another geo, and when
 -- it first sees a session become mixed it copies the session's earlier rows in
--- (workers/pipeline/geo.ts); history builds copy moved rows. Inserts are idempotent per event id.
+-- (workers/pipeline/consumer.ts copyNewlyMixed); the history move copies moved rows. Inserts are idempotent per event id.
 
 CREATE TABLE IF NOT EXISTS geo_mixed_rows
 (

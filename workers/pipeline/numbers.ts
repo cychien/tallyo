@@ -67,7 +67,6 @@ export interface NumberWrites {
 export interface Allocated {
   readonly visitors: ReadonlyMap<number, readonly string[]>;
   readonly sessions: ReadonlyMap<number, readonly string[]>;
-  /** Stored sessions whose rows agreed on geo until this batch: their earlier rows join geo_mixed_rows. */
   readonly newlyMixed: ReadonlyMap<number, readonly string[]>;
 }
 

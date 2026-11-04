@@ -42,7 +42,6 @@ export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashRepor
         new Map(),
       )
     ).map((row) => row.partition);
-    // Tombstones first: until the pending rows go, readers relabel these numbers anyway.
     await ch.command(
       `INSERT INTO number_tombstones
        SELECT site_id, 'visitor', groupBitmapState(visitor_no) FROM events_v2

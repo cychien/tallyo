@@ -6,7 +6,6 @@ import { migrate, splitStatements } from "./migrate.js";
 import { EVENTS, EVENTS_V2, FX_RATES, PERSON_OVERRIDES, SITE_CALENDARS, SITE_POLICIES } from "./tables.js";
 
 let ch: TestClickHouse;
-// The 0006-0008 backfills ran against the schema of their time, so they are tested there.
 let era: TestClickHouse;
 beforeAll(async () => {
   ch = await testClickHouse();
