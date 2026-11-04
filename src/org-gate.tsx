@@ -1,6 +1,5 @@
 import { useActionMutation, useActionQuery } from "@parlor/client/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { t } from "./i18n/index.js";
@@ -72,11 +71,12 @@ function CreateFirstOrg() {
   );
 }
 
-/** The header's org picker; switching resets every cached answer, which belonged to the old org. */
+/**
+ * The header's org picker. Switching reloads the app, so nothing opened in the old org lives
+ * on: cached answers, the sync stream and the agent sidebar's conversations all carry it.
+ */
 export function OrgSwitcher() {
   const orgs = useActionQuery("listMyOrgs", {});
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const current = activeOrg();
   if (!orgs.data || orgs.data.length === 0) return null;
   if (orgs.data.length === 1) return <span className="text-sm text-zinc-600">{orgs.data[0]!.name}</span>;
@@ -87,8 +87,7 @@ export function OrgSwitcher() {
       value={current ?? ""}
       onChange={(event) => {
         setActiveOrg(event.target.value);
-        queryClient.clear();
-        void navigate({ to: "/" });
+        window.location.assign("/");
       }}
     >
       {orgs.data.map((org) => (
