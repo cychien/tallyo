@@ -1,5 +1,5 @@
 import { createClickHouseHttp } from "../../clickhouse/http.js";
-import { type ConsumerDeps, consume, LIVE_RETRY, PARKED_QUEUE, PARKED_RETRY } from "./consumer.js";
+import { type ConsumerDeps, consume, type EventsTarget, forwardParked, LIVE_RETRY, type LiveQueue, PARKED_QUEUE } from "./consumer.js";
 import { enforceRetention, exchangeRateApi, type FxSource, refreshFxRates } from "./maintenance.js";
 import { type JobName, jobsFor } from "./schedule.js";
 import { squash } from "./squash.js";
@@ -16,12 +16,15 @@ interface PipelineEnv {
   readonly JOBS_SECRET: string;
   readonly FX_API_KEY?: string;
   readonly MAX_RETENTION_DAYS: string;
+  readonly EVENTS_TABLE: EventsTarget;
+  readonly LIVE: LiveQueue;
 }
 
 export default {
   async queue(batch: MessageBatch<unknown>, env: PipelineEnv): Promise<void> {
     const deps = consumerDeps(env);
-    await consume(batch, deps, batch.queue === PARKED_QUEUE ? PARKED_RETRY : LIVE_RETRY);
+    if (batch.queue === PARKED_QUEUE) await forwardParked(batch, env.LIVE, deps);
+    else await consume(batch, deps, LIVE_RETRY);
   },
 
   async scheduled(controller: ScheduledController, env: PipelineEnv, ctx: ExecutionContext): Promise<void> {
@@ -46,6 +49,7 @@ function consumerDeps(env: PipelineEnv): ConsumerDeps {
     }),
     now: () => new Date(),
     log: (event, detail) => console.log(JSON.stringify({ event, ...detail })),
+    target: env.EVENTS_TABLE === "events_v2" ? "events_v2" : "events",
   };
 }
 

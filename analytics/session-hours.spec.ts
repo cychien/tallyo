@@ -128,7 +128,7 @@ describe("visit metrics from session_hours", () => {
          WHERE site_id = ${SITE} AND distinct_id_hash IN (cityHash64('d-phone'), cityHash64('d-laptop'))`,
         new Map(),
       );
-    expect(await persons("events")).toEqual([{ persons: "1", dan: "2" }]);
+    expect(await persons("events_v2")).toEqual([{ persons: "1", dan: "2" }]);
     expect(await persons("session_hours")).toEqual([{ persons: "1", dan: "2" }]);    expect(await answers()).toEqual(EXPECTED);
   });
 });

@@ -129,6 +129,19 @@ describe("the edge projection follows site and org changes", () => {
     expect(JSON.parse(app.kv.get(`site:${other.publicKey}`)!)).toMatchObject({ collecting: false, currency: "USD" });
     expect(app.policies.filter((row) => row.site_id === JSON.parse(app.kv.get(`site:${other.publicKey}`)!).chId).at(-1)).toMatchObject({ retention_days: 0 });
 
+    const chId = config.chId as number;
+    const latestCalendar = () => app.calendars.filter((row) => row.site_id === chId).at(-1);
+    expect(app.policies.filter((row) => row.site_id === chId).at(-1)).toMatchObject({ timezone: "Asia/Taipei" });
+    expect(latestCalendar()).toMatchObject({ gen: 1, timezone: "Asia/Taipei", offset_s: 28800, valid_to: "2099-12-31 23:59:59" });
+    await alice.call("updateSite", { siteId: siteA, name: "Renamed" });
+    expect(latestCalendar()).toMatchObject({ gen: 1 });
+    await alice.call("updateSite", { siteId: siteA, timezone: "America/New_York" });
+    expect(app.policies.filter((row) => row.site_id === chId).at(-1)).toMatchObject({ timezone: "America/New_York" });
+    const published = app.calendars.filter((row) => row.site_id === chId && row.gen === 2);
+    expect(published.find((row) => row.valid_from === "2026-03-08 07:00:00")).toMatchObject({ offset_s: -14400, valid_to: "2026-11-01 05:59:59" });
+    await alice.call("updateSite", { siteId: siteA, timezone: "America/New_York" });
+    expect(latestCalendar()).toMatchObject({ gen: 2 });
+
     const doomed = await app.as("bob").call("createOrg", { name: "Doomed" });
     const site = await app.as("bob", doomed.id).call("createSite", { name: "D", domain: "d.example.com" });
     await app.as("bob", doomed.id).call("deleteOrg", { confirmName: "Doomed" });

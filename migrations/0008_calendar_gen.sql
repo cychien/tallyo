@@ -1,0 +1,1 @@
+ALTER TABLE "sites" ADD COLUMN "calendar_gen" integer DEFAULT 1 NOT NULL;

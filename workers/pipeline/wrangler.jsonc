@@ -19,15 +19,15 @@
         "queue": "tallyo-events-parked",
         "max_batch_size": 100,
         "max_batch_timeout": 60,
-        // hourly retries (PARKED_RETRY) for the rest of the 14-day retention
         "max_retries": 100,
         "max_concurrency": 1
       }
-    ]
+    ],
+    "producers": [{ "queue": "tallyo-events", "binding": "LIVE" }]
   },
   // Must equal the keys of SCHEDULE in schedule.ts (schedule.spec.ts checks).
   "triggers": { "crons": ["* * * * *", "17 * * * *", "5 1 * * *"] },
   // MAX_RETENTION_DAYS: the longest plan's retention (billing/plans.ts; schedule.spec.ts checks).
-  "vars": { "CLICKHOUSE_URL": "https://ch.tallyo.internal:8443", "APP_ORIGIN": "https://app.gettallyo.com", "MAX_RETENTION_DAYS": "1125" },
+  "vars": { "CLICKHOUSE_URL": "https://ch.tallyo.internal:8443", "APP_ORIGIN": "https://app.gettallyo.com", "MAX_RETENTION_DAYS": "1125", "EVENTS_TABLE": "events" },
   "observability": { "enabled": true }
 }

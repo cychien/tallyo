@@ -19,7 +19,7 @@ const MODULES: Readonly<Record<string, readonly string[]>> = {
 };
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const SKIP = new Set(["node_modules", ".parlor", ".git", "parlor-additions", "migrations", "test", ".local"]);
+const SKIP = new Set(["node_modules", ".parlor", ".git", "parlor-additions", "migrations", "test", ".local", ".claude", ".agents"]);
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -46,4 +46,23 @@ test("modules are imported only through their public entries", () => {
     }
   }
   expect(violations).toEqual([]);
+});
+
+const OLD_TABLE_READERS: Readonly<Record<string, string>> = {
+  "workers/pipeline/consumer.ts": "the exactly-once lookup reads both tables",
+  "scripts/bench.ts": "seeds the old table, as production history before the move",
+  "workers/pipeline/backfill.ts": "the history move reads the old table month by month",
+};
+
+test("no code or later migration reads the old events table outside the cut-over rule", () => {
+  const OLD_TABLE = /\b(?:FROM|JOIN)\s+events\b(?![_\w])/;
+  const files = [
+    ...sources(ROOT),
+    ...readdirSync(join(ROOT, "test")).filter((name) => name.endsWith(".ts")).map((name) => join(ROOT, "test", name)),
+    ...readdirSync(join(ROOT, "clickhouse/migrations"))
+      .filter((name) => name.endsWith(".sql") && name > "0013")
+      .map((name) => join(ROOT, "clickhouse/migrations", name)),
+  ];
+  const readers = files.map((file) => relative(ROOT, file)).filter((file) => OLD_TABLE.test(readFileSync(join(ROOT, file), "utf8")));
+  expect(readers.filter((file) => !(file in OLD_TABLE_READERS))).toEqual([]);
 });

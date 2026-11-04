@@ -57,6 +57,13 @@
       "when": 1793709632868,
       "tag": "0007_report_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793762109190,
+      "tag": "0008_calendar_gen",
+      "breakpoints": true
     }
   ]
 }

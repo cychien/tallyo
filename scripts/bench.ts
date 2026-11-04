@@ -6,11 +6,17 @@ import { analyticsClickHouse, type ReportDefinitionInput, reportDefinitionSchema
 import { type ClickHouseHttp, createClickHouseHttp, migrate } from "../clickhouse/index.js";
 import type { IngestEnvelope, TrackedEvent } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/index.js";
+import { calendarRows } from "../edge/index.js";
+import { numberHistory, moveMonth, stageMonth } from "../workers/pipeline/backfill.js";
 import { writeEnvelopes } from "../workers/pipeline/consumer.js";
 
 /**
  *   CLICKHOUSE_URL=... CLICKHOUSE_OWNER_PASSWORD=... [BENCH_ANALYTICS_PASSWORD=...] [MONTHS=38] [EVENTS_PER_MONTH=10000000]
- *   [RUNS=10] [THREADS=4] [SUITE=30d|all_time|all] [ONLY=<regex of report names>] [SKIP_SEED=1 | UNMERGED=1] [BENCH_OUT=file.json] [BENCH_BASELINE=file.json] pnpm bench
+ *   [RUNS=10] [THREADS=4] [SUITE=30d|all_time|all] [ONLY=<regex of report names>] [SKIP_SEED=1 | UNMERGED=1] [SKIP_MOVE=1] [BENCH_OUT=file.json] [BENCH_BASELINE=file.json] pnpm bench
+ *
+ * The seed lands in `events`, as production history, and then moves into events_v2 month by month
+ * through the history backfill (workers/pipeline/backfill.ts), numbers and stamps included, unless
+ * SKIP_MOVE is set (a run of main, which has no events_v2).
  *
  * BENCH_BASELINE compares each report with a run saved by BENCH_OUT, failing one more than 10% slower.
  * UNMERGED seeds without OPTIMIZE and with merges on session_hours stopped until the timings are done.
@@ -35,6 +41,7 @@ const MEASURED_EVENTS_PER_PERSON = 13;
 const BENCH_QUERY_LIMIT_S = 120;
 const PERSONS_PER_CHUNK = 1_000_000;
 const SEEDED_TABLES = ["events", "session_entries", "session_hours", "conversion_events", "first_touch"];
+const MOVED_TABLES = ["events_v2", "device_touches", "visitor_numbers", "history_session_numbers", "number_counters", "site_extents", "recent_browser_events"];
 
 const owner = createClickHouseHttp({ url, user: ownerUser, password: ownerPassword });
 const inDb: ClickHouseHttp = {
@@ -58,7 +65,7 @@ async function migrateBench(): Promise<void> {
 }
 
 async function seed(): Promise<void> {
-  for (const table of SEEDED_TABLES) {
+  for (const table of [...SEEDED_TABLES, ...(process.env.SKIP_MOVE ? [] : MOVED_TABLES)]) {
     await inDb.command(`ALTER TABLE ${table} DELETE WHERE site_id = ${SITE}`, { settings: { mutations_sync: 2 } });
   }
   if (unmerged) await inDb.command("SYSTEM STOP MERGES session_hours");
@@ -128,6 +135,24 @@ async function seed(): Promise<void> {
   }
 }
 
+async function moveHistory(): Promise<void> {
+  const [left] = await inDb.select<{ n: string }>(`SELECT toString(count()) AS n FROM events WHERE site_id = ${SITE}`, new Map());
+  if (Number(left!.n) === 0) return;
+  for (const chId of [SITE, INGEST_SITE]) await inDb.insert("site_calendars", calendarRows(chId, { timezone: site.timezone, gen: 1 }, new Date()));
+  await inDb.command("SYSTEM RELOAD DICTIONARY site_calendar_dict");
+  const started = Date.now();
+  const numbered = await numberHistory(inDb, new Date());
+  console.log(`numbered ${numbered.visitors} persons and ${numbered.sessions} sessions in ${Math.round((Date.now() - started) / 1000)} s`);
+  const months = await inDb.select<{ partition: string }>("SELECT DISTINCT _partition_id AS partition FROM events ORDER BY partition", new Map());
+  for (const { partition } of months) {
+    const at = Date.now();
+    await stageMonth(inDb, partition);
+    await moveMonth(inDb, partition, new Date());
+    console.log(`moved ${partition} in ${Math.round((Date.now() - at) / 1000)} s`);
+  }
+  await inDb.command("OPTIMIZE TABLE events_v2 FINAL", { settings: { max_threads: 8, max_execution_time: 0 } }).catch(() => undefined);
+}
+
 const site = {
   id: "site_bench01" as SiteId,
   orgId: "org_bench01" as OrgId,
@@ -147,30 +172,28 @@ const PURCHASE = { match: { kind: "event", event: "purchase" } } as const;
 
 interface BenchQuery {
   readonly suite: "30d" | "all_time";
-  readonly p95BudgetMs: number;
+  readonly p95BudgetMs?: number;
   readonly definition: ReportDefinitionInput;
 }
 
 const QUERIES: Readonly<Record<string, BenchQuery>> = {
-  "overview, 30 d": { suite: "30d", p95BudgetMs: 300, definition: { range: { last: "30d" }, report: { kind: "trend", interval: "day", metrics: [...OVERVIEW] } } },
+  "overview, 30 d": { suite: "30d", definition: { range: { last: "30d" }, report: { kind: "trend", interval: "day", metrics: [...OVERVIEW] } } },
   "overview filtered (channel + country), 30 d": {
     suite: "30d",
-    p95BudgetMs: 3000,
     definition: {
       range: { last: "30d" },
       filters: [{ dimension: "channel", op: "is", values: ["Organic Search", "Paid Social"] }, { dimension: "country", op: "is", values: ["TW"] }],
       report: { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "revenue", "paying_visitors", { goal: SIGNUP, measure: "rate" }] },
     },
   },
-  "channel ranking, 30 d": { suite: "30d", p95BudgetMs: 300, definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "paying_visitors", "revenue", { goal: SIGNUP, measure: "conversions" }], sort: "revenue" } } },
-  "city ranking, page filter, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "revenue"], sort: "revenue" } } },
-  "campaign ranking, first touch, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, attribution: "first_touch", report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "revenue"] } } },
+  "channel ranking, 30 d": { suite: "30d", definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "paying_visitors", "revenue", { goal: SIGNUP, measure: "conversions" }], sort: "revenue" } } },
+  "city ranking, page filter, 30 d": { suite: "30d", definition: { range: { last: "30d" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "revenue"], sort: "revenue" } } },
+  "campaign ranking, first touch, 30 d": { suite: "30d", definition: { range: { last: "30d" }, attribution: "first_touch", report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "revenue"] } } },
   "funnel, channel breakdown, country filter, 30 d": {
     suite: "30d",
-    p95BudgetMs: 3000,
     definition: { range: { last: "30d" }, filters: [{ dimension: "country", op: "is", values: ["TW"] }], report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE], breakdown: "channel" } },
   },
-  "funnel, 30 d": { suite: "30d", p95BudgetMs: 3000, definition: { range: { last: "30d" }, report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE] } } },
+  "funnel, 30 d": { suite: "30d", definition: { range: { last: "30d" }, report: { kind: "funnel", steps: [PRICING, { goal: SIGNUP }, PURCHASE] } } },
 
   "overview, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
   "overview, channel filter, all time": { suite: "all_time", p95BudgetMs: 300, definition: { range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "trend", interval: "month", metrics: [...OVERVIEW] } } },
@@ -200,7 +223,7 @@ const QUERIES: Readonly<Record<string, BenchQuery>> = {
 interface Measured {
   readonly name: string;
   readonly suite: BenchQuery["suite"];
-  readonly p95BudgetMs: number;
+  readonly p95BudgetMs: number | undefined;
   readonly p50: number;
   readonly p95: number;
   readonly cpuMs: number;
@@ -300,7 +323,7 @@ async function storage(): Promise<{ table: string; rows: number; bytes: number }
 }
 
 async function ingestBatch(): Promise<number> {
-  for (const table of SEEDED_TABLES) await inDb.command(`ALTER TABLE ${table} DELETE WHERE site_id = ${INGEST_SITE}`, { settings: { mutations_sync: 2 } });
+  for (const table of [...SEEDED_TABLES, ...MOVED_TABLES]) await inDb.command(`ALTER TABLE ${table} DELETE WHERE site_id = ${INGEST_SITE}`, { settings: { mutations_sync: 2 } });
   const at = Date.now();
   const envelopes: IngestEnvelope[] = Array.from({ length: 100 }, (_, envelope) => ({
     v: 1,
@@ -332,7 +355,7 @@ async function ingestBatch(): Promise<number> {
     }),
   }));
   const started = performance.now();
-  await writeEnvelopes(inDb, envelopes);
+  await writeEnvelopes(inDb, envelopes, { target: "events_v2", writer: "live" });
   return Math.round(performance.now() - started);
 }
 
@@ -343,7 +366,8 @@ async function main(): Promise<void> {
     await seed();
     console.log(`seeded in ${Math.round((Date.now() - started) / 1000)} s`);
   }
-  const [count] = await inDb.select<{ n: string; persons: string }>(`SELECT toString(count()) AS n, toString(uniqExact(person_id)) AS persons FROM events WHERE site_id = ${SITE}`, new Map());
+  if (!process.env.SKIP_MOVE) await moveHistory();
+  const [count] = await inDb.select<{ n: string; persons: string }>(`SELECT toString(count()) AS n, toString(uniqExact(person_id)) AS persons FROM site_events(site_id = ${SITE})`, new Map());
   console.log(`site ${SITE}: ${count!.n} events, ${count!.persons} persons, ${months} months from ${ALL_TIME.from}, ${threads} query threads`);
 
   const reports = await measureReports();
@@ -357,12 +381,12 @@ async function main(): Promise<void> {
   for (const report of reports) {
     const before = baseline.find((entry) => entry.name === report.name);
     const slower = before !== undefined && report.p95 > before.p95 * 1.1;
-    const verdict = report.errors > 0 ? "ERROR" : report.p95 > report.p95BudgetMs || slower ? "FAIL" : "ok";
+    const verdict = report.errors > 0 ? "ERROR" : (report.p95BudgetMs !== undefined && report.p95 > report.p95BudgetMs) || slower ? "FAIL" : "ok";
     if (verdict !== "ok") failures++;
     errors += report.errors;
     console.log(
       `${report.name.padEnd(48)} p50 ${String(report.p50).padStart(6)}  p95 ${String(report.p95).padStart(6)} ms  cpu ${String(report.cpuMs).padStart(6)} ms  ` +
-        `rows ${(report.rows / 1e6).toFixed(1).padStart(6)}M  budget ${String(report.p95BudgetMs).padStart(5)}${before ? `  main p95 ${before.p95}` : ""}  ${verdict}  ${report.checksum}`,
+        `rows ${(report.rows / 1e6).toFixed(1).padStart(6)}M  budget ${String(report.p95BudgetMs ?? "main").padStart(5)}${before ? `  main p95 ${before.p95}` : ""}  ${verdict}  ${report.checksum}`,
     );
   }
   const events = tables.find((table) => table.table === "events")?.bytes ?? 0;

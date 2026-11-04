@@ -161,7 +161,7 @@ describe("edge-shaped seeds agree with the reference", () => {
     await compare(DEFINITIONS.filter((definition) => definition !== FIRST_TOUCH_RANKING));
   });
 
-  test.fails("after retention, first touch is the device's earliest retained entry, which first_touch does not re-derive yet", async () => {
+  test("after retention, first touch is the device's earliest retained entry", async () => {
     await compare([FIRST_TOUCH_RANKING]);
   });
 });

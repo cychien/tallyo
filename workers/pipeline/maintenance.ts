@@ -1,6 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
-import { CURRENCIES } from "../../ingest/index.js";
-import { EVENT_COPIES } from "./squash.js";
+import { CURRENCIES, localDate, localMidnight } from "../../ingest/index.js";
+import { EVENT_TABLES, REDERIVED_AT_CUT, SITE_TABLES, TIME_CUT } from "./derived.js";
 
 /**
  * D12 rates: once a day, the provider's latest rates for every supported currency, as units per
@@ -53,58 +53,87 @@ export function exchangeRateApi(apiKey: string, fetchImpl: typeof fetch = fetch)
   };
 }
 
-/**
- * D23 retention, daily: lightweight-deletes each site's events (and their `EVENT_COPIES` rows,
- * first, so a failed run is redone) older than its plan's retention
- * (`site_policies.retention_days`, projected by the app; a deleted site's policy says 0), cut at a
- * whole hour, and drops
- * whole monthly partitions older than the longest plan's retention (`MAX_RETENTION_DAYS`, checked
- * against billing/plans.ts by schedule.spec.ts). Sites with no policy keep their data until then.
- */
 export async function enforceRetention(
   ch: ClickHouseHttp,
   now: Date,
   maxRetentionDays: number,
 ): Promise<{ readonly sites: number; readonly partitions: readonly string[] }> {
-  const policies = await ch.select<{ site_id: number; retention_days: number }>(
-    "SELECT site_id, retention_days FROM site_policies FINAL",
+  const policies = await ch.select<{ site_id: number; retention_days: number; timezone: string }>(
+    "SELECT site_id, retention_days, timezone FROM site_policies FINAL",
     new Map(),
   );
   let sites = 0;
   for (const policy of policies) {
-    // On a whole hour, so each session_hours row goes with exactly the events it counts.
-    const cutoff = new Date(Math.floor((now.getTime() - policy.retention_days * DAY_MS) / HOUR_MS) * HOUR_MS);
-    const params = new Map([
-      ["site", String(policy.site_id)],
-      ["cutoff", cutoff.toISOString().replace("T", " ").replace("Z", "")],
-    ]);
+    const site = Number(policy.site_id);
+    if (policy.retention_days === 0) {
+      if ((await removeSite(ch, site)) === "removed") sites++;
+      continue;
+    }
+    const cut = retentionCut(now, policy.retention_days, policy.timezone || "UTC");
     const [stale] = await ch.select<{ n: string }>(
-      "SELECT count() AS n FROM events WHERE site_id = {site:UInt32} AND timestamp < {cutoff:DateTime64(3, 'UTC')}",
-      params,
+      `SELECT count() AS n FROM (${EVENT_TABLES.map((table) => `SELECT 1 FROM ${table} WHERE site_id = ${site} AND timestamp < ${instant(cut)}`).join(" UNION ALL ")})`,
+      new Map(),
     );
     if (Number(stale?.n ?? 0) === 0) continue;
-    for (const table of [...EVENT_COPIES, "events"]) {
-      await ch.command(
-        `DELETE FROM ${table} WHERE site_id = ${Number(policy.site_id)} AND ${table === "session_hours" ? "hour" : "timestamp"} < toDateTime64('${params.get("cutoff")}', 3, 'UTC')`,
-      );
+    for (const entry of TIME_CUT) {
+      const bound = entry.time.kind === "event_hour" ? new Date(Math.floor(cut.getTime() / HOUR_MS) * HOUR_MS) : cut;
+      if (entry.time.kind === "event_time" || entry.time.kind === "event_hour") {
+        await ch.command(`DELETE FROM ${entry.table} WHERE site_id = ${site} AND ${entry.time.column} < ${instant(bound)}`);
+      }
     }
+    for (const entry of REDERIVED_AT_CUT) await rederiveFirstTouch(ch, entry.table, cut, site);
     sites++;
   }
   const horizon = new Date(now.getTime() - maxRetentionDays * DAY_MS);
   const partitions = (
     await ch.select<{ partition: string }>(
       `SELECT partition_id AS partition FROM system.parts
-       WHERE database = currentDatabase() AND table = 'events' AND active
-       GROUP BY partition_id HAVING max(max_time) < toDateTime('${horizon.toISOString().slice(0, 19).replace("T", " ")}', 'UTC')`,
+       WHERE database = currentDatabase() AND table IN (${EVENT_TABLES.map((table) => `'${table}'`).join(", ")}) AND active
+       GROUP BY partition_id HAVING max(max_time) < toDateTime('${horizon.toISOString().slice(0, 19).replace("T", " ")}', 'UTC')
+       ORDER BY partition_id`,
       new Map(),
     )
   ).map((row) => row.partition);
   for (const partition of partitions) {
-    for (const table of [...EVENT_COPIES, "events"]) {
-      await ch.command(`ALTER TABLE ${table} DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
-    }
+    for (const entry of TIME_CUT) await ch.command(`ALTER TABLE ${entry.table} DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
   }
+  if (partitions.length > 0) for (const entry of REDERIVED_AT_CUT) await rederiveFirstTouch(ch, entry.table, horizon);
   return { sites, partitions };
+}
+
+export function retentionCut(now: Date, retentionDays: number, timezone: string): Date {
+  return localMidnight(localDate(new Date(now.getTime() - retentionDays * DAY_MS), timezone), timezone);
+}
+
+async function rederiveFirstTouch(ch: ClickHouseHttp, table: string, cut: Date, site?: number): Promise<void> {
+  const ofSite = site === undefined ? "" : `site_id = ${site} AND `;
+  await ch.command(
+    `INSERT INTO ${table} (site_id, distinct_id_hash, first_seen, version, channel, referrer_domain, utm_source, utm_medium, utm_campaign,
+       utm_content, utm_term, keyword, landing_page, country, region, city)
+     SELECT site_id, distinct_id_hash, timestamp, toUInt64(9223372036854775807 - toUnixTimestamp64Milli(timestamp)),
+       session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
+       session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city
+     FROM session_entries
+     WHERE ${ofSite}timestamp >= ${instant(cut)}
+       AND (site_id, distinct_id_hash) IN (SELECT site_id, distinct_id_hash FROM ${table} WHERE ${ofSite}first_seen < ${instant(cut)})
+     ORDER BY timestamp
+     LIMIT 1 BY site_id, distinct_id_hash`,
+  );
+  await ch.command(`DELETE FROM ${table} WHERE ${ofSite}first_seen < ${instant(cut)}`);
+}
+
+async function removeSite(ch: ClickHouseHttp, site: number): Promise<"removed" | "already_gone"> {
+  const [left] = await ch.select<{ n: string }>(
+    `SELECT count() AS n FROM (${SITE_TABLES.map((entry) => `SELECT 1 FROM ${entry.table} WHERE site_id = ${site} LIMIT 1`).join(" UNION ALL ")})`,
+    new Map(),
+  );
+  if (Number(left?.n ?? 0) === 0) return "already_gone";
+  for (const entry of SITE_TABLES) await ch.command(`DELETE FROM ${entry.table} WHERE site_id = ${site}`);
+  return "removed";
+}
+
+function instant(at: Date): string {
+  return `toDateTime64('${at.toISOString().replace("T", " ").replace("Z", "")}', 3, 'UTC')`;
 }
 
 const DAY_MS = 86_400_000;

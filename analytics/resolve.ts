@@ -1,4 +1,7 @@
+import { addDays, localDate, localMidnight } from "../ingest/index.js";
 import type { GoalId, SiteHandle } from "../tenancy/index.js";
+
+export { addDays, localDate, localMidnight };
 import {
   type AttributionModel,
   DEFAULT_ATTRIBUTION,
@@ -294,55 +297,6 @@ export function resolveRange(range: Range, timezone: string, now: Date): UtcWind
     dates: { from, to, timezone },
     live: to >= today,
   };
-}
-
-/** The local date (YYYY-MM-DD) of an instant in a timezone. */
-export function localDate(instant: Date, timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" })
-    .formatToParts(instant);
-  const get = (type: string) => parts.find((part) => part.type === type)!.value;
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
-
-/** The UTC instant of local midnight starting `date` in `timezone`, DST-safe. */
-export function localMidnight(date: string, timezone: string): Date {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  const naive = Date.UTC(y, m - 1, d);
-  let instant = naive - offsetMs(new Date(naive), timezone);
-  instant = naive - offsetMs(new Date(instant), timezone);
-  return new Date(instant);
-}
-
-function offsetMs(instant: Date, timezone: string): number {
-  const parts = wallClock(timezone).formatToParts(instant);
-  const get = (type: string) => Number(parts.find((part) => part.type === type)!.value);
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
-}
-
-const wallClocks = new Map<string, Intl.DateTimeFormat>();
-
-function wallClock(timezone: string): Intl.DateTimeFormat {
-  let format = wallClocks.get(timezone);
-  if (!format) {
-    format = new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      hourCycle: "h23",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-    wallClocks.set(timezone, format);
-  }
-  return format;
-}
-
-export function addDays(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 function addMonths(date: string, months: number): string {
