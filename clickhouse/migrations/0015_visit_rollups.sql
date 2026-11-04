@@ -12,7 +12,9 @@
 --   absorbed device's events are and tombstones the absorbed number; queries relabel merges newer
 --   than the last squash. Every write here is a union.
 -- * One-filter pairs (AT3): besides the one-dimension slices (fdim = ''), month rows keyed by a pair
---   filter's value (fdim, fvalue) for every other slice, visitors and pageviews only.
+--   filter's value (fdim, fvalue) for every other narrow slice, visitors and pageviews only. Wide
+--   slices (pages, cities, regions, landing pages, referrers, terms) have no pair rows: they were
+--   92% of the rows at the AT3 size (AT-D11).
 -- * The slices and their daily policy are analytics/catalog.ts ROLLUP_DIMENSIONS, the pair filters
 --   ROLLUP_PAIRS; analytics/rollups.spec.ts fails when this view and the catalog disagree.
 
@@ -77,8 +79,8 @@ ARRAY JOIN arrayFilter(s -> s.3 = 1, [
     ('event', toString(event), toUInt8(1)),
     ('hostname', toString(hostname), toUInt8(1))
 ]) AS slice
--- ('', '') is the slice itself; each pair filter crosses every slice but `total` and itself.
-ARRAY JOIN arrayFilter(p -> p.1 = '' OR (slice.1 != 'total' AND slice.1 != p.1),
+-- ('', '') is the slice itself; each pair filter crosses the narrow slices but itself.
+ARRAY JOIN arrayFilter(p -> p.1 = '' OR (has(['channel', 'utm_source', 'utm_medium', 'campaign', 'utm_content', 'country', 'event', 'hostname'], slice.1) AND slice.1 != p.1),
                        [('', ''), ('channel', toString(session_entry_channel)), ('country', toString(country))]) AS pair
 -- Pairs are month rows only; one-dimension day rows only for the daily slices.
 ARRAY JOIN arrayFilter(g -> g.1 = 'month' OR (pair.1 = '' AND has(['total', 'channel', 'country'], slice.1)),

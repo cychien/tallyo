@@ -10,7 +10,7 @@ import { createRoleUser, roleCredentials, type TestClickHouse, testClickHouse } 
 import { CHANNELS, FX, GOALS, generate, PAGES, prng } from "../test/random-site.js";
 import type { SiteHandle } from "../tenancy/index.js";
 import { rebuildRollups } from "../workers/pipeline/calendar.js";
-import { DAILY_SLICES, PAIR_FILTERS, VISIT_SLICES, visitRollupSelect } from "../workers/pipeline/rollups.js";
+import { DAILY_SLICES, PAIR_FILTERS, PAIRED_SLICES, VISIT_SLICES, visitRollupSelect } from "../workers/pipeline/rollups.js";
 import { squash } from "../workers/pipeline/squash.js";
 import { DIMENSIONS, type DimensionName, ROLLUP_DIMENSIONS, ROLLUP_PAIRS } from "./catalog.js";
 import { analyticsClickHouse } from "./clickhouse.js";
@@ -29,6 +29,8 @@ describe("the rollup catalog, the view and the jobs' rollup select agree", () =>
     expect(Object.keys(ROLLUP_DIMENSIONS).sort()).toEqual(VISIT_SLICES.map(([name]) => name).sort());
     expect(Object.entries(ROLLUP_DIMENSIONS).filter(([, slice]) => slice.daily).map(([name]) => name).sort()).toEqual([...DAILY_SLICES].sort());
     expect([...ROLLUP_PAIRS]).toEqual(PAIR_FILTERS.map(([name]) => name));
+    expect(Object.entries(ROLLUP_DIMENSIONS).filter(([, slice]) => slice.paired).map(([name]) => name).sort()).toEqual([...PAIRED_SLICES].sort());
+    expect(MIGRATION).toContain(`has([${PAIRED_SLICES.map((name) => `'${name}'`).join(", ")}], slice.1) AND slice.1 != p.1`);
     for (const [name, value, carries] of VISIT_SLICES) expect(MIGRATION).toContain(`('${name}', ${value}, toUInt8(${carries}))`);
     expect(MIGRATION).toContain(`has([${DAILY_SLICES.map((name) => `'${name}'`).join(", ")}], slice.1)`);
     expect(MIGRATION).toContain(`[('', '')${PAIR_FILTERS.map(([name, value]) => `, ('${name}', ${value})`).join("")}]`);

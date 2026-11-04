@@ -172,7 +172,7 @@ export function planVisits(query: ResolvedQuery): VisitPlan {
     if (group) {
       const filter = builtinName(group.dimension)!;
       if (filter === name) values = group;
-      else if ((ROLLUP_PAIRS as readonly string[]).includes(filter)) pair = { filter: filter as PairFilterDimension, values: group };
+      else if ((ROLLUP_PAIRS as readonly string[]).includes(filter) && ROLLUP_DIMENSIONS[name].paired) pair = { filter: filter as PairFilterDimension, values: group };
       else return { source: "rows", why: "two_dimensions" };
     }
     if (pair && report.metrics.some((metric) => metric.kind === "base" && metric.name === "sessions")) return { source: "rows", why: "pair_sessions" };

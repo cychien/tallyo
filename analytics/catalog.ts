@@ -140,26 +140,28 @@ export type RollupDimension = DimensionName | "total";
 
 export interface RollupSlice {
   readonly daily: boolean;
+  /** Whether the slice has pair rows: narrow slices only, by measured cost (AT-D11). */
+  readonly paired: boolean;
   readonly fine: "session_hours" | "events";
 }
 
 export const ROLLUP_DIMENSIONS: Readonly<Record<RollupDimension, RollupSlice>> = {
-  total: { daily: true, fine: "session_hours" },
-  channel: { daily: true, fine: "session_hours" },
-  referrer: { daily: false, fine: "session_hours" },
-  utm_source: { daily: false, fine: "session_hours" },
-  utm_medium: { daily: false, fine: "session_hours" },
-  campaign: { daily: false, fine: "session_hours" },
-  utm_content: { daily: false, fine: "session_hours" },
-  utm_term: { daily: false, fine: "session_hours" },
-  search_keyword: { daily: false, fine: "session_hours" },
-  landing_page: { daily: false, fine: "session_hours" },
-  country: { daily: true, fine: "session_hours" },
-  region: { daily: false, fine: "session_hours" },
-  city: { daily: false, fine: "session_hours" },
-  page: { daily: false, fine: "events" },
-  event: { daily: false, fine: "events" },
-  hostname: { daily: false, fine: "events" },
+  total: { paired: false, daily: true, fine: "session_hours" },
+  channel: { paired: true, daily: true, fine: "session_hours" },
+  referrer: { paired: false, daily: false, fine: "session_hours" },
+  utm_source: { paired: true, daily: false, fine: "session_hours" },
+  utm_medium: { paired: true, daily: false, fine: "session_hours" },
+  campaign: { paired: true, daily: false, fine: "session_hours" },
+  utm_content: { paired: true, daily: false, fine: "session_hours" },
+  utm_term: { paired: false, daily: false, fine: "session_hours" },
+  search_keyword: { paired: false, daily: false, fine: "session_hours" },
+  landing_page: { paired: false, daily: false, fine: "session_hours" },
+  country: { paired: true, daily: true, fine: "session_hours" },
+  region: { paired: false, daily: false, fine: "session_hours" },
+  city: { paired: false, daily: false, fine: "session_hours" },
+  page: { paired: false, daily: false, fine: "events" },
+  event: { paired: true, daily: false, fine: "events" },
+  hostname: { paired: true, daily: false, fine: "events" },
 };
 
 /**

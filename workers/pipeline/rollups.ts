@@ -26,6 +26,7 @@ export const VISIT_SLICES = [
 ] as const;
 
 export const DAILY_SLICES = ["total", "channel", "country"] as const;
+export const PAIRED_SLICES = ["channel", "utm_source", "utm_medium", "campaign", "utm_content", "country", "event", "hostname"] as const;
 export const PAIR_FILTERS = [
   ["channel", "toString(session_entry_channel)"],
   ["country", "toString(country)"],
@@ -44,6 +45,7 @@ export function visitRollupSelect(options: { readonly build: number; readonly wh
   const slices = VISIT_SLICES.map(([name, value, carries]) => `('${name}', ${value}, toUInt8(${carries}))`).join(",\n    ");
   const pairs = ["('', '')", ...PAIR_FILTERS.map(([name, value]) => `('${name}', ${value})`)].join(", ");
   const daily = `[${DAILY_SLICES.map((name) => `'${name}'`).join(", ")}]`;
+  const paired = `[${PAIRED_SLICES.map((name) => `'${name}'`).join(", ")}]`;
   return `SELECT
     site_id, pair.1 AS fdim, pair.2 AS fvalue, slice.1 AS dim, gen AS tz_gen, toUInt32(${options.build}) AS build, slice.2 AS value,
     grain.1 AS tier, grain.2 AS bucket,
@@ -55,7 +57,7 @@ export function visitRollupSelect(options: { readonly build: number; readonly wh
   ARRAY JOIN arrayFilter(s -> s.3 = 1, [
     ${slices}
   ]) AS slice
-  ARRAY JOIN arrayFilter(p -> p.1 = '' OR (slice.1 != 'total' AND slice.1 != p.1), [${pairs}]) AS pair
+  ARRAY JOIN arrayFilter(p -> p.1 = '' OR (has(${paired}, slice.1) AND slice.1 != p.1), [${pairs}]) AS pair
   ARRAY JOIN arrayFilter(g -> g.1 = 'month' OR (pair.1 = '' AND has(${daily}, slice.1)), [('day', day), ('month', toStartOfMonth(day))]) AS grain
   GROUP BY site_id, fdim, fvalue, dim, tz_gen, build, value, tier, bucket`;
 }

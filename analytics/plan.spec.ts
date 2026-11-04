@@ -72,8 +72,9 @@ describe("planVisits answers from rollups exactly where the slices hold the answ
   });
 
   test("a ranking filtered on a pair dimension reads pair rows, and refuses sessions", () => {
-    expect(plan({ range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "pageviews"] } })).toMatchObject({ slice: "city", pair: "channel" });
-    expect(plan({ range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "ranking", dimension: "city", metrics: [...VISITS] } })).toBe("pair_sessions");
+    expect(plan({ range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "ranking", dimension: "campaign", metrics: ["visitors", "pageviews"] } })).toMatchObject({ slice: "campaign", pair: "channel" });
+    expect(plan({ range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "ranking", dimension: "campaign", metrics: [...VISITS] } })).toBe("pair_sessions");
+    expect(plan({ range: ALL_TIME, filters: [{ dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "ranking", dimension: "city", metrics: ["visitors", "pageviews"] } })).toBe("two_dimensions");
   });
 
   test("a wide ranking by pageviews decodes visitors for the shown rows only", () => {
