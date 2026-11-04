@@ -1,7 +1,8 @@
 import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS } from "./catalog.js";
 import type { AnalyticsClickHouse } from "./clickhouse.js";
-import { compileFunnel, compileRanking, compileTrend, type FunnelRow, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
+import { compileFunnel, type FunnelRow } from "./compile/funnel.js";
+import { compileRanking, compileTrend, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
 import type { TenantQuery } from "./compile/sql.js";
 import type { FunnelResult, MetricKey, MetricValues, QueryResult, RankingResult, ReportDefinition, ResultMeta, TrendResult } from "./model.js";
 import {
