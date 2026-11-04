@@ -17,23 +17,17 @@ export interface ConversionCoverage {
   readonly staleFrom: readonly string[];
   readonly coveredDays: readonly string[];
   readonly computedDays: readonly string[];
-  /** Days computed because an order with a row on an unbuilt day has a row on them. */
-  readonly rekeyedDays: readonly string[];
-  /** Every stored row of the orders on unbuilt days that have more than one: any other order there has no earlier row. */
-  readonly repeatOrders: { readonly ids: readonly string[]; readonly times: readonly string[]; readonly events: readonly string[] };
   /** Months with a valid month row whose every day is covered and inside the window. */
   readonly wholeMonths: readonly string[];
 }
 
+/** One part of the coverage read; the parts run in parallel, each filling its own column. */
 export interface CoverageRow {
-  readonly merged_devices: readonly string[];
-  readonly stale_devices: readonly string[];
-  readonly stale_persons: readonly string[];
-  readonly stale_from: readonly string[];
-  readonly built_days: readonly string[];
-  /** (order id, time, event id, local day) */
-  readonly repeat_order_rows: readonly (readonly [string, string, string, string])[];
-  readonly months: readonly string[];
+  readonly part: "merged" | "stale" | "covered" | "pending" | "months";
+  readonly devices: readonly string[];
+  readonly persons: readonly string[];
+  readonly since: readonly string[];
+  readonly days: readonly string[];
 }
 
 const LOCAL_DAY = (time: string) =>
@@ -43,22 +37,19 @@ function conversionRows(where: Sql): Sql {
   return sql`(${join(CONVERSION_ROW_BRANCHES.map((branch) => sql`SELECT * FROM site_events_v2(site_id = ${SITE_PARAM}) AS e WHERE ${raw(branch)} AND ${where}`), " UNION ALL ")})`;
 }
 
-/** Rows whose stored credit may be stale: a pending merge's devices, and a credit-pending person's rows from its new touch on. */
-function pendingRow(alias: string, devices: { readonly merged: Sql; readonly stale: Sql; readonly persons: Sql; readonly from: Sql }): Sql {
-  const pid = sql`transform(${raw(alias)}.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, ${raw(alias)}.person_id)`;
-  return sql`(${raw(alias)}.distinct_id_hash IN (SELECT arrayJoin(${devices.merged})) OR (${raw(alias)}.distinct_id_hash IN (SELECT arrayJoin(${devices.stale}))
-      AND ${raw(alias)}.timestamp >= transform(${pid}, ${devices.persons}, ${devices.from}, toDateTime64('2200-01-01 00:00:00', 3, 'UTC'))))`;
+export interface PendingDevices {
+  readonly merged: Sql;
+  readonly stale: Sql;
+  readonly persons: Sql;
+  readonly from: Sql;
 }
 
-export function conversionCoverageQuery(query: ResolvedQuery, plan: ConversionRollupPlan): Sql {
-  const from = p.string(query.window.dates.from);
-  const to = p.string(query.window.dates.to);
-  const window = sql`e.timestamp >= ${p.instant(query.window.start)} AND e.timestamp < ${p.instant(query.window.end)}`;
-  const gen = p.uint32(plan.gen);
+/** The devices whose stamped credit may be stale, as scalars of the statement. */
+export function pendingDevices(): PendingDevices {
   const mergedPersons = `SELECT person_id FROM site_overrides_pending(site_id = ${SITE_PARAM.text}) WHERE person_id != 0`;
   const stalePending = `SELECT person_id, stale_from FROM site_credit_pending(site_id = ${SITE_PARAM.text}) ORDER BY person_id`;
   const stale = scalar("cov_stale", raw(`SELECT (groupArray(person_id), groupArray(stale_from)) FROM (${stalePending})`));
-  const devices = {
+  return {
     merged: scalar(
       "cov_merged_devices",
       raw(`SELECT groupArray(DISTINCT h) FROM (
@@ -75,66 +66,71 @@ export function conversionCoverageQuery(query: ResolvedQuery, plan: ConversionRo
     persons: sql`${stale}.1`,
     from: sql`${stale}.2`,
   };
-  const pendingDays = scalar(
-    "cov_pending_days",
-    sql`SELECT groupArray(DISTINCT ${LOCAL_DAY("e.timestamp")}) FROM ${conversionRows(sql`${window} AND ${pendingRow("e", devices)}`)} AS e`,
-  );
-  const built = scalar(
-    "cov_built_days",
-    sql`SELECT groupArray(day) FROM site_conversion_coverage(site_id = ${SITE_PARAM})
-      WHERE tz_gen = ${gen} AND day BETWEEN toDate(${from}) AND toDate(${to}) AND NOT has(${pendingDays}, day)`,
-  );
-  const unbuilt = scalar(
-    "cov_unbuilt_days",
-    sql`SELECT arrayFilter(d -> NOT has(b, d), arrayMap(i -> toDate(${from}) + i, range(toUInt32(dateDiff('day', toDate(${from}), toDate(${to})) + 1)))) FROM (SELECT ${built} AS b)`,
-  );
-  const span = scalar(
-    "cov_unbuilt_span",
-    sql`SELECT (arrayDistinct(arrayFlatten(arrayMap(x -> [toYYYYMM(x - 1), toYYYYMM(x), toYYYYMM(x + 1)], d))),
-        toDateTime64(arrayMin(d), 3, 'UTC') - toIntervalHour(14), toDateTime64(arrayMax(d) + 1, 3, 'UTC') + toIntervalHour(12))
-      FROM (SELECT ${unbuilt} AS d)`,
-  );
-  const repeats = sql`(SELECT groupArray((order_id, toString(timestamp), toString(event_id), toString(${LOCAL_DAY("timestamp")}))) FROM (
-      SELECT o.order_id AS order_id, o.timestamp AS timestamp, o.event_id AS event_id, count() OVER (PARTITION BY o.order_id) AS rows
-      FROM site_order_index(site_id = ${SITE_PARAM}) AS o
-      WHERE o.order_id IN (SELECT e.order_id FROM site_events_v2(site_id = ${SITE_PARAM}) AS e
-        WHERE ${window} AND has(${span}.1, toYYYYMM(e.timestamp)) AND e.timestamp >= ${span}.2 AND e.timestamp < ${span}.3
-          AND e.order_id != '' AND has(${unbuilt}, ${LOCAL_DAY("e.timestamp")})))
-    WHERE rows > 1)`;
-  return sql`SELECT ${devices.merged} AS merged_devices, ${devices.stale} AS stale_devices, ${devices.persons} AS stale_persons, ${devices.from} AS stale_from,
-      ${built} AS built_days, ${repeats} AS repeat_order_rows,
-      (SELECT groupArray(month) FROM site_conversion_months(site_id = ${SITE_PARAM}) WHERE tz_gen = ${gen} AND month >= toDate(${from}) AND month <= toDate(${to})) AS months`;
 }
 
-export function coverageOf(query: ResolvedQuery, row: CoverageRow | undefined): ConversionCoverage {
+/** Whether any device's stamped credit may be stale: false, it lets a statement skip the touches read. */
+export function anyPending(devices: PendingDevices): Sql {
+  return sql`(length(${devices.merged}) + length(${devices.stale}) > 0)`;
+}
+
+/** Rows whose stored credit may be stale: a pending merge's devices, and a credit-pending person's rows from its new touch on. */
+export function pendingRow(alias: string, devices: PendingDevices): Sql {
+  const pid = sql`transform(${raw(alias)}.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, ${raw(alias)}.person_id)`;
+  return sql`(${raw(alias)}.distinct_id_hash IN (SELECT arrayJoin(${devices.merged})) OR (${raw(alias)}.distinct_id_hash IN (SELECT arrayJoin(${devices.stale}))
+      AND ${raw(alias)}.timestamp >= transform(${pid}, ${devices.persons}, ${devices.from}, toDateTime64('2200-01-01 00:00:00', 3, 'UTC'))))`;
+}
+
+/**
+ * The coverage read, as independent parts in parallel. A late earlier row of an order moves where
+ * the order's later rows count; the builder marks those days within its run (markRekeyedDays), so
+ * the read needs no order lookup.
+ */
+export function conversionCoverageQuery(query: ResolvedQuery, plan: ConversionRollupPlan): Sql {
+  const from = p.string(query.window.dates.from);
+  const to = p.string(query.window.dates.to);
+  const window = sql`e.timestamp >= ${p.instant(query.window.start)} AND e.timestamp < ${p.instant(query.window.end)}`;
+  const gen = p.uint32(plan.gen);
+  const devices = pendingDevices();
+  const part = (name: CoverageRow["part"], columns: { devices?: Sql; persons?: Sql; since?: Sql; days?: Sql }, rest: Sql) =>
+    sql`SELECT '${raw(name)}' AS part, ${columns.devices ?? raw("CAST([], 'Array(UInt64)')")} AS devices, ${columns.persons ?? raw("CAST([], 'Array(UInt64)')")} AS persons,
+      ${columns.since ?? raw("CAST([], 'Array(DateTime64(3, \\'UTC\\'))')")} AS since, ${columns.days ?? raw("CAST([], 'Array(Date)')")} AS days ${rest}`;
+  return join(
+    [
+      part("merged", { devices: devices.merged }, raw("")),
+      part("stale", { devices: devices.stale, persons: sql`${devices.persons}`, since: sql`${devices.from}` }, raw("")),
+      part("covered", { days: raw("groupArray(day)") }, sql`FROM site_conversion_coverage(site_id = ${SITE_PARAM}) WHERE tz_gen = ${gen} AND day BETWEEN toDate(${from}) AND toDate(${to})`),
+      part("pending", { days: sql`groupArray(DISTINCT ${LOCAL_DAY("e.timestamp")})` }, sql`FROM ${conversionRows(sql`${window} AND ${pendingRow("e", devices)}`)} AS e`),
+      part("months", { days: raw("groupArray(month)") }, sql`FROM site_conversion_months(site_id = ${SITE_PARAM}) WHERE tz_gen = ${gen} AND month >= toDate(${from}) AND month <= toDate(${to})`),
+    ],
+    "\nUNION ALL\n",
+  );
+}
+
+export function coverageOf(query: ResolvedQuery, rows: readonly CoverageRow[]): ConversionCoverage {
+  const of = (name: CoverageRow["part"]) => rows.find((row) => row.part === name);
   const windowDays = daysBetween(query.window.dates.from, query.window.dates.to);
-  const built = new Set(row?.built_days ?? []);
-  const repeats = row?.repeat_order_rows ?? [];
-  // A late earlier row of an order moves where its later rows count, so every day holding a row of an order with a row on an unbuilt day is computed.
-  const rekeyedDays = [...new Set(repeats.map(([, , , day]) => day).filter((day) => built.has(day)))].sort();
-  for (const day of rekeyedDays) built.delete(day);
+  const pending = new Set(of("pending")?.days ?? []);
+  const built = new Set((of("covered")?.days ?? []).filter((day) => !pending.has(day)));
   const coveredDays = windowDays.filter((day) => built.has(day));
   const computedDays = windowDays.filter((day) => !built.has(day));
-  const wholeMonths = (row?.months ?? []).filter((month) => {
+  const wholeMonths = (of("months")?.days ?? []).filter((month) => {
     const days = daysBetween(month, lastDayOfMonth(month));
     return days[0]! >= query.window.dates.from && days.at(-1)! <= query.window.dates.to && days.every((day) => built.has(day));
   });
   return {
-    mergedDevices: row?.merged_devices ?? [],
-    staleDevices: row?.stale_devices ?? [],
-    stalePersons: row?.stale_persons ?? [],
-    staleFrom: row?.stale_from ?? [],
+    mergedDevices: of("merged")?.devices ?? [],
+    staleDevices: of("stale")?.devices ?? [],
+    stalePersons: of("stale")?.persons ?? [],
+    staleFrom: of("stale")?.since ?? [],
     coveredDays,
     computedDays,
-    rekeyedDays,
-    repeatOrders: { ids: repeats.map(([id]) => id), times: repeats.map(([, time]) => time), events: repeats.map(([, , event]) => event) },
     wholeMonths,
   };
 }
 
 /** Every day computed from rows: correct with no coverage read, for a statement compiled before its coverage is known. */
 export function uncovered(query: ResolvedQuery): ConversionCoverage {
-  return coverageOf(query, undefined);
+  return coverageOf(query, []);
 }
 
 function daysBetween(from: string, to: string): string[] {
@@ -170,7 +166,7 @@ export function rollupConversionSide(
   const end = p.instant(query.window.end);
   const gen = p.uint32(plan.gen);
   const window = sql`e.timestamp >= ${start} AND e.timestamp < ${end}`;
-  const devices = {
+  const devices: PendingDevices = {
     merged: sql`${p.uint64s(coverage.mergedDevices)}`,
     stale: sql`${p.uint64s(coverage.staleDevices)}`,
     persons: sql`${p.uint64s(coverage.stalePersons)}`,
@@ -180,17 +176,6 @@ export function rollupConversionSide(
   const coveredDays = sql`${p.dates(coverage.coveredDays)}`;
   const wholeMonths = sql`${p.dates(shape.months ? coverage.wholeMonths : [])}`;
   const span = localDaysSpan(coverage.computedDays);
-  const rekeyedSpan = localDaysSpan(coverage.rekeyedDays);
-  const repeatIds = p.strings(coverage.repeatOrders.ids);
-  const repeatRows = sql`SELECT o.1 AS order_id, toDateTime64(o.2, 3, 'UTC') AS timestamp, toUUID(o.3) AS event_id
-      FROM (SELECT arrayJoin(arrayZip(${repeatIds}, ${p.strings(coverage.repeatOrders.times)}, ${p.strings(coverage.repeatOrders.events)})) AS o)`;
-  const rekeyedRows = sql`SELECT order_id, timestamp, event_id FROM site_order_index(site_id = ${SITE_PARAM})
-    WHERE NOT has(${repeatIds}, order_id) AND order_id IN (SELECT e.order_id FROM site_events_v2(site_id = ${SITE_PARAM}) AS e
-      WHERE ${window} AND has(${p.uint32s(rekeyedSpan.months)}, toYYYYMM(e.timestamp)) AND e.timestamp >= ${p.instant(rekeyedSpan.start)} AND e.timestamp < ${p.instant(rekeyedSpan.end)}
-        AND e.order_id != '' AND has(${p.dates(coverage.rekeyedDays)}, ${LOCAL_DAY("e.timestamp")}))`;
-  const noOrders = raw("SELECT '' AS order_id, toDateTime64(0, 3, 'UTC') AS timestamp, toUUID('00000000-0000-0000-0000-000000000000') AS event_id WHERE 0");
-  const orderParts = [...(coverage.repeatOrders.ids.length > 0 ? [repeatRows] : []), ...(coverage.rekeyedDays.length > 0 ? [rekeyedRows] : [])];
-  const orderIndex = sql`(${orderParts.length > 0 ? join(orderParts, "\n    UNION ALL\n    ") : noOrders})`;
   const computedWindow = sql`${window} AND has(${p.uint32s(span.months)}, toYYYYMM(e.timestamp)) AND e.timestamp >= ${p.instant(span.start)} AND e.timestamp < ${p.instant(span.end)}`;
 
   const own = Object.values(CREDITED_COLUMNS).map(([column]) => column);
@@ -215,7 +200,7 @@ export function rollupConversionSide(
   const computedCredit = raw(
     creditDaysSelect({
       events: "__EVENTS__",
-      orderIndex: "__ORDERS__",
+      orderIndex: "site_order_index(site_id = {site_id:UInt32})",
       site: "{site_id:UInt32}",
       start: "__START__",
       end: "__END__",
@@ -231,7 +216,7 @@ export function rollupConversionSide(
   const relevant = plan.goalEvents.length > 0 ? sql`(order_id != '' OR event IN ${goalEvents})` : raw("order_id != ''");
   const computed = () => {
     const rows = shared.share("rollup_computed_rows", sql`SELECT * FROM (${pending ? sql`${stored} UNION ALL ${restamped}` : stored}) WHERE ${relevant}`);
-    return sql`SELECT ${rollupColumns} FROM (${substitute(computedCredit, { __EVENTS__: rows, __ORDERS__: orderIndex, __START__: sql`${start}`, __END__: sql`${end}`, __COVERED__: coveredDays })})`;
+    return sql`SELECT ${rollupColumns} FROM (${substitute(computedCredit, { __EVENTS__: rows, __START__: sql`${start}`, __END__: sql`${end}`, __COVERED__: coveredDays })})`;
   };
   const credit = join(
     [

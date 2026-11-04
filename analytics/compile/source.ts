@@ -3,7 +3,7 @@ import { DIRECT } from "../../ingest/index.js";
 import type { FirstTouchField } from "../catalog.js";
 import type { FilterGroup, ResolvedDimension, UtcWindow } from "../resolve.js";
 import { and, carries, dimensionExpr, groupPredicate } from "./predicates.js";
-import { join, p, PENDING_HASHES, PENDING_PERSONS, raw, SITE_PARAM, type SharedSubqueries, type Sql, sql } from "./sql.js";
+import { canonicalSession, join, p, PENDING_HASHES, PENDING_PERSONS, raw, SITE_PARAM, type SharedSubqueries, type Sql, sql } from "./sql.js";
 
 /**
  * The only way compiled SQL reads events. It reads the site's tenant view and resolves each
@@ -39,11 +39,13 @@ export function sessionEntriesSource(options: EventsSourceOptions): Sql {
 
 /** A view of event-shaped rows, and its time column (`hour` on session_hours: the hour a row covers). */
 export interface RowSource {
-  readonly view: "site_events" | "site_session_entries" | "site_session_hours" | "site_conversion_events";
+  readonly view: "site_events" | "site_events_v2" | "site_session_entries" | "site_session_hours" | "site_conversion_events";
   readonly time: "timestamp" | "hour";
 }
 
 export const EVENTS: RowSource = { view: "site_events", time: "timestamp" };
+/** The re-sorted events with their stored touches; holds a site's whole history once it is ready for rollups. */
+export const EVENTS_V2: RowSource = { view: "site_events_v2", time: "timestamp" };
 /**
  * The events aggregated per session, distinct id, hour and session-level and geo values, with
  * `pageviews` per row (0007_session_hours.sql). A window read from it starts and ends on whole hours.
@@ -100,8 +102,10 @@ export function eventSelection(
   alias = "e",
   shared?: SharedSubqueries,
   source: RowSource = EVENTS,
+  numbered = false,
 ): Sql | undefined {
   if (groups.length === 0) return undefined;
+  if (numbered) return numberedSelection(groups, window, alias, shared, source === EVENTS ? EVENTS_V2 : source);
   return and(
     groups.map((group) => {
       const sessions = sql`SELECT e.session_id AS session_id FROM ${raw(source.view)}(site_id = ${SITE_PARAM}) AS e WHERE ${and([
@@ -131,7 +135,7 @@ export interface Selection {
 export function selectSessions(
   groups: readonly FilterGroup[],
   window: Pick<UtcWindow, "start" | "end">,
-  options: { readonly firstTouch: boolean; readonly source: RowSource },
+  options: { readonly firstTouch: boolean; readonly source: RowSource; readonly numbered?: boolean },
   shared?: SharedSubqueries,
 ): Selection | undefined {
   const sessionGroups = groups.filter((group) => isSessionLevel(group.dimension));
@@ -140,9 +144,42 @@ export function selectSessions(
   );
   const parts = [
     ...(options.firstTouch ? [] : sessionGroups.map((group) => groupPredicate(group, dimensionExpr(group.dimension)))),
-    eventSelection(eventGroups, window, "e", shared, options.source),
+    eventSelection(eventGroups, window, "e", shared, options.source, options.numbered),
   ].filter((part): part is Sql => part !== undefined);
   return parts.length === 0 ? undefined : { predicate: and(parts) };
+}
+
+/**
+ * `eventSelection` by session number, for a long window: each group's sessions as one bitmap of
+ * canonical session numbers, a constant of the statement, so a selection of millions of sessions
+ * costs a few megabytes instead of a hash set of ids.
+ */
+function numberedSelection(groups: readonly FilterGroup[], window: Pick<UtcWindow, "start" | "end">, alias: string, shared: SharedSubqueries | undefined, source: RowSource): Sql {
+  const column = raw(alias === "" ? "session_no" : `${alias}.session_no`);
+  return and(
+    groups.map((group) => {
+      const from = source === SESSION_HOURS && !inSessionHours(group.dimension) ? EVENTS_V2 : source;
+      const sessions = sql`SELECT groupBitmapState(${canonicalSession(raw("e.session_no"))}) AS sessions FROM ${raw(from.view)}(site_id = ${SITE_PARAM}) AS e WHERE ${and([
+        windowPredicate(window, "e", from.time),
+        carries(group.dimension),
+        groupPredicate(group, dimensionExpr(group.dimension)),
+        raw("e.session_no != 0"),
+        from === EVENTS_V2 ? knownPaths(group) : undefined,
+      ])}`;
+      const set = shared ? sql`(SELECT sessions FROM ${shared.share(`numbered:${JSON.stringify(group)}:${from.view}`, sessions)})` : sql`(${sessions})`;
+      return sql`bitmapContains(${set}, ${canonicalSession(column)})`;
+    }),
+  );
+}
+
+/**
+ * For a page group, the site's pages that pass it, from the page slice of the visit rollups (every
+ * stored pageview's path is there): a sort-key set on events_v2, so a `contains` reads the matching
+ * pages' rows instead of every page's path. The group still applies to each row.
+ */
+function knownPaths(group: FilterGroup): Sql | undefined {
+  if (group.dimension.kind !== "builtin" || group.dimension.key !== "page") return undefined;
+  return sql`e.url_path IN (SELECT DISTINCT value FROM site_visit_rollups(site_id = ${SITE_PARAM}) WHERE dim = 'page' AND fdim = '' AND ${groupPredicate(group, raw("value"))})`;
 }
 
 export function isSessionLevel(dimension: ResolvedDimension): boolean {
@@ -215,6 +252,8 @@ export interface LastNonDirectCreditOptions {
    * persons, where it costs more than it saves, so the compiler turns it off then.
    */
   readonly convertersOnly: boolean;
+  /** A constant of the statement that, when false, leaves no touch to read. */
+  readonly touchesWhen?: Sql | undefined;
   readonly creditedWhere?: string | undefined;
 }
 
@@ -226,7 +265,7 @@ export function lastNonDirectCredit(options: LastNonDirectCreditOptions): Sql {
   const touches = sessionEntriesSource({
     window: { start: lookbackStart, end: options.window.end },
     columns: [raw("e.timestamp AS ts"), ...options.columns.map((column) => sql`${column.expr} AS t_${raw(column.name)}`)],
-    where: sql`e.session_entry_channel != ${p.string(DIRECT)}`,
+    where: options.touchesWhen ? sql`e.session_entry_channel != ${p.string(DIRECT)} AND ${options.touchesWhen}` : sql`e.session_entry_channel != ${p.string(DIRECT)}`,
   });
   const restricted = options.convertersOnly ? sql`SELECT * FROM (${touches}) WHERE pid IN (SELECT pid FROM (${options.conversions}))` : touches;
   const inLookback = sql`t.ts >= c.ts - INTERVAL ${p.uint32(options.lookbackDays)} DAY`;

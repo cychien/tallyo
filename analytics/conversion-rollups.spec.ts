@@ -14,7 +14,7 @@ import { LAST_NON_DIRECT_LOOKBACK_DAYS } from "./catalog.js";
 import { analyticsClickHouse } from "./clickhouse.js";
 import { type AnalyticsDeps, runQuery } from "./engine.js";
 import { type QueryResult, type ReportDefinitionInput, reportDefinitionSchema } from "./model.js";
-import { planConversions } from "./plan.js";
+import { planConversions, planFunnel } from "./plan.js";
 import { evaluateReference } from "./reference.js";
 import { resolveQuery } from "./resolve.js";
 
@@ -92,6 +92,12 @@ function cases(): readonly ReportDefinitionInput[] {
       out.push({ range, attribution, report: { kind: "ranking", dimension, metrics: [...CONVERSIONS], sort: random.pick(["revenue", "orders", "visitors"] as const), limit: 3 + random.int(6) } });
     }
   }
+  const PRICING_PAGE = { match: { kind: "pageview", path: "/pricing*" } } as const;
+  out.push({ range: { preset: "all_time" }, report: { kind: "funnel", steps: [PRICING_PAGE, { goal: SIGNUP }, { goal: PURCHASE }], breakdown: "channel" } });
+  out.push({ range: { preset: "all_time" }, attribution: "converting_session", report: { kind: "funnel", steps: [{ goal: SIGNUP }, { goal: PURCHASE }], breakdown: "campaign" } });
+  out.push({ range: { from: "2026-07-01", to: "2026-10-31" }, filters: [{ dimension: "channel", op: "is", values: ["Email", "Direct"] }], report: { kind: "funnel", steps: [PRICING_PAGE, { goal: PURCHASE }] } });
+  out.push({ range: { preset: "all_time" }, filters: [{ dimension: "page", op: "contains", values: ["pricing"] }, { dimension: "channel", op: "is", values: ["Email"] }], report: { kind: "trend", interval: "month", metrics: [...CONVERSIONS, { goal: SIGNUP, measure: "rate" }] } });
+  out.push({ range: { preset: "all_time" }, report: { kind: "ranking", dimension: "channel", metrics: [...CONVERSIONS, { goal: PRO, measure: "conversions" }], limit: 6 } });
   out.push({ range: { preset: "all_time" }, report: { kind: "trend", interval: "month", metrics: [...CONVERSIONS, { goal: PRO, measure: "conversions" }] } });
   const goals = [{ goal: SIGNUP, measure: "conversions" }, { goal: PURCHASE, measure: "conversions" }, { goal: PURCHASE, measure: "rate" }] as const;
   for (const dimension of ["channel", "country", "campaign"] as const) {
@@ -130,6 +136,11 @@ test("stored credit uses the reports' last non-direct lookback", () => {
 });
 
 describe("long-range conversions from conversion rollups equal the oracle", { timeout: 300_000 }, () => {
+  test("long-range funnels credit their first step from the stored touches", () => {
+    const funnels = CASES.filter((input) => input.report.kind === "funnel").map((input) => resolveQuery(site, reportDefinitionSchema.parse(input), GOALS, NOW));
+    expect(funnels.map((resolved) => planFunnel(resolved as never).credit)).toEqual(["stamped", "stamped", "stamped"]);
+  });
+
   test("rankings and filtered trends with event-name goals, and rankings on a pair filter, plan onto rollups", () => {
     const tail = CASES.slice(-8).map((input) => planConversions(resolveQuery(site, reportDefinitionSchema.parse(input), GOALS, NOW)));
     expect(tail.map((plan) => plan.source)).toEqual(Array(8).fill("rollups"));
@@ -155,6 +166,7 @@ describe("long-range conversions from conversion rollups equal the oracle", { ti
     late.visit({ who: "anon-9-0", at: "2026-08-15T10:00:00Z", channel: "Email", events: [{ name: "signup" }, { name: "purchase", revenue: { orderId: "R3", amount: 50, currency: "TWD" } }] });
     late.serverEvent("anon-8-0", "2026-09-01T10:00:00Z", { name: "purchase", revenue: { orderId: "MULTI", amount: 300, currency: "TWD" } });
     await late.write(pipeline);
+    await buildConversionRollups(pipeline, NOW, new Date(0));
     await compareAll();
     await buildConversionRollups(pipeline, NOW);
     await compareAll();
@@ -167,12 +179,13 @@ describe("long-range conversions from conversion rollups equal the oracle", { ti
     expect(await compareAll()).toBeGreaterThan(CASES.length * 0.5);
   });
 
-  test("on built days, an order's earlier row landing late re-keys the day of its next row", async () => {
+  test("on built days, an order's earlier row landing late re-keys the day of its next row once the builder marks it", async () => {
     const [covered] = await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM conversion_rollup_days FINAL WHERE site_id = ${SITE}`, new Map());
     expect(Number(covered!.n)).toBeGreaterThan(100);
     const earlier = new Seed(SITE);
     earlier.serverEvent("anon-8-0", "2026-08-25T10:00:00Z", { name: "purchase", revenue: { orderId: "MULTI", amount: 300, currency: "TWD" } });
     await earlier.write(pipeline);
+    await buildConversionRollups(pipeline, new Date(Date.now() + 3 * 60 * 60_000), new Date(0));
     await compareAll();
     await buildConversionRollups(pipeline, new Date(Date.now() + 3 * 60 * 60_000));
     await compareAll();
