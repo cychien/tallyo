@@ -27,7 +27,8 @@ import {
   SESSION_HOURS,
   selectSessions,
 } from "./source.js";
-import { planVisits, type VisitPlan } from "../plan.js";
+import { planConversions, planVisits, type VisitPlan } from "../plan.js";
+import { type ConversionCoverage, conversionCoverageQuery, type CoverageRow, rollupConversionSide, uncovered } from "./conversions.js";
 import { rollupVisitSide } from "./rollup.js";
 import { join, p, raw, SharedSubqueries, type Sql, sql, type TenantQuery, tenantQuery } from "./sql.js";
 
@@ -46,25 +47,35 @@ export type TrendRow = MetricRow & { readonly bucket: string };
  * metrics count the window's conversions whose attributed values pass the session-level and geo
  * filters (A10), credited by the query's model, so a filtered view equals the matching ranking row.
  */
-export function compileTrend(query: Query<"trend">, plan: VisitPlan = planVisits(query)): TenantQuery<TrendRow> {
+export function compileTrend(query: Query<"trend">, plan: VisitPlan = planVisits(query), coverage: ConversionCoverage = uncovered(query)): TenantQuery<TrendRow> {
   const report = query.report;
   const bucket = bucketExpr(report.interval, query.site.timezone);
   const shared = new SharedSubqueries();
-  const conversions = conversionSide(query, report.metrics, report.attribution, report.lookbackDays, undefined, shared);
+  const conversionPlan = hasConversions(report.metrics) ? planConversions(query) : undefined;
+  const conversions = conversionPlan?.source === "rows" ? conversionSide(query, report.metrics, report.attribution, report.lookbackDays, undefined, shared) : undefined;
   const visitSide =
     plan.source === "rollups"
       ? rollupVisitSide(query, plan, { kind: "trend", interval: report.interval })
       : sql`SELECT ${bucket} AS bucket, ${VISIT_AGGREGATES} FROM (${visitRows(query, { ts: true }, conversions && shared)}) GROUP BY GROUPING SETS ((bucket), ())`;
   const select = finalMetrics(report.metrics);
-  if (!conversions) {
+  if (!conversionPlan) {
     return tenantQuery(query.site, sql`SELECT v.bucket AS bucket, ${select} FROM (${visitSide}) AS v`);
   }
-  const conversionAggregate = sql`SELECT ${bucket} AS bucket, ${conversions.aggregates} FROM (${conversions.rows}) GROUP BY GROUPING SETS ((bucket), ())`;
+  const conversionAggregate =
+    conversionPlan.source === "rollups"
+      ? rollupConversionSide(query, conversionPlan, coverage, { kind: "trend", bucket: (day) => dayBucket(report.interval, day), months: report.interval === "month" }, shared)
+      : sql`SELECT ${bucket} AS bucket, ${conversions!.aggregates} FROM (${conversions!.rows}) GROUP BY GROUPING SETS ((bucket), ())`;
   return tenantQuery(
     query.site,
     sql`SELECT bucket, ${select} FROM (${visitSide}) AS v FULL OUTER JOIN (${conversionAggregate}) AS c USING (bucket)`,
     shared,
   );
+}
+
+export function coveragePrelude(query: ResolvedQuery): TenantQuery<CoverageRow> | undefined {
+  if (query.report.kind === "funnel" || !hasConversions(query.report.metrics)) return undefined;
+  const plan = planConversions(query);
+  return plan.source === "rollups" ? tenantQuery(query.site, conversionCoverageQuery(query, plan)) : undefined;
 }
 
 export type RankingRow = MetricRow & {
@@ -83,11 +94,12 @@ export type RankingRow = MetricRow & {
  * its first-touch value under first touch. Sorted by the requested metric, `LIMIT limit + 1` to
  * report `truncated`; ties broken by value. Window sums carry the Direct share line (D49).
  */
-export function compileRanking(query: Query<"ranking">, plan: VisitPlan = planVisits(query)): TenantQuery<RankingRow> {
+export function compileRanking(query: Query<"ranking">, plan: VisitPlan = planVisits(query), coverage: ConversionCoverage = uncovered(query)): TenantQuery<RankingRow> {
   const report = query.report;
   const dimension = report.dimension;
   const shared = new SharedSubqueries();
-  const conversions = conversionSide(query, report.metrics, report.attribution, report.lookbackDays, dimension, shared);
+  const conversionPlan = hasConversions(report.metrics) ? planConversions(query) : undefined;
+  const conversions = conversionPlan?.source === "rows" ? conversionSide(query, report.metrics, report.attribution, report.lookbackDays, dimension, shared) : undefined;
   const visitSide =
     plan.source === "rollups"
       ? rollupVisitSide(query, plan, { kind: "ranking", sort: report.sort, order: report.order, limit: report.limit })
@@ -95,14 +107,16 @@ export function compileRanking(query: Query<"ranking">, plan: VisitPlan = planVi
         ? firstTouchVisits(query, firstTouchFieldOf(dimension)!, conversions && shared)
         : sql`SELECT value_text AS value, ${VISIT_AGGREGATES} FROM (${visitRows(query, { value: dimensionExpr(dimension) }, conversions && shared)}) GROUP BY value`;
   const select = finalMetrics(report.metrics);
-  const totals = conversions
+  const totals = conversionPlan
     ? raw(
         "count() OVER () AS total_values, sum(c.n_conv) OVER () AS total_conversions, sum(c.only_direct) OVER () AS total_only_direct, sum(c.from_earlier) OVER () AS total_from_earlier",
       )
     : raw("count() OVER () AS total_values, 0 AS total_conversions, 0 AS total_only_direct, 0 AS total_from_earlier");
-  const from = conversions
-    ? sql`(${visitSide}) AS v FULL OUTER JOIN (SELECT cr_dim AS value, ${conversions.aggregates} FROM (${conversions.rows}) GROUP BY value) AS c USING (value)`
-    : sql`(${visitSide}) AS v`;
+  const conversionAggregate =
+    conversionPlan?.source === "rollups"
+      ? rollupConversionSide(query, conversionPlan, coverage, { kind: "ranking", bucket: (day) => day, months: true }, shared)
+      : conversions && sql`SELECT cr_dim AS value, ${conversions.aggregates} FROM (${conversions.rows}) GROUP BY value`;
+  const from = conversionAggregate ? sql`(${visitSide}) AS v FULL OUTER JOIN (${conversionAggregate}) AS c USING (value)` : sql`(${visitSide}) AS v`;
   const sortExpr = raw(`\`${report.sort}\``);
   return tenantQuery(
     query.site,
@@ -117,6 +131,11 @@ LIMIT ${p.uint32(report.limit + 1)}`,
 // ---------------------------------------------------------------------------------------------
 
 const VISIT_AGGREGATES = raw("uniqExact(pid) AS visitors, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews");
+
+function dayBucket(interval: "day" | "week" | "month", day: Sql): Sql {
+  const start = interval === "day" ? day : interval === "week" ? sql`toMonday(${day})` : sql`toStartOfMonth(${day})`;
+  return sql`toString(${start})`;
+}
 
 function bucketExpr(interval: "day" | "week" | "month", timezone: string): Sql {
   const date = sql`toDate(ts, ${p.string(timezone)})`;
@@ -229,6 +248,10 @@ export function readsConversionEvents(query: ResolvedQuery): boolean {
  * values pass the session-level and geo groups and their session passes the other event-level
  * groups (A10). Undefined when the report asks for no conversion metric.
  */
+function hasConversions(metrics: readonly ResolvedMetric[]): boolean {
+  return goalMetrics(metrics).length > 0 || wantsOrders(metrics);
+}
+
 function conversionSide(
   query: ResolvedQuery,
   metrics: readonly ResolvedMetric[],

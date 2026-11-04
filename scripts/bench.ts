@@ -9,6 +9,7 @@ import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/ind
 import { calendarRows } from "../edge/index.js";
 import { copyMovedRows, moveMonth, numberHistory, stageMonth } from "../workers/pipeline/backfill.js";
 import { rebuildRollups } from "../workers/pipeline/calendar.js";
+import { buildConversionRollups } from "../workers/pipeline/conversions.js";
 import { writeEnvelopes } from "../workers/pipeline/consumer.js";
 
 /**
@@ -138,6 +139,16 @@ async function seed(): Promise<void> {
 
 async function readySite(): Promise<SiteHandle> {
   await rebuildRollups(inDb, new Date(Date.now() + 10 * 60_000));
+  await inDb.insert("site_policies", [{ site_id: SITE, org_id: "org_bench01", retention_days: 1125, period_start: "2026-10-01 00:00:00", version: "1", timezone: site.timezone }]);
+  for (let started = Date.now(); ; ) {
+    const { built } = await buildConversionRollups(inDb, NOW);
+    if (built === 0) break;
+    console.log(`built ${built} conversion days (${Math.round((Date.now() - started) / 1000)} s)`);
+  }
+  // Production merges these continuously; the bench measures that steady state.
+  for (const table of ["visit_rollups", "credit_rollups", "order_index", "session_hours"]) {
+    await inDb.command(`OPTIMIZE TABLE ${table} FINAL`, { settings: { max_threads: 8, max_execution_time: 0 } });
+  }
   const [extent] = await inDb.select<{ first: string }>(
     `SELECT formatDateTime(min(first_event_at), '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC') AS first FROM site_extents WHERE site_id = ${SITE}`,
     new Map(),
@@ -283,8 +294,8 @@ async function measureReports(): Promise<Measured[]> {
       reports.push(report);
       continue;
     }
-    tag = `${runId}:timed:${name}`;
     for (let i = 0; i < runs; i++) {
+      tag = `${runId}:timed:${name}#${i}`;
       try {
         if ((await run()) !== report.checksum) report.errors++;
       } catch (error) {
@@ -316,18 +327,21 @@ function percentile(values: readonly number[], q: number): number {
   return Math.round(sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)] ?? NaN);
 }
 
+/** Server time per report run: the sum over the queries one run sends (a coverage read and the report). */
 async function serverTimings(runId: string): Promise<Map<string, { ms: number[]; cpuMs: number[]; rows: number }>> {
   const result = new Map<string, { ms: number[]; cpuMs: number[]; rows: number }>();
   await owner.command("SYSTEM FLUSH LOGS");
-  const rows = await owner.select<{ comment: string; ms: number[]; cpu: number[]; rows: string }>(
-    `SELECT log_comment AS comment, groupArray(query_duration_ms) AS ms,
-       groupArray(intDiv(ProfileEvents['OSCPUVirtualTimeMicroseconds'], 1000)) AS cpu, toString(intDiv(sum(read_rows), count())) AS rows
-     FROM system.query_log
-     WHERE type = 'QueryFinish' AND startsWith(log_comment, {prefix:String})
-     GROUP BY log_comment`,
+  const rows = await owner.select<{ name: string; ms: number[]; cpu: number[]; rows: string }>(
+    `SELECT name, groupArray(ms) AS ms, groupArray(cpu) AS cpu, toString(intDiv(sum(rows), count())) AS rows
+     FROM (SELECT log_comment, substring(log_comment, length({prefix:String}) + 1, position(log_comment, '#') - length({prefix:String}) - 1) AS name,
+             sum(query_duration_ms) AS ms, sum(intDiv(ProfileEvents['OSCPUVirtualTimeMicroseconds'], 1000)) AS cpu, sum(read_rows) AS rows
+           FROM system.query_log
+           WHERE type = 'QueryFinish' AND startsWith(log_comment, {prefix:String})
+           GROUP BY log_comment)
+     GROUP BY name`,
     new Map([["prefix", `${runId}:timed:`]]),
   );
-  for (const row of rows) result.set(row.comment.slice(`${runId}:timed:`.length), { ms: row.ms.map(Number), cpuMs: row.cpu.map(Number), rows: Number(row.rows) });
+  for (const row of rows) result.set(row.name, { ms: row.ms.map(Number), cpuMs: row.cpu.map(Number), rows: Number(row.rows) });
   return result;
 }
 

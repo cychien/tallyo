@@ -3,7 +3,7 @@ import { DIMENSIONS, type DimensionName, type RollupDimension } from "../catalog
 import type { FineDaysSegment, LocalSegment, RollupVisits } from "../plan.js";
 import type { FilterGroup, ResolvedQuery } from "../resolve.js";
 import { and, groupPredicate } from "./predicates.js";
-import { canonicalSession, join, p, raw, SITE_PARAM, type Sql, sql, sessionsOf, visitorsOf } from "./sql.js";
+import { canonicalSession, canonicalSessions, join, p, raw, SITE_PARAM, type Sql, sql, sessionsOf, visitorsOf } from "./sql.js";
 
 export interface RollupShape {
   readonly kind: "trend" | "ranking";
@@ -111,7 +111,7 @@ function geoContainment(query: ResolvedQuery, plan: RollupVisits, shape: RollupS
     ],
     "\nUNION ALL\n",
   );
-  const selected = sql`(SELECT bitmapTransform(groupBitmapMergeState(sessions), session_alias_from, session_alias_to) FROM (${sessionsOfGeo}))`;
+  const selected = sql`(SELECT ${canonicalSessions(raw("groupBitmapMergeState(sessions)"))} FROM (${sessionsOfGeo}))`;
   const passes = groupPredicate(group, raw(`toString(m.${DIMENSIONS[geo].column})`));
   const page = plan.slice === "page";
   const k =

@@ -167,12 +167,12 @@ test("retention cuts at a whole hour, so an hour of session_hours is kept or del
 test("retention drops a month past the longest plan from events and its copies alike", async () => {
   const { enforceRetention } = await import("./maintenance.js");
   const seed = new Seed(64);
-  seed.visit({ who: "ancient", at: "2025-03-10T10:00:00+08:00", events: [{ name: "signup" }] });
-  seed.visit({ who: "recent", at: "2026-10-30T10:00:00+08:00", events: [{ name: "signup" }] });
+  seed.visit({ who: "ancient", at: "2025-03-10T10:00:00+08:00", events: [{ name: "purchase", revenue: { orderId: "H1", amount: 5, currency: "TWD" } }] });
+  seed.visit({ who: "recent", at: "2026-10-30T10:00:00+08:00", events: [{ name: "purchase", revenue: { orderId: "H2", amount: 5, currency: "TWD" } }] });
   await seed.write(pipeline);
   const report = await enforceRetention(pipeline, new Date("2026-11-01T00:00:00Z"), 400);
   expect(report).toEqual({ sites: 0, partitions: ["202503"] });
-  for (const [table, time] of [["events_v2", "timestamp"], ["session_entries", "timestamp"], ["session_hours", "hour"], ["conversion_events", "timestamp"]]) {
+  for (const [table, time] of [["events_v2", "timestamp"], ["session_entries", "timestamp"], ["session_hours", "hour"], ["conversion_events", "timestamp"], ["order_index", "timestamp"]]) {
     expect(await ch.owner.select(`SELECT toYYYYMM(${time}) AS month, count() AS n FROM ${table} WHERE site_id = 64 GROUP BY month`, new Map())).toEqual([{ month: 202610, n: "1" }]);
   }
 });
@@ -189,9 +189,30 @@ test("retention cuts at the site's local midnight, so the oldest kept day is who
   expect(await ch.owner.select("SELECT toString(distinct_id_hash = cityHash64('after')) AS kept FROM first_touch FINAL WHERE site_id = 66", new Map())).toEqual([{ kept: "1" }]);
 });
 
+test("retention cuts conversion rollups, their ledger and the order index at the site's local midnight", async () => {
+  const { enforceRetention } = await import("./maintenance.js");
+  const { buildConversionDay } = await import("./conversions.js");
+  const { calendarRows } = await import("../../edge/index.js");
+  const site = 68;
+  await ch.owner.insert("site_calendars", calendarRows(site, { timezone: "Asia/Taipei", gen: 1 }, new Date("2026-10-01T00:00:00Z")));
+  await ch.owner.command("SYSTEM RELOAD DICTIONARY site_calendar_dict");
+  const seed = new Seed(site);
+  seed.visit({ who: "early", at: "2026-10-30T23:30:00+08:00", events: [{ name: "signup" }, { name: "purchase", revenue: { orderId: "C1", amount: 10, currency: "TWD" } }] });
+  seed.visit({ who: "late", at: "2026-10-31T10:00:00+08:00", events: [{ name: "signup" }, { name: "purchase", revenue: { orderId: "C1", amount: 10, currency: "TWD" } }] });
+  await seed.write(pipeline);
+  for (const day of ["2026-10-30", "2026-10-31"]) await buildConversionDay(pipeline, { siteId: site, gen: 1, timezone: "Asia/Taipei" }, day);
+  await ch.owner.insert("site_policies", [{ site_id: site, org_id: "org_f", retention_days: 1, period_start: "2026-10-01 00:00:00", version: "1", timezone: "Asia/Taipei" }]);
+  await enforceRetention(pipeline, new Date("2026-11-01T00:30:00Z"), 1125);
+  for (const table of ["credit_rollups", "conversion_rollup_days"]) {
+    expect(await ch.owner.select(`SELECT DISTINCT toString(bucket) AS day FROM ${table} WHERE site_id = ${site}`, new Map()), table).toEqual([{ day: "2026-10-31" }]);
+  }
+  expect(await ch.owner.select(`SELECT DISTINCT order_id, toString(toDate(timestamp, 'Asia/Taipei')) AS day FROM order_index FINAL WHERE site_id = ${site}`, new Map())).toEqual([{ order_id: "C1", day: "2026-10-31" }]);
+});
+
 test("a deleted site's rows leave every table in DERIVED_TABLES", async () => {
   const { enforceRetention } = await import("./maintenance.js");
   const { SITE_TABLES } = await import("./derived.js");
+  const { buildConversionDay } = await import("./conversions.js");
   const site = 67;
   const seed = new Seed(site);
   seed.visit({ who: "gone", at: "2026-10-30T10:00:00+08:00", channel: "Paid Search", referrer: "google.com", events: [{ path: "/" }, { name: "purchase", revenue: { orderId: "G1", amount: 10, currency: "TWD" } }] });
@@ -201,13 +222,14 @@ test("a deleted site's rows leave every table in DERIVED_TABLES", async () => {
   old.visit({ who: "older", at: "2026-10-01T10:00:00+08:00" });
   await old.write(pipeline);
   await ch.owner.insert("site_calendars", [{ site_id: site, gen: 1, timezone: "UTC", valid_from: "2000-01-01 00:00:00", valid_to: "2099-12-31 23:59:59", offset_s: 0, published_at: "2026-10-01 00:00:00.000" }]);
+  await buildConversionDay(pipeline, { siteId: site, gen: 1, timezone: "UTC" }, "2026-10-30");
   const holding = async () => {
     const counts = await Promise.all(
       SITE_TABLES.map(async (entry) => [entry.table, Number((await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM ${entry.table} WHERE site_id = ${site}`, new Map()))[0]!.n)] as const),
     );
     return counts.filter(([, n]) => n > 0).map(([table]) => table);
   };
-  expect((await holding()).length).toBeGreaterThan(12);
+  expect(await holding()).toEqual(expect.arrayContaining(["credit_rollups", "conversion_rollup_days", "order_index", "visit_rollups", "device_touches"]));
   await ch.owner.insert("site_policies", [{ site_id: site, org_id: "org_e", retention_days: 0, period_start: "2026-10-01 00:00:00", version: "1", timezone: "UTC" }]);
   expect(await enforceRetention(pipeline, new Date("2026-11-01T00:00:00Z"), 1125)).toMatchObject({ sites: 1 });
   expect(await holding()).toEqual([]);

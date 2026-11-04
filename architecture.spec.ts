@@ -53,6 +53,8 @@ const OLD_TABLE_READERS: Readonly<Record<string, string>> = {
   "scripts/bench.ts": "seeds the old table, as production history before the move",
   "workers/pipeline/backfill.ts": "the history move reads the old table month by month",
   "workers/pipeline/calendar.ts": "a site's rollups are built only once none of its rows is left there",
+  "workers/pipeline/conversions.ts": "a site's conversion rollups are built only once none of its rows is left there",
+  "clickhouse/migrations/0017_conversion_rollups.sql": "order_index holds every stored order row, in either table",
 };
 
 test("no code or later migration reads the old events table outside the cut-over rule", () => {

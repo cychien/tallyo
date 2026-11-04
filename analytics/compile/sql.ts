@@ -11,11 +11,17 @@ import type { ChSiteId, SiteHandle } from "../../tenancy/index.js";
 export interface Sql {
   readonly text: string;
   readonly params: ReadonlyMap<string, Param>;
+  /** The scalars this fragment reads, by name: the statement defines each once in its WITH clause. */
+  readonly scalars?: ReadonlyMap<string, Sql>;
 }
 
 export type ParamType =
   | "String"
   | "Array(String)"
+  | "Array(Date)"
+  | "Array(UInt32)"
+  | "Array(UInt64)"
+  | "Array(DateTime64(3, 'UTC'))"
   | "UInt32"
   | "UInt64"
   | "Float64"
@@ -30,6 +36,13 @@ export interface Param {
 export const p = {
   string: (value: string): Param => ({ type: "String", value }),
   strings: (value: readonly string[]): Param => ({ type: "Array(String)", value }),
+  dates: (value: readonly string[]): Param => ({ type: "Array(Date)", value }),
+  uint32s: (value: readonly number[]): Param => ({ type: "Array(UInt32)", value: value.map(String) }),
+  uint64s: (value: readonly string[]): Param => {
+    if (!value.every((item) => /^\d+$/.test(item))) throw new Error("p.uint64s takes decimal integers");
+    return { type: "Array(UInt64)", value };
+  },
+  instants: (value: readonly string[]): Param => ({ type: "Array(DateTime64(3, 'UTC'))", value }),
   uint32: (value: number): Param => ({ type: "UInt32", value }),
   uint64: (value: number): Param => ({ type: "UInt64", value }),
   float: (value: number): Param => ({ type: "Float64", value }),
@@ -47,10 +60,12 @@ let nextSlot = 0;
 export function sql(strings: TemplateStringsArray, ...parts: readonly (Sql | Param)[]): Sql {
   let text = strings[0]!;
   const params = new Map<string, Param>();
+  const scalars = new Map<string, Sql>();
   parts.forEach((part, index) => {
     if ("text" in part) {
       text += part.text;
       for (const [key, value] of part.params) params.set(key, value);
+      addScalars(scalars, part);
     } else {
       const slot = String(nextSlot++);
       params.set(slot, part);
@@ -58,7 +73,7 @@ export function sql(strings: TemplateStringsArray, ...parts: readonly (Sql | Par
     }
     text += strings[index + 1]!;
   });
-  return { text, params };
+  return { text, params, scalars };
 }
 
 export function raw(text: string): Sql {
@@ -67,8 +82,45 @@ export function raw(text: string): Sql {
 
 export function join(fragments: readonly Sql[], separator: string): Sql {
   const params = new Map<string, Param>();
-  for (const fragment of fragments) for (const [key, value] of fragment.params) params.set(key, value);
-  return { text: fragments.map((fragment) => fragment.text).join(separator), params };
+  const scalars = new Map<string, Sql>();
+  for (const fragment of fragments) {
+    for (const [key, value] of fragment.params) params.set(key, value);
+    addScalars(scalars, fragment);
+  }
+  return { text: fragments.map((fragment) => fragment.text).join(separator), params, scalars };
+}
+
+/** A value the statement computes once, named in its WITH clause; `body` may read other scalars. */
+export function scalar(name: string, body: Sql): Sql {
+  return { text: name, params: new Map(), scalars: new Map([[name, body]]) };
+}
+
+function addScalars(into: Map<string, Sql>, fragment: Sql): void {
+  for (const [name, body] of fragment.scalars ?? []) {
+    const known = into.get(name);
+    if (known && known !== body && known.text !== body.text) throw new Error(`Two scalars are named ${name}`);
+    if (!known) into.set(name, body);
+  }
+}
+
+/** Every scalar a statement reads, each after the scalars its body reads. */
+function definitionsOf(fragments: readonly Sql[]): Sql[] {
+  const seen = new Map<string, Sql>();
+  const ordered: Sql[] = [];
+  const visit = (fragment: Sql) => {
+    for (const [name, body] of fragment.scalars ?? []) {
+      const known = seen.get(name);
+      if (known) {
+        if (known !== body && known.text !== body.text) throw new Error(`Two scalars are named ${name}`);
+        continue;
+      }
+      seen.set(name, body);
+      visit(body);
+      ordered.push(sql`(${body}) AS ${raw(name)}`);
+    }
+  };
+  for (const fragment of fragments) visit(fragment);
+  return ordered;
 }
 
 /** A stored events column, by the name `clickhouse/tables.ts` declares. */
@@ -107,12 +159,8 @@ export class SharedSubqueries {
 
   prefix(statement: Sql): Sql {
     const bodies = [...this.entries.values()];
-    const parts = [statement, ...bodies.map((entry) => entry.body)];
-    const reads = parts.some((part) => part.text.includes(PENDING_HASHES.text));
-    const numbers = parts.some((part) => part.text.includes(NUMBERS_MARK));
     const definitions = [
-      ...(reads ? PENDING_DEFINITIONS : []),
-      ...(numbers ? NUMBER_DEFINITIONS : []),
+      ...definitionsOf([statement, ...bodies.map((entry) => entry.body)]),
       ...bodies.map((entry) => sql`${raw(entry.name)} AS MATERIALIZED (${entry.body})`),
     ];
     return definitions.length === 0 ? statement : sql`WITH ${join(definitions, ", ")} ${statement}`;
@@ -178,7 +226,9 @@ const BASE_TABLES = new Set([
 /** A parameter as the HTTP interface takes it (`param_<name>`): arrays in ClickHouse literal syntax. */
 export function paramText(param: Param): string {
   if (Array.isArray(param.value)) {
-    return `[${(param.value as readonly string[]).map((value) => `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`).join(",")}]`;
+    const values = param.value as readonly string[];
+    if (param.type === "Array(UInt32)" || param.type === "Array(UInt64)") return `[${values.join(",")}]`;
+    return `[${values.map((value) => `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`).join(",")}]`;
   }
   return String(param.value);
 }
@@ -191,47 +241,46 @@ export const SITE_PARAM: Sql = { text: "{site_id:UInt32}", params: new Map() };
  * statement as scalars (constants after one evaluation). Inlined in a materialized CTE they cost 250 ms of
  * planning at 50,000 rows, and as one tuple `transform` hashes the arrays again for every block.
  */
-export const PENDING_HASHES: Sql = raw("pending_hashes");
-export const PENDING_PERSONS: Sql = raw("pending_persons");
 const PENDING_SORTED = `(SELECT distinct_id_hash, person_id FROM site_overrides_pending(site_id = ${SITE_PARAM.text}) WHERE person_id != 0 ORDER BY distinct_id_hash)`;
-const PENDING_DEFINITIONS: readonly Sql[] = [
-  raw(`(SELECT groupArray(distinct_id_hash) FROM ${PENDING_SORTED}) AS ${PENDING_HASHES.text}`),
-  raw(`(SELECT groupArray(person_id) FROM ${PENDING_SORTED}) AS ${PENDING_PERSONS.text}`),
-];
+const PENDING_OVERRIDES = scalar("pending_overrides", raw(`SELECT (groupArray(distinct_id_hash), groupArray(person_id)) FROM ${PENDING_SORTED}`));
+export const PENDING_HASHES = sql`${PENDING_OVERRIDES}.1`;
+export const PENDING_PERSONS = sql`${PENDING_OVERRIDES}.2`;
 
-const NUMBERS_MARK = "visitor_alias_from";
 const PENDING_DEVICES = `(SELECT distinct_id_hash FROM site_overrides_pending(site_id = ${SITE_PARAM.text}) WHERE person_id != 0)`;
 const VISITOR_ALIASES = `(SELECT from_no, to_no FROM site_number_aliases(site_id = ${SITE_PARAM.text}) WHERE kind = 'visitor' ORDER BY from_no)`;
 const SESSION_ALIASES = `(SELECT from_no, to_no FROM site_number_aliases(site_id = ${SITE_PARAM.text}) WHERE kind = 'session' ORDER BY from_no)`;
-const PENDING_NUMBERS = `(
-  SELECT DISTINCT transform(e.visitor_no, visitor_alias_from, visitor_alias_to, e.visitor_no) AS from_no, n.no AS to_no
-  FROM site_events_v2(site_id = ${SITE_PARAM.text}) AS e
-  INNER JOIN (SELECT distinct_id_hash, person_id FROM site_overrides_pending(site_id = ${SITE_PARAM.text}) WHERE person_id != 0) AS p ON p.distinct_id_hash = e.distinct_id_hash
+const visitorAliases = scalar("visitor_aliases", raw(`SELECT (CAST(groupArray(from_no), 'Array(UInt32)'), CAST(groupArray(to_no), 'Array(UInt32)')) FROM ${VISITOR_ALIASES}`));
+const visitorAliasFrom = sql`${visitorAliases}.1`;
+const visitorAliasTo = sql`${visitorAliases}.2`;
+const pendingNumbers = sql`SELECT DISTINCT transform(e.visitor_no, ${visitorAliasFrom}, ${visitorAliasTo}, e.visitor_no) AS from_no, n.no AS to_no
+  FROM site_events_v2(site_id = ${SITE_PARAM}) AS e
+  INNER JOIN (SELECT distinct_id_hash, person_id FROM site_overrides_pending(site_id = ${SITE_PARAM}) WHERE person_id != 0) AS p ON p.distinct_id_hash = e.distinct_id_hash
   INNER JOIN (
-    SELECT person_id, no FROM site_visitor_numbers(site_id = ${SITE_PARAM.text})
-    WHERE person_id IN (SELECT person_id FROM site_overrides_pending(site_id = ${SITE_PARAM.text}))
+    SELECT person_id, no FROM site_visitor_numbers(site_id = ${SITE_PARAM})
+    WHERE person_id IN (SELECT person_id FROM site_overrides_pending(site_id = ${SITE_PARAM}))
   ) AS n ON n.person_id = p.person_id
-  WHERE e.distinct_id_hash IN ${PENDING_DEVICES} AND e.visitor_no != 0 AND from_no != n.no
-  ORDER BY from_no
-)`;
-const NUMBER_DEFINITIONS: readonly Sql[] = [
-  raw(`(SELECT CAST(groupArray(from_no), 'Array(UInt32)') FROM ${VISITOR_ALIASES}) AS ${NUMBERS_MARK}`),
-  raw(`(SELECT CAST(groupArray(to_no), 'Array(UInt32)') FROM ${VISITOR_ALIASES}) AS visitor_alias_to`),
-  raw(`(SELECT CAST(groupArray(from_no), 'Array(UInt32)') FROM ${PENDING_NUMBERS}) AS visitor_pending_from`),
-  raw(`(SELECT CAST(groupArray(to_no), 'Array(UInt32)') FROM ${PENDING_NUMBERS}) AS visitor_pending_to`),
-  raw(`(SELECT groupBitmapMergeState(numbers) FROM site_number_tombstones(site_id = ${SITE_PARAM.text}) WHERE kind = 'visitor') AS visitor_tombstones`),
-  raw(`(SELECT CAST(groupArray(from_no), 'Array(UInt32)') FROM ${SESSION_ALIASES}) AS session_alias_from`),
-  raw(`(SELECT CAST(groupArray(to_no), 'Array(UInt32)') FROM ${SESSION_ALIASES}) AS session_alias_to`),
-];
+  WHERE e.distinct_id_hash IN ${raw(PENDING_DEVICES)} AND e.visitor_no != 0 AND from_no != n.no
+  ORDER BY from_no`;
+const visitorPending = scalar("visitor_pending", sql`SELECT (CAST(groupArray(from_no), 'Array(UInt32)'), CAST(groupArray(to_no), 'Array(UInt32)')) FROM (${pendingNumbers})`);
+const visitorPendingFrom = sql`${visitorPending}.1`;
+const visitorPendingTo = sql`${visitorPending}.2`;
+const visitorTombstones = scalar("visitor_tombstones", raw(`SELECT groupBitmapMergeState(numbers) FROM site_number_tombstones(site_id = ${SITE_PARAM.text}) WHERE kind = 'visitor'`));
+const sessionAliases = scalar("session_aliases", raw(`SELECT (CAST(groupArray(from_no), 'Array(UInt32)'), CAST(groupArray(to_no), 'Array(UInt32)')) FROM ${SESSION_ALIASES}`));
+const sessionAliasFrom = sql`${sessionAliases}.1`;
+const sessionAliasTo = sql`${sessionAliases}.2`;
 
 export function visitorsOf(bitmap: Sql): Sql {
-  return sql`bitmapCardinality(bitmapAndnot(bitmapTransform(bitmapTransform(${bitmap}, ${raw(NUMBERS_MARK)}, visitor_alias_to), visitor_pending_from, visitor_pending_to), visitor_tombstones))`;
+  return sql`bitmapCardinality(bitmapAndnot(bitmapTransform(bitmapTransform(${bitmap}, ${visitorAliasFrom}, ${visitorAliasTo}), ${visitorPendingFrom}, ${visitorPendingTo}), ${visitorTombstones}))`;
+}
+
+export function canonicalSessions(bitmap: Sql): Sql {
+  return sql`bitmapTransform(${bitmap}, ${sessionAliasFrom}, ${sessionAliasTo})`;
 }
 
 export function sessionsOf(bitmap: Sql): Sql {
-  return sql`bitmapCardinality(bitmapTransform(${bitmap}, session_alias_from, session_alias_to))`;
+  return sql`bitmapCardinality(${canonicalSessions(bitmap)})`;
 }
 
 export function canonicalSession(column: Sql): Sql {
-  return sql`transform(${column}, session_alias_from, session_alias_to, ${column})`;
+  return sql`transform(${column}, ${sessionAliasFrom}, ${sessionAliasTo}, ${column})`;
 }

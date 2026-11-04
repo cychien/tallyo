@@ -1,6 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { CURRENCIES, localDate, localMidnight } from "../../ingest/index.js";
-import { EVENT_TABLES, LOCAL_CUT, REDERIVED_AT_CUT, SITE_TABLES, TIME_CUT } from "./derived.js";
+import { EVENT_TABLES, LOCAL_CUT, REDERIVED_AT_CUT, SITE_TABLES, TIME_CUT, UNPARTITIONED_TIME_CUT } from "./derived.js";
 
 /**
  * D12 rates: once a day, the provider's latest rates for every supported currency, as units per
@@ -75,11 +75,10 @@ export async function enforceRetention(
       new Map(),
     );
     if (Number(stale?.n ?? 0) === 0) continue;
-    for (const entry of TIME_CUT) {
-      const bound = entry.time.kind === "event_hour" ? new Date(Math.floor(cut.getTime() / HOUR_MS) * HOUR_MS) : cut;
-      if (entry.time.kind === "event_time" || entry.time.kind === "event_hour") {
-        await ch.command(`DELETE FROM ${entry.table} WHERE site_id = ${site} AND ${entry.time.column} < ${instant(bound)}`);
-      }
+    for (const { table, time } of [...TIME_CUT, ...UNPARTITIONED_TIME_CUT]) {
+      if (!("column" in time)) continue;
+      const bound = time.kind === "event_hour" ? new Date(Math.floor(cut.getTime() / HOUR_MS) * HOUR_MS) : cut;
+      await ch.command(`DELETE FROM ${table} WHERE site_id = ${site} AND ${time.column} < ${instant(bound)}`);
     }
     const cutDay = localDate(cut, policy.timezone || "UTC");
     for (const entry of LOCAL_CUT) {
@@ -102,6 +101,10 @@ export async function enforceRetention(
   ).map((row) => row.partition);
   for (const partition of partitions) {
     for (const entry of TIME_CUT) await ch.command(`ALTER TABLE ${entry.table} DROP PARTITION ID '${partition.replace(/[^0-9]/g, "")}'`);
+  }
+  if (partitions.length > 0) {
+    const dropped = `toDateTime64('${partitions.at(-1)!.slice(0, 4)}-${partitions.at(-1)!.slice(4, 6)}-01 00:00:00', 3, 'UTC') + toIntervalMonth(1)`;
+    for (const { table, time } of UNPARTITIONED_TIME_CUT) if ("column" in time) await ch.command(`DELETE FROM ${table} WHERE ${time.column} < ${dropped}`);
   }
   if (partitions.length > 0) for (const entry of REDERIVED_AT_CUT) await rederiveFirstTouch(ch, entry.table, horizon);
   const localHorizon = new Date(horizon.getTime() - 31 * DAY_MS).toISOString().slice(0, 10);
