@@ -1,4 +1,5 @@
 import { PAGEVIEW_EVENT } from "../../ingest/index.js";
+import { type Interval, isSubDay } from "../intervals.js";
 import { type FirstTouchField, METRICS, type MetricName, ROWS_MAX_DAYS } from "../catalog.js";
 import { cannotMatchPageview } from "../matcher.js";
 import type { MetricKey } from "../model.js";
@@ -6,6 +7,7 @@ import {
   addDays,
   type FilterGroup,
   localMidnight,
+  offsetMs,
   type ResolvedDimension,
   type ResolvedMetric,
   type ResolvedQuery,
@@ -59,7 +61,7 @@ export function compileTrend(query: Query<"trend">, plan: VisitPlan = planVisits
   const conversions = conversionPlan?.source === "rows" ? conversionSide(query, report.metrics, report.attribution, report.lookbackDays, undefined, shared) : undefined;
   const visitSide =
     plan.source === "rollups"
-      ? rollupVisitSide(query, plan, { kind: "trend", interval: report.interval })
+      ? rollupVisitSide(query, plan, { kind: "trend", interval: dayInterval(report.interval) })
       : sql`SELECT ${bucket} AS bucket, ${visitAggregates(query)} FROM (${visitRows(query, { ts: true }, conversions && shared)}) GROUP BY GROUPING SETS ((bucket), ())`;
   const select = finalMetrics(report.metrics);
   if (!conversionPlan) {
@@ -67,7 +69,7 @@ export function compileTrend(query: Query<"trend">, plan: VisitPlan = planVisits
   }
   const conversionAggregate =
     conversionPlan.source === "rollups"
-      ? rollupConversionSide(query, conversionPlan, coverage, { kind: "trend", bucket: (day) => dayBucket(report.interval, day), months: report.interval === "month" }, shared)
+      ? rollupConversionSide(query, conversionPlan, coverage, { kind: "trend", bucket: (day) => dayBucket(dayInterval(report.interval), day), months: report.interval === "month" }, shared)
       : sql`SELECT ${bucket} AS bucket, ${conversions!.aggregates} FROM (${conversions!.rows}) GROUP BY GROUPING SETS ((bucket), ())`;
   return tenantQuery(
     query.site,
@@ -155,10 +157,20 @@ function dayBucket(interval: "day" | "week" | "month", day: Sql): Sql {
   return sql`toString(${start})`;
 }
 
-function bucketExpr(interval: "day" | "week" | "month", timezone: string): Sql {
-  const date = sql`toDate(ts, ${p.string(timezone)})`;
+/** The bucket a row falls in, named as the series names it (`intervals.ts`). */
+function bucketExpr(interval: Interval, timezone: string): Sql {
+  const tz = p.string(timezone);
+  if (interval === "hour") return sql`formatDateTime(toStartOfHour(ts, ${tz}), '%Y-%m-%dT%H:00', ${tz})`;
+  if (interval === "minute") return sql`formatDateTime(toStartOfMinute(ts, ${tz}), '%Y-%m-%dT%H:%i', ${tz})`;
+  const date = sql`toDate(ts, ${tz})`;
   const start = interval === "day" ? date : interval === "week" ? sql`toMonday(${date})` : sql`toStartOfMonth(${date})`;
   return sql`toString(${start})`;
+}
+
+/** Rollups hold whole days; a sub-day trend never plans onto them (`planVisits`, `planConversions`). */
+function dayInterval(interval: Interval): "day" | "week" | "month" {
+  if (isSubDay(interval)) throw new Error(`A ${interval} trend reads rows, not day rollups`);
+  return interval;
 }
 
 /**
@@ -175,7 +187,23 @@ export function readsSessionHours(query: ResolvedQuery): boolean {
     ...query.filters.map((group) => group.dimension).filter((dimension) => !numbered || isSessionLevel(dimension) || inSessionHours(dimension)),
     ...(report.kind === "ranking" && report.attribution !== "first_touch" ? [report.dimension] : []),
   ];
-  return dimensions.every(inSessionHours) && midnightsOnWholeHours(query.window);
+  return dimensions.every(inSessionHours) && midnightsOnWholeHours(query.window) && hoursFitBuckets(query);
+}
+
+/**
+ * session_hours rows are UTC hours: an hourly trend reads them only where every local hour of the
+ * window starts on a UTC hour (no half-hour zone or half-hour DST shift), and a minute trend never.
+ */
+function hoursFitBuckets(query: ResolvedQuery): boolean {
+  const report = query.report;
+  if (report.kind !== "trend" || !isSubDay(report.interval)) return true;
+  if (report.interval === "minute") return false;
+  const { from, to, timezone } = query.window.dates;
+  const end = localMidnight(addDays(to, 1), timezone).getTime();
+  for (let at = localMidnight(from, timezone).getTime(); at < end; at += HOUR_MS) {
+    if (offsetMs(new Date(at), timezone) % HOUR_MS !== 0) return false;
+  }
+  return true;
 }
 
 function midnightsOnWholeHours(window: UtcWindow): boolean {

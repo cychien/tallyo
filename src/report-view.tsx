@@ -8,6 +8,8 @@ import {
   DIMENSIONS,
   type DimensionName,
   type Filter,
+  type Interval,
+  INTERVALS,
   type MetricKey,
   OPERATORS,
   type Operator,
@@ -37,6 +39,41 @@ export function rangeOf(key: RangeKey): Range {
   }
 }
 
+/**
+ * The buckets a range's trend may use, finest first, and the one it starts with: a single day by
+ * the hour (or minute), a month at most by the hour, longer ranges by the day at the finest.
+ */
+const RANGE_INTERVALS: Record<RangeKey, { readonly allowed: readonly Interval[]; readonly initial: Interval }> = {
+  today: { allowed: ["minute", "hour"], initial: "hour" },
+  yesterday: { allowed: ["minute", "hour"], initial: "hour" },
+  "7d": { allowed: ["hour", "day", "week"], initial: "day" },
+  "30d": { allowed: ["hour", "day", "week"], initial: "day" },
+  this_month: { allowed: ["hour", "day", "week"], initial: "day" },
+  last_month: { allowed: ["hour", "day", "week"], initial: "day" },
+  "90d": { allowed: ["day", "week", "month"], initial: "day" },
+  "12mo": { allowed: ["day", "week", "month"], initial: "day" },
+  all_time: { allowed: ["day", "week", "month"], initial: "day" },
+};
+
+export function intervalsFor(range: RangeKey): readonly Interval[] {
+  return RANGE_INTERVALS[range].allowed;
+}
+
+/** The interval the trend uses: the one chosen if the range allows it, else the range's own. */
+export function intervalOf(search: Pick<ReportSearch, "range" | "interval">): Interval {
+  const { allowed, initial } = RANGE_INTERVALS[search.range];
+  return search.interval && allowed.includes(search.interval) ? search.interval : initial;
+}
+
+export const INTERVAL_LABELS: Record<Interval, string> = { minute: "每分鐘", hour: "每小時", day: "每日", week: "每週", month: "每月" };
+
+/** How a bucket's start reads on a chart: the date for days and longer, the clock time within a day. */
+export function bucketLabel(start: string, interval: Interval): string {
+  if (interval === "minute") return start.slice(11, 16);
+  if (interval === "hour") return `${Number(start.slice(5, 7))}/${Number(start.slice(8, 10))} ${start.slice(11, 16)}`;
+  return start;
+}
+
 const filterSearch = z.object({
   dimension: z.union([z.enum(Object.keys(DIMENSIONS) as [DimensionName, ...DimensionName[]]), z.object({ property: z.string() })]),
   op: z.enum(OPERATORS),
@@ -47,6 +84,7 @@ export const reportSearchSchema = z.object({
   range: z.enum(RANGE_KEYS).catch("30d").default("30d"),
   attribution: z.enum(ATTRIBUTION_MODELS).catch("last_non_direct").default("last_non_direct"),
   filters: z.array(filterSearch).catch([]).default([]),
+  interval: z.enum(INTERVALS).optional().catch(undefined),
 });
 
 export type ReportSearch = z.output<typeof reportSearchSchema>;
@@ -358,32 +396,67 @@ export function RankingTable({
 }
 
 /** A small line chart of one metric over the trend's buckets, in plain SVG. */
-export function TrendChart({ result, metric }: { readonly result: QueryResult; readonly metric: MetricKey }) {
+/** Past this many points a line cannot be read point by point, so the chart draws an area. */
+const DENSE_POINTS = 200;
+
+/** The bucket the site's clock is in now, named as the series names it, so later buckets are not drawn as zero. */
+function currentBucket(timezone: string, interval: Interval): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date())
+      .map((part) => [part.type, part.value]),
+  );
+  const date = `${parts.year}-${parts.month}-${parts.day}`;
+  if (interval === "minute") return `${date}T${parts.hour}:${parts.minute}`;
+  if (interval === "hour") return `${date}T${parts.hour}:00`;
+  return date;
+}
+
+export function TrendChart({
+  result,
+  metric,
+  interval = "day",
+}: {
+  readonly result: QueryResult;
+  readonly metric: MetricKey;
+  readonly interval?: Interval | undefined;
+}) {
   if (result.kind !== "trend" || result.series.length === 0) return null;
-  const values = result.series.map((point) => point.values[metric] ?? 0);
+  const now = currentBucket(result.meta.range.timezone, interval);
+  const elapsed = result.series.filter((point) => point.start <= now);
+  const values = elapsed.map((point) => point.values[metric] ?? 0);
   const max = Math.max(1, ...values);
   const width = 800;
   const height = 160;
-  const step = values.length > 1 ? width / (values.length - 1) : width;
-  const points = values.map((value, index) => `${(index * step).toFixed(1)},${(height - (value / max) * (height - 8) - 4).toFixed(1)}`);
+  const step = result.series.length > 1 ? width / (result.series.length - 1) : width;
+  const y = (value: number) => (height - (value / max) * (height - 8) - 4).toFixed(1);
+  const points = values.map((value, index) => `${(index * step).toFixed(1)},${y(value)}`);
+  const dense = values.length > DENSE_POINTS;
   const first = result.series[0]!.start;
   const last = result.series.at(-1)!.start;
   return (
     <figure className="space-y-2">
       <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" preserveAspectRatio="none" role="img" aria-label={`${t(`metric.${metric}`)}趨勢`}>
         <line x1="0" x2={width} y1={height - 4} y2={height - 4} stroke="#e4e4e7" strokeWidth="1" />
-        {values.length === 1 ? (
-          <line x1={width / 2} x2={width / 2} y1={height - 4} y2={points[0]!.split(",")[1]} stroke="#18181b" strokeWidth="8" vectorEffect="non-scaling-stroke" />
+        {result.series.length === 1 ? (
+          values.length === 1 ? (
+            <line x1={width / 2} x2={width / 2} y1={height - 4} y2={y(values[0]!)} stroke="#18181b" strokeWidth="8" vectorEffect="non-scaling-stroke" />
+          ) : null
+        ) : dense ? (
+          <>
+            <polygon points={`0,${height - 4} ${points.join(" ")} ${((values.length - 1) * step).toFixed(1)},${height - 4}`} fill="#18181b" fillOpacity="0.12" />
+            <polyline points={points.join(" ")} fill="none" stroke="#18181b" strokeOpacity="0.55" strokeWidth="1" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          </>
         ) : (
           <polyline points={points.join(" ")} fill="none" stroke="#18181b" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         )}
       </svg>
       <figcaption className="flex justify-between text-xs text-zinc-500">
-        <span>{first}</span>
+        <span>{bucketLabel(first, interval)}</span>
         <span>
           最高 {formatMetric(metric, max === 1 && values.every((value) => value === 0) ? 0 : max, result.meta.currency)}
         </span>
-        <span>{last}</span>
+        <span>{bucketLabel(last, interval)}</span>
       </figcaption>
     </figure>
   );

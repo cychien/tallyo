@@ -1,4 +1,5 @@
 import type { GoalId, SiteHandle } from "../tenancy/index.js";
+import { bucketsOf } from "./intervals.js";
 import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS, ROWS_MAX_DAYS } from "./catalog.js";
 import type { AnalyticsClickHouse } from "./clickhouse.js";
 import { compileFunnel, type FunnelRow } from "./compile/funnel.js";
@@ -7,7 +8,6 @@ import { compileRanking, compileTrend, coveragePrelude, type MetricRow, type Ran
 import type { TenantQuery } from "./compile/sql.js";
 import type { FunnelResult, MetricKey, MetricValues, QueryResult, RankingResult, ReportDefinition, ResultMeta, TrendResult } from "./model.js";
 import {
-  addDays,
   type GoalRecord,
   type ResolvedMetric,
   type ResolvedQuery,
@@ -168,7 +168,7 @@ function shapeTrend(
     issues,
     metrics: keys,
     totals: valuesOf(byBucket.get(""), keys, report.dropped),
-    series: bucketsOf(window.dates.from, window.dates.to, report.interval).map((start) => ({
+    series: bucketsOf(window.dates.from, window.dates.to, report.interval, window.dates.timezone).map((start) => ({
       start,
       values: valuesOf(byBucket.get(start), keys, report.dropped),
     })),
@@ -237,23 +237,6 @@ function shapeFunnel(
 /** The keys in the order the definition asked for them, deleted goals included (as null). */
 function metricOrder(report: { readonly metrics: readonly ResolvedMetric[]; readonly dropped: readonly MetricKey[] }): MetricKey[] {
   return [...new Set([...report.metrics.map((metric) => metric.key), ...report.dropped])];
-}
-
-function bucketsOf(from: string, to: string, interval: "day" | "week" | "month"): string[] {
-  const buckets: string[] = [];
-  for (let cursor = from; cursor <= to; cursor = addDays(cursor, 1)) {
-    const bucket = bucketStart(cursor, interval);
-    if (buckets.at(-1) !== bucket) buckets.push(bucket);
-  }
-  return buckets;
-}
-
-function bucketStart(date: string, interval: "day" | "week" | "month"): string {
-  if (interval === "day") return date;
-  if (interval === "month") return `${date.slice(0, 7)}-01`;
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-  return addDays(date, -weekday);
 }
 
 /**
