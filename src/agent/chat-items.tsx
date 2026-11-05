@@ -6,7 +6,7 @@ import {
   useChat,
   useStreamingText,
 } from "@parlor/client/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -77,13 +77,30 @@ export function ChatItemView({ item, latest }: { readonly item: Item; readonly l
 
 const PLAN_MARK = { pending: "○", in_progress: "◐", completed: "●" } as const;
 
-/** Where the next line of a running turn will land. */
-export function Working() {
+const SHOW_SECONDS_AFTER = 3;
+
+/**
+ * Where the next line of a running turn will land: what it is doing, and for how long once
+ * that is worth saying. `since` is when the turn started here, kept as it moves line to line.
+ */
+export function Working({ label, since }: { readonly label: string; readonly since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.floor((now - since) / 1000);
   return (
-    <div role="status" aria-label="處理中" className="flex h-5 items-center gap-[3px]">
-      {[0, 160, 320].map((delay) => (
-        <span key={delay} style={{ animationDelay: `${delay}ms` }} className="agent-dot size-1 rounded-full bg-zinc-500" />
-      ))}
+    <div role="status" aria-label={label} className="flex h-5 items-center gap-2 text-xs text-zinc-500">
+      <span aria-hidden="true" className="flex items-center gap-[3px]">
+        {[0, 160, 320].map((delay) => (
+          <span key={delay} style={{ animationDelay: `${delay}ms` }} className="agent-dot size-1 rounded-full bg-zinc-500" />
+        ))}
+      </span>
+      <span>
+        {label}
+        {seconds >= SHOW_SECONDS_AFTER ? <span className="tabular-nums text-zinc-400"> · {seconds} 秒</span> : null}
+      </span>
     </div>
   );
 }
