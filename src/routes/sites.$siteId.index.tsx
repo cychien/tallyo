@@ -5,13 +5,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import * as z from "zod/mini";
 
-import type { MetricKey, MetricRef, QueryInput } from "../../analytics/index.js";
+import type { Interval, MetricKey, MetricRef, QueryInput } from "../../analytics/index.js";
 import { t } from "../i18n/index.js";
 import {
   AttributionCaption,
   DirectShareLine,
   formatMetric,
   Freshness,
+  INTERVAL_LABELS,
+  intervalOf,
+  intervalsFor,
   metricLabel,
   RankingTable,
   rangeOf,
@@ -19,20 +22,20 @@ import {
   type ReportSearch,
   TrendChart,
 } from "../report-view.js";
-import { Card, cx, ErrorText, Notice } from "../ui.js";
+import { Card, cx, ErrorText, Notice, Select } from "../ui.js";
 
 const overviewView = defineAgentView({
   name: "overview",
   description:
-    "The site overview's report settings. range is one of today, yesterday, 7d, 30d, 90d, this_month, last_month, 12mo, all_time; attribution is last_non_direct, first_touch or converting_session. Set them to change what the page shows; the numbers come from the query tool with the same arguments.",
-  schema: z.object({ range: z.string(), attribution: z.string() }),
-  writable: ["range", "attribution"],
+    "The site overview's report settings. range is one of today, yesterday, 7d, 30d, 90d, this_month, last_month, 12mo, all_time; attribution is last_non_direct, first_touch or converting_session; interval is the trend's bucket: minute or hour for today and yesterday, hour, day or week up to a month, day, week or month beyond. Set them to change what the page shows; the numbers come from the query tool with the same arguments.",
+  schema: z.object({ range: z.string(), attribution: z.string(), interval: z.string() }),
+  writable: ["range", "attribution", "interval"],
 });
 
 export const Route = createFileRoute("/sites/$siteId/")({
   staticData: {
     description:
-      "A site's overview: totals for the range (visitors, sessions, pageviews, revenue, rates, pinned goals), a daily trend, and channels ranked under the chosen attribution model.",
+      "A site's overview: totals for the range (visitors, sessions, pageviews, revenue, rates, pinned goals), a trend by the minute, hour, day, week or month, and channels ranked under the chosen attribution model.",
     views: [overviewView],
   },
   component: Overview,
@@ -53,9 +56,15 @@ function Overview() {
   const [chartMetric, setChartMetric] = useState<MetricKey>("visitors");
   const [sort, setSort] = useState<MetricKey>("revenue");
   const update = (next: Partial<ReportSearch>) => void navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
+  const interval = intervalOf(search);
   const { ref } = useAgentView(overviewView, {
-    get: () => ({ range: search.range, attribution: search.attribution }),
-    set: (next) => update({ range: next.range as ReportSearch["range"], attribution: next.attribution as ReportSearch["attribution"] }),
+    get: () => ({ range: search.range, attribution: search.attribution, interval }),
+    set: (next) =>
+      update({
+        range: next.range as ReportSearch["range"],
+        attribution: next.attribution as ReportSearch["attribution"],
+        interval: next.interval as ReportSearch["interval"],
+      }),
   });
 
   const pinned: MetricRef[] = site.pinnedGoals.flatMap((goal) => [
@@ -63,7 +72,7 @@ function Overview() {
     { goal: goal as never, measure: "rate" as const },
   ]);
   const base = { siteId, range: rangeOf(search.range), filters: search.filters, attribution: search.attribution };
-  const trendInput: QueryInput = { ...base, report: { kind: "trend", interval: "day", metrics: [...KPI_METRICS, ...pinned] } };
+  const trendInput: QueryInput = { ...base, report: { kind: "trend", interval, metrics: [...KPI_METRICS, ...pinned] } };
   const channelInput: QueryInput = { ...base, report: { kind: "ranking", dimension: "channel", metrics: [...CHANNEL_METRICS], sort: sort as never, limit: 20 } };
   const live = search.range === "today" || !["yesterday", "last_month"].includes(search.range);
   const options = { placeholderData: keepPreviousData, refetchInterval: live ? LIVE_REFRESH_MS : false } as const;
@@ -103,8 +112,19 @@ function Overview() {
       ) : (
         <div className="h-[74px] animate-pulse rounded-lg bg-zinc-100" />
       )}
-      <Card title={`${metricLabel(chartMetric, labels)}・每日`}>
-        {trend.data ? <TrendChart result={trend.data} metric={chartMetric} /> : <div className="h-40" />}
+      <Card
+        title={`${metricLabel(chartMetric, labels)}・${INTERVAL_LABELS[interval]}`}
+        actions={
+          <Select aria-label="時間間隔" className="w-auto py-1 text-xs" value={interval} onChange={(event) => update({ interval: event.target.value as Interval })}>
+            {intervalsFor(search.range).map((choice) => (
+              <option key={choice} value={choice}>
+                {INTERVAL_LABELS[choice]}
+              </option>
+            ))}
+          </Select>
+        }
+      >
+        {trend.data ? <TrendChart result={trend.data} metric={chartMetric} interval={interval} /> : <div className="h-40" />}
       </Card>
       <Card
         title={t("overview.channels")}

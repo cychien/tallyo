@@ -1,7 +1,8 @@
-import { addDays, localDate, localMidnight } from "../ingest/index.js";
+import { addDays, localDate, localMidnight, offsetMs } from "../ingest/index.js";
+import type { Interval } from "./intervals.js";
 import type { GoalId, SiteHandle, SiteHistory } from "../tenancy/index.js";
 
-export { addDays, localDate, localMidnight };
+export { addDays, localDate, localMidnight, offsetMs };
 import {
   type AttributionModel,
   DEFAULT_ATTRIBUTION,
@@ -78,7 +79,7 @@ export interface ResolvedStep {
 export type ResolvedReport =
   | {
       readonly kind: "trend";
-      readonly interval: "day" | "week" | "month";
+      readonly interval: Interval;
       /** Credits conversions for session-level and geo filters (A10); totals without them ignore it. */
       readonly attribution: AttributionModel;
       readonly lookbackDays: number;

@@ -9,6 +9,7 @@ import {
   METRICS,
   type Operator,
 } from "./catalog.js";
+import { localMidnight } from "../ingest/index.js";
 import { describeMatcher, type Matcher } from "./matcher.js";
 import {
   type DimensionRef,
@@ -262,8 +263,16 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
   };
 
   if (report.kind === "trend") {
-    const bucketOf = (row: Row) => bucketStart(localDate(new Date(row.ts), data.site.timezone), report.interval);
-    const buckets = bucketsBetween(window.dates.from, window.dates.to, report.interval);
+    const timezone = data.site.timezone;
+    const interval = report.interval;
+    const bucketOf = (row: Row) =>
+      interval === "hour" || interval === "minute"
+        ? wallClockBucket(new Date(row.ts), timezone, interval)
+        : bucketStart(localDate(new Date(row.ts), timezone), interval);
+    const buckets =
+      interval === "hour" || interval === "minute"
+        ? wallClockBuckets(window.dates.from, window.dates.to, timezone, interval)
+        : bucketsBetween(window.dates.from, window.dates.to, interval);
     const series = buckets.map((bucket) => ({
       start: bucket,
       values: valuesOf(
@@ -519,6 +528,37 @@ function bucketStart(date: string, interval: "day" | "week" | "month"): string {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
   const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
   return new Date(Date.UTC(y, m - 1, d - weekday)).toISOString().slice(0, 10);
+}
+
+/** The local wall clock of an instant, cut to the hour or minute: `2026-11-05T13:00`. */
+function wallClockBucket(instant: Date, timezone: string, interval: "hour" | "minute"): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(instant)
+      .map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${interval === "hour" ? "00" : parts.minute}`;
+}
+
+/** Every local hour or minute the window's instants show, minute by minute, in order. */
+function wallClockBuckets(from: string, to: string, timezone: string, interval: "hour" | "minute"): string[] {
+  const [y, m, d] = to.split("-").map(Number) as [number, number, number];
+  const after = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  const end = localMidnight(after, timezone).getTime();
+  const buckets: string[] = [];
+  for (let at = localMidnight(from, timezone).getTime(); at < end; at += 60_000) {
+    const bucket = wallClockBucket(new Date(at), timezone, interval);
+    if (!buckets.includes(bucket)) buckets.push(bucket);
+  }
+  return buckets;
 }
 
 function bucketsBetween(from: string, to: string, interval: "day" | "week" | "month"): string[] {

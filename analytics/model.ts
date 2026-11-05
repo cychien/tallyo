@@ -16,6 +16,7 @@ import {
   OPERATORS,
   supportsFirstTouch,
 } from "./catalog.js";
+import { INTERVALS, isSubDay, MAX_HOURLY_DAYS, MAX_MINUTE_DAYS } from "./intervals.js";
 import { matcherSchema, propertyKeySchema } from "./matcher.js";
 
 /**
@@ -71,7 +72,10 @@ export const reportSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("trend"),
-      interval: z.enum(["day", "week", "month"]).default("day"),
+      interval: z
+        .enum(INTERVALS)
+        .default("day")
+        .describe(`Bucket size. \`hour\` covers a range of at most ${MAX_HOURLY_DAYS} days; \`minute\` one day (today, yesterday or from = to)`),
       metrics: z.array(metricRefSchema).min(1).max(16),
     })
     .describe("Totals over the range plus one row per interval"),
@@ -142,7 +146,8 @@ export type QuerySpec = z.output<typeof queryInputSchema>;
  * Rules the shapes cannot express, all derived from the catalog:
  * - `first_touch` with a dimension the first-touch tuple does not record (`supportsFirstTouch`);
  * - a ranking `sort` that is not one of its `metrics`;
- * - an explicit range longer than the longest plan's retention or with `from` after `to`.
+ * - an explicit range longer than the longest plan's retention or with `from` after `to`;
+ * - an hourly trend over more than MAX_HOURLY_DAYS days, or a minute trend over more than one.
  */
 function checkAgainstCatalog(
   definition: {
@@ -172,6 +177,19 @@ function checkAgainstCatalog(
       context.addIssue({ code: "custom", path: ["report", "sort"], message: `sort must be one of metrics; add ${sortKey} to metrics or sort by another` });
     }
   }
+  if (report.kind === "trend" && isSubDay(report.interval)) {
+    const limit = report.interval === "hour" ? MAX_HOURLY_DAYS : MAX_MINUTE_DAYS;
+    if (longestDays(definition.range) > limit) {
+      context.addIssue({
+        code: "custom",
+        path: ["report", "interval"],
+        message:
+          report.interval === "hour"
+            ? `interval hour covers a range of at most ${MAX_HOURLY_DAYS} days; pick a shorter range (last 7d, 14d, 30d, this_month) or interval day`
+            : "interval minute covers one day; pick today, yesterday or a range with from = to, or interval hour",
+      });
+    }
+  }
   if ("from" in definition.range) {
     const { from, to } = definition.range;
     if (from > to) context.addIssue({ code: "custom", path: ["range"], message: "range.from is after range.to" });
@@ -182,6 +200,16 @@ function checkAgainstCatalog(
 }
 
 export const MAX_RANGE_DAYS = 1125;
+
+const LAST_DAYS = { "7d": 7, "14d": 14, "30d": 30, "90d": 90, "12mo": 366 } as const;
+const PRESET_DAYS = { today: 1, yesterday: 1, this_month: 31, last_month: 31, this_year: 366, all_time: Number.POSITIVE_INFINITY } as const;
+
+/** The most local days a range can cover, before it is resolved against a site and today. */
+function longestDays(range: Range): number {
+  if ("last" in range) return LAST_DAYS[range.last];
+  if ("preset" in range) return PRESET_DAYS[range.preset];
+  return (Date.parse(range.to) - Date.parse(range.from)) / 86_400_000 + 1;
+}
 
 function firstTouchDimension(ref: DimensionRef): boolean {
   return typeof ref === "string" && supportsFirstTouch(DIMENSIONS[ref]);

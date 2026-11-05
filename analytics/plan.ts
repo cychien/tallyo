@@ -8,6 +8,7 @@ import {
   ROWS_MAX_DAYS,
   WIDE_DIMENSIONS,
 } from "./catalog.js";
+import { isSubDay } from "./intervals.js";
 import { CREDIT_PAIR_FILTERS, CREDIT_PAIRED, CREDITED_COLUMNS, type CreditedDimension } from "../clickhouse/conversion-days.js";
 import { attributedFilter } from "./compile/source.js";
 import { stampsCredit } from "./compile/stamp.js";
@@ -57,7 +58,8 @@ export type RowsReason =
   | "event_level_filter"
   | "two_dimensions"
   | "pair_sessions"
-  | "daily_series";
+  | "daily_series"
+  | "sub_day_series";
 
 export interface RollupVisits {
   readonly source: "rollups";
@@ -113,6 +115,7 @@ export function planVisits(query: ResolvedQuery): VisitPlan {
   if (report.kind === "funnel") throw new Error("planVisits: a funnel has no visit side");
   const rollups = query.site.rollups;
   if (!rollups.ready) return { source: "rows", why: "not_ready" };
+  if (report.kind === "trend" && isSubDay(report.interval)) return { source: "rows", why: "sub_day_series" };
   if (windowDays(query) <= ROWS_MAX_DAYS) return { source: "rows", why: "recent" };
   if (query.window.dates.timezone !== rollups.timezone) return { source: "rows", why: "other_timezone" };
   if (report.kind === "trend" && report.interval !== "month") {
@@ -232,13 +235,14 @@ export interface ConversionRollupPlan {
   readonly goalEvents: readonly string[];
 }
 
-export type ConversionRowsReason = "not_ready" | "recent" | "other_timezone" | "first_touch" | "event_level_filter" | "two_dimensions" | "uncredited_dimension" | "goals";
+export type ConversionRowsReason = "not_ready" | "sub_day_series" | "recent" | "other_timezone" | "first_touch" | "event_level_filter" | "two_dimensions" | "uncredited_dimension" | "goals";
 
 export function planConversions(query: ResolvedQuery): ConversionPlan {
   const report = query.report;
   if (report.kind === "funnel") throw new Error("planConversions: a funnel has no conversion side");
   const rollups = query.site.rollups;
   if (!rollups.ready) return { source: "rows", why: "not_ready" };
+  if (report.kind === "trend" && isSubDay(report.interval)) return { source: "rows", why: "sub_day_series" };
   if (windowDays(query) <= ROWS_MAX_DAYS) return { source: "rows", why: "recent" };
   if (query.window.dates.timezone !== rollups.timezone) return { source: "rows", why: "other_timezone" };
   if (report.attribution === "first_touch") return { source: "rows", why: "first_touch" };

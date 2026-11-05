@@ -56,4 +56,4 @@ export {
   type ServerPayload,
   serverPayloadSchema,
 } from "./wire.js";
-export { addDays, CALENDAR_FROM, CALENDAR_TO, type CalendarInterval, calendarIntervals, localDate, localMidnight } from "./calendar.js";
+export { addDays, CALENDAR_FROM, CALENDAR_TO, type CalendarInterval, calendarIntervals, localDate, localMidnight, offsetMs } from "./calendar.js";
