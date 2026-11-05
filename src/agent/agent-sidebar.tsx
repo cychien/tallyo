@@ -19,7 +19,6 @@ import { ArrowUpIcon, CloseIcon, ComputerIcon, MoreIcon, NewChatIcon, SparkIcon,
 import { ChoiceText, Menu, MenuItem, MenuLabel, MenuRadioItem, MenuSeparator } from "./menu.js";
 import { CommandBlock } from "./panel.js";
 import { sidebarView } from "./sidebar-view.js";
-import { turnStage } from "./turn-stage.js";
 
 type Task = "link" | "devices" | "disconnect";
 
@@ -243,16 +242,9 @@ function ConnectHere({ start }: { readonly start: () => Promise<void> }) {
 }
 
 function Conversation() {
-  const { items, status, hosts, agents } = useChat();
+  const { items, status } = useChat();
   const working = status === "sending" || status === "running";
   const last = items.at(-1)?.id;
-  const stage = working
-    ? turnStage(items, {
-        hostName: (hostId) => hosts.find((host) => host.id === hostId)?.name,
-        agentName: (hostId, agentId) => agents.find((agent) => agent.key === `${hostId}/${agentId}`)?.name,
-      })
-    : undefined;
-  const since = useTurnStart(stage?.turnId);
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col">
@@ -273,7 +265,7 @@ function Conversation() {
                 <ChatItemView item={item} latest={latest} />
                 {latest ? (
                   <div className="mt-2">
-                    <Working label={stage?.label ?? "處理中"} since={since} />
+                    <Working />
                   </div>
                 ) : null}
               </>
@@ -285,17 +277,6 @@ function Conversation() {
       <Composer />
     </>
   );
-}
-
-/** When this tab first saw the turn running, so its elapsed time survives the indicator moving down the thread. */
-function useTurnStart(turnId: string | undefined): number {
-  const [start, setStart] = useState(() => ({ turnId, at: Date.now() }));
-  if (start.turnId !== turnId) {
-    const next = { turnId, at: Date.now() };
-    setStart(next);
-    return next.at;
-  }
-  return start.at;
 }
 
 const SUGGESTIONS = ["比較這週和上週的訪客", "哪個管道帶來最多營收？", "最近 30 天最熱門的頁面是哪些？"];
