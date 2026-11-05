@@ -132,12 +132,13 @@ describe("dense numbers", () => {
   test("two writers numbering one key at once both keep their numbers, and the larger becomes an alias of the smaller", async () => {
     const site = 212;
     const session = uuid();
+    const createdAt = new Date().toISOString().replace("T", " ").replace("Z", "");
     const racing: ClickHouseHttp = {
       ...pipeline,
       insert: async (table, rows, options) => {
         if (table === "events_v2") {
-          await pipeline.insert("visitor_numbers", [{ site_id: site, person_key: "racer", no: 2 * 2 ** 30 + 7, nos: [2 * 2 ** 30 + 7], created_at: "2026-10-01 00:00:00.000" }]);
-          await pipeline.insert("session_numbers", [{ site_id: site, session_id: session, no: 2 * 2 ** 30 + 9, nos: [2 * 2 ** 30 + 9], geos: [], first_ts: "2026-10-01 00:00:00.000", created_at: "2026-10-01 00:00:00" }]);
+          await pipeline.insert("visitor_numbers", [{ site_id: site, person_key: "racer", no: 2 * 2 ** 30 + 7, nos: [2 * 2 ** 30 + 7], created_at: createdAt }]);
+          await pipeline.insert("session_numbers", [{ site_id: site, session_id: session, no: 2 * 2 ** 30 + 9, nos: [2 * 2 ** 30 + 9], geos: [], first_ts: "2026-10-01 00:00:00.000", created_at: createdAt.slice(0, 19) }]);
         }
         return pipeline.insert(table, rows, options);
       },
