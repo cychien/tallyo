@@ -19,12 +19,12 @@
     "bench": "tsx scripts/bench.ts"
   },
   "dependencies": {
-    "@parlor/auth": "0.4.2",
-    "@parlor/chat": "0.4.2",
-    "@parlor/client": "0.4.2",
-    "@parlor/core": "0.4.2",
-    "@parlor/data": "0.4.2",
-    "@parlor/server": "0.4.2",
+    "@parlor/auth": "0.4.3",
+    "@parlor/chat": "0.4.3",
+    "@parlor/client": "0.4.3",
+    "@parlor/core": "0.4.3",
+    "@parlor/data": "0.4.3",
+    "@parlor/server": "0.4.3",
     "@tanstack/react-query": "^5.104.1",
     "@tanstack/react-router": "^1.170.45",
     "better-auth": "1.7.7",
@@ -37,9 +37,9 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@parlor/agent-host": "0.4.2",
-    "@parlor/cli": "0.4.2",
-    "@parlor/config": "0.4.2",
+    "@parlor/agent-host": "0.4.3",
+    "@parlor/cli": "0.4.3",
+    "@parlor/config": "0.4.3",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.14.0",
     "@types/react": "^19.3.0",
