@@ -7,7 +7,6 @@ type Item = ChatItem<AgentConfirmation>;
 
 const names = {
   hostName: (hostId: string) => (hostId === "mac" ? "Justin's Mac" : undefined),
-  agentName: (hostId: string, agentId: string) => (hostId === "mac" && agentId === "claude" ? "Claude Code" : undefined),
 };
 
 const prompt = (turnId: string, state: "queued" | "running" | "done", sending = false) =>
@@ -30,10 +29,10 @@ const tool = (turnId: string) =>
   ({ kind: "tool", id: `${turnId}-t`, turnId, title: "listSites", tool: undefined, status: "running", detail: undefined }) as unknown as Item;
 
 describe("the stage of the newest turn", () => {
-  test("walks from sending, to waiting for the computer, to the agent getting ready", () => {
+  test("walks from sending, to waiting for the computer, to no words while the agent starts up", () => {
     expect(turnStage([prompt("u1", "queued", true)], names)).toEqual({ turnId: "u1", label: "傳送中" });
     expect(turnStage([prompt("u1", "queued")], names)).toEqual({ turnId: "u1", label: "等待 Justin's Mac 接手" });
-    expect(turnStage([prompt("u1", "running")], names)).toEqual({ turnId: "u1", label: "Claude Code 準備中" });
+    expect(turnStage([prompt("u1", "running")], names)).toEqual({ turnId: "u1", label: undefined });
   });
 
   test("says it is thinking while its thinking streams, and working once it acts", () => {
@@ -44,7 +43,7 @@ describe("the stage of the newest turn", () => {
   test("reads only the newest turn, and names an unknown computer plainly", () => {
     const earlier = [prompt("u1", "done"), tool("u1")];
     const unknown = { ...(prompt("u2", "queued") as object), agent: { hostId: "pc", agentId: "codex" } } as unknown as Item;
-    expect(turnStage([...earlier, prompt("u2", "running")], names)).toEqual({ turnId: "u2", label: "Claude Code 準備中" });
+    expect(turnStage([...earlier, prompt("u2", "running")], names)).toEqual({ turnId: "u2", label: undefined });
     expect(turnStage([...earlier, unknown], names)?.label).toBe("等待 你的電腦 接手");
     expect(turnStage([], names)).toBeUndefined();
   });

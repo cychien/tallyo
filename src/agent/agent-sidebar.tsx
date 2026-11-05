@@ -243,14 +243,11 @@ function ConnectHere({ start }: { readonly start: () => Promise<void> }) {
 }
 
 function Conversation() {
-  const { items, status, hosts, agents } = useChat();
+  const { items, status, hosts } = useChat();
   const working = status === "sending" || status === "running";
   const last = items.at(-1)?.id;
   const stage = working
-    ? turnStage(items, {
-        hostName: (hostId) => hosts.find((host) => host.id === hostId)?.name,
-        agentName: (hostId, agentId) => agents.find((agent) => agent.key === `${hostId}/${agentId}`)?.name,
-      })
+    ? turnStage(items, { hostName: (hostId) => hosts.find((host) => host.id === hostId)?.name })
     : undefined;
   const since = useTurnStart(stage?.turnId);
   return (
@@ -273,7 +270,7 @@ function Conversation() {
                 <ChatItemView item={item} latest={latest} />
                 {latest ? (
                   <div className="mt-2">
-                    <Working label={stage?.label ?? "處理中"} since={since} />
+                    <Working label={stage ? stage.label : "處理中"} since={since} />
                   </div>
                 ) : null}
               </>
