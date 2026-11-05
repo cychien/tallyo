@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { t } from "./i18n/index.js";
-import { activeOrg, setActiveOrg } from "./org.js";
+import { activeOrg, refusesStoredOrg, setActiveOrg } from "./org.js";
 import { Button, Card, ErrorText, Field, Input } from "./ui.js";
 
 /**
@@ -16,6 +16,14 @@ export function OrgGate({ children }: { readonly children: ReactNode }) {
   const queryClient = useQueryClient();
   const [chosen, setChosen] = useState(activeOrg);
   const valid = orgs.data?.some((org) => org.id === chosen) ?? false;
+  const stale = refusesStoredOrg(orgs.error, chosen);
+
+  useEffect(() => {
+    if (!stale) return;
+    setActiveOrg(null);
+    setChosen(null);
+    void queryClient.invalidateQueries();
+  }, [stale, queryClient]);
 
   useEffect(() => {
     if (!orgs.data || orgs.data.length === 0 || valid) return;
@@ -25,7 +33,7 @@ export function OrgGate({ children }: { readonly children: ReactNode }) {
     void queryClient.invalidateQueries();
   }, [orgs.data, valid, queryClient]);
 
-  if (orgs.isPending) return null;
+  if (orgs.isPending || stale) return null;
   if (orgs.error) return <ErrorText error={orgs.error} />;
   if (orgs.data.length === 0) return <CreateFirstOrg />;
   if (!valid) return null;
