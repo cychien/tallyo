@@ -75,7 +75,9 @@ export const reportSchema = z.discriminatedUnion("kind", [
       interval: z
         .enum(INTERVALS)
         .default("day")
-        .describe(`Bucket size. \`hour\` covers a range of at most ${MAX_HOURLY_DAYS} days; \`minute\` one day (today, yesterday or from = to)`),
+        .describe(
+          `Bucket size. \`hour\` covers a range of at most ${MAX_HOURLY_DAYS} days and \`minute\` one day (today, yesterday or from = to), counted by the longest the range can ever be: \`all_time\` and \`this_year\` never qualify for \`hour\` however short they are now, so use from/to`,
+        ),
       metrics: z.array(metricRefSchema).min(1).max(16),
     })
     .describe("Totals over the range plus one row per interval"),
@@ -185,7 +187,7 @@ function checkAgainstCatalog(
         path: ["report", "interval"],
         message:
           report.interval === "hour"
-            ? `interval hour covers a range of at most ${MAX_HOURLY_DAYS} days; pick a shorter range (last 7d, 14d, 30d, this_month) or interval day`
+            ? `interval hour covers a range of at most ${MAX_HOURLY_DAYS} days, counted by the longest the range can ever be; pick last 7d, 14d, 30d, this_month, a from/to of at most ${MAX_HOURLY_DAYS} days, or interval day`
             : "interval minute covers one day; pick today, yesterday or a range with from = to, or interval hour",
       });
     }
