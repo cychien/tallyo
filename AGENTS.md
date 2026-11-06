@@ -21,5 +21,6 @@ https://cychien.github.io/parlor/llms.txt (every page, as Markdown) before chang
 
 ## Commands
 
-- `pnpm dev`: runs until stopped; the app is on http://localhost:5173.
+- `pnpm dev`: runs until stopped; the app is on http://localhost:5173, on production data that it
+  never writes (README). `pnpm dev:local` runs it on empty local data.
 - `pnpm typecheck` and `pnpm test` must pass before you finish.

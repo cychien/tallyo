@@ -17,7 +17,14 @@ Infrastructure that outlives a deployable (ClickHouse host, queues, KV, Neon) is
 
 ## Develop
 
-A local ClickHouse (the tests start their own; this one is for `pnpm dev`):
+`pnpm dev` runs the app on production data and writes nothing to production: Postgres is your own
+Neon branch of production (`local-<you>`, forked on first run; `pnpm dev --reset` re-forks it), and
+ClickHouse is production's, read only: the analytics user can only read, and the app refuses control
+writes, so site settings cannot be saved. Sign in with your production account. It needs the `tallyo`
+AWS profile (or `AWS_PROFILE`) for `infra/` state and a Neon login (`npx neonctl auth` or `NEON_API_KEY`).
+
+`pnpm dev:local` runs on empty local data instead: for saving site settings, the ingest pipeline end
+to end, or working offline. It needs a local ClickHouse (the tests start their own):
 
 ```sh
 nix build nixpkgs#clickhouse -o .local/ch            # or set CLICKHOUSE_BIN
@@ -30,7 +37,7 @@ CLICKHOUSE_URL=http://127.0.0.1:18123 CLICKHOUSE_PIPELINE_PASSWORD=dev-pipeline 
 passwords. Then the app, and both Workers sharing the app's local KV:
 
 ```sh
-pnpm dev
+pnpm dev:local
 mkdir -p .local/shared-state && ln -sfn ../../.parlor/cloudflare/state .local/shared-state/v3
 pnpm build:script && npx wrangler dev -c workers/collect/wrangler.jsonc -c workers/pipeline/wrangler.jsonc \
   --port 8787 --persist-to .local/shared-state

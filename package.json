@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "parlor dev",
+    "dev": "scripts/dev.sh",
+    "dev:local": "parlor dev",
     "build": "parlor build",
     "typecheck": "parlor typegen && tsc --noEmit && tsc --noEmit -p workers && tsc --noEmit -p script",
     "test": "vitest run",
