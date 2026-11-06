@@ -42,6 +42,7 @@ export async function testClickHouse(options: { readonly through?: string } = {}
   await admin.command(`CREATE DATABASE ${database}`);
   const owner = scoped(createClickHouseHttp({ url, user: "tallyo_owner", password: "" }), database);
   await migrate(owner, migrationFiles().filter((file) => options.through === undefined || file.id <= options.through), database);
+  await removeTtls(owner);
   const users = new Map<string, ClickHouseHttp>();
   return {
     url,
@@ -53,6 +54,18 @@ export async function testClickHouse(options: { readonly through?: string } = {}
       return users.get(user)!;
     },
   };
+}
+
+/**
+ * Specs seed fixed dates, while a TTL counts from the real clock: left in place, it expires their
+ * fixtures as the calendar moves on. A TTL only reclaims storage; reads bound time themselves.
+ */
+async function removeTtls(owner: ClickHouseHttp): Promise<void> {
+  const tables = await owner.select<{ name: string }>(
+    "SELECT name FROM system.tables WHERE database = currentDatabase() AND match(engine_full, '\\\\bTTL\\\\b')",
+    new Map(),
+  );
+  for (const { name } of tables) await owner.command(`ALTER TABLE ${name} REMOVE TTL`);
 }
 
 /** Creates the role's login user for this database (roles are global, users per spec). */
