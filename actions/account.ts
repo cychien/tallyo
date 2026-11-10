@@ -5,7 +5,8 @@ import { isAPIError } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { authApi, googleCredentials } from "../auth.js";
+import { authApi, authSecret, googleCredentials } from "../auth.js";
+import { pendingLinkUser } from "../linking.js";
 import { PASSWORD_ERROR_CODES, PASSWORD_MAX, PASSWORD_MIN, passwordProblem } from "../password.js";
 import { platform } from "../platform/index.js";
 import { account, user } from "../schema/index.js";
@@ -68,6 +69,21 @@ export const accountActions = {
     description: "The ways to sign in to this deployment, for the sign-in page.",
     input: z.object({}),
     run: (): { readonly google: boolean } => ({ google: googleCredentials() !== undefined }),
+  }),
+
+  pendingGoogleLink: publicAction({
+    description:
+      "The account a Google sign-in stopped at because Google may not join it by itself (linking.ts): its name, email, " +
+      "avatar and whether it has a password, so the sign-in page can ask it to prove itself before linking Google. " +
+      "`token` is the sign-in page's error_description; it lasts 10 minutes.",
+    input: z.object({ token: z.string().min(1).max(4096) }),
+    reads: [user],
+    run: async ({ token }, ctx): Promise<{ readonly email: string; readonly name: string; readonly image: string | null; readonly hasPassword: boolean }> => {
+      const userId = await pendingLinkUser(token, await authSecret());
+      if (!userId) throw new ActionError("not_found", "This sign-in has expired; continue with Google again.");
+      const { email, name, image, hasPassword } = await profileOf(ctx.db, userId);
+      return { email, name, image, hasPassword };
+    },
   }),
 
   getProfile: userAction({

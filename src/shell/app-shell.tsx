@@ -6,7 +6,8 @@ import { createPortal } from "react-dom";
 
 import { AgentDock, AskTallyoButton } from "../agent/agent-dock.js";
 import { IconButton } from "../components/ui/button.js";
-import { CollectionPausedBar } from "../features/billing/notices.js";
+import { LinkedNotice } from "../features/auth/linked-notice.js";
+import { BillingBar, BillingReminder } from "../features/billing/notices.js";
 import { TooltipProvider } from "../components/ui/overlay.js";
 import { cx } from "../lib/cx.js";
 import { AppSidebar } from "./app-sidebar.js";
@@ -68,8 +69,9 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
               </BaseDialog.Portal>
             </BaseDialog.Root>
             <div className="@container/main flex h-dvh min-w-0 flex-1 flex-col">
-              <CollectionPausedBar />
               <div ref={setHeaderSlot} className="relative z-20 shrink-0" />
+              <LinkedNotice />
+              <BillingBar />
               <div ref={setScroller} data-page-scroller="" className="min-h-0 flex-1 overflow-y-auto">
                 {children}
               </div>
@@ -103,6 +105,7 @@ export function PageHeader({ title, actions, status, className }: { readonly tit
         <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2.5">
           {actions}
           {status ? <span className="hidden text-12.5 text-mute-2 @2xl/main:inline">{status}</span> : null}
+          <BillingReminder />
           <AskTallyoButton />
         </div>
       </div>

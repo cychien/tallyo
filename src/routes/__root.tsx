@@ -6,7 +6,7 @@ import { withSignIn } from "../auth/sign-in-gate.js";
 
 export const Route = createRootRouteWithContext<ParlorRouterContext>()({
   staticData: {
-    description: "Tallyo. Signed-out visitors see sign-in and sign-up; everything else needs a session.",
+    description: "Tallyo. Signed-out visitors see sign-in, sign-up and password reset; everything else needs a session.",
     views: [agentPanel],
   },
   component: withSignIn(() => <Outlet />),

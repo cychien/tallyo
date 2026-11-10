@@ -1,7 +1,6 @@
 import { ensureActionQueryData, useActionSuspenseQuery } from "@parlor/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { BillingBanner } from "../../../features/billing/notices.js";
 import { paceOf } from "../../../features/billing/pace.js";
 import { CurrentPlanCard, TrialHero } from "../../../features/billing/plan.js";
 import { PlanChange, PlanPicker } from "../../../features/billing/plans.js";
@@ -41,7 +40,6 @@ function Billing() {
   return (
     <>
       <SettingsPaneHeader title="方案與帳單" description={`${org.name}的訂閱與用量。只有擁有者可以訂閱或變更方案。`} />
-      <BillingBanner billing={billing} isOwner={isOwner} checkoutDone={checkoutDone} />
       {billing.status === "trialing" ? (
         <TrialHero billing={billing} />
       ) : (

@@ -66,6 +66,7 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
   };
 
   const other = { next: search.next, email: search.email };
+  const forgotEmail = () => (document.getElementById("auth-email") as HTMLInputElement | null)?.value.trim() || search.email;
 
   return (
     <>
@@ -86,7 +87,17 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
           <Field label="Email" htmlFor="auth-email">
             <Input id="auth-email" name="email" type="email" size="lg" placeholder="you@company.com" autoComplete="email" defaultValue={search.email} required />
           </Field>
-          <Field label="密碼" htmlFor="auth-password">
+          <Field
+            label="密碼"
+            htmlFor="auth-password"
+            aside={
+              signingUp ? undefined : (
+                <Link to="/forgot-password" search={() => ({ email: forgotEmail() })} className="font-medium text-brand hover:underline underline-offset-2">
+                  忘記密碼？
+                </Link>
+              )
+            }
+          >
             <PasswordInput
               id="auth-password"
               name="password"

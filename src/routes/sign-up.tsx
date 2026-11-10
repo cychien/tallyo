@@ -4,7 +4,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SplitLayout } from "../components/split-layout.js";
 import { AuthForm } from "../features/auth/auth-form.js";
 import { CardWall } from "../features/auth/card-wall.js";
-import { authSearchSchema } from "../features/auth/flow.js";
+import { authSearchSchema, LINK_NEEDS_VERIFICATION, safeNext } from "../features/auth/flow.js";
+import { LinkGoogle } from "../features/auth/link-google.js";
 
 export const Route = createFileRoute("/sign-up")({
   staticData: {
@@ -17,9 +18,14 @@ export const Route = createFileRoute("/sign-up")({
 });
 
 function SignUp() {
+  const search = Route.useSearch();
   return (
     <SplitLayout art={<CardWall variant="sign-up" />}>
-      <AuthForm mode="sign-up" search={Route.useSearch()} />
+      {search.error === LINK_NEEDS_VERIFICATION && search.error_description ? (
+        <LinkGoogle token={search.error_description} next={safeNext(search.next)} />
+      ) : (
+        <AuthForm mode="sign-up" search={search} />
+      )}
     </SplitLayout>
   );
 }

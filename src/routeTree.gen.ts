@@ -10,8 +10,10 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as OrgRouteImport } from "./routes/_org";
+import { Route as ForgotPasswordRouteImport } from "./routes/forgot-password";
 import { Route as LinkRouteImport } from "./routes/link";
 import { Route as PrivacyRouteImport } from "./routes/privacy";
+import { Route as ResetPasswordRouteImport } from "./routes/reset-password";
 import { Route as SignInRouteImport } from "./routes/sign-in";
 import { Route as SignUpRouteImport } from "./routes/sign-up";
 import { Route as TermsRouteImport } from "./routes/terms";
@@ -42,6 +44,11 @@ const OrgRoute = OrgRouteImport.update({
   id: "/_org",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: "/forgot-password",
+  path: "/forgot-password",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const LinkRoute = LinkRouteImport.update({
   id: "/link",
   path: "/link",
@@ -50,6 +57,11 @@ const LinkRoute = LinkRouteImport.update({
 const PrivacyRoute = PrivacyRouteImport.update({
   id: "/privacy",
   path: "/privacy",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: "/reset-password",
+  path: "/reset-password",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SignInRoute = SignInRouteImport.update({
@@ -187,8 +199,10 @@ const OrgShellSitesSiteIdReportsReportIdRoute =
 
 export interface FileRoutesByFullPath {
   "/": typeof OrgShellIndexRoute;
+  "/forgot-password": typeof ForgotPasswordRoute;
   "/link": typeof LinkRoute;
   "/privacy": typeof PrivacyRoute;
+  "/reset-password": typeof ResetPasswordRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/terms": typeof TermsRoute;
@@ -215,8 +229,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof OrgShellIndexRoute;
+  "/forgot-password": typeof ForgotPasswordRoute;
   "/link": typeof LinkRoute;
   "/privacy": typeof PrivacyRoute;
+  "/reset-password": typeof ResetPasswordRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/terms": typeof TermsRoute;
@@ -242,8 +258,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/_org": typeof OrgRouteWithChildren;
+  "/forgot-password": typeof ForgotPasswordRoute;
   "/link": typeof LinkRoute;
   "/privacy": typeof PrivacyRoute;
+  "/reset-password": typeof ResetPasswordRoute;
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/terms": typeof TermsRoute;
@@ -274,8 +292,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/forgot-password"
     | "/link"
     | "/privacy"
+    | "/reset-password"
     | "/sign-in"
     | "/sign-up"
     | "/terms"
@@ -302,8 +322,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
+    | "/forgot-password"
     | "/link"
     | "/privacy"
+    | "/reset-password"
     | "/sign-in"
     | "/sign-up"
     | "/terms"
@@ -328,8 +350,10 @@ export interface FileRouteTypes {
   id:
     | "__root__"
     | "/_org"
+    | "/forgot-password"
     | "/link"
     | "/privacy"
+    | "/reset-password"
     | "/sign-in"
     | "/sign-up"
     | "/terms"
@@ -359,8 +383,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   OrgRoute: typeof OrgRouteWithChildren;
+  ForgotPasswordRoute: typeof ForgotPasswordRoute;
   LinkRoute: typeof LinkRoute;
   PrivacyRoute: typeof PrivacyRoute;
+  ResetPasswordRoute: typeof ResetPasswordRoute;
   SignInRoute: typeof SignInRoute;
   SignUpRoute: typeof SignUpRoute;
   TermsRoute: typeof TermsRoute;
@@ -376,6 +402,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof OrgRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/forgot-password": {
+      id: "/forgot-password";
+      path: "/forgot-password";
+      fullPath: "/forgot-password";
+      preLoaderRoute: typeof ForgotPasswordRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/link": {
       id: "/link";
       path: "/link";
@@ -388,6 +421,13 @@ declare module "@tanstack/react-router" {
       path: "/privacy";
       fullPath: "/privacy";
       preLoaderRoute: typeof PrivacyRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/reset-password": {
+      id: "/reset-password";
+      path: "/reset-password";
+      fullPath: "/reset-password";
+      preLoaderRoute: typeof ResetPasswordRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/sign-in": {
@@ -649,8 +689,10 @@ const OrgRouteWithChildren = OrgRoute._addFileChildren(OrgRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   OrgRoute: OrgRouteWithChildren,
+  ForgotPasswordRoute: ForgotPasswordRoute,
   LinkRoute: LinkRoute,
   PrivacyRoute: PrivacyRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   TermsRoute: TermsRoute,

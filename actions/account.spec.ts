@@ -8,6 +8,8 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import { createAuth, googleCredentials } from "../auth.js";
+import { pendingLinkToken } from "../linking.js";
+import { overridePlatform } from "../platform/index.js";
 import { tallyoRoutes } from "../platform/routes.js";
 import { account, user } from "../schema/index.js";
 import { createScopeResolver } from "../tenancy/index.js";
@@ -18,12 +20,17 @@ import { registry } from "./index.js";
  * Auth on the app's tables: sessions are cookies from its own sign-up and sign-in endpoints.
  */
 const ORIGIN = "http://localhost:5199";
+const SECRET = "a-test-secret-that-is-long-enough-for-better-auth";
 let server: FrameworkServer;
 let database: DatabaseHandle;
+const mails: { readonly to: readonly string[]; readonly subject: string; readonly text: string }[] = [];
+const sending: Promise<unknown>[] = [];
+let restorePlatform: () => void = () => {};
 
 beforeAll(async () => {
   process.env.PARLOR_ORIGIN = ORIGIN;
-  process.env.BETTER_AUTH_SECRET = "a-test-secret-that-is-long-enough-for-better-auth";
+  process.env.BETTER_AUTH_SECRET = SECRET;
+  restorePlatform = overridePlatform({ mailer: { send: async (mail) => void mails.push(mail) }, background: (work) => void sending.push(work) });
   database = await createDatabase({ dataDir: "memory://", migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)) });
   server = createServer({
     actions: registry,
@@ -35,7 +42,15 @@ beforeAll(async () => {
   await authCall("/sign-up/email", { name: "Mei", email: "mei@shop.test", password: "first-password" });
 }, 60_000);
 
-afterAll(() => server?.close());
+afterAll(() => {
+  restorePlatform();
+  return server?.close();
+});
+
+async function lastMailTo(email: string) {
+  await Promise.all(sending.splice(0));
+  return mails.filter((mail) => mail.to.includes(email)).at(-1);
+}
 
 async function authCall(path: string, body: unknown): Promise<Response> {
   return server.fetch(
@@ -118,4 +133,46 @@ test("an account that has a password changes it instead of setting one", async (
     code: "invalid_input",
     message: "This account already has a password; change it with the current one.",
   });
+});
+
+test("a forgotten password is reset through the emailed link, which also proves the address", async () => {
+  const before = mails.length;
+  expect((await authCall("/request-password-reset", { email: "nobody@shop.test", redirectTo: `${ORIGIN}/reset-password` })).ok).toBe(true);
+  await Promise.all(sending.splice(0));
+  expect(mails.length).toBe(before);
+
+  expect((await authCall("/request-password-reset", { email: "mei@shop.test", redirectTo: `${ORIGIN}/reset-password` })).ok).toBe(true);
+  const mail = await lastMailTo("mei@shop.test");
+  expect(mail?.subject).toBe("重設你的 Tallyo 密碼");
+  const link = /https?:\/\/\S+/.exec(mail!.text)![0];
+  const landing = await server.fetch(new Request(link));
+  const token = new URL(landing.headers.get("location")!, ORIGIN).searchParams.get("token");
+  expect(new URL(landing.headers.get("location")!, ORIGIN).pathname).toBe("/reset-password");
+
+  expect((await authCall("/reset-password", { newPassword: "password", token })).ok).toBe(false);
+  expect((await authCall("/reset-password", { newPassword: "fourth-pass-77", token })).ok).toBe(true);
+  expect(await signIn("fourth-pass-77")).toBeDefined();
+  const [row] = await database.db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.email, "mei@shop.test"));
+  expect(row?.emailVerified).toBe(true);
+  expect((await authCall("/reset-password", { newPassword: "fifth-pass-88", token })).ok).toBe(false);
+});
+
+test("a code sent to the address signs the account in, and never makes a new one", async () => {
+  expect((await authCall("/email-otp/send-verification-otp", { email: "mei@shop.test", type: "sign-in" })).ok).toBe(true);
+  const code = /\b(\d{6})\b/.exec((await lastMailTo("mei@shop.test"))!.text)![1];
+  expect((await authCall("/sign-in/email-otp", { email: "mei@shop.test", otp: "000000" === code ? "111111" : "000000" })).ok).toBe(false);
+  const signedIn = await authCall("/sign-in/email-otp", { email: "mei@shop.test", otp: code });
+  expect(signedIn.ok).toBe(true);
+  expect(signedIn.headers.getSetCookie().length).toBeGreaterThan(0);
+
+  await authCall("/email-otp/send-verification-otp", { email: "nobody@shop.test", type: "sign-in" });
+  expect((await authCall("/sign-in/email-otp", { email: "nobody@shop.test", otp: "123456" })).ok).toBe(false);
+  expect(await database.db.select().from(user).where(eq(user.email, "nobody@shop.test"))).toEqual([]);
+});
+
+test("pendingGoogleLink names the account a stopped Google sign-in was for, and nothing for a bad token", async () => {
+  const [mei] = await database.db.select({ id: user.id }).from(user).where(eq(user.email, "mei@shop.test"));
+  const token = await pendingLinkToken(mei!.id, SECRET);
+  expect(await as(undefined).call("pendingGoogleLink", { token })).toEqual({ email: "mei@shop.test", name: "Mei", image: null, hasPassword: true });
+  await expect(as(undefined).call("pendingGoogleLink", { token: "nope" })).rejects.toMatchObject({ code: "not_found" });
 });

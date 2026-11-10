@@ -88,7 +88,7 @@ export function GoalsTable({
     return (
       <Card>
         <CardHeader title="目標" />
-        <EmptyState icon={Target02Icon} title="沒有目標" className="border-t border-line-2" />
+        <EmptyState icon={Target02Icon} title="還沒有目標" className="border-t border-line-2" />
       </Card>
     );
   }

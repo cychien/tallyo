@@ -106,7 +106,7 @@ function SavedReports() {
         <Card>
           <EmptyState
             icon={Bookmark01Icon}
-            title="沒有已存報表"
+            title="還沒有報表"
             className="py-14"
             action={
               <div className="flex flex-wrap justify-center gap-2">

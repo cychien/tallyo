@@ -3,11 +3,16 @@ import * as z from "zod";
 
 import { PASSWORD_ERROR_CODES, PASSWORD_MIN, type PasswordIdentity, type PasswordProblem, passwordProblem } from "../../../password.js";
 
+/** A Google sign-in stopped at an existing account it may not join by itself; `error_description` names it (linking.ts). */
+export const LINK_NEEDS_VERIFICATION = "link_needs_verification";
+
 /** `next` is where to go once signed in; `email` prefills the form, as an invitation link does. */
 export const authSearchSchema = z.object({
   next: z.string().optional().catch(undefined),
   email: z.string().optional().catch(undefined),
   error: z.string().optional().catch(undefined),
+  /** A stopped Google sign-in's pending link token (linking.ts), next to `error`. */
+  error_description: z.string().optional().catch(undefined),
 });
 
 export type AuthSearch = z.infer<typeof authSearchSchema>;
@@ -42,6 +47,11 @@ const AUTH_ERRORS: Readonly<Record<string, string>> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "這個 Email 已經有帳號了，請直接登入",
   INVALID_EMAIL: "Email 的格式不對",
   EMAIL_NOT_VERIFIED: "這個 Email 還沒有驗證",
+  INVALID_TOKEN: "這個重設連結已失效或用過了，請重新寄一封",
+  INVALID_OTP: "驗證碼不對，請再試一次",
+  OTP_EXPIRED: "驗證碼過期了，請重寄一封",
+  TOO_MANY_ATTEMPTS: "錯太多次了，請重寄一封驗證碼",
+  TOO_MANY_REQUESTS: "嘗試太多次了，請稍後再試",
   ...Object.fromEntries(Object.entries(PASSWORD_ERROR_CODES).map(([problem, code]) => [code, PASSWORD_MESSAGES[problem as PasswordProblem]])),
 };
 

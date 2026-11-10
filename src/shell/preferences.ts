@@ -43,3 +43,25 @@ export function useLastSite(): string | null {
 export function useSidebarCollapsed(): boolean {
   return useSyncExternalStore(sidebarMode.subscribe, sidebarMode.get, sidebarMode.get) === "collapsed";
 }
+
+/** Notices this browser has closed, as `<org id>|<notice key>`; the newest 50 are kept. */
+const dismissedNotices = stored<string>("tallyo:dismissed-notices", null);
+
+function dismissedList(): readonly string[] {
+  try {
+    const parsed: unknown = JSON.parse(dismissedNotices.get() ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function useNoticeDismissed(id: string): boolean {
+  const raw = useSyncExternalStore(dismissedNotices.subscribe, dismissedNotices.get, dismissedNotices.get);
+  return raw !== null && dismissedList().includes(id);
+}
+
+export function setNoticeDismissed(id: string, dismissed: boolean): void {
+  const rest = dismissedList().filter((entry) => entry !== id);
+  dismissedNotices.set(JSON.stringify(dismissed ? [...rest, id].slice(-50) : rest));
+}

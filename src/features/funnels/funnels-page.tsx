@@ -139,8 +139,7 @@ function NoFunnels({ siteId, goals, canAdmin, onCreate }: { readonly siteId: str
             ) : null
           }
         >
-          漏斗把訪客依序走過的步驟串起來，例如瀏覽商品、加入購物車、完成訂單，看出每一步留下多少人、在哪一步流失最多。
-          {canAdmin ? "" : "請組織的管理員新增。"}
+          {canAdmin ? null : "請組織的管理員新增。"}
         </EmptyState>
       </Card>
     </>

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export const SIGN_IN_PATH = "/sign-in";
 
 /** Pages a signed-out visitor may open: signing in, signing up, an invitation link, and the legal documents. */
-const PUBLIC = [/^\/sign-in$/, /^\/sign-up$/, /^\/invite\//, /^\/privacy$/, /^\/terms$/];
+const PUBLIC = [/^\/sign-in$/, /^\/sign-up$/, /^\/forgot-password$/, /^\/reset-password$/, /^\/invite\//, /^\/privacy$/, /^\/terms$/];
 
 /** Wraps the root: public pages render bare, everything else needs a session. */
 export function withSignIn(Layout: () => ReactNode): () => ReactNode {
