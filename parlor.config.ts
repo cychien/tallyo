@@ -23,5 +23,7 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
+    // The CSP's font-src is 'self', which refuses a font Vite would inline as a data: URL.
+    build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
   },
 });
