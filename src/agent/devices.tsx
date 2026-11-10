@@ -20,7 +20,7 @@ function LinkQr({ value }: { readonly value: string }) {
       role="img"
       aria-label="用來連結這個裝置的 QR code"
       shapeRendering="crispEdges"
-      className="mx-auto size-40 rounded bg-white text-zinc-900"
+      className="mx-auto size-40 rounded bg-white text-ink"
     >
       <path d={path} fill="currentColor" />
     </svg>
@@ -35,9 +35,9 @@ export function LinkCard() {
     return (
       <Panel title="連結這個裝置">
         <p>要在這個瀏覽器使用 {link.hostName} 上的 AI，需要先連結一次，就像在新裝置登入通訊軟體一樣。</p>
-        {link.expired ? <p>代碼已過期，請重新產生。</p> : null}
+        {link.expired ? <p>代碼已過期，請重新產生</p> : null}
         {link.error ? (
-          <p role="alert" className="text-red-600">
+          <p role="alert" className="text-danger">
             {link.error}
           </p>
         ) : null}
@@ -51,7 +51,7 @@ export function LinkCard() {
             </button>
           ) : null}
         </div>
-        <p className="text-xs text-zinc-500">訊息和資料都留在 Tallyo，連結只讓這個裝置能把請求送到你電腦上的 AI。</p>
+        <p className="text-11.5 text-mute-2">訊息和資料都留在 Tallyo，連結只讓這個裝置能把請求送到你電腦上的 AI。</p>
       </Panel>
     );
   }
@@ -61,7 +61,7 @@ export function LinkCard() {
         <>
           <p>用已經連結的手機掃描，或在已連結的裝置打開 AI 助理，選「連結其他裝置」並輸入這組代碼：</p>
           {link.qr ? <LinkQr value={link.qr} /> : null}
-          <p data-testid="link-code" className="text-center font-mono text-xl font-semibold tracking-widest text-zinc-900">
+          <p data-testid="link-code" className="text-center text-20 font-medium tracking-widest text-ink">
             {formatCode(link.code)}
           </p>
         </>
@@ -72,7 +72,7 @@ export function LinkCard() {
           : `身邊沒有已連結的裝置？在 ${link.hostName} 的終端機執行：`}
       </p>
       {link.command ? <CommandBlock command={link.command} /> : null}
-      <p className="text-xs text-zinc-500">代碼 15 分鐘內有效。</p>
+      <p className="text-11.5 text-mute-2">代碼 15 分鐘內有效。</p>
     </Panel>
   );
 }
@@ -141,7 +141,7 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="text-xs text-zinc-500">新裝置上顯示的代碼</span>
+          <span className="text-11.5 text-mute-2">新裝置上顯示的代碼</span>
           <input
             name="link-code"
             value={code}
@@ -150,11 +150,11 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
             autoCapitalize="characters"
             spellCheck={false}
             placeholder="K7M4-PX2Q-8R"
-            className="w-full rounded-md border border-zinc-300 px-3 py-2 font-mono text-sm tracking-widest text-zinc-900 uppercase"
+            className="w-full rounded-md border border-line-3 px-3 py-2 text-12.5 tracking-widest text-ink uppercase"
           />
         </label>
         {state.step === "error" ? (
-          <p role="alert" className="text-red-600">
+          <p role="alert" className="text-danger">
             {state.message}
           </p>
         ) : null}
@@ -189,7 +189,7 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
           載入中…
         </p>
       ) : (
-        <ul className="divide-y divide-zinc-100">
+        <ul className="divide-y divide-line-2">
           {devices.map((device) => {
             const linkedHere = reporting.some((host) => host.devices!.includes(device.id));
             const from = nameOf(device.linkedBy);
@@ -198,11 +198,11 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
               <li key={device.id} className="flex flex-col gap-1.5 py-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-zinc-900 wrap-anywhere">
+                    <p className="text-ink wrap-anywhere">
                       {device.name}
-                      {device.current ? <span className="ml-1.5 text-xs text-zinc-400">這個裝置</span> : null}
+                      {device.current ? <span className="ml-1.5 text-11.5 text-faint">這個裝置</span> : null}
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-11.5 text-mute-2">
                       {from ? `由 ${from} 連結` : `${shortDate(device.createdAt)} 加入`}
                       {reporting.length > 0 && !linkedHere ? " · 未連結" : ""}
                     </p>
@@ -238,7 +238,7 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
                         : `移除 ${device.name}？它將不能再使用你的 AI。`}
                     </p>
                     {removal.step === "error" && removal.id === device.id ? (
-                      <p role="alert" className="text-red-600">
+                      <p role="alert" className="text-danger">
                         {removal.message}
                       </p>
                     ) : null}
@@ -282,7 +282,7 @@ export function LinkedNotices() {
           <Panel key={device.id} title={`${device.name} 已連結`}>
             <p>它現在可以使用你的 AI。如果不是你本人操作，請立即移除。</p>
             {failed?.step === "error" ? (
-              <p role="alert" className="text-red-600">
+              <p role="alert" className="text-danger">
                 {failed.message}
               </p>
             ) : null}
@@ -301,7 +301,7 @@ export function LinkedNotices() {
                     if (removed) dismiss(device.id);
                   })
                 }
-                className={`${PRIMARY} bg-red-600 enabled:hover:bg-red-700`}
+                className={`${PRIMARY} bg-danger enabled:hover:bg-danger-ink`}
               >
                 {removal.step === "removing" ? <Spinner size={14} /> : null}
                 移除

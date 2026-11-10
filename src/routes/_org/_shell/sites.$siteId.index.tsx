@@ -1,0 +1,168 @@
+import { defineAgentView } from "@parlor/client";
+import { ensureActionQueryData, useActionSuspenseQuery, useAgentView } from "@parlor/client/react";
+import { PlusIcon } from "@hugeicons/core-free-icons";
+import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
+import * as z from "zod/mini";
+
+import { ATTRIBUTION_MODELS, type FunnelResult, type MetricKey, type QueryInput } from "../../../../analytics/index.js";
+import { Button } from "../../../components/ui/button.js";
+import { Notice } from "../../../components/ui/feedback.js";
+import { CreateGoalDialog } from "../../../features/goals/create-goal-dialog.js";
+import { FunnelCard } from "../../../features/overview/funnel-card.js";
+import { useLiveVisitors } from "../../../features/overview/live.js";
+import { goalMetric, KPI_METRICS, shareBasis } from "../../../features/overview/metrics.js";
+import { SourcesCard } from "../../../features/overview/sources-card.js";
+import { TrendCard } from "../../../features/overview/trend-card.js";
+import { Freshness } from "../../../features/report/freshness.js";
+import { metricRefOf } from "../../../features/report/metrics.js";
+import { usePreviousReport, useSiteReport } from "../../../features/report/queries.js";
+import { COMPARE_KEYS, intervalOf, RANGE_KEYS, RANGE_LABELS, type ReportSearch } from "../../../features/report/search.js";
+import { ReportToolbar } from "../../../features/report/toolbar.js";
+import { errorMessage } from "../../../lib/format.js";
+import { isFunnel } from "../../../features/funnels/steps.js";
+import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+type FunnelReport = Extract<QueryInput["report"], { kind: "funnel" }>;
+
+const overviewView = defineAgentView({
+  name: "overview",
+  description:
+    "The site overview's settings. range: today, yesterday, 7d, 30d, 90d, this_month, last_month, 12mo or all_time. " +
+    "compare: previous (each number shows its change against the period just before, and the chart draws that period dashed) or none. " +
+    "attribution: last_non_direct, first_touch or converting_session. The chart's bucket follows the range (hourly for today " +
+    "and yesterday, daily up to 90 days, weekly beyond). metric: the KPI the chart plots, one of visitors, revenue, paying_visitors, " +
+    "revenue_rate, revenue_per_visitor, or goal:<goalId>:conversions for a goal pinned to the overview. Set them to change what the page shows; " +
+    "the numbers come from the query tool with the same arguments.",
+  schema: z.object({
+    range: z.enum(RANGE_KEYS),
+    compare: z.enum(COMPARE_KEYS),
+    attribution: z.enum(ATTRIBUTION_MODELS),
+    metric: z.string(),
+  }),
+  writable: ["range", "compare", "attribution", "metric"],
+});
+
+export const Route = createFileRoute("/_org/_shell/sites/$siteId/")({
+  staticData: {
+    description:
+      "A site's overview: unique visitors, revenue, paying visitors, paid conversion rate, revenue per visitor and pinned goals for the range with their change against the previous period, " +
+      "visitors on the site now, a trend of the selected number, sources ranked by a chosen metric with the channel mix, and a saved funnel with its weakest step.",
+    views: [overviewView],
+  },
+  loader: ({ context, params }) =>
+    Promise.all([ensureActionQueryData(context, "listGoals", { siteId: params.siteId }), ensureActionQueryData(context, "listReports", { siteId: params.siteId })]),
+  component: Overview,
+});
+
+function Overview() {
+  const { siteId } = Route.useParams();
+  const search = useSearch({ from: "/_org/_shell/sites/$siteId" });
+  const navigate = useNavigate();
+  const update = (next: Partial<ReportSearch>) => void navigate({ to: ".", search: (previous) => ({ ...previous, ...next }), replace: true });
+  const { data: site } = useActionSuspenseQuery("getSite", { siteId });
+  const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
+  const { data: reports } = useActionSuspenseQuery("listReports", { siteId });
+
+  const goalNames = new Map(goals.map((goal) => [goal.id as string, goal.name]));
+  const pinned = site.pinnedGoals.map((id) => goalMetric(id));
+  const tiles = new Set<MetricKey>([...KPI_METRICS, ...pinned]);
+  const [chosenMetric, setMetric] = useState<MetricKey>("visitors");
+  const metric = tiles.has(chosenMetric) ? chosenMetric : "visitors";
+  const [sourceMetric, setSourceMetric] = useState<MetricKey>("visitors");
+  const funnels = reports.filter(isFunnel);
+  const [chosenFunnel, setFunnel] = useState<string | null>(null);
+  const [creatingGoal, setCreatingGoal] = useState(false);
+  const funnel = funnels.find((report) => report.id === chosenFunnel) ?? funnels[0];
+  const interval = intervalOf(search);
+  const comparing = search.compare === "previous" && search.range !== "all_time";
+
+  const { ref } = useAgentView(overviewView, {
+    get: () => ({ range: search.range, compare: search.compare, attribution: search.attribution, metric }),
+    set: (next) => {
+      if (tiles.has(next.metric as MetricKey)) setMetric(next.metric as MetricKey);
+      update({ range: next.range, compare: next.compare, attribution: next.attribution });
+    },
+  });
+
+  const trendReport = { kind: "trend", interval, metrics: [...tiles].map(metricRefOf) } as const;
+  const trend = useSiteReport(siteId, search, trendReport);
+  const previousTrend = usePreviousReport(siteId, search, trendReport, trend.data);
+  const live = useLiveVisitors(siteId);
+
+  const sourceReport = {
+    kind: "ranking",
+    dimension: "source",
+    metrics: [...new Set<MetricKey>(["visitors", sourceMetric])].map(metricRefOf),
+    sort: metricRefOf(sourceMetric),
+    limit: 500,
+  } as const;
+  const sources = useSiteReport(siteId, search, sourceReport);
+  const previousSources = usePreviousReport(siteId, search, sourceReport, sources.data);
+  const channels = useSiteReport(siteId, search, { kind: "ranking", dimension: "channel", metrics: [metricRefOf(shareBasis(sourceMetric))], limit: 30 });
+
+  const { breakdown: _breakdown, breakdownLimit: _limit, ...funnelReport } = (funnel?.definition.report ?? { kind: "funnel", steps: [] }) as FunnelReport;
+  const funnelResult = useSiteReport(siteId, search, funnelReport, {
+    enabled: funnel !== undefined,
+    filters: [...((funnel?.definition.filters ?? []) as ReportSearch["filters"]), ...search.filters],
+  });
+  const funnelData = funnel ? (funnelResult.data as FunnelResult | undefined) : undefined;
+
+  const error = trend.error ?? sources.error;
+  return (
+    <Page>
+      <div ref={ref}>
+        <PageHeader title="總覽" status={<Freshness results={[trend.data, sources.data, funnelResult.data]} />} />
+        <ReportToolbar
+          siteId={siteId}
+          search={search}
+          onChange={update}
+          resolved={trend.data?.meta.range}
+          end={
+            <Button icon={PlusIcon} className="font-medium" onClick={() => setCreatingGoal(true)}>
+              新增目標
+            </Button>
+          }
+        />
+        <div className="mt-4 grid gap-4">
+          {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
+          <TrendCard
+            trend={trend.data}
+            previous={previousTrend.data}
+            comparing={comparing}
+            live={live}
+            pinnedGoals={pinned}
+            goalNames={goalNames}
+            metric={metric}
+            onMetric={setMetric}
+            interval={interval}
+            rangeLabel={RANGE_LABELS[search.range]}
+          />
+          <div className="grid items-stretch gap-4 @5xl/main:grid-cols-[minmax(0,1fr)_340px]">
+            <SourcesCard
+              siteId={siteId}
+              sources={sources.data}
+              previous={previousSources.data}
+              channels={channels.data}
+              comparing={comparing}
+              metric={sourceMetric}
+              onMetric={setSourceMetric}
+              goals={goals}
+              goalNames={goalNames}
+              onAttribution={(attribution) => update({ attribution })}
+            />
+            <FunnelCard
+              siteId={siteId}
+              funnels={funnels}
+              selected={funnel?.id ?? null}
+              onSelect={setFunnel}
+              result={funnelData}
+              error={funnel ? funnelResult.error : null}
+            />
+          </div>
+        </div>
+      </div>
+      <CreateGoalDialog siteId={siteId} open={creatingGoal} onOpenChange={setCreatingGoal} />
+    </Page>
+  );
+}

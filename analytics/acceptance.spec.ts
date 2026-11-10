@@ -127,6 +127,7 @@ const ALL_METRICS = [
   "visitors",
   "sessions",
   "pageviews",
+  "events",
   { goal: SIGNUP, measure: "conversions" },
   { goal: SIGNUP, measure: "rate" },
   { goal: PRICING, measure: "conversions" },
@@ -187,7 +188,7 @@ describe("A21 currency", () => {
   });
 });
 
-const RANKING_METRICS = ["visitors", "sessions", "pageviews", { goal: SIGNUP, measure: "conversions" }, { goal: PRO, measure: "rate" }, "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const;
+const RANKING_METRICS = ["visitors", "sessions", "pageviews", "events", { goal: SIGNUP, measure: "conversions" }, { goal: PRO, measure: "rate" }, "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const;
 
 describe("A8 rankings", () => {
   const models = ["last_non_direct", "first_touch", "converting_session"] as const;
@@ -217,6 +218,40 @@ describe("A8 rankings", () => {
     expect(await revenueBy("last_non_direct")).toEqual({ "Paid Search": 1990, "Organic Social": 4200, "Paid Social": 3490, "Organic Search": 800, Email: 1000 });
     expect(await revenueBy("converting_session")).toEqual({ Direct: 1990 + 1000 + 1000, "Organic Social": 3200, "Paid Social": 3490, "Organic Search": 800 });
     expect(await revenueBy("first_touch")).toEqual({ "Paid Search": 1990 + 1000, "Organic Social": 4200, "Paid Social": 3490, "Organic Search": 800 });
+  });
+
+  test("source joins the entry's referrer domain and channel, credited like channel", async () => {
+    const revenueBy = async (attribution: (typeof models)[number]) => {
+      const { actual } = await both({ range: OCTOBER, attribution, report: { kind: "ranking", dimension: "source", metrics: ["revenue"] } });
+      if (actual.kind !== "ranking") throw new Error("ranking expected");
+      return Object.fromEntries(actual.rows.filter((row) => row.values.revenue).map((row) => [row.value, row.values.revenue]));
+    };
+    // The channel revenue above, with each entry's referrer domain; Email arrived without one.
+    expect(await revenueBy("last_non_direct")).toEqual({
+      "google.com.tw · Paid Search": 1990,
+      "line.me · Organic Social": 4200,
+      "facebook.com · Paid Social": 3490,
+      "google.com.tw · Organic Search": 800,
+      Email: 1000,
+    });
+    // hank's first touch was a Google ad without the .tw domain alice's had.
+    expect(await revenueBy("first_touch")).toEqual({
+      "google.com.tw · Paid Search": 1990,
+      "google.com · Paid Search": 1000,
+      "line.me · Organic Social": 4200,
+      "facebook.com · Paid Social": 3490,
+      "google.com.tw · Organic Search": 800,
+    });
+  });
+
+  test("events count every event, not persons", async () => {
+    const { actual, expected } = await both({ range: OCTOBER, report: { kind: "ranking", dimension: "event", metrics: ["events", "visitors"] } });
+    expect(comparable(actual)).toEqual(comparable(expected));
+    if (actual.kind !== "ranking") throw new Error("ranking expected");
+    const byEvent = Object.fromEntries(actual.rows.map((row) => [row.value, row.values]));
+    // Purchases: alice, bob twice, carol three times (O4 from the script and the server, O5), gina, hank.
+    expect(byEvent.purchase).toEqual({ events: 8, visitors: 5 });
+    expect(byEvent.signup).toEqual({ events: 5, visitors: 5 });
   });
 
   test("the 90-day lookback is measured per conversion, at both ends of the range, with the Direct share line", async () => {
@@ -274,6 +309,8 @@ describe("A10 filters read conversions through the attribution model", () => {
     [{ dimension: "event", op: "is", values: ["purchase"] }, { dimension: "channel", op: "is", values: ["Organic Social", "Email"] }],
     [{ dimension: { property: "plan" }, op: "is", values: ["pro"] }],
     [{ dimension: "landing_page", op: "contains", values: ["/pricing"] }, { dimension: "landing_page", op: "is", values: ["/news/oct"] }],
+    [{ dimension: "source", op: "is", values: ["google.com.tw · Paid Search", "Email"] }],
+    [{ dimension: "source", op: "contains", values: ["· organic"] }, { dimension: "country", op: "is", values: ["TW"] }],
   ];
   for (const [index, filters] of filterSets.entries()) {
     for (const attribution of ["last_non_direct", "first_touch", "converting_session"] as const) {
@@ -287,13 +324,15 @@ describe("A10 filters read conversions through the attribution model", () => {
   }
 
   test("a filtered view equals the matching ranking row under the same model", async () => {
-    for (const attribution of ["last_non_direct", "first_touch", "converting_session"] as const) {
-      const ranking = await both({ range: OCTOBER, attribution, report: { kind: "ranking", dimension: "channel", metrics: [...RANKING_METRICS] } });
-      if (ranking.actual.kind !== "ranking") throw new Error("ranking expected");
-      for (const row of ranking.actual.rows) {
-        const view = await both({ range: OCTOBER, attribution, filters: [{ dimension: "channel", op: "is", values: [row.value] }], report: { kind: "trend", interval: "month", metrics: [...RANKING_METRICS] } });
-        if (view.actual.kind !== "trend") throw new Error("trend expected");
-        expect({ channel: row.value, attribution, ...roundAll(view.actual.totals) }).toEqual({ channel: row.value, attribution, ...roundAll(row.values) });
+    for (const dimension of ["channel", "source"] as const) {
+      for (const attribution of ["last_non_direct", "first_touch", "converting_session"] as const) {
+        const ranking = await both({ range: OCTOBER, attribution, report: { kind: "ranking", dimension, metrics: [...RANKING_METRICS] } });
+        if (ranking.actual.kind !== "ranking") throw new Error("ranking expected");
+        for (const row of ranking.actual.rows) {
+          const view = await both({ range: OCTOBER, attribution, filters: [{ dimension, op: "is", values: [row.value] }], report: { kind: "trend", interval: "month", metrics: [...RANKING_METRICS] } });
+          if (view.actual.kind !== "trend") throw new Error("trend expected");
+          expect({ [dimension]: row.value, attribution, ...roundAll(view.actual.totals) }).toEqual({ [dimension]: row.value, attribution, ...roundAll(row.values) });
+        }
       }
     }
   });

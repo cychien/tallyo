@@ -1,7 +1,7 @@
 import { type AgentChoice, useChat } from "@parlor/client/react";
 import { useState } from "react";
 
-import { errorMessage } from "../ui.js";
+import { errorMessage } from "../lib/format.js";
 import { PRIMARY, SECONDARY } from "./chat-items.js";
 import { Spinner } from "./icons.js";
 import { Panel } from "./panel.js";
@@ -24,7 +24,7 @@ export function OutsideHint() {
   return (
     <>
       也可以在本機的 {outside.agents} 裡提到{" "}
-      <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[11px] text-zinc-700">{outside.name}</code>
+      <code className="rounded bg-well px-1 py-0.5 font-mono text-11 text-ink-2">{outside.name}</code>
       ，讓它直接操作 Tallyo。
     </>
   );
@@ -38,14 +38,14 @@ export function ComputerSummary() {
   const online = hosts.find((host) => host.id === hostOf(agent))?.online === true;
   return (
     <div className="flex flex-col gap-1.5 px-2 py-2">
-      <span className="truncate text-[13px] font-medium text-zinc-900">
+      <span className="truncate text-13 font-medium text-ink">
         {agent.hostName}
-        {online ? null : <span className="ml-1.5 text-xs font-normal text-zinc-400">離線</span>}
+        {online ? null : <span className="ml-1.5 text-11.5 font-normal text-faint">離線</span>}
       </span>
       {outside ? (
-        <span className="flex flex-col gap-1 text-[11px] leading-4 text-zinc-500">
+        <span className="flex flex-col gap-1 text-11 leading-4 text-mute-2">
           <span>在本機的 {outside.agents} 提到這個關鍵詞，就能操作 Tallyo：</span>
-          <code className="w-fit rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-700">{outside.name}</code>
+          <code className="w-fit rounded bg-well px-1.5 py-0.5 font-mono text-11 text-ink-2">{outside.name}</code>
           <span>例：「用 {outside.name} 比較這週和上週的訪客」</span>
         </span>
       ) : null}
@@ -76,7 +76,7 @@ export function DisconnectPanel({ onClose }: { readonly onClose: () => void }) {
         。之後想再用，在那台電腦上重新執行連接指令即可。
       </p>
       {error ? (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       ) : null}
@@ -84,7 +84,7 @@ export function DisconnectPanel({ onClose }: { readonly onClose: () => void }) {
         <button type="button" onClick={onClose} disabled={pending} className={SECONDARY}>
           取消
         </button>
-        <button type="button" onClick={run} disabled={pending} className={`${PRIMARY} bg-red-600 enabled:hover:bg-red-700`}>
+        <button type="button" onClick={run} disabled={pending} className={`${PRIMARY} bg-danger enabled:hover:bg-danger-ink`}>
           {pending ? <Spinner size={14} /> : null}
           中斷連線
         </button>

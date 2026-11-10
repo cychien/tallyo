@@ -1,0 +1,48 @@
+import type { MetricKey, QueryResult, ReportDefinitionInput } from "../../../analytics/index.js";
+import { SERIES_COLORS } from "../../components/charts/series.js";
+import { ChartThumbnail, ThumbnailBars, ThumbnailHeatmap, ThumbnailLines, ThumbnailNote, ThumbnailSteps } from "../../components/charts/thumbnails.js";
+import { channelColor, parseSource } from "../../lib/channels.js";
+import { hourOfWeek, localHourNow } from "../distribution/hour-of-week.js";
+import { isMoney, isRate } from "../report/metrics.js";
+import { elapsedSeries } from "../report/trend.js";
+import { rankingSortKey, rowLabels } from "./describe.js";
+
+const MAX_LINES = 3;
+
+function unitOf(key: MetricKey): "money" | "rate" | "count" {
+  return isMoney(key) ? "money" : isRate(key) ? "rate" : "count";
+}
+
+/** A saved report's result drawn small: its trend lines (an hourly one as a heatmap), its top five rows, or its funnel steps. */
+export function ReportThumbnail({ definition, result, error }: { readonly definition: ReportDefinitionInput; readonly result: QueryResult | undefined; readonly error: unknown }) {
+  return <ChartThumbnail>{error ? <ThumbnailNote>這份報表目前無法執行</ThumbnailNote> : result ? <ResultThumbnail definition={definition} result={result} /> : <div className="h-full animate-pulse bg-well/40" />}</ChartThumbnail>;
+}
+
+function ResultThumbnail({ definition, result }: { readonly definition: ReportDefinitionInput; readonly result: QueryResult }) {
+  if (result.kind === "funnel") {
+    return result.total.counts[0] ? <ThumbnailSteps values={result.total.counts} /> : <ThumbnailNote>這段期間沒有人進入漏斗</ThumbnailNote>;
+  }
+  if (result.kind === "ranking") {
+    const metric = rankingSortKey(definition) ?? result.metrics[0];
+    if (!metric || result.rows.length === 0) return <ThumbnailNote>這段期間沒有資料</ThumbnailNote>;
+    const top = result.rows.slice(0, 5);
+    const labelOf = rowLabels(result.dimension, top.map((row) => row.value));
+    return (
+      <ThumbnailBars
+        bars={top.map((row) => ({
+          key: row.value,
+          label: labelOf(row.value),
+          value: row.values[metric] ?? 0,
+          color: result.dimension === "source" ? channelColor(parseSource(row.value).channel) : result.dimension === "channel" ? channelColor(row.value) : "var(--color-brand)",
+        }))}
+      />
+    );
+  }
+  const first = result.metrics[0];
+  if (!first) return <ThumbnailNote>這段期間沒有資料</ThumbnailNote>;
+  const interval = definition.report.kind === "trend" ? (definition.report.interval ?? "day") : "day";
+  if (interval === "hour") return <ThumbnailHeatmap values={hourOfWeek(result.series, first, localHourNow(result.meta.range.timezone)).means} />;
+  const series = elapsedSeries(result, interval);
+  const metrics = result.metrics.filter((key) => unitOf(key) === unitOf(first)).slice(0, MAX_LINES);
+  return <ThumbnailLines lines={metrics.map((key, index) => ({ key, color: SERIES_COLORS[index]!, values: series.map((point) => point.values[key] ?? null) }))} />;
+}

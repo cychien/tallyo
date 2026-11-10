@@ -17,14 +17,16 @@ Infrastructure that outlives a deployable (ClickHouse host, queues, KV, Neon) is
 
 ## Develop
 
-`pnpm dev` runs the app on production data and writes nothing to production: Postgres is your own
-Neon branch of production (`local-<you>`, forked on first run; `pnpm dev --reset` re-forks it), and
-ClickHouse is production's, read only: the analytics user can only read, and the app refuses control
-writes, so site settings cannot be saved. Sign in with your production account. It needs the `tallyo`
-AWS profile (or `AWS_PROFILE`) for `infra/` state and a Neon login (`npx neonctl auth` or `NEON_API_KEY`).
+`pnpm dev` runs the app on a copy of production's Postgres and a local ClickHouse, writing nothing to
+production: Postgres is your own Neon branch of production (`local-<you>`, forked on first run;
+`pnpm dev --reset` re-forks it), and ClickHouse is a local one of its own (`dev/clickhouse-branch.xml` on
+:18124, apart from `pnpm dev:local`'s), started if it is not running, migrated, and seeded with the
+policies and calendars of the branch's sites. Everything can be saved, including new sites; the local
+ClickHouse holds no production events, so dashboards start empty.
+Sign in with your production account. It needs a Neon login (`npx neonctl auth` or `NEON_API_KEY`) and
+a local ClickHouse binary (`nix build nixpkgs#clickhouse -o .local/ch`, or `CLICKHOUSE_BIN`).
 
-`pnpm dev:local` runs on empty local data instead: for saving site settings, the ingest pipeline end
-to end, or working offline. It needs a local ClickHouse (the tests start their own):
+`pnpm dev:local` runs on empty local data instead: for the ingest pipeline end to end, or working offline. It needs a local ClickHouse (the tests start their own):
 
 ```sh
 nix build nixpkgs#clickhouse -o .local/ch            # or set CLICKHOUSE_BIN

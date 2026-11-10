@@ -1,0 +1,125 @@
+import { useMemo, useState } from "react";
+
+import { Field, Input } from "../../components/ui/field.js";
+import { Select } from "../../components/ui/select.js";
+import { CURRENCIES, CURRENCY_NAMES, timezoneOptions } from "../../lib/site-options.js";
+import type { Currency } from "../../../ingest/index.js";
+
+/** What people paste: "https://shop.example.com/path" becomes "shop.example.com". */
+function hostnameOf(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z]+:\/\//, "")
+    .replace(/[/?#].*$/, "")
+    .replace(/\.$/, "");
+}
+
+const HOSTNAME = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
+export interface SiteInput {
+  readonly name: string;
+  readonly domain: string;
+  readonly timezone: string;
+  readonly currency: Currency;
+}
+
+/** A new site's fields: name, domain, timezone (Asia/Taipei) and reporting currency (TWD). */
+export function useSiteDraft() {
+  const [name, setName] = useState("");
+  const [domain, setDomain] = useState("");
+  const [timezone, setTimezone] = useState("Asia/Taipei");
+  const [currency, setCurrency] = useState<Currency>("TWD");
+  const [domainError, setDomainError] = useState<string | null>(null);
+  return {
+    name,
+    setName,
+    domain,
+    setDomain,
+    timezone,
+    setTimezone,
+    currency,
+    setCurrency,
+    domainError,
+    setDomainError,
+    filled: name.trim() !== "" && domain.trim() !== "",
+    /** The input to create, or null after showing why the domain is not one. */
+    validate(): SiteInput | null {
+      const hostname = hostnameOf(domain);
+      if (!HOSTNAME.test(hostname)) {
+        setDomainError("請輸入網站的網域，例如 shop.example.com");
+        return null;
+      }
+      return { name: name.trim(), domain: hostname, timezone, currency };
+    },
+  };
+}
+
+export type SiteDraft = ReturnType<typeof useSiteDraft>;
+
+export function SiteFields({ draft, size = "md", autoFocus = false }: { readonly draft: SiteDraft; readonly size?: "md" | "lg"; readonly autoFocus?: boolean }) {
+  const zones = useMemo(() => timezoneOptions(), []);
+  const selectSize = size === "lg" ? "h-10 px-[13px] !text-14" : "h-9 px-3 !text-13";
+  return (
+    <div className="grid gap-4">
+      <Field label="網站名稱" htmlFor="site-name">
+        <Input id="site-name" size={size} value={draft.name} onChange={(event) => draft.setName(event.target.value)} placeholder="例如：好物生活官網" maxLength={80} required autoFocus={autoFocus} />
+      </Field>
+      <Field label="網域" htmlFor="site-domain" error={draft.domainError}>
+        <Input
+          id="site-domain"
+          size={size}
+          prefix="https://"
+          value={draft.domain}
+          onChange={(event) => {
+            draft.setDomain(event.target.value.replace(/^\s*[a-z]+:\/\//i, ""));
+            draft.setDomainError(null);
+          }}
+          onBlur={(event) => draft.setDomain(hostnameOf(event.currentTarget.value))}
+          placeholder="example.com"
+          inputMode="url"
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-invalid={draft.domainError ? true : undefined}
+          className="!gap-0.5"
+          required
+        />
+      </Field>
+      <div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="時區">
+            <Select
+              label="時區"
+              value={draft.timezone}
+              onChange={draft.setTimezone}
+              options={zones.map((zone) => ({ value: zone.value, label: zone.city, hint: zone.offset }))}
+              renderValue={(option) => (
+                <>
+                  <span className="mr-1.5 text-12.5 text-mute-2">{option?.hint}</span>
+                  {option?.label}
+                </>
+              )}
+              className={selectSize}
+            />
+          </Field>
+          <Field label="幣別">
+            <Select
+              label="幣別"
+              value={draft.currency}
+              onChange={draft.setCurrency}
+              options={CURRENCIES.map((code) => ({ value: code, label: CURRENCY_NAMES[code], hint: code }))}
+              renderValue={(option) => (
+                <>
+                  <span className="mr-1.5 text-12.5 text-mute-2">{option?.hint}</span>
+                  {option?.label}
+                </>
+              )}
+              className={selectSize}
+            />
+          </Field>
+        </div>
+        <p className="mt-2 text-12.5 leading-normal text-mute-2">報表以這個時區切分每一天，營收換算成這個幣別。</p>
+      </div>
+    </div>
+  );
+}

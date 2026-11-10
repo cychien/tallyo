@@ -46,12 +46,6 @@ export interface ClickHouseHttp {
   command(text: string, options?: { readonly settings?: Settings }): Promise<void>;
 }
 
-/** A client that reads through `http` and rejects every insert and command with `refusal()`. */
-export function readOnlyClickHouse(http: ClickHouseHttp, refusal: () => Error): ClickHouseHttp {
-  const refuse = () => Promise.reject(refusal());
-  return { select: (text, params, options) => http.select(text, params, options), insert: refuse, command: refuse };
-}
-
 export class ClickHouseUnavailable extends Error {
   override readonly name = "ClickHouseUnavailable";
 }

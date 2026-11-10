@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   describeQueryModel,
   dimensionRefSchema,
+  type EventNameStats,
   listEventNames,
   listPropertyKeys,
   type NameCount,
@@ -50,10 +51,10 @@ export const queryActions = {
   }),
 
   listEventNames: siteAction({
-    description: "The event names a site received in a range, most frequent first.",
+    description: "The event names a site received in a range, most frequent first, each with its count and when it was last seen.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema, range: rangeSchema.default({ last: "30d" }) }),
-    run: ({ range }, { db, site }): Promise<readonly NameCount[]> =>
+    run: ({ range }, { db, site }): Promise<readonly EventNameStats[]> =>
       listEventNames(analyticsDeps(db), site, range),
   }),
 

@@ -1,12 +1,21 @@
-import { index, json, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, json, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 import type { QueryResult, Range, ReportDefinitionInput } from "../analytics/index.js";
 import { siteScopeFk } from "./sites.js";
 
+/** One chart of a saved report with several: its title and its definition, as written. */
+export interface StoredChart {
+  readonly title: string;
+  readonly definition: ReportDefinitionInput;
+}
+
 /**
  * D22. A saved report stores a report definition as the caller wrote it (relative ranges stay
  * relative) and re-parses it on every run, so a definition that no longer parses after a model
- * change surfaces as an issue instead of a crash.
+ * change surfaces as an issue instead of a crash. A report of several charts lists them all in
+ * `charts`, the first one's definition also in `definition`; a single chart leaves `charts` empty.
+ * A funnel is a report of one funnel chart with no `funnelId`; a report of a funnel under its own
+ * range and filters names it in `funnelId`, runs on its current steps and goes when it is deleted.
  */
 export const reports = pgTable(
   "reports",
@@ -15,7 +24,12 @@ export const reports = pgTable(
     scope: text("scope").notNull(),
     siteId: text("site_id").notNull(),
     name: text("name").notNull(),
+    description: text("description"),
+    /** Pinned for the whole org, per site. */
+    pinned: boolean("pinned").notNull().default(false),
     definition: jsonb("definition").$type<ReportDefinitionInput>().notNull(),
+    charts: jsonb("charts").$type<StoredChart[]>().notNull().default([]),
+    funnelId: text("funnel_id"),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

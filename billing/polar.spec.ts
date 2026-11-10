@@ -35,3 +35,36 @@ describe("polarApi.createCheckout", () => {
     expect(bodies).toHaveLength(1);
   });
 });
+
+describe("polarApi subscriptions", () => {
+  function answering(answer: Response) {
+    const calls: { url: string; method: string | undefined; body: unknown }[] = [];
+    const fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method, body: init?.body });
+      return answer;
+    }) as typeof globalThis.fetch;
+    return { calls, api: polarApi({ accessToken: "polar_oat_test", server: "sandbox", fetch }) };
+  }
+
+  test("lists the org's subscriptions that have not ended by its external customer id", async () => {
+    const { api, calls } = answering(Response.json({ items: [{ id: "sub_1" }, { id: "sub_2" }], pagination: { total_count: 2, max_page: 1 } }));
+    expect(await api.activeSubscriptions("org_abcdef12" as OrgId)).toEqual(["sub_1", "sub_2"]);
+    expect(calls).toEqual([{ url: "https://sandbox-api.polar.sh/v1/subscriptions/?external_customer_id=org_abcdef12&active=true&limit=100", method: "GET", body: undefined }]);
+  });
+
+  test("revokes the subscription now, with no body", async () => {
+    const { api, calls } = answering(Response.json({ id: "sub_1", status: "canceled" }));
+    await api.revokeSubscription("sub_1");
+    expect(calls).toEqual([{ url: "https://sandbox-api.polar.sh/v1/subscriptions/sub_1", method: "DELETE", body: undefined }]);
+  });
+
+  test("one Polar already ended or does not know is done", async () => {
+    await answering(new Response(JSON.stringify({ error: "AlreadyCanceledSubscription", detail: "already canceled" }), { status: 403 })).api.revokeSubscription("sub_1");
+    await answering(new Response(JSON.stringify({ error: "ResourceNotFound" }), { status: 404 })).api.revokeSubscription("sub_1");
+  });
+
+  test("any other refusal reaches the caller", async () => {
+    const { api } = answering(new Response(JSON.stringify({ error: "NotPermitted" }), { status: 403 }));
+    await expect(api.revokeSubscription("sub_1")).rejects.toMatchObject({ name: "PolarError", status: 403 });
+  });
+});

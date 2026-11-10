@@ -61,7 +61,7 @@ describe("A12 one org can read nothing of another", () => {
     for (const [name, input] of siteCalls(siteA, goalA).filter(([name]) => name !== "deleteGoal" && name !== "rotateIngestKey" && name !== "deleteSite")) {
       await expect(key.call(name as never, input as never), name).rejects.toMatchObject({ code: "not_found" });
     }
-    expect(await key.call("listMyOrgs", {})).toEqual([{ id: orgB, name: "B Corp", role: "admin" }]);
+    expect(await key.call("listMyOrgs", {})).toEqual([{ id: orgB, name: "B Corp", avatar: null, role: "admin" }]);
   });
 
   test("org A's site is untouched", async () => {

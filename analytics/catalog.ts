@@ -54,11 +54,33 @@ interface EventDimension {
   /** Only events of this name carry the value (a page is a pageview's path). */
   readonly onlyEvent?: string;
 }
-export type DimensionSpec = SessionDimension | EventDimension;
+/** A column of the events with the first-touch field that records it. */
+export interface DimensionPart {
+  readonly column: EventColumn;
+  readonly firstTouch: FirstTouchField;
+}
+/**
+ * A session dimension whose value joins two session columns: `<qualifier> · <label>`, or the label
+ * alone when the qualifier is empty. Filters match the joined value, so a client splits a value on
+ * its last QUALIFIER_SEPARATOR.
+ */
+interface QualifiedDimension {
+  readonly level: "session";
+  readonly qualifier: DimensionPart;
+  readonly label: DimensionPart;
+}
+export type DimensionSpec = SessionDimension | EventDimension | QualifiedDimension;
+
+export const QUALIFIER_SEPARATOR = " · ";
 
 export const DIMENSIONS = {
   channel: { level: "session", column: "session_entry_channel", firstTouch: "channel", values: CHANNELS },
   referrer: { level: "session", column: "session_entry_referrer_domain", firstTouch: "referrer_domain" },
+  source: {
+    level: "session",
+    qualifier: { column: "session_entry_referrer_domain", firstTouch: "referrer_domain" },
+    label: { column: "session_entry_channel", firstTouch: "channel" },
+  },
   utm_source: { level: "session", column: "session_entry_utm_source", firstTouch: "utm_source" },
   utm_medium: { level: "session", column: "session_entry_utm_medium", firstTouch: "utm_medium" },
   campaign: { level: "session", column: "session_entry_utm_campaign", firstTouch: "utm_campaign" },
@@ -77,8 +99,16 @@ export const DIMENSIONS = {
 export type DimensionName = keyof typeof DIMENSIONS;
 export const DIMENSION_NAMES = Object.keys(DIMENSIONS) as [DimensionName, ...DimensionName[]];
 
+/** The dimensions stored in one column: only these have visit rollup slices. */
+export type ColumnDimensionName = { [K in DimensionName]: (typeof DIMENSIONS)[K] extends { readonly column: EventColumn } ? K : never }[DimensionName];
+
+/** The columns a dimension's value is read from, a qualified dimension's qualifier first, each with its first-touch field when recorded. */
+export function dimensionParts(spec: DimensionSpec): readonly { readonly column: EventColumn; readonly firstTouch?: FirstTouchField | undefined }[] {
+  return "qualifier" in spec ? [spec.qualifier, spec.label] : [spec];
+}
+
 export function supportsFirstTouch(spec: DimensionSpec): boolean {
-  return spec.firstTouch !== undefined;
+  return dimensionParts(spec).every((part) => part.firstTouch !== undefined);
 }
 
 /**
@@ -104,13 +134,15 @@ export const MAX_FUNNEL_WINDOW_DAYS = 90;
 /**
  * `attributed`: the metric counts conversions or orders, so a breakdown credits it through the
  * attribution model. Unattributed metrics count visits: a person or session is under every value
- * they had in the range (under first touch, under their first-touch value only).
+ * they had in the range (under first touch, under their first-touch value only), and `events` counts
+ * the events carrying the value, as `pageviews` counts the pageviews.
  * Rates are `null` when the denominator is zero (A7).
  */
 export const METRICS = {
   visitors: { attributed: false, rate: false },
   sessions: { attributed: false, rate: false },
   pageviews: { attributed: false, rate: false },
+  events: { attributed: false, rate: false },
   orders: { attributed: true, rate: false },
   revenue: { attributed: true, rate: false },
   paying_visitors: { attributed: true, rate: false },
@@ -128,7 +160,7 @@ export type GoalMeasure = (typeof GOAL_MEASURES)[number];
 export const OPERATORS = ["is", "is_not", "contains", "regex"] as const;
 export type Operator = (typeof OPERATORS)[number];
 
-export type RollupDimension = DimensionName | "total";
+export type RollupDimension = ColumnDimensionName | "total";
 
 export interface RollupSlice {
   readonly daily: boolean;

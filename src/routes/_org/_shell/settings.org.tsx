@@ -1,0 +1,26 @@
+import { ensureActionQueryData } from "@parlor/client/react";
+import { createFileRoute } from "@tanstack/react-router";
+
+import { SettingsPaneHeader } from "../../../components/ui/settings-layout.js";
+import { useCurrentOrg } from "../../../lib/active-org.js";
+import { DeleteOrgCard, OrgProfileCard } from "../../../features/settings/org.js";
+
+export const Route = createFileRoute("/_org/_shell/settings/org")({
+  staticData: {
+    description:
+      "The current organization's avatar and name (admins and owners edit), and deleting the organization (owners only, typing its name again; cancel the subscription first).",
+  },
+  loader: ({ context }) => ensureActionQueryData(context, "listSites", {}),
+  component: OrgSettings,
+});
+
+function OrgSettings() {
+  const org = useCurrentOrg();
+  return (
+    <>
+      <SettingsPaneHeader title="組織設定" description={`${org.name}的頭像、名稱，以及刪除組織。`} />
+      <OrgProfileCard key={org.id} />
+      <DeleteOrgCard />
+    </>
+  );
+}

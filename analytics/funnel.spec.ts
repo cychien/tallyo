@@ -94,14 +94,28 @@ describe("A9 funnels", () => {
     const result = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [{ match: PRICING }, { goal: SIGNUP }, { match: PURCHASE }] } });
     // pricing: ann, ben, cara, dan, eve, fay, gus, hal = 8; signup after it within 30 d: ann, cara, dan,
     // eve (exactly 30 d), gus (November), hal = 6; purchase after that: ann = 1.
-    expect(result.total).toEqual({ counts: [8, 6, 1], conversion: 1 / 8 });
+    // pricing to signup: ann 2 min, hal 3 min, cara 2 d - 1 min, dan 3.5 d + 1 min, gus 4 d, eve 30 d; the
+    // median is the mean of the middle two. signup to purchase: ann 3 min.
+    expect(result.total).toEqual({ counts: [8, 6, 1], conversion: 1 / 8, medianSeconds: [(172_740 + 302_460) / 2, 180] });
     expect(result.steps).toEqual([{ label: "Pageview /pricing*" }, { label: "Signup" }, { label: "purchase" }]);
   });
 
   test("repeated steps need two events", async () => {
     const result = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [{ match: PRICING }, { match: PRICING }] } });
-    // only ben viewed pricing twice
-    expect(result.total.counts).toEqual([8, 1]);
+    // only ben viewed pricing twice, 3 minutes apart
+    expect(result.total).toMatchObject({ counts: [8, 1], medianSeconds: [180] });
+  });
+
+  test("a step nobody made has no median time", async () => {
+    const result = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [{ match: PURCHASE }, { match: PRICING }, { goal: SIGNUP }] } });
+    expect(result.total).toEqual({ counts: [1, 0, 0], conversion: 0, medianSeconds: [null, null] });
+  });
+
+  test("times follow the attempt that reached the furthest step", async () => {
+    // signup -> pricing -> signup: ben's late server signup is an hour before his pricing; cara's first
+    // signup reaches step 3 (pricing a minute later, signup again 2 days - 1 minute after that), her second does not.
+    const result = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [{ goal: SIGNUP }, { match: PRICING }, { goal: SIGNUP }] } });
+    expect(result.total).toMatchObject({ counts: [7, 2, 1], medianSeconds: [(60 + 3600) / 2, 172_740] });
   });
 
   test("a shorter window drops slow converters", async () => {
@@ -129,6 +143,7 @@ describe("A9 funnels", () => {
       }
     }
     const lastNonDirect = await funnel({ range: OCTOBER, report: { kind: "funnel", steps: [{ match: PRICING }, { goal: SIGNUP }], breakdown: "channel" } });
+    expect(lastNonDirect.breakdown!.rows.find((row) => row.value === "Paid Search")).toMatchObject({ counts: [2, 2], medianSeconds: [(120 + 180) / 2] });
     expect(Object.fromEntries(lastNonDirect.breakdown!.rows.map((row) => [row.value, row.counts]))).toEqual({
       "Paid Search": [2, 2],
       Email: [2, 1],

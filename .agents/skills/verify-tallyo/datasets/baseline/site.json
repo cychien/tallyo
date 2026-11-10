@@ -1,0 +1,23 @@
+{
+  "user": {
+    "email": "verify@tallyo.test",
+    "password": "verify-tallyo-0001",
+    "name": "Verify"
+  },
+  "org": {
+    "name": "Verify Org"
+  },
+  "site": {
+    "name": "Repro Shop",
+    "domain": "repro.example",
+    "currency": "TWD",
+    "timezone": "Asia/Taipei"
+  },
+  "goal": {
+    "name": "購買",
+    "match": {
+      "kind": "event",
+      "event": "purchase"
+    }
+  }
+}

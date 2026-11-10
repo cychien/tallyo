@@ -1,5 +1,5 @@
 import { PAGEVIEW_EVENT } from "../../ingest/index.js";
-import type { Operator } from "../catalog.js";
+import { type Operator, QUALIFIER_SEPARATOR } from "../catalog.js";
 import type { Matcher } from "../matcher.js";
 import type { FilterGroup, ResolvedDimension } from "../resolve.js";
 import { column, hasProperty, join, p, property, raw, type Sql, sql } from "./sql.js";
@@ -25,7 +25,14 @@ export function predicate(expr: Sql, op: Operator, values: readonly string[]): S
 /** The value expression of a dimension on an events row, as text. */
 export function dimensionExpr(dimension: ResolvedDimension, alias = "e"): Sql {
   if (dimension.kind === "property") return property(dimension.property, alias);
-  return sql`toString(${column(dimension.spec.column, alias)})`;
+  const spec = dimension.spec;
+  if ("qualifier" in spec) return qualifiedValue(sql`toString(${column(spec.qualifier.column, alias)})`, sql`toString(${column(spec.label.column, alias)})`);
+  return sql`toString(${column(spec.column, alias)})`;
+}
+
+/** `<qualifier> · <label>`, or the label alone when the qualifier is empty (a qualified dimension's value). */
+export function qualifiedValue(qualifier: Sql, label: Sql): Sql {
+  return sql`if(${qualifier} = '', ${label}, concat(${qualifier}, ${p.string(QUALIFIER_SEPARATOR)}, ${label}))`;
 }
 
 /**

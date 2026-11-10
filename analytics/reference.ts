@@ -2,12 +2,15 @@ import type { GoalId } from "../tenancy/index.js";
 import {
   type AttributionModel,
   DEFAULT_ATTRIBUTION,
+  dimensionParts,
   DIMENSIONS,
   type DimensionSpec,
   type FirstTouchField,
   LAST_NON_DIRECT_LOOKBACK_DAYS,
   METRICS,
   type Operator,
+  QUALIFIER_SEPARATOR,
+  supportsFirstTouch,
 } from "./catalog.js";
 import { localMidnight } from "../ingest/index.js";
 import { describeMatcher, type Matcher } from "./matcher.js";
@@ -153,9 +156,8 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     });
   const firstTouchValue = (dimension: DimensionRef, pid: string): string => {
     const row = firstTouch.get(pid);
-    if (!row || typeof dimension !== "string") return "";
-    const field = firstTouchField(dimension);
-    return field ? String(row[FIRST_TOUCH_COLUMN[field]]) : "";
+    if (!row || typeof dimension !== "string" || !supportsFirstTouch(DIMENSIONS[dimension])) return "";
+    return joinedValue(DIMENSIONS[dimension], (part) => String(row[FIRST_TOUCH_COLUMN[part.firstTouch!]]));
   };
   const personPassesFirstTouch = (pid: string) =>
     attributedGroups.every((group) => groupPasses(group, firstTouchValue(group.dimension, pid)));
@@ -236,6 +238,9 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
         case "pageviews":
           values[key] = visits.filter((row) => row.event === PAGEVIEW).length;
           break;
+        case "events":
+          values[key] = visits.length;
+          break;
         case "orders":
           values[key] = orders.length;
           break;
@@ -310,7 +315,7 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     const sortKey = metricKey(report.sort ?? report.metrics[0]!);
     const rows = values
       .map((value) => ({ value, values: valuesOf(visitGroups.get(value) ?? [], conversionGroups.get(value) ?? [], personGroups.get(value) ?? new Set()) }))
-      .sort((a, b) => compareMetric(a.values[sortKey], b.values[sortKey], report.order) || a.value.localeCompare(b.value));
+      .sort((a, b) => compareMetric(a.values[sortKey], b.values[sortKey], report.order) || compareText(a.value, b.value));
     const direct =
       attribution === "last_non_direct"
         ? (() => {
@@ -351,7 +356,7 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     }
   }
   if (steps.some((step) => step === undefined)) {
-    return { kind: "funnel", meta: metaBase, issues, steps: [], total: { counts: [], conversion: null } } as unknown as QueryResult;
+    return { kind: "funnel", meta: metaBase, issues, steps: [], total: { counts: [], conversion: null, medianSeconds: [] } } as unknown as QueryResult;
   }
   const resolvedSteps = steps as { label: string; matcher: Matcher }[];
   const windowMs = report.window.days * DAY_MS;
@@ -361,53 +366,66 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
   const breakdown = report.breakdown;
   const firstSteps = (rows: readonly Row[]) =>
     rows.filter((row) => row.ts < end && matches(resolvedSteps[0]!.matcher, row) && conversionPasses(row));
-  const levelFrom = (rows: readonly Row[], first: Row): number => {
-    let level = 1;
+  // An attempt: the time of each step reached from a step-1 row, each the earliest matching row after the previous.
+  const attemptFrom = (rows: readonly Row[], first: Row): number[] => {
+    const times = [first.ts];
     let previous = first;
     for (const step of resolvedSteps.slice(1)) {
       const next = rows.find((row) => row.ts > previous.ts && row.ts - first.ts <= windowMs && matches(step.matcher, row));
       if (!next) break;
-      level++;
+      times.push(next.ts);
       previous = next;
     }
-    return level;
+    return times;
   };
-  const totals = new Array<number>(resolvedSteps.length).fill(0);
-  const perValue = new Map<string, number[]>();
+  interface Tally {
+    readonly counts: number[];
+    readonly gaps: number[][];
+  }
+  const tally = (): Tally => ({ counts: new Array<number>(resolvedSteps.length).fill(0), gaps: resolvedSteps.slice(1).map(() => []) });
+  const count = (into: Tally, times: readonly number[]) => {
+    for (let k = 0; k < times.length; k++) into.counts[k]!++;
+    for (let k = 1; k < times.length; k++) into.gaps[k - 1]!.push(times[k]! - times[k - 1]!);
+  };
+  const total = tally();
+  const perValue = new Map<string, Tally>();
   for (const rows of byPerson.values()) {
-    const firsts = firstSteps(rows);
-    if (firsts.length === 0) continue;
-    const level = Math.max(...firsts.map((first) => levelFrom(rows, first)));
-    for (let k = 0; k < level; k++) totals[k]!++;
+    const attempts = firstSteps(rows).map((first) => ({ first, times: attemptFrom(rows, first) }));
+    if (attempts.length === 0) continue;
+    const level = Math.max(...attempts.map((attempt) => attempt.times.length));
+    count(total, attempts.find((attempt) => attempt.times.length === level)!.times);
     if (breakdown) {
-      const byValue = new Map<string, { level: number; firstAt: number }>();
-      for (const first of firsts) {
+      const byValue = new Map<string, { times: number[]; firstAt: number }>();
+      for (const { first, times } of attempts) {
         const value = credited(first, breakdown);
-        const reached = levelFrom(rows, first);
         const known = byValue.get(value);
-        byValue.set(value, { level: Math.max(known?.level ?? 0, reached), firstAt: Math.min(known?.firstAt ?? Infinity, first.ts) });
+        byValue.set(value, { times: known && known.times.length >= times.length ? known.times : times, firstAt: Math.min(known?.firstAt ?? Infinity, first.ts) });
       }
-      const [best] = [...byValue.entries()].sort((a, b) => b[1].level - a[1].level || a[1].firstAt - b[1].firstAt || a[0].localeCompare(b[0]));
-      const counts = perValue.get(best![0]) ?? new Array<number>(resolvedSteps.length).fill(0);
-      for (let k = 0; k < best![1].level; k++) counts[k]!++;
-      perValue.set(best![0], counts);
+      const [best] = [...byValue.entries()].sort((a, b) => b[1].times.length - a[1].times.length || a[1].firstAt - b[1].firstAt || compareText(a[0], b[0]));
+      const into = perValue.get(best![0]) ?? tally();
+      count(into, best![1].times);
+      perValue.set(best![0], into);
     }
   }
-  const conversion = (counts: readonly number[]) => (counts[0] ? counts.at(-1)! / counts[0] : null);
+  const countsOf = ({ counts, gaps }: Tally) => ({
+    counts,
+    conversion: counts[0] ? counts.at(-1)! / counts[0] : null,
+    medianSeconds: gaps.map((list) => (list.length === 0 ? null : median(list) / 1000)),
+  });
   const result = {
     kind: "funnel" as const,
     meta: metaBase,
     issues,
     steps: resolvedSteps.map((step) => ({ label: step.label })),
-    total: { counts: totals, conversion: conversion(totals) },
+    total: countsOf(total),
     ...(breakdown
       ? {
           breakdown: {
             dimension: dimensionKey(breakdown),
             rows: [...perValue.entries()]
-              .sort((a, b) => b[1][0]! - a[1][0]! || a[0].localeCompare(b[0]))
+              .sort((a, b) => b[1].counts[0]! - a[1].counts[0]! || compareText(a[0], b[0]))
               .slice(0, report.breakdownLimit)
-              .map(([value, counts]) => ({ value, counts, conversion: conversion(counts) })),
+              .map(([value, counted]) => ({ value, ...countsOf(counted) })),
           },
         }
       : {}),
@@ -420,12 +438,15 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
 function isAttributedFilter(dimension: DimensionRef): boolean {
   if (typeof dimension !== "string") return false;
   const spec = DIMENSIONS[dimension];
-  return spec.level === "session" || firstTouchField(dimension) !== undefined;
+  return spec.level === "session" || supportsFirstTouch(spec);
 }
 
-function firstTouchField(dimension: keyof typeof DIMENSIONS): FirstTouchField | undefined {
-  const spec: DimensionSpec = DIMENSIONS[dimension];
-  return spec.firstTouch;
+/** A dimension's value from its columns: a qualified dimension reads `<qualifier> · <label>`, or the label alone. */
+function joinedValue(spec: DimensionSpec, read: (part: { readonly column: string; readonly firstTouch?: FirstTouchField | undefined }) => string): string {
+  const values = dimensionParts(spec).map(read);
+  if (values.length === 1) return values[0]!;
+  const [qualifier, label] = values as [string, string];
+  return qualifier === "" ? label : `${qualifier}${QUALIFIER_SEPARATOR}${label}`;
 }
 
 /** The value a row shows for a dimension when counting visits; undefined when the row does not carry it. */
@@ -436,7 +457,7 @@ function visitValue(dimension: DimensionRef, row: Row): string | undefined {
   }
   const spec = DIMENSIONS[dimension];
   if ("onlyEvent" in spec && spec.onlyEvent !== undefined && row.event !== spec.onlyEvent) return undefined;
-  return String(row[spec.column as keyof ReferenceEvent]);
+  return joinedValue(spec, (part) => String(row[part.column as keyof ReferenceEvent]));
 }
 
 /** The value a row gives the conversion credited to it: always present ('' when absent). */
@@ -445,7 +466,7 @@ function creditValue(dimension: DimensionRef, row: Row): string {
     const value = row.properties[dimension.property];
     return value === undefined ? "" : String(value);
   }
-  return String(row[DIMENSIONS[dimension].column as keyof ReferenceEvent]);
+  return joinedValue(DIMENSIONS[dimension], (part) => String(row[part.column as keyof ReferenceEvent]));
 }
 
 interface Group {
@@ -505,6 +526,22 @@ function fxLookup(rates: ReferenceData["fxRates"]): (currency: string, day: stri
     if (found === undefined) throw new Error(`No ${currency} rate on or before ${day}`);
     return found;
   };
+}
+
+/** Values tie-break in ClickHouse's order for strings: by UTF-8 bytes. */
+function compareText(a: string, b: string): number {
+  const [x, y] = [UTF8.encode(a), UTF8.encode(b)];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
+  return x.length - y.length;
+}
+
+const UTF8 = new TextEncoder();
+
+/** The middle value, or the mean of the two middle values of an even count. */
+function median(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
 function round2(value: number): number {

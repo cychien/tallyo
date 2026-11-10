@@ -1,0 +1,130 @@
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import { Menu01Icon } from "@hugeicons/core-free-icons";
+import { useParams, useRouterState } from "@tanstack/react-router";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { AgentDock, AskTallyoButton } from "../agent/agent-dock.js";
+import { IconButton } from "../components/ui/button.js";
+import { CollectionPausedBar } from "../features/billing/notices.js";
+import { TooltipProvider } from "../components/ui/overlay.js";
+import { cx } from "../lib/cx.js";
+import { AppSidebar } from "./app-sidebar.js";
+import { lastSite, useLastSite, useSidebarCollapsed } from "./preferences.js";
+
+const DrawerContext = createContext<() => void>(() => {});
+
+/** Where PageHeader renders (above the scrolling area) and the element the page scrolls in. */
+const ShellContext = createContext<{ readonly headerSlot: HTMLElement | null; readonly scroller: HTMLElement | null }>({ headerSlot: null, scroller: null });
+
+/** The element app pages scroll in: the page column below its header, not the window. */
+export function useScroller(): HTMLElement | null {
+  return useContext(ShellContext).scroller;
+}
+
+/**
+ * Sidebar, page, agent panel. The page column is a container (`@container/main`): pages size
+ * their grids against the space left between the two side panels, not the window, since either
+ * panel can open or collapse.
+ */
+export function AppShell({ children }: { readonly children: ReactNode }) {
+  const params = useParams({ strict: false }) as { readonly siteId?: string };
+  const remembered = useLastSite();
+  const siteId = params.siteId ?? remembered;
+  const collapsed = useSidebarCollapsed();
+  const [drawer, setDrawer] = useState(false);
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const [scroller, setScroller] = useState<HTMLElement | null>(null);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // The window no longer scrolls, so the router's scroll-to-top and #hash jumps happen here.
+  useEffect(() => {
+    if (!scroller) return;
+    const hash = window.location.hash.slice(1);
+    const target = hash ? document.getElementById(decodeURIComponent(hash)) : null;
+    if (target) target.scrollIntoView();
+    else scroller.scrollTop = 0;
+  }, [pathname, scroller]);
+
+  useEffect(() => {
+    if (params.siteId) lastSite.set(params.siteId);
+  }, [params.siteId]);
+
+  return (
+    <TooltipProvider delay={300}>
+      <DrawerContext.Provider value={() => setDrawer(true)}>
+        <ShellContext.Provider value={{ headerSlot, scroller }}>
+          <div className="flex min-h-dvh">
+            <div className="sticky top-0 hidden h-dvh shrink-0 lg:block">
+              <AppSidebar siteId={siteId} collapsed={collapsed} />
+            </div>
+            <BaseDialog.Root open={drawer} onOpenChange={setDrawer}>
+              <BaseDialog.Portal>
+                <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0 lg:hidden" />
+                <BaseDialog.Popup className="fixed inset-y-0 left-0 z-50 shadow-dialog outline-none transition-transform duration-200 data-ending-style:-translate-x-full data-starting-style:-translate-x-full lg:hidden">
+                  <BaseDialog.Title className="sr-only">導覽</BaseDialog.Title>
+                  <AppSidebar siteId={siteId} collapsed={false} inDrawer onNavigate={() => setDrawer(false)} />
+                </BaseDialog.Popup>
+              </BaseDialog.Portal>
+            </BaseDialog.Root>
+            <div className="@container/main flex h-dvh min-w-0 flex-1 flex-col">
+              <CollectionPausedBar />
+              <div ref={setHeaderSlot} className="relative z-20 shrink-0" />
+              <div ref={setScroller} data-page-scroller="" className="min-h-0 flex-1 overflow-y-auto">
+                {children}
+              </div>
+            </div>
+            <AgentDock />
+          </div>
+        </ShellContext.Provider>
+      </DrawerContext.Provider>
+    </TooltipProvider>
+  );
+}
+
+/**
+ * Every app page's top, above the area the page scrolls in: the menu button on narrow screens, the
+ * title (or a picker in its place), then the page's own actions, its freshness, and 問 Tallyo.
+ * Rendered into the shell's header slot, so the scrollbar covers only the content; it lines up with Page.
+ */
+export function PageHeader({ title, actions, status, className }: { readonly title: ReactNode; readonly actions?: ReactNode; readonly status?: ReactNode; readonly className?: string | undefined }) {
+  const openDrawer = useContext(DrawerContext);
+  const { headerSlot, scroller } = useContext(ShellContext);
+  const scrolled = useScrolled(scroller);
+  if (!headerSlot) return null;
+  return createPortal(
+    <header
+      data-scrolled={scrolled ? "" : undefined}
+      className="border-b border-sidebar-edge bg-paper transition-shadow duration-200 data-scrolled:shadow-[0_1px_3px_rgb(28_27_25/0.05)]"
+    >
+      <div className={cx("mx-auto flex min-h-[51px] w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-[9px] pb-2 @3xl/main:px-8", className)}>
+        <IconButton icon={Menu01Icon} label="開啟導覽" onClick={openDrawer} className="-ml-1.5 lg:hidden" />
+        <div className="flex min-w-0 items-center gap-3 pb-px text-15 font-semibold tracking-[-0.01em] text-ink [&_h1]:truncate">{typeof title === "string" ? <h1>{title}</h1> : title}</div>
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2.5">
+          {actions}
+          {status ? <span className="hidden text-12.5 text-mute-2 @2xl/main:inline">{status}</span> : null}
+          <AskTallyoButton />
+        </div>
+      </div>
+    </header>,
+    headerSlot,
+  );
+}
+
+/** Whether the page has scrolled under the header, which then lifts off it with a shadow. */
+function useScrolled(scroller: HTMLElement | null): boolean {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!scroller) return;
+    const update = () => setScrolled(scroller.scrollTop > 0);
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    return () => scroller.removeEventListener("scroll", update);
+  }, [scroller]);
+  return scrolled;
+}
+
+/** The padded page column every app page renders into. */
+export function Page({ children, className }: { readonly children: ReactNode; readonly className?: string | undefined }) {
+  return <main className={cx("mx-auto w-full max-w-[1600px] px-4 pt-5 pb-12 @3xl/main:px-8", className)}>{children}</main>;
+}

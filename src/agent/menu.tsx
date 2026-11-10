@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 
-import { cx } from "../ui.js";
+import { cx } from "../lib/cx.js";
 
 const CloseMenu = createContext<() => void>(() => undefined);
 
@@ -91,7 +91,7 @@ export function Menu({
           aria-label={label}
           onKeyDown={move}
           className={cx(
-            "absolute z-10 flex max-h-96 flex-col overflow-y-auto rounded-lg border border-zinc-200 bg-white p-1 shadow-lg",
+            "absolute z-10 flex max-h-96 flex-col overflow-y-auto rounded-lg border border-line bg-white p-1 shadow-lg",
             side === "top" ? "bottom-full mb-1" : "top-full mt-1",
             align === "start" ? "left-0" : "right-0",
             className,
@@ -105,7 +105,7 @@ export function Menu({
 }
 
 const ITEM =
-  "flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-800 outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
+  "flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left text-13 text-ink outline-none hover:bg-well focus-visible:bg-well active:scale-none active:bg-well-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
 
 export function MenuItem({
   onSelect,
@@ -159,10 +159,10 @@ export function MenuRadioItem({
         onSelect();
         close();
       }}
-      className={cx(ITEM, checked && "bg-zinc-50")}
+      className={cx(ITEM, checked && "bg-sunk")}
     >
       <span aria-hidden="true" className="mt-1.5 grid w-3 shrink-0 place-items-center">
-        {checked ? <span className="size-1.5 rounded-full bg-zinc-900" /> : null}
+        {checked ? <span className="size-1.5 rounded-full bg-brand" /> : null}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">{children}</span>
     </button>
@@ -170,11 +170,11 @@ export function MenuRadioItem({
 }
 
 export function MenuLabel({ children }: { readonly children: ReactNode }) {
-  return <p className="px-2 pt-1.5 pb-1 text-[11px] font-medium text-zinc-500">{children}</p>;
+  return <p className="px-2 pt-1.5 pb-1 text-11 font-medium text-mute-2">{children}</p>;
 }
 
 export function MenuSeparator() {
-  return <div role="separator" className="my-1 h-px shrink-0 bg-zinc-100" />;
+  return <div role="separator" className="my-1 h-px shrink-0 bg-well" />;
 }
 
 /** A choice's name, and below it in grey what tells it apart. */
@@ -182,7 +182,7 @@ export function ChoiceText({ name, detail }: { readonly name: string; readonly d
   return (
     <>
       <span className="truncate leading-5">{name}</span>
-      {detail ? <span className="truncate text-[11px] leading-4 text-zinc-500">{detail}</span> : null}
+      {detail ? <span className="truncate text-11 leading-4 text-mute-2">{detail}</span> : null}
     </>
   );
 }

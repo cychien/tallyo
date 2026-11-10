@@ -1,6 +1,6 @@
 import { PAGEVIEW_EVENT } from "../../ingest/index.js";
 import { type Interval, isSubDay } from "../intervals.js";
-import { type FirstTouchField, METRICS, type MetricName, ROWS_MAX_DAYS } from "../catalog.js";
+import { METRICS, type MetricName, ROWS_MAX_DAYS } from "../catalog.js";
 import { cannotMatchPageview } from "../matcher.js";
 import type { MetricKey } from "../model.js";
 import {
@@ -21,7 +21,7 @@ import {
   EVENTS,
   EVENTS_V2,
   eventSelection,
-  firstTouchFieldOf,
+  firstTouchFieldsOf,
   firstTouchSource,
   firstTouchValue,
   inSessionHours,
@@ -31,7 +31,7 @@ import {
   SESSION_HOURS,
   selectSessions,
 } from "./source.js";
-import { planConversions, planVisits, type VisitPlan, windowDays } from "../plan.js";
+import { countsEvents, planConversions, planVisits, type VisitPlan, windowDays } from "../plan.js";
 import { type ConversionCoverage, conversionCoverageQuery, type CoverageRow, rollupConversionSide, uncovered } from "./conversions.js";
 import { anyPending, pendingDevices, pendingRow } from "./conversions.js";
 import { rollupVisitSide } from "./rollup.js";
@@ -110,7 +110,7 @@ export function compileRanking(query: Query<"ranking">, plan: VisitPlan = planVi
     plan.source === "rollups"
       ? rollupVisitSide(query, plan, { kind: "ranking", sort: report.sort, order: report.order, limit: report.limit })
       : report.attribution === "first_touch"
-        ? firstTouchVisits(query, firstTouchFieldOf(dimension)!, conversions && shared)
+        ? firstTouchVisits(query, dimension, conversions && shared)
         : sql`SELECT value_text AS value, ${visitAggregates(query)} FROM (${visitRows(query, { value: dimensionExpr(dimension) }, conversions && shared)}) GROUP BY value`;
   const select = finalMetrics(report.metrics);
   const totals = conversionPlan
@@ -148,9 +148,12 @@ function countsByNumber(query: ResolvedQuery): boolean {
   return query.site.rollups.ready && windowDays(query) > ROWS_MAX_DAYS && !(report.kind !== "funnel" && report.attribution === "first_touch");
 }
 
+/** `count()` is the events metric: a report that counts events reads one row per event (`readsSessionHours`). */
 function visitAggregates(query: ResolvedQuery): Sql {
-  return countsByNumber(query) ? NUMBERED_VISIT_AGGREGATES : ROW_VISIT_AGGREGATES;
+  const counts = countsByNumber(query) ? NUMBERED_VISIT_AGGREGATES : ROW_VISIT_AGGREGATES;
+  return countsEvents(query) ? sql`${counts}, count() AS events` : counts;
 }
+
 
 function dayBucket(interval: "day" | "week" | "month", day: Sql): Sql {
   const start = interval === "day" ? day : interval === "week" ? sql`toMonday(${day})` : sql`toStartOfMonth(${day})`;
@@ -177,7 +180,8 @@ function dayInterval(interval: Interval): "day" | "week" | "month" {
  * Whether the visit rows can come from session_hours with the same answer as from the events: every
  * filter, and a ranking's own dimension unless first touch groups by it, is a column of session_hours
  * (geo filters then select sessions by containment there as on the events), and every local midnight
- * of the window is a whole UTC hour, so no hour row straddles the window's ends or two buckets.
+ * of the window is a whole UTC hour, so no hour row straddles the window's ends or two buckets, and the
+ * report does not count events.
  */
 export function readsSessionHours(query: ResolvedQuery): boolean {
   const report = query.report;
@@ -187,7 +191,7 @@ export function readsSessionHours(query: ResolvedQuery): boolean {
     ...query.filters.map((group) => group.dimension).filter((dimension) => !numbered || isSessionLevel(dimension) || inSessionHours(dimension)),
     ...(report.kind === "ranking" && report.attribution !== "first_touch" ? [report.dimension] : []),
   ];
-  return dimensions.every(inSessionHours) && midnightsOnWholeHours(query.window) && hoursFitBuckets(query);
+  return !countsEvents(query) && dimensions.every(inSessionHours) && midnightsOnWholeHours(query.window) && hoursFitBuckets(query);
 }
 
 /**
@@ -245,22 +249,23 @@ function visitRows(query: ResolvedQuery, wanted: { readonly ts?: boolean; readon
   const ftGroups = firstTouch ? query.filters.filter((group) => attributedFilter(group.dimension)) : [];
   if (ftGroups.length === 0) return rows;
   return sql`SELECT r.* FROM (${rows}) AS r
-LEFT JOIN (${firstTouchSource(ftGroups.map((group) => firstTouchFieldOf(group.dimension)!))}) AS ft ON ft.pid = r.pid
+LEFT JOIN (${firstTouchSource(ftGroups.flatMap((group) => firstTouchFieldsOf(group.dimension)))}) AS ft ON ft.pid = r.pid
 WHERE ${firstTouchPasses(ftGroups)}`;
 }
 
 function firstTouchPasses(groups: readonly FilterGroup[]): Sql {
-  return and(groups.map((group) => groupPredicate(group, firstTouchValue(firstTouchFieldOf(group.dimension)!))));
+  return and(groups.map((group) => groupPredicate(group, firstTouchValue(group.dimension))));
 }
 
 /** Under first touch: visit metrics per person, then grouped by the person's first-touch value. */
-function firstTouchVisits(query: Query<"ranking">, field: FirstTouchField, shared?: SharedSubqueries): Sql {
+function firstTouchVisits(query: Query<"ranking">, dimension: ResolvedDimension, shared?: SharedSubqueries): Sql {
   const visits = visitRows(query, {}, shared);
   // A session belongs to one person (persons merge whole browsers), so per-person session counts add up.
-  const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews FROM (${visits}) GROUP BY pid`;
-  return sql`SELECT ${firstTouchValue(field)} AS value, count() AS visitors, sum(a.sessions) AS sessions, sum(a.pageviews) AS pageviews
+  const events = countsEvents(query);
+  const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews${raw(events ? ", count() AS events" : "")} FROM (${visits}) GROUP BY pid`;
+  return sql`SELECT ${firstTouchValue(dimension)} AS value, count() AS visitors, sum(a.sessions) AS sessions, sum(a.pageviews) AS pageviews${raw(events ? ", sum(a.events) AS events" : "")}
 FROM (${perPerson}) AS a
-LEFT JOIN (${firstTouchSource([field])}) AS ft ON ft.pid = a.pid
+LEFT JOIN (${firstTouchSource(firstTouchFieldsOf(dimension))}) AS ft ON ft.pid = a.pid
 GROUP BY value`;
 }
 
@@ -441,13 +446,13 @@ export function creditAndFilter(
     rows = sql`SELECT ${join(
       [
         ...passthrough.map((name) => raw(`c.${name} AS ${name}`)),
-        ...credited.map((column) => sql`${firstTouchValue(firstTouchFieldOf(column.dimension)!)} AS cr_${raw(column.name)}`),
+        ...credited.map((column) => sql`${firstTouchValue(column.dimension)} AS cr_${raw(column.name)}`),
         raw("0 AS has_touch"),
       ],
       ", ",
     )}
 FROM (${conversions}) AS c
-LEFT JOIN (${firstTouchSource(credited.map((column) => firstTouchFieldOf(column.dimension)!), conversions)}) AS ft ON ft.pid = c.pid`;
+LEFT JOIN (${firstTouchSource(credited.flatMap((column) => firstTouchFieldsOf(column.dimension)), conversions)}) AS ft ON ft.pid = c.pid`;
   } else {
     rows = sql`SELECT ${join(
       [...passthrough.map((name) => raw(name)), ...credited.map((column) => raw(`own_${column.name} AS cr_${column.name}`)), raw("0 AS has_touch")],
@@ -466,6 +471,7 @@ function finalMetrics(metrics: readonly ResolvedMetric[]): Sql {
     visitors: "v.visitors",
     sessions: "v.sessions",
     pageviews: "v.pageviews",
+    events: "v.events",
     orders: "c.orders",
     revenue: "round(c.revenue_raw, 2)",
     paying_visitors: "c.paying",

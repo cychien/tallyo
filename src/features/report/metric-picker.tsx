@@ -1,0 +1,60 @@
+import { ArrowDown01Icon, Target02Icon } from "@hugeicons/core-free-icons";
+
+import type { MetricKey } from "../../../analytics/index.js";
+import { Icon } from "../../components/icon.js";
+import { CHIP_TRIGGER } from "../../components/ui/select.js";
+import { Menu, MenuCheckItem, MenuLabel, MenuSeparator } from "../../components/ui/overlay.js";
+
+export interface MetricChoice {
+  readonly key: MetricKey;
+  readonly label: string;
+}
+
+/** The small in-card picker for a card's metric: built-in metrics, then goals with a target icon. */
+export function MetricPicker({
+  value,
+  onChange,
+  metrics,
+  goals = [],
+  label = "指標",
+}: {
+  readonly value: MetricKey;
+  readonly onChange: (metric: MetricKey) => void;
+  readonly metrics: readonly MetricChoice[];
+  readonly goals?: readonly MetricChoice[];
+  readonly label?: string;
+}) {
+  const selected = [...metrics, ...goals].find((choice) => choice.key === value);
+  return (
+    <Menu
+      label={label}
+      align="end"
+      width={188}
+      triggerClassName={CHIP_TRIGGER}
+      trigger={
+        <>
+          {selected?.label ?? label}
+          <Icon icon={ArrowDown01Icon} size={13} className="text-faint" />
+        </>
+      }
+    >
+      <MenuLabel>指標</MenuLabel>
+      {metrics.map((choice) => (
+        <MenuCheckItem key={choice.key} checked={choice.key === value} onSelect={() => onChange(choice.key)}>
+          {choice.label}
+        </MenuCheckItem>
+      ))}
+      {goals.length > 0 ? (
+        <>
+          <MenuSeparator />
+          <MenuLabel>目標</MenuLabel>
+          {goals.map((choice) => (
+            <MenuCheckItem key={choice.key} checked={choice.key === value} onSelect={() => onChange(choice.key)} leading={<Icon icon={Target02Icon} size={13} className="!text-brand" />}>
+              {choice.label}
+            </MenuCheckItem>
+          ))}
+        </>
+      ) : null}
+    </Menu>
+  );
+}

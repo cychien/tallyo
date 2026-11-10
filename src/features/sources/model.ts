@@ -1,0 +1,90 @@
+import type { Interval, MetricKey, MetricName, RankingResult } from "../../../analytics/index.js";
+import { changeOf } from "../../lib/format.js";
+import { changeKind, isRate, type MetricLabelContext, metricLabel } from "../report/metrics.js";
+import { intervalOf, type RangeKey, type ReportSearch } from "../report/search.js";
+
+export const MAX_COMPARED_SOURCES = 6;
+export const DEFAULT_COMPARED_SOURCES = 3;
+/** Below this many visitors a source's rates swing on a handful of people. */
+export const FEW_VISITORS = 30;
+export const PAGE_SIZE = 10;
+export const RANKING_LIMIT = 500;
+
+/** Metrics every row carries, so switching columns never refetches. */
+export const COLUMN_METRICS = ["visitors", "sessions", "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const satisfies readonly MetricName[];
+export type ColumnMetric = (typeof COLUMN_METRICS)[number];
+export type ColumnKey = ColumnMetric | "change" | "share";
+export const COLUMN_ORDER: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate", "sessions", "orders", "revenue", "paying_visitors", "revenue_per_visitor"];
+export const DEFAULT_COLUMNS: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate"];
+
+export const BASE_METRICS = ["revenue", "visitors", "paying_visitors", "revenue_rate"] as const satisfies readonly MetricName[];
+
+export function metricOptions(pinnedGoals: readonly string[], labels: MetricLabelContext): readonly { readonly value: MetricKey; readonly label: string }[] {
+  const keys: MetricKey[] = [...BASE_METRICS, ...pinnedGoals.flatMap((goal): MetricKey[] => [`goal:${goal}:conversions` as MetricKey, `goal:${goal}:rate` as MetricKey])];
+  return keys.map((key) => ({ value: key, label: metricLabel(key, labels) }));
+}
+
+/** Shares of a total only add up for counts and money. */
+export function isAdditive(key: MetricKey): boolean {
+  return !isRate(key);
+}
+
+export function columnsFor(metric: MetricKey, picked: readonly ColumnKey[], compare: boolean): readonly ColumnKey[] {
+  return COLUMN_ORDER.filter((column) => picked.includes(column) && column !== metric && (column !== "change" || compare) && (column !== "share" || isAdditive(metric)));
+}
+
+export function columnLabel(column: ColumnKey): string {
+  if (column === "change") return "較前期";
+  if (column === "share") return "佔比";
+  return metricLabel(column);
+}
+
+export interface SourceRow {
+  readonly source: string;
+  readonly values: RankingResult["rows"][number]["values"];
+  readonly visitors: number;
+  readonly value: number | null;
+  readonly change: number | null;
+  readonly share: number | null;
+  readonly few: boolean;
+}
+
+export function sourceRows(current: RankingResult | undefined, previous: RankingResult | undefined, metric: MetricKey, total: number | null | undefined): readonly SourceRow[] {
+  if (!current) return [];
+  const before = new Map(previous?.rows.map((row) => [row.value, row.values[metric]]));
+  return current.rows.map((row) => {
+    const visitors = row.values.visitors ?? 0;
+    const value = row.values[metric] ?? null;
+    return {
+      source: row.value,
+      values: row.values,
+      visitors,
+      value,
+      change: previous ? changeOf(value, before.get(row.value) ?? (isRate(metric) || previous.truncated ? null : 0), changeKind(metric)) : null,
+      share: isAdditive(metric) && value !== null && total ? value / total : null,
+      few: visitors < FEW_VISITORS,
+    };
+  });
+}
+
+export type SortKey = ColumnMetric | MetricKey | "change";
+
+export function sortRows(rows: readonly SourceRow[], sort: SortKey, order: "asc" | "desc"): readonly SourceRow[] {
+  const valueOf = (row: SourceRow): number | null => (sort === "change" ? row.change : (row.values[sort as MetricKey] ?? null));
+  const direction = order === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = valueOf(a);
+    const y = valueOf(b);
+    if (x === y) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return (x - y) * direction;
+  });
+}
+
+/** Weekly points read best when comparing a month or a quarter of several sources. */
+const COMPARE_INTERVALS: Partial<Record<RangeKey, Interval>> = { "30d": "week", this_month: "week", last_month: "week", "90d": "week" };
+
+export function trendInterval(search: Pick<ReportSearch, "range">): Interval {
+  return COMPARE_INTERVALS[search.range] ?? intervalOf(search);
+}

@@ -107,10 +107,10 @@ describe("billing end to end", () => {
       await seed.write(pipeline);
       await app.db.update(billingAccounts).set({ periodStart: new Date(Date.now() - 2 * 3_600_000) }).where(eq(billingAccounts.scope, `org:${orgId}`));
       await minute();
-      expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ collecting: false, stopReason: "over_quota", usage: { events: 4 } });
+      expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ collecting: false, stopReason: "over_quota", usage: { events: 4, bySite: [{ name: "Shop", events: 4 }] } });
       expect(collecting()).toBe(false);
       await webhook("subscription.updated", subscription({ current_period_start: new Date(Date.now() + 60_000).toISOString(), current_period_end: "2027-01-01T00:00:00Z", modified_at: new Date().toISOString() }));
-      expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ collecting: true, usage: { events: 0 } });
+      expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ collecting: true, usage: { events: 0, bySite: [{ name: "Shop", events: 0 }] } });
       expect(collecting()).toBe(true);
     } finally {
       (PLANS.starter as { monthlyEvents: number }).monthlyEvents = limit;
@@ -138,6 +138,35 @@ describe("billing end to end", () => {
     } finally {
       (PLANS.starter as { monthlyEvents: number }).monthlyEvents = limit;
     }
+  });
+
+  test("getBilling splits the period's usage by site, a deleted site's events included", async () => {
+    const pipeline = await createRoleUser(ch, "tallyo_pipeline");
+    const owner = app.as("owner", orgId);
+    const blog = await owner.call("createSite", { name: "Blog", domain: "blog.test" });
+    const empty = await owner.call("createSite", { name: "Empty", domain: "empty.test" });
+    const [blogRow] = await app.db.select({ chId: sites.chId }).from(sites).where(eq(sites.id, blog.id));
+    const seed = new Seed(blogRow!.chId);
+    seed.visit({ who: "reader", at: new Date().toISOString(), events: [{ path: "/" }, { path: "/post" }] });
+    await seed.write(pipeline);
+    await minute();
+    const { usage } = await owner.call("getBilling", {});
+    const shop = usage.bySite.find((site) => site.name === "Shop")!;
+    expect(shop.events).toBeGreaterThan(2);
+    expect(usage.bySite).toEqual([
+      { siteId: shop.siteId, name: "Shop", domain: "shop.test", avatar: null, events: shop.events, deleted: false },
+      { siteId: blog.id, name: "Blog", domain: "blog.test", avatar: null, events: 2, deleted: false },
+      { siteId: empty.id, name: "Empty", domain: "empty.test", avatar: null, events: 0, deleted: false },
+    ]);
+    expect(usage.events).toBe(shop.events + 2);
+
+    await owner.call("deleteSite", { siteId: blog.id });
+    await owner.call("deleteSite", { siteId: empty.id });
+    await minute();
+    expect((await owner.call("getBilling", {})).usage.bySite.map((site) => [site.name, site.events, site.deleted])).toEqual([
+      ["Shop", shop.events, false],
+      ["Blog", 2, true],
+    ]);
   });
 
   test("a revoked subscription stops collection; reports stay readable", async () => {

@@ -1,0 +1,93 @@
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+
+import type { DimensionName, MetricKey } from "../../../analytics/index.js";
+import { Icon } from "../../components/icon.js";
+import { Card } from "../../components/ui/card.js";
+import { Segmented } from "../../components/ui/choice.js";
+import { Menu, MenuCheckItem } from "../../components/ui/overlay.js";
+import { SaveChartButton } from "../report/save-report-dialog.js";
+import { CardBar } from "./card-bar.js";
+import { MetricMenu } from "./metric-menu.js";
+import { metricChoices, RANKING_METRICS } from "./metrics.js";
+import type { DistributionPage } from "./page.js";
+import { type CardRanking, RankingBars, rankingRows, useRanking } from "./ranking.js";
+import { type AcquisitionTab, UTM_DIMENSIONS, type UtmDimension } from "./view.js";
+
+const TAB_LABELS: Readonly<Record<AcquisitionTab, string>> = { channel: "渠道", referrer: "來源網域", campaign: "活動", search_keyword: "關鍵字", utm: "UTM" };
+
+export function acquisitionRanking(tab: AcquisitionTab, utm: UtmDimension): CardRanking {
+  return { dimension: tab === "utm" ? utm : tab, options: { detail: "revenue" }, label: `${tab === "utm" ? `${utm} ` : TAB_LABELS[tab]}排行` };
+}
+
+/** Where visitors came from: channel, referrer domain, campaign, keyword or a UTM field. */
+export function AcquisitionCard({
+  page,
+  tab,
+  utm,
+  metric,
+  onChange,
+  onSave,
+}: {
+  readonly page: DistributionPage;
+  readonly tab: AcquisitionTab;
+  readonly utm: UtmDimension;
+  readonly metric: MetricKey;
+  readonly onChange: (patch: { readonly acquisition?: AcquisitionTab; readonly utm?: UtmDimension; readonly acquisitionMetric?: MetricKey }) => void;
+  readonly onSave?: (() => void) | undefined;
+}) {
+  const spec = acquisitionRanking(tab, utm);
+  const dimension: DimensionName = spec.dimension;
+  const ranking = useRanking(page, dimension, metric, spec.options);
+  const rows = rankingRows(page, dimension, metric, ranking.data, spec.options);
+  return (
+    <Card className="flex flex-col">
+      <CardBar
+        end={
+          <>
+            {onSave ? <SaveChartButton chart={spec.label} onClick={onSave} /> : null}
+            <MetricMenu label="來源排行的指標" value={metric} onChange={(next) => onChange({ acquisitionMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
+          </>
+        }
+      >
+        <Segmented
+          size="sm"
+          label="來源維度"
+          value={tab}
+          onChange={(next) => onChange({ acquisition: next })}
+          options={(Object.keys(TAB_LABELS) as AcquisitionTab[]).map((value) => ({ value, label: TAB_LABELS[value] }))}
+        />
+      </CardBar>
+      <RankingBars
+        key={dimension}
+        page={page}
+        dimension={dimension}
+        metric={metric}
+        result={ranking.data}
+        loading={ranking.isPending}
+        rows={rows}
+        labelHeader={
+          tab === "utm" ? (
+            <Menu
+              label="UTM 欄位"
+              triggerClassName="-ml-1 flex h-6 items-center gap-1 rounded-[6px] px-1 text-11.5 font-medium text-ink-2 outline-none hover:bg-well focus-visible:shadow-focus data-[popup-open]:bg-well"
+              trigger={
+                <>
+                  {utm}
+                  <Icon icon={ArrowDown01Icon} size={12} className="text-faint" />
+                </>
+              }
+            >
+              {UTM_DIMENSIONS.map((field) => (
+                <MenuCheckItem key={field} checked={field === utm} onSelect={() => onChange({ utm: field })}>
+                  {field}
+                </MenuCheckItem>
+              ))}
+            </Menu>
+          ) : (
+            TAB_LABELS[tab]
+          )
+        }
+      />
+    </Card>
+  );
+}

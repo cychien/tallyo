@@ -40,7 +40,9 @@ export const rangeSchema = z
 
 export const dimensionRefSchema = z
   .union([z.enum(DIMENSION_NAMES), z.object({ property: propertyKeySchema })])
-  .describe("A built-in dimension, or { property } for a custom event property");
+  .describe(
+    "A built-in dimension, or { property } for a custom event property. `source` reads `<referrer domain> · <channel>` (e.g. `google.com · Organic Search`), or the channel alone without a referrer",
+  );
 
 /**
  * D18. Filters on different dimensions AND together; filters on the same dimension OR together.
@@ -301,6 +303,12 @@ export interface FunnelCounts {
   readonly counts: readonly number[];
   /** Last step over first step; null when nobody entered. */
   readonly conversion: number | null;
+  /**
+   * Per step after the first, the median seconds from the previous step, over the persons who made
+   * it; null when nobody did. A person's times are those of their earliest attempt that reached
+   * their furthest step (in a breakdown row, their earliest such attempt credited to the row's value).
+   */
+  readonly medianSeconds: readonly (number | null)[];
 }
 
 export interface FunnelResult {

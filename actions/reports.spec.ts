@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { analyticsClickHouse } from "../analytics/index.js";
+import { analyticsClickHouse, type ReportDefinitionInput } from "../analytics/index.js";
 import { sites } from "../schema/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
 import { Seed } from "../test/analytics-seed.js";
@@ -87,6 +87,54 @@ test("a saved report reads its site like the query tool, so a currency change re
   expect(reportTags).toContain("sites");
 });
 
+test("several charts save as one report, each run on its own; replacing the definition replaces the first", async () => {
+  const owner = app.as("owner", orgId);
+  const channels: ReportDefinitionInput = { range: { last: "7d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors"] } };
+  const visitors: ReportDefinitionInput = { range: { last: "7d" }, report: { kind: "trend", interval: "hour", metrics: ["visitors"] } };
+  const report = await owner.call("saveReport", { siteId, name: "This week", charts: [{ title: "渠道排行", definition: channels }, { title: "熱力圖", definition: visitors }] });
+  expect(report.charts.map((chart) => chart.title)).toEqual(["渠道排行", "熱力圖"]);
+  expect(report.definition.report).toMatchObject({ kind: "ranking", dimension: "channel" });
+  expect(await owner.call("runReport", { siteId, reportId: report.id })).toMatchObject({ kind: "ranking" });
+  expect(await owner.call("runReport", { siteId, reportId: report.id, chart: 1 })).toMatchObject({ kind: "trend", totals: { visitors: 2 } });
+  await expect(owner.call("runReport", { siteId, reportId: report.id, chart: 2 })).rejects.toThrow(/2 chart/);
+
+  const updated = await owner.call("updateReport", { siteId, reportId: report.id, definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "page", metrics: ["visitors"] } } });
+  expect(updated.charts.map((chart) => [chart.title, chart.definition.report.kind === "ranking" ? chart.definition.report.dimension : "trend"])).toEqual([["渠道排行", "page"], ["熱力圖", "trend"]]);
+
+  const single = await owner.call("saveReport", { siteId, name: "Only channels", charts: [{ title: "渠道排行", definition: channels }] });
+  expect(single.charts.map((chart) => [chart.title, chart.definition.report.kind])).toEqual([["Only channels", "ranking"]]);
+  await expect(owner.call("saveReport", { siteId, name: "Nothing" })).rejects.toThrow(/Invalid input/);
+});
+
+test("a report of a funnel runs on the funnel as it is now, and goes with it", async () => {
+  const owner = app.as("owner", orgId);
+  const steps: Extract<ReportDefinitionInput["report"], { kind: "funnel" }>["steps"] = [{ match: { kind: "pageview", path: "/" } }, { match: { kind: "event", event: "signup" } }];
+  const funnel = await owner.call("saveReport", { siteId, name: "Signup flow", definition: { range: { last: "30d" }, report: { kind: "funnel", steps } } });
+  expect(funnel.funnelId).toBeNull();
+  const report = await owner.call("saveReport", {
+    siteId,
+    name: "Paid search signups",
+    funnelId: funnel.id,
+    definition: { range: { last: "7d" }, filters: [{ dimension: "channel", op: "is", values: ["Paid Search"] }], report: { kind: "funnel", steps } },
+  });
+  expect(report.funnelId).toBe(funnel.id);
+  expect(await owner.call("runReport", { siteId, reportId: report.id })).toMatchObject({ kind: "funnel", total: { counts: [1, 1] } });
+  await expect(owner.call("saveReport", { siteId, name: "Of a report", funnelId: report.id, definition: { range: { last: "7d" }, report: { kind: "funnel", steps } } })).rejects.toThrow(/not a funnel/);
+
+  const pricing = [steps[0]!, { match: { kind: "pageview", path: "/pricing" } }] satisfies typeof steps;
+  await owner.call("updateReport", { siteId, reportId: funnel.id, definition: { range: { last: "30d" }, filters: [{ dimension: "country", op: "is", values: ["TW"] }], report: { kind: "funnel", steps: pricing, window: { days: 7 } } } });
+  const listed = (await owner.call("listReports", { siteId })).find((saved) => saved.id === report.id)!;
+  expect(listed.definition).toMatchObject({
+    range: { last: "7d" },
+    filters: [{ dimension: "country" }, { dimension: "channel" }],
+    report: { kind: "funnel", steps: pricing, window: { days: 7 } },
+  });
+  expect(await owner.call("runReport", { siteId, reportId: report.id })).toMatchObject({ kind: "funnel", total: { counts: [1, 0] } });
+
+  expect(await owner.call("deleteReport", { siteId, reportId: funnel.id })).toEqual({ deleted: funnel.id, alsoDeleted: [report.id] });
+  expect((await owner.call("listReports", { siteId })).some((saved) => saved.id === report.id)).toBe(false);
+});
+
 test("dashboards list saved reports in order; a deleted report leaves an empty slot", async () => {
   const owner = app.as("owner", orgId);
   const first = await owner.call("saveReport", { siteId, name: "Channels", definition: { range: { last: "30d" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors"] } } });
@@ -102,9 +150,10 @@ test("dashboards list saved reports in order; a deleted report leaves an empty s
 test("discovery lists event names and suggests values for filters", async () => {
   const owner = app.as("owner", orgId);
   expect(await owner.call("listEventNames", { siteId })).toEqual([
-    { name: "$pageview", events: 2 },
-    { name: "signup", events: 1 },
+    { name: "$pageview", events: 2, lastSeenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) },
+    { name: "signup", events: 1, lastSeenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) },
   ]);
+  expect(await owner.call("getSiteActivity", { siteId })).toMatchObject({ lastEventAt: expect.any(String), firstVisit: { country: "TW", page: "/" } });
   expect(await owner.call("suggestValues", { siteId, dimension: "channel", prefix: "paid s" })).toEqual([
     { name: "Paid Shopping", events: 0 },
     { name: "Paid Search", events: 0 },

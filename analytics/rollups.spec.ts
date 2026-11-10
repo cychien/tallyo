@@ -107,6 +107,7 @@ function comparable(result: QueryResult) {
 const VALUES: Partial<Record<DimensionName, readonly string[]>> = {
   channel: CHANNELS.map((entry) => entry.channel),
   referrer: ["google.com", "line.me", ""],
+  source: ["google.com · Paid Search", "Direct", "Email"],
   campaign: ["brand", "autumn", ""],
   landing_page: PAGES,
   country: ["TW", "JP", ""],
@@ -123,7 +124,7 @@ function cases(): readonly ReportDefinitionInput[] {
     const value = random.pick(values);
     return { dimension, op, values: op === "contains" ? [value.slice(1, 4) || "a"] : [value, ...(random.chance(0.3) ? [random.pick(values)] : [])] };
   };
-  const visitMetrics = ["visitors", "sessions", "pageviews"] as const;
+  const visitMetrics = ["visitors", "sessions", "pageviews", "events"] as const;
   const out: ReportDefinitionInput[] = [];
   for (let i = 0; i < 48; i++) {
     const range = random.pick(ranges);
@@ -140,7 +141,7 @@ function cases(): readonly ReportDefinitionInput[] {
       const own = random.chance(0.3) && VALUES[dimension] ? dimension : undefined;
       const pair = !own && random.chance(0.4) ? random.pick(ROLLUP_PAIRS.filter((name) => name !== dimension)) : undefined;
       const filters = own ? [filterOn(own)] : pair ? [filterOn(pair)] : [];
-      const metrics = pair ? (["visitors", "pageviews"] as const) : visitMetrics;
+      const metrics = pair ? (["visitors", "pageviews", "events"] as const) : visitMetrics;
       out.push({
         range,
         filters,
@@ -149,6 +150,13 @@ function cases(): readonly ReportDefinitionInput[] {
       });
     }
   }
+  out.push(
+    { range: { preset: "all_time" }, report: { kind: "ranking", dimension: "source", metrics: [...visitMetrics], sort: "events", limit: 5 } },
+    { range: { preset: "all_time" }, filters: [{ dimension: "source", op: "is", values: ["google.com · Paid Search"] }], report: { kind: "trend", interval: "month", metrics: [...visitMetrics] } },
+    { range: { from: "2026-07-20", to: "2026-11-04" }, report: { kind: "ranking", dimension: "page", metrics: ["events", "visitors"], sort: "events", limit: 3 } },
+    { range: { preset: "all_time" }, attribution: "converting_session", report: { kind: "ranking", dimension: "page", metrics: ["revenue", "visitors", "pageviews"], sort: "revenue", limit: 2 } },
+    { range: { from: "2026-07-20", to: "2026-11-04" }, filters: [{ dimension: "country", op: "is", values: ["TW"] }], report: { kind: "trend", interval: "month", metrics: [...visitMetrics] } },
+  );
   return out;
 }
 

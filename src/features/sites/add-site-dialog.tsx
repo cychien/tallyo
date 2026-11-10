@@ -1,0 +1,72 @@
+import { useActionMutation } from "@parlor/client/react";
+import { useNavigate } from "@tanstack/react-router";
+import { type FormEvent, useEffect, useId } from "react";
+
+import { Button } from "../../components/ui/button.js";
+import { Notice } from "../../components/ui/feedback.js";
+import { Dialog } from "../../components/ui/overlay.js";
+import { errorMessage } from "../../lib/format.js";
+import { lastSite } from "../../shell/preferences.js";
+import { SiteFields, useSiteDraft } from "./site-fields.js";
+
+/** Adding another site from inside the app; it opens on the new site's install section. */
+export function AddSiteDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+  const formId = useId();
+  const draft = useSiteDraft();
+  const create = useActionMutation("createSite");
+  const navigate = useNavigate();
+  const leaving = create.isPending || create.isSuccess;
+
+  const { setName, setDomain, setDomainError } = draft;
+  const { reset } = create;
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setDomain("");
+    setDomainError(null);
+    reset();
+  }, [open, setName, setDomain, setDomainError, reset]);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const input = draft.validate();
+    if (!input) return;
+    create.mutate(input, {
+      onSuccess: async (site) => {
+        lastSite.set(site.id);
+        await navigate({ to: "/sites/$siteId/settings", params: { siteId: site.id }, hash: "install" });
+        onOpenChange(false);
+      },
+    });
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!leaving) onOpenChange(next);
+      }}
+      title="新增網站"
+      description="新增後會給你這個網站的安裝追蹤碼。"
+      footer={
+        <>
+          <Button variant="ghost" disabled={leaving} onClick={() => onOpenChange(false)}>
+            取消
+          </Button>
+          <Button type="submit" form={formId} variant="primary" disabled={!draft.filled} loading={leaving}>
+            新增網站
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} noValidate>
+        <SiteFields draft={draft} autoFocus />
+        {create.error ? (
+          <Notice tone="error" className="mt-4">
+            {errorMessage(create.error)}
+          </Notice>
+        ) : null}
+      </form>
+    </Dialog>
+  );
+}

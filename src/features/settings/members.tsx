@@ -1,0 +1,270 @@
+import { useActionMutation, useActionQuery, useActionSuspenseQuery } from "@parlor/client/react";
+import { Cancel01Icon, CheckmarkCircle02Icon, SquareLock02Icon, Mail01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
+
+import type { MemberSummary } from "../../../actions/members.js";
+import { Icon } from "../../components/icon.js";
+import { Avatar } from "../../components/ui/avatar.js";
+import { Button } from "../../components/ui/button.js";
+import { SettingsCard } from "../../components/ui/card.js";
+import { ConfirmDialog } from "../../components/ui/confirm-dialog.js";
+import { Notice } from "../../components/ui/feedback.js";
+import { Field, FormError, Input } from "../../components/ui/field.js";
+import { Menu, MenuItem, MenuSeparator, Tooltip } from "../../components/ui/overlay.js";
+import { Select } from "../../components/ui/select.js";
+import { cx } from "../../lib/cx.js";
+import { errorMessage, formatDate } from "../../lib/format.js";
+import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "../../lib/roles.js";
+import { canAdmin, useCurrentOrg } from "../../lib/active-org.js";
+import { monthDay } from "./dates.js";
+
+const ROLES = ["viewer", "admin", "owner"] as const satisfies readonly Role[];
+
+const ROW = "grid grid-cols-[minmax(0,1fr)_112px_36px] items-center gap-3 pr-3 pl-5 @2xl/main:grid-cols-[minmax(0,1fr)_130px_150px_36px]";
+
+function roleOptions(myRole: Role) {
+  return ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role], disabled: role === "owner" && myRole !== "owner" }));
+}
+
+export function InviteCard() {
+  const { role: myRole } = useCurrentOrg();
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("viewer");
+  const invite = useActionMutation("inviteMember");
+  const formId = useId();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    invite.mutate({ email: email.trim(), role }, { onSuccess: () => setEmail("") });
+  };
+  return (
+    <SettingsCard title="邀請成員" description="對方會收到一封 Email，點信裡的連結就能加入。連結 7 天後失效。">
+      <form id={formId} onSubmit={submit} className="grid items-end gap-2 @2xl/main:grid-cols-[minmax(0,1fr)_150px_auto]">
+        <Field label="Email" htmlFor={`${formId}-email`}>
+          <Input
+            id={`${formId}-email`}
+            type="email"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (invite.isSuccess) invite.reset();
+            }}
+            placeholder="name@example.com"
+            autoComplete="off"
+            required
+          />
+        </Field>
+        <Field label="角色">
+          <Select label="角色" value={role} options={roleOptions(myRole)} onChange={setRole} />
+        </Field>
+        <Button type="submit" size="md" variant="primary" icon={Mail01Icon} disabled={!email.trim()} loading={invite.isPending}>
+          寄出邀請
+        </Button>
+      </form>
+      <div role="radiogroup" aria-label="角色" className="grid gap-2 @2xl/main:grid-cols-3">
+        {ROLES.map((candidate) => {
+          const selected = candidate === role;
+          const allowed = candidate !== "owner" || myRole === "owner";
+          return (
+            <button
+              key={candidate}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={!allowed}
+              onClick={() => setRole(candidate)}
+              className={cx(
+                "rounded-lg px-3 py-2.5 text-left outline-none transition-[background,box-shadow,scale] active:scale-[0.99] focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50",
+                selected ? "bg-brand-tint shadow-[inset_0_0_0_1px_var(--color-brand-line)]" : "bg-sunk shadow-[inset_0_0_0_1px_var(--color-line-2)] hover:bg-well/60",
+              )}
+            >
+              <b className={cx("flex items-center gap-1.5 text-12.5 font-medium", selected ? "text-brand-ink" : "text-ink-2")}>
+                {selected ? <Icon icon={CheckmarkCircle02Icon} size={14} className="text-brand" /> : null}
+                {ROLE_LABELS[candidate]}
+              </b>
+              <p className="mt-[3px] text-11.5 leading-[18px] text-mute-2">{allowed ? ROLE_DESCRIPTIONS[candidate] : "只有擁有者可以邀請擁有者。"}</p>
+            </button>
+          );
+        })}
+      </div>
+      {invite.isSuccess ? (
+        <Notice tone="ok">
+          已寄出邀請給 {invite.data.email}，連結 7 天內有效。
+        </Notice>
+      ) : (
+        <FormError error={invite.error} />
+      )}
+    </SettingsCard>
+  );
+}
+
+function ListHead({ children }: { readonly children: ReactNode }) {
+  return <div className={cx(ROW, "h-[34px] text-11.5 text-mute-2")}>{children}</div>;
+}
+
+export function MembersCard() {
+  const { data: members } = useActionSuspenseQuery("listMembers", {});
+  const { data: profile } = useActionSuspenseQuery("getProfile", {});
+  const { role: myRole } = useCurrentOrg();
+  const change = useActionMutation("changeMemberRole");
+  const remove = useActionMutation("removeMember");
+  const [removing, setRemoving] = useState<MemberSummary | null>(null);
+  const owners = members.filter((member) => member.role === "owner").length;
+  const admin = canAdmin(myRole);
+
+  const lockOf = (member: MemberSummary): string | null => {
+    if (!admin) return null;
+    if (member.role === "owner" && myRole !== "owner") return "只有擁有者可以變更擁有者的角色";
+    if (member.role === "owner" && owners === 1) return "組織至少要留一位擁有者";
+    return null;
+  };
+  const canRemove = (member: MemberSummary) => admin && member.userId !== profile.id && !(member.role === "owner" && (myRole !== "owner" || owners === 1));
+
+  return (
+    <SettingsCard title={`成員 · ${members.length}`} description="組織至少要留一位擁有者。">
+      <div className="-mx-5 -mt-1 -mb-5">
+        {change.error ? (
+          <div className="px-5 pb-3">
+            <Notice tone="error">{errorMessage(change.error)}</Notice>
+          </div>
+        ) : null}
+        <ListHead>
+          <span>成員</span>
+          <span>角色</span>
+          <span className="hidden @2xl/main:block">加入日期</span>
+          <span />
+        </ListHead>
+        <ul className="border-t border-line-2">
+          {members.map((member) => {
+            const me = member.userId === profile.id;
+            const lock = lockOf(member);
+            return (
+              <li key={member.userId} className={cx(ROW, "min-h-[60px] border-b border-line-2 py-2 last:border-b-0")}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar kind="person" name={member.name} seed={member.userId} image={member.image} size={32} />
+                  <div className="min-w-0">
+                    <b className="block truncate text-13.5 font-medium text-ink">
+                      {member.name}
+                      {me ? <span className="font-normal text-mute-2">（你）</span> : null}
+                    </b>
+                    <small className="mt-px block truncate text-11.5 text-mute-2">{member.email}</small>
+                  </div>
+                </div>
+                <div className="justify-self-start">
+                  {!admin ? (
+                    <span className="text-13 text-mute">{ROLE_LABELS[member.role]}</span>
+                  ) : lock ? (
+                    <Tooltip content={lock}>
+                      <span tabIndex={0} className="inline-flex h-[30px] items-center gap-1.5 text-13 text-mute outline-none">
+                        <Icon icon={SquareLock02Icon} size={13} className="text-faint" />
+                        {ROLE_LABELS[member.role]}
+                      </span>
+                    </Tooltip>
+                  ) : (
+                    <Select
+                      look="chip"
+                      label={`${member.name} 的角色`}
+                      value={member.role}
+                      options={roleOptions(myRole)}
+                      disabled={change.isPending}
+                      onChange={(role) => {
+                        if (role !== member.role) change.mutate({ userId: member.userId, role });
+                      }}
+                      className="h-[30px] pr-2 pl-2.5 text-13 font-normal"
+                    />
+                  )}
+                </div>
+                <span className="hidden text-12.5 text-mute-2 @2xl/main:block">{formatDate(member.joinedAt)} 加入</span>
+                {me ? (
+                  <span />
+                ) : (
+                  <Menu
+                    align="end"
+                    width={196}
+                    label={`${member.name} 的更多動作`}
+                    triggerClassName="grid size-[30px] place-items-center rounded-md text-faint outline-none transition-colors hover:bg-well hover:text-ink-2 focus-visible:shadow-focus data-[popup-open]:bg-well data-[popup-open]:text-ink-2"
+                    trigger={<Icon icon={MoreHorizontalIcon} size={16} />}
+                  >
+                    <MenuItem icon={Mail01Icon} onSelect={() => void navigator.clipboard.writeText(member.email)}>
+                      複製 Email
+                    </MenuItem>
+                    {canRemove(member) ? (
+                      <>
+                        <MenuSeparator />
+                        <MenuItem icon={Cancel01Icon} tone="danger" onSelect={() => setRemoving(member)}>
+                          移出組織
+                        </MenuItem>
+                      </>
+                    ) : null}
+                  </Menu>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRemoving(null);
+            remove.reset();
+          }
+        }}
+        title={`把${removing?.name ?? ""}移出組織？`}
+        description={`${removing?.email ?? ""} 會立刻失去這個組織所有網站的存取，要回來得重新邀請。`}
+        confirmLabel="移出組織"
+        busy={remove.isPending}
+        error={remove.error}
+        onConfirm={() => {
+          if (removing) remove.mutate({ userId: removing.userId }, { onSuccess: () => setRemoving(null) });
+        }}
+      />
+    </SettingsCard>
+  );
+}
+
+export function PendingInvitationsCard() {
+  const invitations = useActionQuery("listInvitations", {});
+  const revoke = useActionMutation("revokeInvitation");
+  if (!invitations.data || invitations.data.length === 0) return null;
+  return (
+    <SettingsCard title={`待接受的邀請 · ${invitations.data.length}`}>
+      <div className="-mx-5 -mt-1 -mb-5">
+        {revoke.error ? (
+          <div className="px-5 pb-3">
+            <Notice tone="error">{errorMessage(revoke.error)}</Notice>
+          </div>
+        ) : null}
+        <ListHead>
+          <span>Email</span>
+          <span>角色</span>
+          <span className="hidden @2xl/main:block">到期</span>
+          <span />
+        </ListHead>
+        <ul className="border-t border-line-2">
+          {invitations.data.map((invitation) => (
+            <li key={invitation.id} className={cx(ROW, "min-h-[60px] border-b border-line-2 py-2 last:border-b-0")}>
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-faint shadow-[inset_0_0_0_1px_var(--color-line-4)]">
+                  <Icon icon={Mail01Icon} size={15} />
+                </span>
+                <div className="min-w-0">
+                  <b className="block truncate text-13.5 font-medium text-ink">{invitation.email}</b>
+                  <small className="mt-px block truncate text-11.5 text-mute-2">
+                    等待接受 · {invitation.invitedByName ? `邀請人 ${invitation.invitedByName}` : "由 API 金鑰邀請"}
+                    <span className="@2xl/main:hidden"> · {monthDay(invitation.expiresAt)} 到期</span>
+                  </small>
+                </div>
+              </div>
+              <span className="text-13 text-mute">{ROLE_LABELS[invitation.role]}</span>
+              <span className="hidden text-12.5 text-mute-2 @2xl/main:block">{monthDay(invitation.expiresAt)} 到期</span>
+              <Button size="xs" variant="ghost" className="justify-self-end px-1.5" loading={revoke.isPending} onClick={() => revoke.mutate({ invitationId: invitation.id })}>
+                撤回
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </SettingsCard>
+  );
+}

@@ -1,0 +1,83 @@
+import { cx } from "../../lib/cx.js";
+import { formatPercent } from "../../lib/format.js";
+
+/** A tiny line: sidebar site rows, saved report thumbnails. Scales to its box. */
+export function Sparkline({ values, color = "var(--color-brand)", width = 52, height = 18, className, dot = false }: { readonly values: readonly number[]; readonly color?: string; readonly width?: number; readonly height?: number; readonly className?: string | undefined; readonly dot?: boolean }) {
+  if (values.length < 2) return <svg width={width} height={height} className={className} aria-hidden />;
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const span = max - min || 1;
+  const points = values.map((value, index) => [1 + (index / (values.length - 1)) * (width - 2), height - 2 - ((value - min) / span) * (height - 4)] as const);
+  const last = points[points.length - 1]!;
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={className} aria-hidden>
+      <path d={points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {dot ? <circle cx={last[0]} cy={last[1]} r="2.5" fill={color} /> : null}
+    </svg>
+  );
+}
+
+/** Minute bars for the live tile: the last bar is the current minute, in full brand green. */
+export function MinuteBars({ values, className }: { readonly values: readonly number[]; readonly className?: string | undefined }) {
+  const max = Math.max(1, ...values);
+  return (
+    <div className={cx("flex h-4 items-end gap-0.5", className)} aria-hidden>
+      {values.map((value, index) => (
+        <b key={index} className={cx("flex-1 rounded-[1px]", index === values.length - 1 ? "bg-brand" : "bg-brand-line")} style={{ height: `${Math.max(12, (value / max) * 100)}%` }} />
+      ))}
+    </div>
+  );
+}
+
+export interface MixPart {
+  readonly key: string;
+  readonly label: string;
+  readonly value: number;
+  readonly color: string;
+}
+
+/** A stacked share bar with a legend: the channel mix above the source ranking. */
+export function MixBar({ parts, legendLimit = 5 }: { readonly parts: readonly MixPart[]; readonly legendLimit?: number }) {
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
+  if (total <= 0) return null;
+  return (
+    <div>
+      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-[5px]">
+        {parts.map((part) => (
+          <i key={part.key} className="block h-full" title={`${part.label} ${formatPercent(part.value / total, 0)}`} style={{ width: `${(part.value / total) * 100}%`, background: part.color }} />
+        ))}
+      </div>
+      <div className="mt-[9px] flex flex-wrap gap-x-3.5 gap-y-1 text-11.5 text-ink-2">
+        {parts.slice(0, legendLimit).map((part) => (
+          <span key={part.key} className="flex items-center gap-1.5">
+            <i className="size-2 rounded-[2px]" style={{ background: part.color }} />
+            {part.label}
+            <b className="font-medium text-mute">{formatPercent(part.value / total, 0)}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const HEAT = ["var(--color-heat-0)", "var(--color-heat-1)", "var(--color-heat-2)", "var(--color-heat-3)", "var(--color-heat-4)", "var(--color-heat-5)", "var(--color-heat-6)", "var(--color-heat-7)"] as const;
+
+export function heatColor(ratio: number): string {
+  if (!(ratio > 0)) return HEAT[0];
+  return HEAT[Math.min(HEAT.length - 1, 1 + Math.floor(ratio * (HEAT.length - 1)))]!;
+}
+
+/** The 少 → 多 scale under a heatmap or map. */
+export function HeatLegend({ className }: { readonly className?: string | undefined }) {
+  return (
+    <span className={cx("inline-flex items-center gap-1.5 text-10.5 text-faint", className)}>
+      少
+      <span className="flex gap-0.5">
+        {HEAT.slice(1).map((color) => (
+          <i key={color} className="h-2 w-3.5 rounded-[2px]" style={{ background: color }} />
+        ))}
+      </span>
+      多
+    </span>
+  );
+}

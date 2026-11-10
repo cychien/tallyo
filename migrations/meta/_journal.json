@@ -71,6 +71,27 @@
       "when": 1793763797760,
       "tag": "0009_data_plane_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794131936315,
+      "tag": "0010_avatars_pins_site_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794163340763,
+      "tag": "0011_report_charts",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794164591852,
+      "tag": "0012_report_funnel",
+      "breakpoints": true
     }
   ]
 }

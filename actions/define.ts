@@ -27,6 +27,8 @@ import {
  * - `orgAction`: runs in the caller's org with at least `role`.
  * - `siteAction`: an org action whose input names `siteId`; `run` gets the `SiteHandle`, the only
  *   way to obtain one, which is what the analytics engine requires.
+ * - `publicAction`: callable signed out, for pages shown before sign-in. It may reveal only what
+ *   its input itself authorizes, such as an invitation token's own invitation.
  *
  * The declared role is recorded for `requiredRole`: after D38 the MCP tool filter reads it, so a
  * viewer's agent does not even see admin tools.
@@ -69,6 +71,15 @@ export function userAction<I extends z.ZodType, O>(
     defineAction<I, O>({ ...rest, run: (input, ctx) => run(input, { ...ctx, db: ctx.db }) }),
     "user",
   );
+}
+
+export function publicAction<I extends z.ZodType, O>(
+  config: Omit<Base<I, O>, "writes" | "confirm"> & {
+    readonly run: (input: z.output<I>, ctx: ActionContext & { readonly db: Database }) => Promise<O> | O;
+  },
+): ActionDefinition<I, O> {
+  const { run, ...rest } = config;
+  return declare(defineAction<I, O>({ ...rest, public: true, run: (input, ctx) => run(input, { ...ctx, db: ctx.db }) }), "user");
 }
 
 export function orgAction<I extends z.ZodType, O>(

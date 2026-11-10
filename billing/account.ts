@@ -2,8 +2,8 @@ import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
 import { and, eq, lt } from "drizzle-orm";
 
-import { billingAccounts } from "../schema/billing.js";
-import { formatScope, type OrgId, type OrgScope } from "../tenancy/index.js";
+import { billingAccounts, siteAvatars, sites } from "../schema/index.js";
+import { formatScope, type OrgId, type OrgScope, type SiteId } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
 import { type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
 import { type BillingAccount, type BillingStatus, decide, type StopReason, type SubscriptionSnapshot } from "./state.js";
@@ -14,11 +14,26 @@ export interface BillingSummary {
   readonly plan: { readonly id: PlanId; readonly label: string; readonly monthlyEvents: number };
   readonly trialEndsAt: string | null;
   readonly period: { readonly start: string; readonly end: string };
-  readonly usage: { readonly events: number; readonly asOf: string | null; readonly percent: number };
+  readonly usage: {
+    readonly events: number;
+    readonly asOf: string | null;
+    readonly percent: number;
+    /** Live sites, and deleted ones that used events this period; most events first. Sums to `events`. */
+    readonly bySite: readonly SiteUsage[];
+  };
   readonly collecting: boolean;
   readonly stopReason: StopReason | null;
   readonly cancelAtPeriodEnd: boolean;
   readonly canManageInPortal: boolean;
+}
+
+export interface SiteUsage {
+  readonly siteId: SiteId;
+  readonly name: string;
+  readonly domain: string;
+  readonly avatar: string | null;
+  readonly events: number;
+  readonly deleted: boolean;
 }
 
 /** Called in `createOrg`'s transaction: every org starts on the 14-day trial (D4). */
@@ -36,9 +51,28 @@ export async function openTrial(tx: Database, org: OrgScope, now: Date): Promise
 }
 
 export async function billingSummary(db: Database, org: OrgScope): Promise<BillingSummary> {
-  const [account] = await db.select().from(billingAccounts).where(eq(billingAccounts.scope, formatScope(org))).limit(1);
+  const scope = formatScope(org);
+  const [[account], siteRows] = await Promise.all([
+    db.select().from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1),
+    db
+      .select({ id: sites.id, name: sites.name, domain: sites.domain, avatar: siteAvatars.image, deletedAt: sites.deletedAt })
+      .from(sites)
+      .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
+      .where(eq(sites.scope, scope)),
+  ]);
   if (!account) throw new ActionError("not_found", "This organization has no billing account.");
   const plan = PLANS[account.planId];
+  const bySite = siteRows
+    .map((site) => ({
+      siteId: site.id as SiteId,
+      name: site.name,
+      domain: site.domain,
+      avatar: site.avatar,
+      events: account.usageBySite[site.id] ?? 0,
+      deleted: site.deletedAt !== null,
+    }))
+    .filter((site) => !site.deleted || site.events > 0)
+    .sort((a, b) => b.events - a.events || a.name.localeCompare(b.name));
   return {
     status: account.status,
     plan: { id: account.planId, label: plan.label, monthlyEvents: plan.monthlyEvents },
@@ -48,6 +82,7 @@ export async function billingSummary(db: Database, org: OrgScope): Promise<Billi
       events: account.usageEvents,
       asOf: account.usageAt?.toISOString() ?? null,
       percent: Math.min(100, Math.round((account.usageEvents / plan.monthlyEvents) * 1000) / 10),
+      bySite,
     },
     collecting: account.collecting,
     stopReason: account.stopReason,
@@ -72,6 +107,15 @@ export async function checkoutUrl(
 
 export async function portalUrl(polar: PolarApi, org: OrgId): Promise<string> {
   return (await polar.createPortalSession(org)).url;
+}
+
+/**
+ * Revokes every subscription Polar holds for the org, so an org about to be deleted is never charged
+ * again: one paid for moments ago counts even though its webhook has not arrived. Throws when Polar
+ * cannot answer or refuses, so the caller keeps the org.
+ */
+export async function endSubscriptions(polar: PolarApi, org: OrgId): Promise<void> {
+  for (const subscriptionId of await polar.activeSubscriptions(org)) await polar.revokeSubscription(subscriptionId);
 }
 
 /**
@@ -100,7 +144,7 @@ export async function applySubscription(
     cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
     subscriptionVersion: snapshot.version,
     usageEvents: usage,
-    ...(newPeriod ? { usageHeadEvents: null, usageHeadHourEvents: null } : {}),
+    ...(newPeriod ? { usageBySite: {}, usageHeadEvents: null, usageHeadHourEvents: null, usageHeadBySite: null } : {}),
   };
   const verdict = decide(
     { ...accountOf(account), ...next, orgId: snapshot.orgId, trialEndsAt: null },

@@ -1,0 +1,52 @@
+import { AuthClientError } from "@parlor/auth/client";
+import * as z from "zod";
+
+import { PASSWORD_ERROR_CODES, PASSWORD_MIN, type PasswordIdentity, type PasswordProblem, passwordProblem } from "../../../password.js";
+
+/** `next` is where to go once signed in; `email` prefills the form, as an invitation link does. */
+export const authSearchSchema = z.object({
+  next: z.string().optional().catch(undefined),
+  email: z.string().optional().catch(undefined),
+  error: z.string().optional().catch(undefined),
+});
+
+export type AuthSearch = z.infer<typeof authSearchSchema>;
+
+/** Only a path on this site, so a crafted link cannot send someone elsewhere after signing in. */
+export function safeNext(next: string | undefined): string {
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+}
+
+/** An MCP client's authorization comes back to sign-in with a signed query to resume after sign-in. */
+export function resumesAuthorization(): boolean {
+  return new URLSearchParams(window.location.search).has("sig");
+}
+
+export const PASSWORD_MESSAGES: Readonly<Record<PasswordProblem, string>> = {
+  too_short: `密碼至少要 ${PASSWORD_MIN} 個字元`,
+  too_long: "密碼太長了",
+  needs_mix: "密碼要包含字母，以及數字或符號",
+  contains_identity: "密碼不能包含你的名字或 Email",
+  too_common: "這個密碼太常見、容易被猜到，請換一個",
+};
+
+/** The policy's refusal for a new password, in zh-TW, or null when it may be used. */
+export function newPasswordError(password: string, identity: PasswordIdentity): string | null {
+  const problem = passwordProblem(password, identity);
+  return problem ? PASSWORD_MESSAGES[problem] : null;
+}
+
+const AUTH_ERRORS: Readonly<Record<string, string>> = {
+  INVALID_EMAIL_OR_PASSWORD: "Email 或密碼不對，請再試一次",
+  USER_ALREADY_EXISTS: "這個 Email 已經有帳號了，請直接登入",
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "這個 Email 已經有帳號了，請直接登入",
+  INVALID_EMAIL: "Email 的格式不對",
+  EMAIL_NOT_VERIFIED: "這個 Email 還沒有驗證",
+  ...Object.fromEntries(Object.entries(PASSWORD_ERROR_CODES).map(([problem, code]) => [code, PASSWORD_MESSAGES[problem as PasswordProblem]])),
+};
+
+/** Better Auth's codes in plain zh-TW; anything else keeps the server's own message. */
+export function failureMessage(failure: unknown): string {
+  if (!(failure instanceof AuthClientError)) return "發生錯誤，請再試一次";
+  return (failure.code && AUTH_ERRORS[failure.code]) || failure.message;
+}

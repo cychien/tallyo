@@ -1,6 +1,6 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq, getTableName, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, getTableName, inArray, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -11,7 +11,7 @@ import {
   reportDefinitionSchema,
 } from "../analytics/index.js";
 import { platform } from "../platform/index.js";
-import { dashboards, goals, reports, sites } from "../schema/index.js";
+import { dashboards, goals, reports, sites, type StoredChart, user } from "../schema/index.js";
 import {
   type DashboardId,
   dashboardIdSchema,
@@ -30,9 +30,27 @@ export interface SavedReport {
   readonly id: ReportId;
   readonly siteId: SiteId;
   readonly name: string;
+  readonly description: string | null;
+  /** Pinned for everyone in the org. */
+  readonly pinned: boolean;
+  /** The first chart's definition. */
   readonly definition: ReportDefinitionInput;
+  /** Every chart in order, at least one; a single chart is titled by the report's name. */
+  readonly charts: readonly ReportChart[];
+  /** The funnel a report of a funnel shows, its steps, window and filters read from it; null on a funnel itself and on other reports. */
+  readonly funnelId: ReportId | null;
+  /** Null when an API key saved it. */
+  readonly createdByName: string | null;
+  readonly createdAt: string;
   readonly updatedAt: string;
 }
+
+export interface ReportChart {
+  readonly title: string;
+  readonly definition: ReportDefinitionInput;
+}
+
+export const MAX_REPORT_CHARTS = 8;
 
 export interface DashboardSummary {
   readonly id: DashboardId;
@@ -51,11 +69,81 @@ export interface DashboardDetail extends DashboardSummary {
 }
 
 const name = z.string().trim().min(1).max(80);
+const description = z
+  .string()
+  .trim()
+  .max(500)
+  .nullable()
+  .transform((text) => text || null)
+  .describe("What the report is for, in a sentence or two; null or empty to clear it");
+
+const chartsInput = z
+  .array(z.object({ title: name.describe("The chart's heading in the report"), definition: reportDefinitionSchema }))
+  .min(1)
+  .max(MAX_REPORT_CHARTS)
+  .describe("Several charts saved as one report, shown in order; pass this or `definition`");
 
 type ReportRow = typeof reports.$inferSelect;
 
-function savedOf(row: ReportRow): SavedReport {
-  return { id: row.id as ReportId, siteId: row.siteId as SiteId, name: row.name, definition: row.definition, updatedAt: row.updatedAt.toISOString() };
+/** The columns a report's charts are stored in: one chart in `definition` alone, several in `charts` too. */
+function storedCharts(charts: readonly { readonly title: string; readonly definition: ReportDefinition }[]): { readonly definition: ReportDefinitionInput; readonly charts: StoredChart[] } {
+  const stored = charts.map((chart) => ({ title: chart.title, definition: storable(chart.definition) }));
+  return { definition: stored[0]!.definition, charts: stored.length > 1 ? stored : [] };
+}
+
+/** Saved reports matching `where`, pinned first, then by name. */
+/**
+ * A report of a funnel as it runs now: the funnel's current steps and window, the funnel's own
+ * filters before the report's, and the report's range, attribution and breakdown.
+ */
+function linkedToFunnel(definition: ReportDefinitionInput, funnel: ReportDefinitionInput): ReportDefinitionInput {
+  if (definition.report.kind !== "funnel" || funnel.report.kind !== "funnel") return definition;
+  const { breakdown, breakdownLimit } = definition.report;
+  return {
+    ...definition,
+    filters: [...(funnel.filters ?? []), ...(definition.filters ?? [])],
+    report: { ...funnel.report, ...(breakdown !== undefined ? { breakdown, breakdownLimit } : {}) },
+  };
+}
+
+/** Each row's definition with reports of a funnel linked to that funnel as it is now. */
+async function withLinkedFunnels<R extends Pick<ReportRow, "scope" | "siteId" | "funnelId" | "definition">>(db: Database, rows: readonly R[]): Promise<R[]> {
+  const ids = [...new Set(rows.flatMap((row) => (row.funnelId ? [row.funnelId] : [])))];
+  if (ids.length === 0) return [...rows];
+  const funnels = await db.select({ id: reports.id, scope: reports.scope, siteId: reports.siteId, definition: reports.definition }).from(reports).where(inArray(reports.id, ids));
+  return rows.map((row) => {
+    const funnel = funnels.find((candidate) => candidate.id === row.funnelId && candidate.scope === row.scope && candidate.siteId === row.siteId);
+    return funnel ? { ...row, definition: linkedToFunnel(row.definition, funnel.definition) } : row;
+  });
+}
+
+async function savedReports(db: Database, where: SQL | undefined): Promise<readonly SavedReport[]> {
+  const selected = await db
+    .select({ report: reports, createdByName: user.name })
+    .from(reports)
+    .leftJoin(user, eq(user.id, reports.createdBy))
+    .where(where)
+    .orderBy(desc(reports.pinned), asc(reports.name));
+  const linked = await withLinkedFunnels(db, selected.map(({ report }) => report));
+  return linked.map((row, index) => ({
+    id: row.id as ReportId,
+    siteId: row.siteId as SiteId,
+    name: row.name,
+    description: row.description,
+    pinned: row.pinned,
+    definition: row.definition,
+    charts: row.charts.length > 0 ? row.charts : [{ title: row.name, definition: row.definition }],
+    funnelId: row.funnelId as ReportId | null,
+    createdByName: selected[index]!.createdByName,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }));
+}
+
+async function savedReport(db: Database, scope: string, siteId: SiteId, reportId: ReportId): Promise<SavedReport> {
+  const [report] = await savedReports(db, and(eq(reports.id, reportId), eq(reports.scope, scope), eq(reports.siteId, siteId)));
+  if (!report) throw new ActionError("not_found", `No saved report ${reportId} on this site.`);
+  return report;
 }
 
 async function reportRow(db: Database, scope: string, siteId: SiteId, reportId: ReportId): Promise<ReportRow> {
@@ -72,10 +160,8 @@ async function dashboardOf(db: Database, scope: string, siteId: SiteId, dashboar
     .limit(1);
   if (!row) throw new ActionError("not_found", `No dashboard ${dashboardId} on this site.`);
   const ids = row.widgets.map((widget) => widget.reportId);
-  const saved = ids.length
-    ? await db.select().from(reports).where(and(eq(reports.scope, scope), eq(reports.siteId, siteId), inArray(reports.id, ids)))
-    : [];
-  const byId = new Map(saved.map((report) => [report.id, savedOf(report)]));
+  const saved = ids.length ? await savedReports(db, and(eq(reports.scope, scope), eq(reports.siteId, siteId), inArray(reports.id, ids))) : [];
+  const byId = new Map<string, SavedReport>(saved.map((report) => [report.id, report]));
   return {
     id: row.id as DashboardId,
     siteId: row.siteId as SiteId,
@@ -92,99 +178,146 @@ function storable(definition: ReportDefinition): ReportDefinitionInput {
 
 export const reportActions = {
   listReports: siteAction({
-    description: "List a site's saved reports.",
+    description:
+      "List a site's saved reports and funnels, pinned first. `definition` is the first chart's; a report of several charts lists them all in `charts`. " +
+      "A funnel (the funnels page's steps) is a report of one funnel chart with no `funnelId`; a report of a funnel under its own range and filters names that funnel in `funnelId`.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
-    reads: [reports],
-    run: async ({ siteId }, { db, org }): Promise<readonly SavedReport[]> => {
-      const rows = await db
-        .select()
-        .from(reports)
-        .where(and(eq(reports.scope, formatScope(org)), eq(reports.siteId, siteId)))
-        .orderBy(reports.name);
-      return rows.map(savedOf);
-    },
+    reads: [reports, user],
+    run: ({ siteId }, { db, org }): Promise<readonly SavedReport[]> =>
+      savedReports(db, and(eq(reports.scope, formatScope(org)), eq(reports.siteId, siteId))),
   }),
 
   saveReport: siteAction({
     description:
-      "Save a report definition (the `query` tool's arguments without siteId) under a name. " +
-      "Relative ranges such as last 30d stay relative.",
+      "Save a report definition (the `query` tool's arguments without siteId) under a name, optionally with a description " +
+      "and pinned for the whole organization, or several titled definitions as one report in `charts`. Relative ranges such as last 30d stay relative. " +
+      "A funnel definition saved without `funnelId` creates a funnel; with `funnelId` it is a report of that funnel that follows the funnel's edits.",
     role: "admin",
-    input: z.object({ siteId: siteIdSchema, name, definition: reportDefinitionSchema }),
+    input: z.object({
+      siteId: siteIdSchema,
+      name,
+      description: description.optional(),
+      pinned: z.boolean().default(false),
+      definition: reportDefinitionSchema.optional(),
+      charts: chartsInput.optional(),
+      funnelId: reportIdSchema
+        .optional()
+        .describe("The funnel this report shows under its own range and filters. It runs on the funnel's current steps, window and filters (pass only the report's own filters); deleting the funnel deletes it"),
+    }).superRefine((input, context) => {
+      if ((input.definition === undefined) === (input.charts === undefined)) context.addIssue({ code: "custom", path: ["definition"], message: "pass either definition or charts" });
+    }),
     writes: [reports],
-    run: async ({ siteId, name: reportName, definition }, { db, org, access }): Promise<SavedReport> => {
-      const [row] = await db
-        .insert(reports)
-        .values({
-          id: newId("report"),
-          scope: formatScope(org),
-          siteId,
-          name: reportName,
-          definition: storable(definition),
-          createdBy: access.caller.kind === "member" ? access.caller.userId : `key:${access.caller.keyId}`,
-        })
-        .returning();
-      return savedOf(row!);
+    run: async ({ siteId, name: reportName, description: text, pinned, definition, charts, funnelId }, { db, org, access }): Promise<SavedReport> => {
+      const scope = formatScope(org);
+      if (funnelId) {
+        const funnel = await reportRow(db, scope, siteId, funnelId);
+        if (funnel.definition.report.kind !== "funnel" || funnel.funnelId !== null) throw new ActionError("invalid_input", `${funnelId} is not a funnel; call listReports.`);
+      }
+      const id = newId("report");
+      await db.insert(reports).values({
+        id,
+        scope,
+        siteId,
+        name: reportName,
+        description: text ?? null,
+        pinned,
+        ...storedCharts(charts ?? [{ title: reportName, definition: definition! }]),
+        funnelId: funnelId ?? null,
+        createdBy: access.caller.kind === "member" ? access.caller.userId : `key:${access.caller.keyId}`,
+      });
+      return savedReport(db, scope, siteId, id);
     },
   }),
 
   updateReport: siteAction({
-    description: "Rename a saved report or replace its definition.",
+    description: "Rename a saved report, change its description or pin, or replace its definition (its first chart's, when it has several).",
     role: "admin",
     input: z.object({
       siteId: siteIdSchema,
       reportId: reportIdSchema,
       name: name.optional(),
+      description: description.optional(),
+      pinned: z.boolean().optional(),
       definition: reportDefinitionSchema.optional(),
     }),
     writes: [reports],
-    run: async ({ siteId, reportId, name: reportName, definition }, { db, org }): Promise<SavedReport> => {
+    run: async ({ siteId, reportId, name: reportName, description: text, pinned, definition }, { db, org }): Promise<SavedReport> => {
       const scope = formatScope(org);
-      await reportRow(db, scope, siteId, reportId);
-      const [row] = await db
+      const row = await reportRow(db, scope, siteId, reportId);
+      await db
         .update(reports)
         .set({
           ...(reportName !== undefined ? { name: reportName } : {}),
-          ...(definition !== undefined ? { definition: storable(definition) } : {}),
+          ...(text !== undefined ? { description: text } : {}),
+          ...(pinned !== undefined ? { pinned } : {}),
+          ...(definition !== undefined
+            ? { definition: storable(definition), charts: row.charts.map((chart, index) => (index === 0 ? { ...chart, definition: storable(definition) } : chart)) }
+            : {}),
           updatedAt: platform().now(),
         })
-        .where(and(eq(reports.id, reportId), eq(reports.scope, scope)))
-        .returning();
-      return savedOf(row!);
+        .where(and(eq(reports.id, reportId), eq(reports.scope, scope)));
+      return savedReport(db, scope, siteId, reportId);
+    },
+  }),
+
+  pinReport: siteAction({
+    description: "Pin or unpin a saved report for everyone in the organization; pinned reports list first.",
+    role: "admin",
+    input: z.object({ siteId: siteIdSchema, reportId: reportIdSchema, pinned: z.boolean() }),
+    writes: [reports],
+    run: async ({ siteId, reportId, pinned }, { db, org }): Promise<SavedReport> => {
+      const scope = formatScope(org);
+      const updated = await db
+        .update(reports)
+        .set({ pinned })
+        .where(and(eq(reports.id, reportId), eq(reports.scope, scope), eq(reports.siteId, siteId)))
+        .returning({ id: reports.id });
+      if (updated.length === 0) throw new ActionError("not_found", `No saved report ${reportId} on this site.`);
+      return savedReport(db, scope, siteId, reportId);
     },
   }),
 
   deleteReport: siteAction({
-    description: "Delete a saved report. Dashboards that showed it show an empty slot.",
+    description:
+      "Delete a saved report. Deleting a funnel also deletes the reports of that funnel (those naming it in funnelId). Dashboards that showed them show an empty slot.",
     role: "admin",
     input: z.object({ siteId: siteIdSchema, reportId: reportIdSchema }),
     writes: [reports],
-    run: async ({ siteId, reportId }, { db, org }): Promise<{ readonly deleted: ReportId }> => {
+    run: async ({ siteId, reportId }, { db, org }): Promise<{ readonly deleted: ReportId; readonly alsoDeleted: readonly ReportId[] }> => {
+      const scope = formatScope(org);
       const deleted = await db
         .delete(reports)
-        .where(and(eq(reports.id, reportId), eq(reports.scope, formatScope(org)), eq(reports.siteId, siteId)))
+        .where(and(eq(reports.id, reportId), eq(reports.scope, scope), eq(reports.siteId, siteId)))
         .returning({ id: reports.id });
       if (deleted.length === 0) throw new ActionError("not_found", `No saved report ${reportId} on this site.`);
-      return { deleted: reportId };
+      const dependents = await db
+        .delete(reports)
+        .where(and(eq(reports.funnelId, reportId), eq(reports.scope, scope), eq(reports.siteId, siteId)))
+        .returning({ id: reports.id });
+      return { deleted: reportId, alsoDeleted: dependents.map((row) => row.id as ReportId) };
     },
   }),
 
   runReport: siteAction({
     description:
-      "Run a saved report, optionally over another range. A report that uses a deleted goal " +
+      "Run a saved report, or one chart of a report with several, optionally over another range. A report that uses a deleted goal " +
       "still runs and lists the goal under `issues`. " +
       FRESHNESS_NOTE,
     role: "viewer",
     input: z.object({
       siteId: siteIdSchema,
       reportId: reportIdSchema,
+      chart: z.number().int().min(0).max(MAX_REPORT_CHARTS - 1).optional().describe("Which of its `charts`, from 0; default the first"),
       range: rangeSchema.optional(),
     }),
     reads: ({ siteId }) => [[getTableName(reports)], [getTableName(goals)], [getTableName(sites)], ...snapshotTags(siteId)],
-    run: async ({ siteId, reportId, range }, { db, org, site }): Promise<SnapshotResult> => {
-      const row = await reportRow(db, formatScope(org), siteId, reportId);
-      const parsed = reportDefinitionSchema.safeParse({ ...row.definition, ...(range ? { range } : {}) });
+    run: async ({ siteId, reportId, chart = 0, range }, { db, org, site }): Promise<SnapshotResult> => {
+      const [row] = await withLinkedFunnels(db, [await reportRow(db, formatScope(org), siteId, reportId)]);
+      if (!row) throw new ActionError("not_found", `No saved report ${reportId} on this site.`);
+      const definition = row.charts.length > 0 ? row.charts[chart]?.definition : chart === 0 ? row.definition : undefined;
+      if (!definition) throw new ActionError("invalid_input", `This saved report has ${Math.max(row.charts.length, 1)} chart(s); chart is from 0.`);
+      const parsed = reportDefinitionSchema.safeParse({ ...definition, ...(range ? { range } : {}) });
       if (!parsed.success) {
         throw new ActionError(
           "invalid_input",
@@ -215,7 +348,7 @@ export const reportActions = {
       "A dashboard's saved reports in order. Run each with runReport and the dashboard's range.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema, dashboardId: dashboardIdSchema }),
-    reads: [dashboards, reports],
+    reads: [dashboards, reports, user],
     run: ({ siteId, dashboardId }, { db, org }): Promise<DashboardDetail> => dashboardOf(db, formatScope(org), siteId, dashboardId),
   }),
 

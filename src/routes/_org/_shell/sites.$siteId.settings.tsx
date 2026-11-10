@@ -1,0 +1,67 @@
+import { useActionSuspenseQuery } from "@parlor/client/react";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
+
+import { Avatar } from "../../../components/ui/avatar.js";
+import { SettingsNav, SettingsNavAnchor, SettingsNavGroup, SettingsSplit } from "../../../components/ui/settings-layout.js";
+import { canAdmin, useCurrentOrg } from "../../../lib/active-org.js";
+import { DeleteSiteSection } from "../../../features/settings/site/delete-site.js";
+import { GeneralSection } from "../../../features/settings/site/general.js";
+import { InstallSection } from "../../../features/settings/site/install.js";
+import { useScrollSpy } from "../../../features/settings/site/scroll-spy.js";
+import { ServerApiSection } from "../../../features/settings/site/server-api.js";
+import { TrafficSection } from "../../../features/settings/site/traffic.js";
+import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+export const Route = createFileRoute("/_org/_shell/sites/$siteId/settings")({
+  staticData: {
+    description:
+      "A site's settings in one scrolling page with a section nav: general (avatar, name, domain, timezone, reporting currency), " +
+      "the tracking snippet with when the site last received an event and the same-origin proxy variant, the server API endpoint " +
+      "and key rotation (the new key is shown once), excluded IPs, hostnames and referrers that never count as a source, and deleting the site. " +
+      "Only admins and owners see it; only owners delete.",
+  },
+  component: SiteSettings,
+});
+
+const SECTIONS = [
+  { id: "general", label: "一般" },
+  { id: "install", label: "安裝追蹤碼" },
+  { id: "server", label: "伺服器 API" },
+  { id: "traffic", label: "排除的流量" },
+  { id: "delete", label: "刪除網站" },
+] as const;
+
+const SECTION_IDS = SECTIONS.map((section) => section.id);
+
+function SiteSettings() {
+  const { siteId } = Route.useParams();
+  const { data: site } = useActionSuspenseQuery("getSite", { siteId });
+  const { role } = useCurrentOrg();
+  const editable = canAdmin(role);
+  const [active, jumpTo] = useScrollSpy(SECTION_IDS);
+  if (!editable) return <Navigate to="/sites/$siteId" params={{ siteId }} replace />;
+  return (
+    <Page>
+      <PageHeader title="網站設定" />
+      <SettingsSplit
+        nav={
+          <SettingsNav label="網站設定的區塊">
+            <SettingsNavGroup leading={<Avatar kind="site" name={site.name} seed={site.id} image={site.avatar} size={20} className="!rounded-[5px] !text-10" />} label={site.name} sub={site.domain}>
+              {SECTIONS.map((section) => (
+                <SettingsNavAnchor key={section.id} target={section.id} active={active === section.id} onJump={jumpTo}>
+                  {section.label}
+                </SettingsNavAnchor>
+              ))}
+            </SettingsNavGroup>
+          </SettingsNav>
+        }
+      >
+        <GeneralSection key={site.id} site={site} editable={editable} />
+        <InstallSection site={site} />
+        <ServerApiSection key={`server-${site.id}`} site={site} editable={editable} />
+        <TrafficSection key={`traffic-${site.id}`} site={site} editable={editable} />
+        <DeleteSiteSection site={site} isOwner={role === "owner"} />
+      </SettingsSplit>
+    </Page>
+  );
+}

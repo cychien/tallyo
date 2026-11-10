@@ -6,7 +6,7 @@ import { compileFunnel, type FunnelRow } from "./compile/funnel.js";
 import { type ConversionCoverage, coverageOf } from "./compile/conversions.js";
 import { compileRanking, compileTrend, coveragePrelude, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
 import type { TenantQuery } from "./compile/sql.js";
-import type { FunnelResult, MetricKey, MetricValues, QueryResult, RankingResult, ReportDefinition, ResultMeta, TrendResult } from "./model.js";
+import type { FunnelCounts, FunnelResult, MetricKey, MetricValues, QueryResult, RankingResult, ReportDefinition, ResultMeta, TrendResult } from "./model.js";
 import {
   type GoalRecord,
   type ResolvedMetric,
@@ -112,7 +112,7 @@ function planOf(resolved: ResolvedQuery, meta: ResultMeta, coverage?: Conversion
     case "funnel": {
       const funnelMeta = { ...meta, ...attributionMeta(report.attribution), windowDays: report.windowMs / DAY_MS };
       if (!report.steps) {
-        return plan<FunnelRow>(undefined, () => ({ kind: "funnel", meta: funnelMeta, issues: resolved.issues, steps: [], total: { counts: [], conversion: null } }));
+        return plan<FunnelRow>(undefined, () => ({ kind: "funnel", meta: funnelMeta, issues: resolved.issues, steps: [], total: { counts: [], conversion: null, medianSeconds: [] } }));
       }
       return plan(compileFunnel({ ...resolved, report }), (rows) => shapeFunnel(report, rows, funnelMeta, resolved.issues));
     }
@@ -209,25 +209,27 @@ function shapeFunnel(
   issues: FunnelResult["issues"],
 ): FunnelResult {
   const steps = report.steps!;
-  const countsOf = (row: FunnelRow | undefined) => steps.map((_, index) => Number(row?.[`step_${index}`] ?? 0));
-  const conversion = (counts: readonly number[]) => (counts[0] ? counts.at(-1)! / counts[0] : null);
-  const total = countsOf(rows.find((row) => Number(row.is_total) === 1));
+  const countsOf = (row: FunnelRow | undefined): FunnelCounts => {
+    const counts = steps.map((_, index) => Number(row?.[`step_${index}`] ?? 0));
+    const medianSeconds = steps.slice(1).map((_, index) => {
+      const milliseconds = numberOrNull(row?.[`median_${index + 1}`]);
+      return milliseconds === null ? null : milliseconds / 1000;
+    });
+    return { counts, conversion: counts[0] ? counts.at(-1)! / counts[0] : null, medianSeconds };
+  };
   return {
     kind: "funnel",
     meta,
     issues,
     steps: steps.map((step) => ({ label: step.label })),
-    total: { counts: total, conversion: conversion(total) },
+    total: countsOf(rows.find((row) => Number(row.is_total) === 1)),
     ...(report.breakdown
       ? {
           breakdown: {
             dimension: report.breakdown.dimension.key,
             rows: rows
               .filter((row) => Number(row.is_total) === 0)
-              .map((row) => {
-                const counts = countsOf(row);
-                return { value: row.value, counts, conversion: conversion(counts) };
-              }),
+              .map((row) => ({ value: row.value, ...countsOf(row) })),
           },
         }
       : {}),

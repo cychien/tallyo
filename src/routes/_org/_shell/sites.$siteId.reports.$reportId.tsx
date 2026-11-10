@@ -1,0 +1,173 @@
+import { ensureActionQueryData, useActionQuery, useActionSuspenseQuery } from "@parlor/client/react";
+import { ArrowRight01Icon, Bookmark01Icon, Calendar03Icon } from "@hugeicons/core-free-icons";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+
+import { Icon } from "../../../components/icon.js";
+import { Chip } from "../../../components/ui/badge.js";
+import { ButtonLink } from "../../../components/ui/button.js";
+import { Card } from "../../../components/ui/card.js";
+import { EmptyState, Notice, Skeleton } from "../../../components/ui/feedback.js";
+import { t } from "../../../i18n/index.js";
+import { errorMessage } from "../../../lib/format.js";
+import type { ReportDefinitionInput } from "../../../../analytics/index.js";
+import { Freshness } from "../../../features/report/freshness.js";
+import type { MetricLabelContext } from "../../../features/report/metrics.js";
+import type { Computed } from "../../../features/report/queries.js";
+import { CATEGORIES, reportCategory, reportConditions, type SavedReport, searchPatchOf, sinceText } from "../../../features/reports/describe.js";
+import { useCanAdmin } from "../../../lib/active-org.js";
+import { PinToggle, ReportMenu } from "../../../features/reports/report-actions.js";
+import { FunnelResultView, RankingResultView, TrendResultView } from "../../../features/reports/report-result.js";
+import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+export const Route = createFileRoute("/_org/_shell/sites/$siteId/reports/$reportId")({
+  staticData: {
+    description:
+      "One saved report, run with its saved definition (runReport): its name, description and conditions, then a trend (a total per metric and the picked metric over time, an hourly one as a weekday by hour heatmap), a ranking table, or a funnel's steps with its breakdown; a report of several charts shows each under its title. Pin, rename or delete it, or open it in its page (數據分佈, 來源分析 or 漏斗分析) with its range and filters applied. A report whose goal was deleted still runs and says which goal is gone.",
+  },
+  loader: ({ context, params }) =>
+    Promise.all([ensureActionQueryData(context, "listReports", { siteId: params.siteId }), ensureActionQueryData(context, "listGoals", { siteId: params.siteId })]),
+  component: SavedReportPage,
+});
+
+function Crumb({ siteId }: { readonly siteId: string }) {
+  return (
+    <Link to="/sites/$siteId/reports" params={{ siteId }} search={(previous) => previous} className="hidden shrink-0 items-center gap-1.5 text-13 font-normal tracking-normal text-mute-2 hover:text-ink @xl/main:flex">
+      已存報表
+      <Icon icon={ArrowRight01Icon} size={13} className="text-ghost" />
+    </Link>
+  );
+}
+
+function SavedReportPage() {
+  const { siteId, reportId } = Route.useParams();
+  const { data: reports } = useActionSuspenseQuery("listReports", { siteId });
+  const report = reports.find((candidate) => candidate.id === reportId);
+  if (!report) {
+    return (
+      <Page>
+        <PageHeader title={<><Crumb siteId={siteId} /><h1>找不到報表</h1></>} />
+        <Card>
+          <EmptyState
+            icon={Bookmark01Icon}
+            title="這份報表不存在"
+            action={
+              <ButtonLink to="/sites/$siteId/reports" params={{ siteId }} search={(previous) => previous}>
+                回到已存報表
+              </ButtonLink>
+            }
+          >
+            它可能已被刪除，或屬於另一個網站。
+          </EmptyState>
+        </Card>
+      </Page>
+    );
+  }
+  return <ReportDetail siteId={siteId} report={report} />;
+}
+
+function ReportDetail({ siteId, report }: { readonly siteId: string; readonly report: SavedReport }) {
+  const navigate = useNavigate();
+  const canEdit = useCanAdmin();
+  const run = useActionQuery("runReport", { siteId, reportId: report.id });
+  const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
+  const goalNames = new Map(goals.map((goal) => [goal.id as string, goal.name]));
+  for (const issue of run.data?.issues ?? []) if (issue.kind === "goal_deleted") goalNames.set(issue.goalId, `${issue.goalName}（已刪除）`);
+  const labels = { goalNames };
+  const category = CATEGORIES[reportCategory(report.definition)];
+  const [range, ...conditions] = reportConditions(report.definition, { withShape: report.charts.length === 1 });
+  const attribution = run.data && run.data.kind !== "trend" ? run.data.meta.attribution : report.definition.attribution;
+
+  return (
+    <Page>
+      <PageHeader
+        title={
+          <>
+            <Crumb siteId={siteId} />
+            <h1>{report.name}</h1>
+          </>
+        }
+        status={<Freshness results={[run.data as Computed | undefined]} />}
+        actions={
+          <>
+            <ButtonLink to={category.page} params={{ siteId }} search={(previous) => ({ ...previous, ...searchPatchOf(report.definition), ...(category.page === CATEGORIES.funnels.page ? { funnel: report.funnelId ?? report.id } : {}) })} iconEnd={ArrowRight01Icon}>
+              在{category.label}開啟
+            </ButtonLink>
+            {canEdit ? (
+              <span className="flex items-center gap-0.5">
+                <PinToggle siteId={siteId} report={report} size="md" />
+                <ReportMenu siteId={siteId} report={report} size="md" onDeleted={() => void navigate({ to: "/sites/$siteId/reports", params: { siteId }, search: (previous) => previous })} />
+              </span>
+            ) : null}
+          </>
+        }
+      />
+      {report.description ? <p className="-mt-1 mb-3 max-w-3xl text-13.5 leading-relaxed text-mute">{report.description}</p> : null}
+      <div className="mb-4 flex flex-wrap items-center gap-1.5">
+        <Chip className="h-[26px] rounded-[7px] px-[9px]">
+          <Icon icon={category.icon} size={13} className="text-mute-2" />
+          {category.label}
+        </Chip>
+        <Chip className="h-[26px] rounded-[7px] px-[9px]">
+          <Icon icon={Calendar03Icon} size={13} className="text-mute-2" />
+          {range}
+          {run.data && !("from" in report.definition.range) ? <em className="text-11.5 not-italic text-faint">{rangeDates(run.data.meta.range)}</em> : null}
+        </Chip>
+        {conditions.map((condition) => (
+          <Chip key={condition} className="h-[26px] max-w-full rounded-[7px] px-[9px]">
+            <span className="truncate">{condition}</span>
+          </Chip>
+        ))}
+        {attribution ? <Chip className="h-[26px] rounded-[7px] px-[9px]">歸因 {t(`attribution.${attribution}`)}</Chip> : null}
+        <span className="ml-1 text-11.5 text-faint">
+          {report.createdByName ?? "API 金鑰"} 儲存 · {sinceText(report.updatedAt)}更新
+        </span>
+      </div>
+      {report.charts.length > 1 ? (
+        <div className="grid gap-7">
+          {report.charts.map((chart, index) => (
+            <section key={index} className="grid gap-2.5">
+              <h2 className="text-15 font-medium text-ink">{chart.title}</h2>
+              <ChartResult siteId={siteId} reportId={report.id} chart={index} definition={chart.definition} labels={labels} />
+            </section>
+          ))}
+        </div>
+      ) : (
+        <ChartResult siteId={siteId} reportId={report.id} chart={0} definition={report.definition} labels={labels} />
+      )}
+    </Page>
+  );
+}
+
+/** One chart of a report run and drawn, with its goal issues; the first shares the list's query. */
+function ChartResult({ siteId, reportId, chart, definition, labels }: { readonly siteId: string; readonly reportId: string; readonly chart: number; readonly definition: ReportDefinitionInput; readonly labels: MetricLabelContext }) {
+  const run = useActionQuery("runReport", { siteId, reportId, ...(chart > 0 ? { chart } : {}) });
+  return (
+    <div className="grid gap-4">
+      {(run.data?.issues ?? []).map((issue) => (
+        <Notice key={issue.goalId} tone="warn">
+          {issue.kind === "goal_deleted" ? `這份報表用到的目標「${issue.goalName}」已刪除，相關指標不再計算。` : "這份報表用到的目標已不存在。"}
+        </Notice>
+      ))}
+      {run.error ? (
+        <Notice tone="error" title="這張圖表無法執行">
+          {errorMessage(run.error)}
+        </Notice>
+      ) : !run.data ? (
+        <Card className="p-[18px]">
+          <Skeleton className="h-[300px]" />
+        </Card>
+      ) : run.data.kind === "trend" ? (
+        <TrendResultView definition={definition} result={run.data} labels={labels} />
+      ) : run.data.kind === "ranking" ? (
+        <RankingResultView definition={definition} result={run.data} labels={labels} />
+      ) : (
+        <FunnelResultView definition={definition} result={run.data} />
+      )}
+    </div>
+  );
+}
+
+function rangeDates({ from, to }: { readonly from: string; readonly to: string }): string {
+  const short = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+  return from === to ? short(from) : `${short(from)} – ${short(to)}`;
+}

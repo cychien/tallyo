@@ -1,0 +1,150 @@
+import { SESSIONS_TAG } from "@parlor/auth";
+import { ActionError, type ActionContext } from "@parlor/core";
+import type { Database } from "@parlor/data";
+import { isAPIError } from "better-auth/api";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+
+import { authApi, googleCredentials } from "../auth.js";
+import { PASSWORD_ERROR_CODES, PASSWORD_MAX, PASSWORD_MIN, passwordProblem } from "../password.js";
+import { platform } from "../platform/index.js";
+import { account, user } from "../schema/index.js";
+import { callerOf } from "../tenancy/index.js";
+import { avatarSchema } from "./avatars.js";
+import { publicAction, userAction } from "./define.js";
+
+export interface Profile {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  /** A data URL set here, a provider's image URL from Google sign-in, or null. */
+  readonly image: string | null;
+  readonly createdAt: string;
+  /** False for an account that signs in only with Google: it sets a password rather than changing one. */
+  readonly hasPassword: boolean;
+}
+
+function personOf(ctx: ActionContext): string {
+  const caller = callerOf(ctx.principal);
+  if (caller.kind === "member") return caller.userId;
+  if (caller.kind === "key") throw new ActionError("forbidden", "An API key has no profile; it acts for its organization.");
+  throw new ActionError("unauthenticated", "Sign in first.");
+}
+
+async function profileOf(db: Database, userId: string): Promise<Profile> {
+  const [row] = await db
+    .select({ id: user.id, name: user.name, email: user.email, image: user.image, createdAt: user.createdAt })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  if (!row) throw new ActionError("not_found", "No such account.");
+  const [credential] = await db
+    .select({ id: account.id })
+    .from(account)
+    .where(and(eq(account.userId, userId), eq(account.providerId, "credential")))
+    .limit(1);
+  return { ...row, createdAt: row.createdAt.toISOString(), hasPassword: credential !== undefined };
+}
+
+function passwordFailure(error: unknown): never {
+  const message = isAPIError(error) ? PASSWORD_ERRORS[String(error.body?.code)] : undefined;
+  if (message) throw new ActionError("invalid_input", message);
+  throw error;
+}
+
+const PASSWORD_ERRORS: Readonly<Record<string, string>> = {
+  INVALID_PASSWORD: "The current password is incorrect.",
+  PASSWORD_ALREADY_SET: "This account already has a password; change it with the current one.",
+  CREDENTIAL_ACCOUNT_NOT_FOUND: "This account signs in with Google and has no password to change.",
+  PASSWORD_TOO_SHORT: "The new password is too short.",
+  PASSWORD_TOO_LONG: "The new password is too long.",
+  PASSWORD_NEEDS_MIX: "The new password needs letters and a number or symbol.",
+  PASSWORD_CONTAINS_IDENTITY: "The new password must not contain your name or email.",
+  PASSWORD_TOO_COMMON: "The new password is too common or easy to guess.",
+};
+
+export const accountActions = {
+  authOptions: publicAction({
+    description: "The ways to sign in to this deployment, for the sign-in page.",
+    input: z.object({}),
+    run: (): { readonly google: boolean } => ({ google: googleCredentials() !== undefined }),
+  }),
+
+  getProfile: userAction({
+    description: "Your own account: name, email, avatar image and when you joined.",
+    input: z.object({}),
+    reads: [user],
+    run: (_input, ctx): Promise<Profile> => profileOf(ctx.db, personOf(ctx)),
+  }),
+
+  updateProfile: userAction({
+    description: "Change your display name or avatar image. Other members see both in the member list.",
+    input: z.object({ name: z.string().trim().min(1).max(80).optional(), image: avatarSchema.optional() }),
+    writes: [user],
+    notifies: "account",
+    run: async ({ name, image }, ctx): Promise<Profile> => {
+      const userId = personOf(ctx);
+      if (name !== undefined || image !== undefined) {
+        await ctx.db
+          .update(user)
+          .set({ ...(name !== undefined ? { name } : {}), ...(image !== undefined ? { image } : {}), updatedAt: platform().now() })
+          .where(eq(user.id, userId));
+      }
+      return profileOf(ctx.db, userId);
+    },
+  }),
+
+  // No `writes`: Better Auth writes through its own connection, so this must not hold an action transaction.
+  changePassword: userAction({
+    description:
+      "Change your password, given the current one. The new one needs at least 8 characters with letters and a number " +
+      "or symbol, and must not be common, a keyboard or alphabet run, or contain your name or email. With " +
+      "revokeOtherSessions, every other browser and device signed in to your account is signed out; this one stays " +
+      "signed in. Only in the app, signed in with a password.",
+    input: z.object({
+      currentPassword: z.string().min(1).max(128),
+      newPassword: z.string().min(PASSWORD_MIN, `The new password needs at least ${PASSWORD_MIN} characters`).max(PASSWORD_MAX),
+      revokeOtherSessions: z.boolean().default(false),
+    }),
+    run: async ({ currentPassword, newPassword, revokeOtherSessions }, ctx): Promise<{ readonly otherSessionsRevoked: boolean }> => {
+      if (ctx.principal.kind !== "user" || !ctx.request) {
+        throw new ActionError("forbidden", "Only you can change your password, in the app while signed in.");
+      }
+      const headers = ctx.request.headers;
+      try {
+        await authApi().changePassword({ body: { currentPassword, newPassword }, headers });
+        if (revokeOtherSessions) await authApi().revokeOtherSessions({ headers });
+      } catch (error) {
+        passwordFailure(error);
+      }
+      if (revokeOtherSessions) await platform().announce(ctx.scope, [[SESSIONS_TAG]]);
+      return { otherSessionsRevoked: revokeOtherSessions };
+    },
+  }),
+
+  // No `writes`, as changePassword: Better Auth writes through its own connection.
+  setPassword: userAction({
+    description:
+      "Add a password to an account that signs in only with Google, so it can also sign in with its email. The " +
+      "password follows changePassword's rules. An account that already has one changes it with changePassword. " +
+      "Only in the app, signed in.",
+    input: z.object({
+      newPassword: z.string().min(PASSWORD_MIN, `The new password needs at least ${PASSWORD_MIN} characters`).max(PASSWORD_MAX),
+    }),
+    run: async ({ newPassword }, ctx): Promise<{ readonly hasPassword: true }> => {
+      if (ctx.principal.kind !== "user" || !ctx.request) {
+        throw new ActionError("forbidden", "Only you can set your password, in the app while signed in.");
+      }
+      // Better Auth's server-only endpoint has no path, so auth.ts's policy hook never sees it.
+      const { email, name } = await profileOf(ctx.db, personOf(ctx));
+      const problem = passwordProblem(newPassword, { email, name });
+      if (problem) throw new ActionError("invalid_input", PASSWORD_ERRORS[PASSWORD_ERROR_CODES[problem]]!);
+      try {
+        await authApi().setPassword({ body: { newPassword }, headers: ctx.request.headers });
+      } catch (error) {
+        passwordFailure(error);
+      }
+      return { hasPassword: true };
+    },
+  }),
+};

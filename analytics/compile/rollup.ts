@@ -1,5 +1,5 @@
 import { PAGEVIEW_EVENT } from "../../ingest/index.js";
-import { DIMENSIONS, type DimensionName, type RollupDimension } from "../catalog.js";
+import { type ColumnDimensionName, DIMENSIONS, type RollupDimension } from "../catalog.js";
 import type { FineDaysSegment, LocalSegment, RollupVisits } from "../plan.js";
 import type { FilterGroup, ResolvedQuery } from "../resolve.js";
 import { and, groupPredicate } from "./predicates.js";
@@ -22,24 +22,25 @@ export function rollupVisitSide(query: ResolvedQuery, plan: RollupVisits, shape:
     ...(plan.geoContainment ? [geoContainment(query, plan, shape)] : []),
   ];
   const rows = join(parts, "\nUNION ALL\n");
-  const counted = sql`${visitorsOf(raw("groupBitmapMergeState(visitors)"))} AS visitors, ${sessionsOf(raw("groupBitmapMergeState(sessions)"))} AS sessions, sum(pageviews) AS pageviews`;
+  const additive = raw(plan.events ? "sum(pageviews) AS pageviews, sum(events) AS events" : "sum(pageviews) AS pageviews");
+  const counted = sql`${visitorsOf(raw("groupBitmapMergeState(visitors)"))} AS visitors, ${sessionsOf(raw("groupBitmapMergeState(sessions)"))} AS sessions, ${additive}`;
   if (shape.kind === "trend") {
     return sql`SELECT k AS bucket, ${counted} FROM (${rows}) GROUP BY GROUPING SETS ((k), ())`;
   }
   if (plan.decode !== "shown_rows") return sql`SELECT k AS value, ${counted} FROM (${rows}) GROUP BY k`;
-  const additive = sql`SELECT k, sum(pageviews) AS pageviews FROM (${join(parts.map((part) => withoutSets(part)), "\nUNION ALL\n")}) GROUP BY k`;
-  const shown = sql`SELECT k FROM (${additive}) ORDER BY pageviews ${raw(shape.order === "asc" ? "ASC" : "DESC")}, k ASC LIMIT ${p.uint32(shape.limit! + 1)}`;
+  const sums = sql`SELECT k, ${additive} FROM (${join(parts.map((part) => withoutSets(part, plan.events)), "\nUNION ALL\n")}) GROUP BY k`;
+  const shown = sql`SELECT k FROM (${sums}) ORDER BY ${raw(shape.sort === "events" ? "events" : "pageviews")} ${raw(shape.order === "asc" ? "ASC" : "DESC")}, k ASC LIMIT ${p.uint32(shape.limit! + 1)}`;
   const decoded = sql`SELECT k, ${visitorsOf(raw("groupBitmapMergeState(visitors)"))} AS visitors, ${sessionsOf(raw("groupBitmapMergeState(sessions)"))} AS sessions
 FROM (${join(
     parts.map((part) => sql`SELECT * FROM (${part}) WHERE k IN (${shown})`),
     "\nUNION ALL\n",
   )}) GROUP BY k`;
-  return sql`SELECT a.k AS value, d.visitors AS visitors, d.sessions AS sessions, a.pageviews AS pageviews
-FROM (${additive}) AS a LEFT JOIN (${decoded}) AS d ON d.k = a.k`;
+  return sql`SELECT a.k AS value, d.visitors AS visitors, d.sessions AS sessions, a.pageviews AS pageviews${raw(plan.events ? ", a.events AS events" : "")}
+FROM (${sums}) AS a LEFT JOIN (${decoded}) AS d ON d.k = a.k`;
 }
 
-function withoutSets(part: Sql): Sql {
-  return sql`SELECT k, pageviews FROM (${part})`;
+function withoutSets(part: Sql, events: boolean): Sql {
+  return sql`SELECT k, pageviews${raw(events ? ", events" : "")} FROM (${part})`;
 }
 
 function sliceValue(slice: RollupDimension, alias = "e"): Sql {
@@ -69,16 +70,18 @@ function sliceRows(plan: RollupVisits, segments: readonly LocalSegment[], shape:
     ? and([sql`r.fdim = ${p.string(plan.pair.filter)}`, groupPredicate(plan.pair.values, raw("r.fvalue"))])
     : and([raw("r.fdim = ''"), plan.values ? groupPredicate(plan.values, raw("r.value")) : undefined]);
   const k = shape.kind === "trend" ? bucketKey(raw("r.bucket"), shape.interval) : raw("r.value");
-  return sql`SELECT ${k} AS k, r.visitors AS visitors, r.sessions AS sessions, r.pageviews AS pageviews
+  // `rows` counts the events carrying the slice's value, as `pageviews` counts its pageviews.
+  return sql`SELECT ${k} AS k, r.visitors AS visitors, r.sessions AS sessions, r.pageviews AS pageviews${raw(plan.events ? ", r.rows AS events" : "")}
 FROM site_visit_rollups(site_id = ${SITE_PARAM}) AS r
 WHERE r.dim = ${p.string(plan.slice)} AND r.build IN (0, ${p.uint32(plan.build)}) AND ${filter} AND (${buckets})`;
 }
 
 function fineRows(plan: RollupVisits, segment: FineDaysSegment, shape: RollupShape): Sql {
   const filters = [plan.values, plan.pair?.values].filter((group): group is FilterGroup => group !== undefined);
-  const predicates = filters.map((group) => groupPredicate(group, raw(`toString(e.${DIMENSIONS[group.dimension.key as DimensionName].column})`)));
+  const predicates = filters.map((group) => groupPredicate(group, raw(`toString(e.${DIMENSIONS[group.dimension.key as ColumnDimensionName].column})`)));
   const value = sliceValue(plan.slice);
   if (segment.source === "session_hours") {
+    if (plan.events) throw new Error("session_hours rows hold no event counts; planVisits reads a report counting events from the events");
     const k = shape.kind === "trend" ? bucketKey(raw(LOCAL_DAY("e.hour")), shape.interval) : value;
     return sql`SELECT ${k} AS k, groupBitmapStateIf(e.visitor_no, e.visitor_no != 0) AS visitors, groupBitmapStateIf(e.session_no, e.session_no != 0) AS sessions, sum(e.pageviews) AS pageviews
 FROM site_session_hours(site_id = ${SITE_PARAM}) AS e
@@ -87,7 +90,7 @@ GROUP BY k`;
   }
   const page = plan.slice === "page";
   const k = shape.kind === "trend" ? bucketKey(raw(LOCAL_DAY("e.timestamp")), shape.interval) : value;
-  return sql`SELECT ${k} AS k, groupBitmapState(e.visitor_no) AS visitors, groupBitmapState(e.session_no) AS sessions, countIf(e.event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews
+  return sql`SELECT ${k} AS k, groupBitmapState(e.visitor_no) AS visitors, groupBitmapState(e.session_no) AS sessions, countIf(e.event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews${raw(plan.events ? ", count() AS events" : "")}
 FROM site_events_v2(site_id = ${SITE_PARAM}) AS e
 WHERE ${and([
     page ? sql`e.event = ${p.string(PAGEVIEW_EVENT)}` : undefined,
@@ -99,7 +102,7 @@ GROUP BY k`;
 
 function geoContainment(query: ResolvedQuery, plan: RollupVisits, shape: RollupShape): Sql {
   const group = plan.geoContainment!;
-  const geo = group.dimension.key as DimensionName;
+  const geo = group.dimension.key as ColumnDimensionName;
   const ownPlan: RollupVisits = { ...plan, slice: geo, values: group, pair: undefined, geoContainment: undefined, decode: undefined };
   const segments = plan.segments;
   const sessionsOfGeo = join(
@@ -119,8 +122,8 @@ function geoContainment(query: ResolvedQuery, plan: RollupVisits, shape: RollupS
       ? bucketKey(raw(LOCAL_DAY("m.timestamp")), shape.interval)
       : plan.slice === "total"
         ? raw("''")
-        : raw(`toString(m.${DIMENSIONS[plan.slice as DimensionName].column})`);
-  return sql`SELECT ${k} AS k, groupBitmapState(m.visitor_no) AS visitors, groupBitmapState(m.session_no) AS sessions, countIf(m.event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews
+        : raw(`toString(m.${DIMENSIONS[plan.slice].column})`);
+  return sql`SELECT ${k} AS k, groupBitmapState(m.visitor_no) AS visitors, groupBitmapState(m.session_no) AS sessions, countIf(m.event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews${raw(plan.events ? ", count() AS events" : "")}
 FROM site_geo_mixed_rows(site_id = ${SITE_PARAM}) AS m
 WHERE ${and([
     page ? sql`m.event = ${p.string(PAGEVIEW_EVENT)}` : undefined,

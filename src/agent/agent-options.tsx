@@ -1,12 +1,12 @@
 import type { AgentUsage, AgentUsageWindow } from "@parlor/chat";
 import { type AgentChoiceOption, useChat } from "@parlor/client/react";
 
-import { cx } from "../ui.js";
+import { cx } from "../lib/cx.js";
 import { ChevronDownIcon } from "./icons.js";
 import { ChoiceText, Menu, MenuLabel, MenuRadioItem, MenuSeparator } from "./menu.js";
 
 export const PILL =
-  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-md px-2 text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 aria-expanded:bg-zinc-100 aria-expanded:text-zinc-900";
+  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-md px-2 text-11.5 text-mute-2 hover:bg-well hover:text-ink aria-expanded:bg-well aria-expanded:text-ink";
 
 const OPTION_LABELS: Record<string, string> = { model: "模型", thought_level: "思考強度" };
 
@@ -50,7 +50,7 @@ export function AgentPicker() {
         ))}
       </Menu>
       {agent?.problem ? (
-        <span className="min-w-0 truncate text-xs text-amber-700" title={agent.problem}>
+        <span className="min-w-0 truncate text-11.5 text-warn-mute" title={agent.problem}>
           {agent.problem}
         </span>
       ) : null}
@@ -161,7 +161,7 @@ export function UsageMeter() {
       role="img"
       aria-label={`用量：剩 ${left(shown)}%`}
       title={`用量\n${detail}`}
-      className={cx("grid size-7 shrink-0 cursor-default place-items-center text-zinc-400", shown.used >= LOW && "text-amber-600")}
+      className={cx("grid size-7 shrink-0 cursor-default place-items-center text-faint", shown.used >= LOW && "text-warn-mute")}
     >
       <svg viewBox="0 0 16 16" className="size-4 -rotate-90" aria-hidden="true">
         <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity={0.25} strokeWidth={2} />

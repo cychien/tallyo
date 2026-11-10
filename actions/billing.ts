@@ -12,7 +12,7 @@ import {
   portalUrl,
 } from "../billing/index.js";
 import { platform } from "../platform/index.js";
-import { billingAccounts, user } from "../schema/index.js";
+import { billingAccounts, siteAvatars, sites, user } from "../schema/index.js";
 import { orgAction } from "./define.js";
 
 export interface PlanSummary {
@@ -26,11 +26,11 @@ export interface PlanSummary {
 export const billingActions = {
   getBilling: orgAction({
     description:
-      "The organization's plan, trial, current period, events used against the limit, and whether " +
-      "collection is stopped and why. Reports stay readable when collection stops.",
+      "The organization's plan, trial, current period, events used against the limit and by site, and whether " +
+      "collection is stopped and why. Usage is recounted every minute. Reports stay readable when collection stops.",
     role: "viewer",
     input: z.object({}),
-    reads: [billingAccounts],
+    reads: [billingAccounts, sites, siteAvatars],
     run: (_input, { db, org }): Promise<BillingSummary> => billingSummary(db, org),
   }),
 

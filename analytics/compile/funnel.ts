@@ -10,10 +10,8 @@ import { join, p, raw, SharedSubqueries, type Sql, sql, type TenantQuery, tenant
 
 type FunnelQuery = ResolvedQuery & { readonly report: Extract<ResolvedReport, { kind: "funnel" }> };
 
-/** A person's attempts as (level, first step-1 time, value): furthest level, then earliest, then smallest value first, as the oracle ranks them. */
-const BEST_ATTEMPT_FIRST = "x -> (-toInt16(x.1), x.2, x.3)";
-
-export type FunnelRow = Readonly<Record<`step_${number}`, string>> & { readonly value: string; readonly is_total: number };
+export type FunnelRow = Readonly<Record<`step_${number}`, string>> &
+  Readonly<Record<`median_${number}`, number | null>> & { readonly value: string; readonly is_total: number };
 
 export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(query)): TenantQuery<FunnelRow> {
   const report = query.report;
@@ -90,36 +88,36 @@ export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(
       ? sql`SELECT DISTINCT pid FROM (${rowsSource(source, { window: { start: query.window.start, end: new Date(query.window.end.getTime() + report.windowMs) }, columns: [], where: matcherPredicate(steps[1]!.matcher) })})`
       : sql`SELECT DISTINCT pid FROM ${candidates} WHERE s2`,
   );
-  const windowFunnel = `windowFunnel(${Math.trunc(report.windowMs)}, 'strict_increase', 'strict_once')`;
+  const attempts = sql`SELECT pid, a.1 AS t, a.2 AS v, a.3 AS chain, toUInt8(1 + arrayCount(x -> x - a.1 <= ${raw(String(Math.trunc(report.windowMs)))}, arrayPopFront(a.3))) AS level
+FROM (
+  SELECT pid, ${raw(stepChains(steps.length))}, arrayFilter((a, x) -> x.2, arrayZip(ts, arrayMap(x -> x.3, ev), d1), ev) AS attempts
+  FROM (SELECT pid, arraySort(x -> x.1, groupArray((t, s1, v${raw(names.slice(1).map((name) => `, ${name}`).join(""))}))) AS ev FROM (${flagged}) WHERE pid IN (SELECT pid FROM ${reachesStep2}) GROUP BY pid HAVING max(s1))
+)
+ARRAY JOIN attempts AS a`;
+  const laterSteps = names.slice(1).map((_, index) => index + 1);
 
   if (!report.breakdown) {
-    const laterCounts = names.slice(1).map((_, index) => `countIf(level >= ${index + 2}) AS step_${index + 1}`).join(", ");
+    const persons = sql`SELECT best.1 AS level, ${raw(gapsOf("best.2", "best.1"))} AS gaps FROM (SELECT pid, argMin((level, chain), (-toInt16(level), t)) AS best FROM (${attempts}) GROUP BY pid)`;
+    const later = laterSteps.flatMap((step) => [`countIf(level >= ${step + 1}) AS step_${step}`, `${medianGap(step, "gaps")} AS median_${step}`]).join(", ");
     return tenantQuery(
       query.site,
-      sql`SELECT 1 AS is_total, '' AS value, a.step_0 AS step_0, ${raw(names.slice(1).map((_, index) => `b.step_${index + 1} AS step_${index + 1}`).join(", "))}
+      sql`SELECT 1 AS is_total, '' AS value, a.step_0 AS step_0, ${raw(laterSteps.map((step) => `b.step_${step} AS step_${step}, b.median_${step} AS median_${step}`).join(", "))}
 FROM (SELECT uniqExact(pid) AS step_0 FROM (${starters})) AS a
-CROSS JOIN (
-  SELECT ${raw(laterCounts)} FROM (
-    SELECT pid, ${raw(windowFunnel)}(t, ${raw(names.join(", "))}) AS level FROM (${flagged}) WHERE pid IN (SELECT pid FROM ${reachesStep2}) GROUP BY pid
-  )
-) AS b`,
+CROSS JOIN (SELECT ${raw(later)} FROM (${persons})) AS b`,
       shared,
     );
   }
 
-  const stepAt = (index: number) => `arrayMap(x -> x.${index + 3}, ev)`;
-  const forValue = "arrayMap(x -> x.2 AND x.3 = bv, ev)";
-  const levelOfValue = `arrayReduce('${windowFunnel.replaceAll("'", "\\'")}', arrayMap(x -> x.1, ev), ${forValue}${names
-    .slice(1)
-    .map((_, index) => `, ${stepAt(index + 1)}`)
-    .join("")})`;
-  const firstOfValue = "arrayMin(arrayMap(x -> x.1, arrayFilter(x -> x.2 AND x.3 = bv, ev)))";
-  const evaluated = sql`SELECT pid, best.1 AS best_level, best.3 AS value FROM (
-  SELECT pid, arraySort(${raw(BEST_ATTEMPT_FIRST)}, arrayMap(bv -> (${raw(levelOfValue)}, ${raw(firstOfValue)}, bv), arrayDistinct(arrayMap(x -> x.3, arrayFilter(x -> x.2, ev)))))[1] AS best
-  FROM (SELECT pid, groupArray((t, s1, v${raw(names.slice(1).map((name) => `, ${name}`).join(""))})) AS ev FROM (${flagged}) WHERE pid IN (SELECT pid FROM ${reachesStep2}) GROUP BY pid HAVING max(s1))
+  const byValue = sql`SELECT pid, v, max(level) AS lv, min(t) AS fa, argMin((chain, t), (-toInt16(level), t)) AS reached FROM (${attempts}) GROUP BY pid, v`;
+  const evaluated = sql`SELECT best.1 AS level, best.2 AS value, ${raw(gapsOf("best.3", "best.1"))} AS value_gaps, ${raw(gapsOf("overall.2", "overall.1"))} AS total_gaps FROM (
+  SELECT pid, argMin((lv, v, reached.1), (-toInt16(lv), fa, v)) AS best, argMin((lv, reached.1), (-toInt16(lv), reached.2)) AS overall FROM (${byValue}) GROUP BY pid
 )`;
-  const stoppedAtFirst = sql`SELECT pid, toUInt8(1) AS best_level, argMin(v, (t, v)) AS value FROM (${starters}) WHERE pid NOT IN (SELECT pid FROM ${reachesStep2}) GROUP BY pid`;
-  const counts = names.map((_, index) => `countIf(best_level >= ${index + 1}) AS step_${index}`).join(", ");
+  const stoppedAtFirst = sql`SELECT toUInt8(1) AS level, argMin(v, (t, v)) AS value, CAST([], 'Array(Int64)') AS value_gaps, CAST([], 'Array(Int64)') AS total_gaps
+FROM (${starters}) WHERE pid NOT IN (SELECT pid FROM ${reachesStep2}) GROUP BY pid`;
+  const counts = [
+    ...names.map((_, index) => `countIf(level >= ${index + 1}) AS step_${index}`),
+    ...laterSteps.map((step) => `if(grouping(value) = 1, ${medianGap(step, "total_gaps")}, ${medianGap(step, "value_gaps")}) AS median_${step}`),
+  ].join(", ");
   return tenantQuery(
     query.site,
     sql`SELECT grouping(value) AS is_total, value, ${raw(counts)} FROM (${stoppedAtFirst} UNION ALL ${evaluated})
@@ -128,4 +126,38 @@ ORDER BY is_total DESC, step_0 DESC, value ASC
 LIMIT ${p.uint32(report.breakdown.limit + 1)}`,
     shared,
   );
+}
+
+/**
+ * Each step-1 row's attempt as `d1`: the time of every step it reaches, taking at each step the
+ * earliest row strictly after the previous one (the oracle's greedy order; the window applies after).
+ * Built from the last step back over a person's rows in time order (`ev`: t, s1, v, s2, ...): `d<k>`
+ * is the attempt from a step-k row, its own time then the `d<k+1>` of the first step-(k+1) row at a
+ * later time. A reverse fill finds that row for every row at once, in time linear in the rows; the
+ * fill is read at the start of the next distinct time, so rows sharing a time never follow each other.
+ */
+function stepChains(stepCount: number): string {
+  const flag = (step: number) => `x.${step === 1 ? 2 : step + 2}`;
+  const none = "emptyArrayUInt64()";
+  const atNextTime = (chains: string) =>
+    `arrayMap(b -> b.2, arrayPushBack(arrayPopFront(arrayReverseFill(b -> b.1, arrayMap((s, c) -> if(s, (1, c), (0, ${none})), starts, arrayReverseFill(c -> notEmpty(c), ${chains})))), (0, ${none})))`;
+  const columns = [
+    "arrayMap(x -> x.1, ev) AS ts",
+    "arrayMap((t, previous, i) -> i = 1 OR t != previous, ts, arrayPushFront(arrayPopBack(ts), toUInt64(0)), arrayEnumerate(ts)) AS starts",
+    `arrayMap((x, t) -> if(${flag(stepCount)}, [t], ${none}), ev, ts) AS d${stepCount}`,
+  ];
+  for (let step = stepCount - 1; step >= 1; step--) {
+    columns.push(`arrayMap((x, t, c) -> if(${flag(step)}, arrayConcat([t], c), ${none}), ev, ts, ${atNextTime(`d${step + 1}`)}) AS d${step}`);
+  }
+  return columns.join(",\n    ");
+}
+
+/** The milliseconds between consecutive steps of an attempt, cut to the steps it reached. */
+function gapsOf(chain: string, level: string): string {
+  return `arrayPopFront(arrayDifference(arraySlice(${chain}, 1, ${level})))`;
+}
+
+/** The median of the step-to-next-step gaps (the mean of the two middle ones for an even count), NULL when nobody made the step. */
+function medianGap(step: number, gaps: string): string {
+  return `if(countIf(level >= ${step + 1}) = 0, NULL, quantileExactInclusiveIf(0.5)(toFloat64(${gaps}[${step}]), level >= ${step + 1}))`;
 }

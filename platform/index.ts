@@ -1,9 +1,9 @@
-import { ActionError, type Tag } from "@parlor/core";
+import type { Tag } from "@parlor/core";
 import type { PluginHost } from "@parlor/server";
 
 import { type AnalyticsClickHouse, analyticsClickHouse } from "../analytics/index.js";
-import { type PolarApi, polarApi } from "../billing/index.js";
-import { type ClickHouseHttp, createClickHouseHttp, readOnlyClickHouse } from "../clickhouse/http.js";
+import { type PolarApi, polarApi, polarUnconfigured } from "../billing/index.js";
+import { type ClickHouseHttp, createClickHouseHttp } from "../clickhouse/http.js";
 import { cloudflareMailer, consoleMailer, type Mailer } from "./mailer.js";
 
 /**
@@ -74,17 +74,12 @@ function build(): Platform {
   let polar: PolarApi | undefined;
   return {
     analytics: analyticsClickHouse({ url: clickhouseUrl, user: "tallyo_analytics", password: env("CLICKHOUSE_ANALYTICS_PASSWORD", "") }),
-    // Site policies and calendars steer production's retention and rollups, so a dev server on production data only reads them.
-    control:
-      process.env.CLICKHOUSE_CONTROL_READ_ONLY === "1"
-        ? readOnlyClickHouse(control, () => new ActionError("forbidden", "This dev server reads production ClickHouse, so it cannot save site settings."))
-        : control,
+    control,
     edge: kvEdgeStore(),
     get polar() {
-      polar ??= polarApi({
-        accessToken: env("POLAR_ACCESS_TOKEN"),
-        server: process.env.POLAR_SERVER === "production" ? "production" : "sandbox",
-      });
+      polar ??= process.env.POLAR_ACCESS_TOKEN
+        ? polarApi({ accessToken: process.env.POLAR_ACCESS_TOKEN, server: process.env.POLAR_SERVER === "production" ? "production" : "sandbox" })
+        : polarUnconfigured();
       return polar;
     },
     mailer: process.env.MAIL_FROM ? cloudflareMailer({ from: process.env.MAIL_FROM }) : consoleMailer(),

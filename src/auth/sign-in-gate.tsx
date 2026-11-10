@@ -1,17 +1,21 @@
 import { useSession } from "@parlor/client/react";
-import { Navigate, Outlet, useLocation } from "@tanstack/react-router";
+import { Navigate, Outlet, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 export const SIGN_IN_PATH = "/sign-in";
 
-/** Wraps the root layout: the sign-in page renders bare, everything else needs a session. */
+/** Pages a signed-out visitor may open: signing in, signing up, an invitation link, and the legal documents. */
+const PUBLIC = [/^\/sign-in$/, /^\/sign-up$/, /^\/invite\//, /^\/privacy$/, /^\/terms$/];
+
+/** Wraps the root: public pages render bare, everything else needs a session. */
 export function withSignIn(Layout: () => ReactNode): () => ReactNode {
   return function SignedIn() {
     const session = useSession();
-    const { pathname } = useLocation();
-    if (pathname === SIGN_IN_PATH) return <Outlet />;
+    // The rendered page, not one still loading: switching branches mid-navigation would remount the page on screen.
+    const { pathname, href } = useRouterState({ select: (state) => state.resolvedLocation ?? state.location });
+    if (PUBLIC.some((pattern) => pattern.test(pathname))) return <Outlet />;
     if (session.status === "loading") return null;
-    if (session.status === "signed-out") return <Navigate to={SIGN_IN_PATH} replace />;
+    if (session.status === "signed-out") return <Navigate to={SIGN_IN_PATH} search={pathname === "/" ? {} : { next: href }} replace />;
     return <Layout />;
   };
 }

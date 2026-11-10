@@ -6,7 +6,7 @@ import { z } from "zod";
 import { publishOrg } from "../edge/index.js";
 import { CURRENCIES, type Currency, UNWANTED_REFERRERS } from "../ingest/index.js";
 import { platform } from "../platform/index.js";
-import { billingAccounts, goals, reportSnapshots, sites } from "../schema/index.js";
+import { billingAccounts, goals, reportSnapshots, siteAvatars, sites } from "../schema/index.js";
 import {
   formatScope,
   type GoalId,
@@ -18,6 +18,7 @@ import {
   type SiteId,
   siteIdSchema,
 } from "../tenancy/index.js";
+import { avatarSchema, setSiteAvatar } from "./avatars.js";
 import { orgAction, siteAction } from "./define.js";
 import { deleteSiteSnapshots } from "./snapshots.js";
 
@@ -28,6 +29,8 @@ export interface SiteSummary {
   readonly timezone: string;
   readonly currency: Currency;
   readonly publicKey: string;
+  /** A data URL, or null for the default mark. */
+  readonly avatar: string | null;
   /** False when the org's plan stopped collection (over quota, trial ended, no plan). */
   readonly collecting: boolean;
 }
@@ -82,13 +85,14 @@ function collectOrigin(): string {
 }
 
 type SiteRow = typeof sites.$inferSelect;
+type SiteWithAvatar = { readonly site: SiteRow; readonly avatar: string | null };
 
 async function collectingOf(db: Database, scope: string): Promise<boolean> {
   const [account] = await db.select({ collecting: billingAccounts.collecting }).from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1);
   return account?.collecting ?? false;
 }
 
-function summaryOf(row: SiteRow, collecting: boolean): SiteSummary {
+function summaryOf({ site: row, avatar }: SiteWithAvatar, collecting: boolean): SiteSummary {
   return {
     id: row.id as SiteId,
     name: row.name,
@@ -96,11 +100,13 @@ function summaryOf(row: SiteRow, collecting: boolean): SiteSummary {
     timezone: row.timezone,
     currency: row.currency,
     publicKey: row.publicKey,
+    avatar,
     collecting,
   };
 }
 
-async function detailOf(db: Database, row: SiteRow): Promise<SiteDetail> {
+async function detailOf(db: Database, found: SiteWithAvatar): Promise<SiteDetail> {
+  const row = found.site;
   const pinned = row.pinnedGoalIds as GoalId[];
   const live = pinned.length
     ? await db
@@ -111,7 +117,7 @@ async function detailOf(db: Database, row: SiteRow): Promise<SiteDetail> {
   const liveIds = new Set(live.map((goal) => goal.id));
   const origin = collectOrigin();
   return {
-    ...summaryOf(row, await collectingOf(db, row.scope)),
+    ...summaryOf(found, await collectingOf(db, row.scope)),
     excludedIps: row.excludedIps,
     excludedHostnames: row.excludedHostnames,
     unwantedReferrers: { builtIn: UNWANTED_REFERRERS, added: row.unwantedReferrers },
@@ -124,8 +130,15 @@ async function detailOf(db: Database, row: SiteRow): Promise<SiteDetail> {
   };
 }
 
-async function siteRow(db: Database, scope: string, siteId: SiteId): Promise<SiteRow> {
-  const [row] = await db.select().from(sites).where(and(eq(sites.id, siteId), eq(sites.scope, scope), isNull(sites.deletedAt))).limit(1);
+const withAvatar = { site: sites, avatar: siteAvatars.image };
+
+async function siteRow(db: Database, scope: string, siteId: SiteId): Promise<SiteWithAvatar> {
+  const [row] = await db
+    .select(withAvatar)
+    .from(sites)
+    .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
+    .where(and(eq(sites.id, siteId), eq(sites.scope, scope), isNull(sites.deletedAt)))
+    .limit(1);
   if (!row) throw new ActionError("not_found", `No site ${siteId} in this organization.`);
   return row;
 }
@@ -139,11 +152,16 @@ export const siteActions = {
     description: "List the sites of the current organization.",
     role: "viewer",
     input: z.object({}),
-    reads: [sites, billingAccounts],
+    reads: [sites, siteAvatars, billingAccounts],
     run: async (_input, { db, org }): Promise<readonly SiteSummary[]> => {
       const scope = formatScope(org);
       const [rows, collecting] = await Promise.all([
-        db.select().from(sites).where(and(eq(sites.scope, scope), isNull(sites.deletedAt))).orderBy(sites.createdAt),
+        db
+          .select(withAvatar)
+          .from(sites)
+          .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
+          .where(and(eq(sites.scope, scope), isNull(sites.deletedAt)))
+          .orderBy(sites.createdAt),
         collectingOf(db, scope),
       ]);
       return rows.map((row) => summaryOf(row, collecting));
@@ -154,7 +172,7 @@ export const siteActions = {
     description: "A site's settings, install snippet and server API endpoint.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
-    reads: [sites, goals, billingAccounts],
+    reads: [sites, siteAvatars, goals, billingAccounts],
     run: async ({ siteId }, { db, org }): Promise<SiteDetail> => detailOf(db, await siteRow(db, formatScope(org), siteId)),
   }),
 
@@ -183,14 +201,15 @@ export const siteActions = {
         })
         .returning();
       await republish(db, org);
-      return detailOf(db, row!);
+      return detailOf(db, { site: row!, avatar: null });
     },
   }),
 
   updateSite: siteAction({
     description:
       "Change a site's name, domain, timezone, reporting currency (past revenue is re-expressed at each day's rate, D12), " +
-      "excluded IPs and hostnames (D25), or the referrers that never count as a source (D51; payment gateways and login providers are built in).",
+      "excluded IPs and hostnames (D25), the referrers that never count as a source (D51; payment gateways and login providers are built in), " +
+      "or its avatar.",
     role: "admin",
     input: z.object({
       siteId: siteIdSchema,
@@ -201,16 +220,20 @@ export const siteActions = {
       excludedIps: settings.excludedIps.optional(),
       excludedHostnames: settings.excludedHostnames.optional(),
       unwantedReferrers: settings.unwantedReferrers.optional(),
+      avatar: avatarSchema.optional(),
     }),
-    writes: [sites],
-    run: async ({ siteId, ...changes }, { db, org }): Promise<SiteDetail> => {
+    writes: [sites, siteAvatars],
+    run: async ({ siteId, avatar, ...changes }, { db, org }): Promise<SiteDetail> => {
       const scope = formatScope(org);
+      if (avatar !== undefined) await setSiteAvatar(db, scope, siteId, avatar);
       const set: Record<string, unknown> = Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined));
-      if (changes.timezone !== undefined && changes.timezone !== (await siteRow(db, scope, siteId)).timezone) {
+      if (changes.timezone !== undefined && changes.timezone !== (await siteRow(db, scope, siteId)).site.timezone) {
         set.calendarGen = sql`${sites.calendarGen} + 1`;
       }
-      if (Object.keys(set).length > 0) await db.update(sites).set(set).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
-      await republish(db, org);
+      if (Object.keys(set).length > 0) {
+        await db.update(sites).set(set).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
+        await republish(db, org);
+      }
       return detailOf(db, await siteRow(db, scope, siteId));
     },
   }),
@@ -243,7 +266,7 @@ export const siteActions = {
     confirm: true,
     run: async ({ siteId }, { db, org }): Promise<{ readonly key: string }> => {
       const scope = formatScope(org);
-      const row = await siteRow(db, scope, siteId);
+      const { site: row } = await siteRow(db, scope, siteId);
       const secret = randomBase62(40);
       const hashes = [await sha256Hex(secret), ...row.ingestSecretHashes].slice(0, 2);
       await db.update(sites).set({ ingestSecretHashes: hashes }).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));

@@ -143,7 +143,7 @@ async function compare(definitions: readonly ReportDefinitionInput[]): Promise<v
   }
 }
 
-describe("edge-shaped seeds agree with the reference", () => {
+describe("edge-shaped seeds agree with the reference", { timeout: 120_000 }, () => {
   test("before the squash, with the merge pending", async () => {
     const [pending] = await ch.owner.select<{ n: string }>(`SELECT count() AS n FROM person_overrides_pending WHERE site_id = ${SITE}`, new Map());
     expect(Number(pending!.n)).toBeGreaterThan(0);

@@ -12,13 +12,18 @@ export {
   type MetricName,
   OPERATORS,
   type Operator,
+  QUALIFIER_SEPARATOR,
+  supportsFirstTouch,
 } from "./catalog.js";
+export { type FirstVisit, type SiteActivity, siteActivity } from "./activity.js";
+export { LIVE_WINDOW_MINUTES, type LiveVisitors, liveVisitors } from "./live.js";
 export { analyticsClickHouse, type AnalyticsClickHouse } from "./clickhouse.js";
 export { describeQueryModel, type QueryModelDescription } from "./describe.js";
-export { listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";
+export { type EventNameStats, listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";
 export { type Interval, INTERVALS } from "./intervals.js";
 export { type AnalyticsDeps, type PreparedQuery, prepareQuery, runQuery } from "./engine.js";
 export {
+  type Condition,
   conditionSchema,
   describeMatcher,
   type Matcher,
@@ -32,10 +37,12 @@ export {
   type DirectShare,
   type Filter,
   filterSchema,
+  type FunnelCounts,
   type FunnelResult,
   type MetricKey,
   metricKey,
   type MetricRef,
+  type MetricValues,
   type QueryInput,
   queryInputSchema,
   type QueryResult,

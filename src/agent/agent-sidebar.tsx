@@ -9,7 +9,7 @@ import {
 } from "@parlor/client/react";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { cx } from "../ui.js";
+import { cx } from "../lib/cx.js";
 import { AgentPicker, OptionPicker, UsageMeter } from "./agent-options.js";
 import { ChatItemView, PRIMARY, Working } from "./chat-items.js";
 import { ComputerSummary, DisconnectPanel, OutsideHint } from "./computer.js";
@@ -45,7 +45,7 @@ function PublishThread() {
 }
 
 const ICON_BUTTON =
-  "grid size-8 shrink-0 place-items-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent aria-expanded:bg-zinc-100 aria-expanded:text-zinc-900";
+  "grid size-8 shrink-0 place-items-center rounded-md text-mute-2 hover:bg-well hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent aria-expanded:bg-well aria-expanded:text-ink";
 
 function Header({
   titleId,
@@ -59,10 +59,10 @@ function Header({
   const { status, thread, threads, agents, newThread } = useChat();
   const available = status !== "unavailable" && (agents.length > 0 || threads.length > 0);
   return (
-    <header className="flex h-12 shrink-0 items-center gap-0.5 border-b border-zinc-200 pr-2 pl-4">
+    <header className="flex h-12 shrink-0 items-center gap-0.5 border-b border-line pr-2 pl-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <SparkIcon size={17} className="shrink-0 text-zinc-700" />
-        <h2 id={titleId} className="truncate text-sm font-semibold">
+        <SparkIcon size={17} className="shrink-0 text-ink-2" />
+        <h2 id={titleId} className="truncate text-12.5 font-medium">
           {thread?.title ?? "AI 助理"}
         </h2>
       </div>
@@ -116,7 +116,7 @@ function MoreMenu({ onTask }: { readonly onTask: (task: Task) => void }) {
           ))}
           {moreThreads ? (
             <MenuItem keepOpen disabled={loadingOlder} onSelect={() => void loadMoreThreads()}>
-              <span className="flex items-center gap-2 text-zinc-500">
+              <span className="flex items-center gap-2 text-mute-2">
                 {loadingOlder ? <Spinner size={14} /> : null}
                 載入更早的對話
               </span>
@@ -131,7 +131,7 @@ function MoreMenu({ onTask }: { readonly onTask: (task: Task) => void }) {
           {linked && linking.available ? <MenuItem onSelect={() => onTask("link")}>連結其他裝置…</MenuItem> : null}
           {linked && devices.available ? <MenuItem onSelect={() => onTask("devices")}>已連結的裝置…</MenuItem> : null}
           <MenuItem onSelect={() => onTask("disconnect")}>
-            <span className="text-red-600">中斷連線…</span>
+            <span className="text-danger">中斷連線…</span>
           </MenuItem>
         </>
       ) : null}
@@ -143,7 +143,7 @@ function Body({ task, onTaskDone }: { readonly task: Task | undefined; readonly 
   const { status, unavailable, agents } = useChat();
   if (status === "loading") {
     return (
-      <div className="flex flex-1 items-center justify-center text-zinc-400">
+      <div className="flex flex-1 items-center justify-center text-faint">
         <Spinner />
       </div>
     );
@@ -175,9 +175,9 @@ function Body({ task, onTaskDone }: { readonly task: Task | undefined; readonly 
 function Notice({ icon, title, busy = false, children }: { readonly icon: ReactNode; readonly title: string; readonly busy?: boolean; readonly children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-8 py-10 text-center">
-      <div className="mb-4 grid size-11 place-items-center rounded-full bg-zinc-100 text-zinc-500">{busy ? <Spinner size={20} /> : icon}</div>
-      <p className="text-sm font-semibold text-zinc-900">{title}</p>
-      <div className="mt-1.5 flex w-full flex-col items-center gap-3 text-[13px] leading-relaxed text-pretty text-zinc-500">{children}</div>
+      <div className="mb-4 grid size-11 place-items-center rounded-full bg-well text-mute-2">{busy ? <Spinner size={20} /> : icon}</div>
+      <p className="text-12.5 font-medium text-ink">{title}</p>
+      <div className="mt-1.5 flex w-full flex-col items-center gap-3 text-13 leading-relaxed text-pretty text-mute-2">{children}</div>
     </div>
   );
 }
@@ -254,7 +254,7 @@ function Conversation() {
           empty={<ThreadEmpty />}
           older={
             <div className="flex justify-center">
-              <Chat.LoadOlder className="rounded-md px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100">顯示更早的訊息</Chat.LoadOlder>
+              <Chat.LoadOlder className="rounded-md px-2 py-1 text-11.5 text-mute-2 hover:bg-well">顯示更早的訊息</Chat.LoadOlder>
             </div>
           }
         >
@@ -290,8 +290,8 @@ function ThreadEmpty() {
   };
   return (
     <div className="flex flex-1 flex-col justify-end px-4 pb-4">
-      <p className="text-[15px] font-semibold text-zinc-900">需要幫忙嗎？</p>
-      <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+      <p className="text-15 font-medium text-ink">需要幫忙嗎？</p>
+      <p className="mt-1.5 text-11.5 leading-relaxed text-mute-2">
         AI 助理看得到你目前的頁面，可以幫你查數據、建立目標或報表。
         <OutsideHint />
       </p>
@@ -301,7 +301,7 @@ function ThreadEmpty() {
             key={suggestion}
             type="button"
             onClick={() => ask(suggestion)}
-            className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-left text-[13px] text-zinc-800 transition-colors hover:bg-zinc-50"
+            className="rounded-lg border border-line bg-white px-3 py-1.5 text-left text-13 text-ink transition-colors hover:bg-sunk"
           >
             {suggestion}
           </button>
@@ -328,30 +328,30 @@ function Composer() {
   return (
     <div className="shrink-0 px-3 pt-1 pb-3">
       {problem ? (
-        <p role="alert" className="mb-2 px-1 text-xs text-red-600">
+        <p role="alert" className="mb-2 px-1 text-11.5 text-danger">
           {problem}
         </p>
       ) : null}
-      <Chat.Composer className="rounded-xl border border-zinc-300 bg-white shadow-xs transition-[box-shadow,border-color] focus-within:border-zinc-500 focus-within:ring-3 focus-within:ring-zinc-200">
+      <Chat.Composer className="rounded-xl border border-line-3 bg-white shadow-xs transition-[box-shadow,border-color] focus-within:border-brand focus-within:ring-3 focus-within:ring-mist">
         <Chat.Input
           name="message"
           aria-label="訊息"
           placeholder="請 AI 助理幫你…"
           rows={2}
-          className="block field-sizing-content max-h-48 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 text-sm outline-none placeholder:text-zinc-400 disabled:cursor-not-allowed"
+          className="block field-sizing-content max-h-48 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 text-12.5 outline-none placeholder:text-faint disabled:cursor-not-allowed"
         />
         <div className="flex items-center gap-1 px-1.5 pb-2">
           <AgentPicker />
           <OptionPicker />
-          <Chat.Status className="flex min-w-0 flex-1 items-center justify-end gap-1.5 pr-2 text-xs text-zinc-500">
+          <Chat.Status className="flex min-w-0 flex-1 items-center justify-end gap-1.5 pr-2 text-11.5 text-mute-2">
             <span className="truncate">{status}</span>
           </Chat.Status>
           <UsageMeter />
-          <Chat.Stop aria-label="停止" title="停止" className={cx(ROUND, "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50")}>
+          <Chat.Stop aria-label="停止" title="停止" className={cx(ROUND, "border border-line-3 bg-white text-ink-2 hover:bg-sunk")}>
             <StopIcon size={14} />
           </Chat.Stop>
           {chat.status !== "running" && chat.status !== "waiting" ? (
-            <Chat.Send aria-label="傳送" title="傳送" className={cx(ROUND, "bg-zinc-900 text-white enabled:hover:bg-zinc-800")}>
+            <Chat.Send aria-label="傳送" title="傳送" className={cx(ROUND, "bg-brand text-white enabled:hover:bg-brand-edge")}>
               {chat.status === "sending" ? <Spinner size={16} /> : <ArrowUpIcon size={16} strokeWidth={2.2} />}
             </Chat.Send>
           ) : null}

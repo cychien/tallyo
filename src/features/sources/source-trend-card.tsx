@@ -1,0 +1,146 @@
+import { actionQueryOptions, useActionClient } from "@parlor/client/react";
+import { Cancel01Icon, ChartLineData01Icon } from "@hugeicons/core-free-icons";
+import { keepPreviousData, useQueries, useQueryClient } from "@tanstack/react-query";
+
+import type { Interval, MetricKey, QueryInput, TrendResult } from "../../../analytics/index.js";
+import { TrendChart, type TrendRow, type TrendSeries } from "../../components/charts/trend-chart.js";
+import { Icon } from "../../components/icon.js";
+import { Card } from "../../components/ui/card.js";
+import { EmptyState, Skeleton } from "../../components/ui/feedback.js";
+import { sourceText } from "../../components/ui/source-label.js";
+import { cx } from "../../lib/cx.js";
+import { errorMessage } from "../../lib/format.js";
+import { formatMetric, formatMetricAxis, isMoney, isRate, metricRefOf } from "../report/metrics.js";
+import { SaveChartButton } from "../report/save-report-dialog.js";
+import { isLive, LIVE_REFRESH_MS, rangeOf, type ReportSearch } from "../report/search.js";
+import { bucketTick, bucketTitle, currentBucket } from "../report/trend.js";
+
+export interface ComparedSource {
+  readonly source: string;
+  readonly color: string;
+}
+
+/** The filters that narrow a trend to one source: the page's own, with its source filters replaced. */
+export function sourceFilters(filters: ReportSearch["filters"], sources: readonly string[]): ReportSearch["filters"] {
+  return [...filters.filter((filter) => filter.dimension !== "source"), { dimension: "source", op: "is", values: [...sources] }];
+}
+
+/**
+ * One trend query per compared source, since a trend has no breakdown: each narrows the page's
+ * filters to its source, and the lines share buckets because they share the range and interval.
+ */
+function useSourceTrends(siteId: string, search: ReportSearch, sources: readonly ComparedSource[], metric: MetricKey, interval: Interval) {
+  const client = useActionClient();
+  const queryClient = useQueryClient();
+  return useQueries({
+    queries: sources.map(({ source }) => {
+      const input: QueryInput = {
+        siteId,
+        range: rangeOf(search.range),
+        filters: sourceFilters(search.filters, [source]),
+        attribution: search.attribution,
+        report: { kind: "trend", interval, metrics: [metricRefOf(metric)] },
+      };
+      return {
+        ...actionQueryOptions({ client, queryClient }, "query", input),
+        placeholderData: keepPreviousData,
+        refetchInterval: isLive(search.range) ? LIVE_REFRESH_MS : (false as const),
+      };
+    }),
+  });
+}
+
+function chartRows(results: readonly (TrendResult | undefined)[], sources: readonly ComparedSource[], metric: MetricKey, interval: Interval): TrendRow[] {
+  const base = results.find((result) => result !== undefined);
+  if (!base) return [];
+  const now = currentBucket(base.meta.range.timezone, interval);
+  return base.series.map((point, index) => {
+    const row: Record<string, string | number | null> = { x: point.start };
+    sources.forEach(({ source }, slot) => {
+      const value = results[slot]?.series[index]?.values[metric];
+      row[source] = point.start <= now ? (value ?? null) : null;
+    });
+    return row as TrendRow;
+  });
+}
+
+/** The compared sources as removable chips over their lines, one color each. */
+export function SourceTrendCard({
+  siteId,
+  search,
+  sources,
+  ambiguous,
+  metric,
+  interval,
+  onRemove,
+  onSave,
+}: {
+  readonly siteId: string;
+  readonly search: ReportSearch;
+  readonly sources: readonly ComparedSource[];
+  readonly ambiguous: ReadonlySet<string>;
+  readonly metric: MetricKey;
+  readonly interval: Interval;
+  readonly onRemove: (source: string) => void;
+  readonly onSave: (() => void) | undefined;
+}) {
+  const queries = useSourceTrends(siteId, search, sources, metric, interval);
+  const results = queries.map((query) => query.data as TrendResult | undefined);
+  const error = queries.find((query) => query.error)?.error;
+  const loaded = results.length > 0 && results.every((result) => result !== undefined);
+  const currency = results.find((result) => result !== undefined)?.meta.currency ?? "TWD";
+  const range = results.find((result) => result !== undefined)?.meta.range;
+  const multiDay = range !== undefined && range.from !== range.to;
+  const series: TrendSeries[] = sources.map(({ source, color }) => ({ key: source, label: sourceText(source, ambiguous.has(source)), color }));
+
+  return (
+    <Card className="mt-4">
+      <header className="relative flex min-h-[52px] flex-wrap items-center gap-x-2.5 gap-y-2 pt-2.5 pr-12 pb-1.5 pl-[18px]">
+        {sources.length > 0 ? (
+          <ul aria-label="比較中的來源" className="flex min-w-0 flex-wrap gap-1.5">
+            {sources.map(({ source, color }) => (
+              <li key={source} className="flex h-[26px] min-w-0 items-center gap-1.5 rounded-[7px] bg-well pr-1.5 pl-[9px] text-12.5 font-medium text-ink">
+                <i className="size-2 shrink-0 rounded-[2px]" style={{ background: color }} />
+                <span className="truncate">{sourceText(source, ambiguous.has(source))}</span>
+                <button
+                  type="button"
+                  aria-label={`不再比較 ${sourceText(source, ambiguous.has(source))}`}
+                  onClick={() => onRemove(source)}
+                  className="grid size-4 shrink-0 place-items-center rounded-[4px] text-faint hover:bg-white hover:text-ink"
+                >
+                  <Icon icon={Cancel01Icon} size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <h2 className="text-12.5 font-medium text-ink">來源趨勢比較</h2>
+        )}
+        {onSave ? <SaveChartButton chart="來源趨勢比較" onClick={onSave} className="absolute top-2.5 right-3.5" /> : null}
+      </header>
+      <div className="mx-[18px] mt-1 mb-4">
+        {sources.length === 0 ? (
+          <EmptyState icon={ChartLineData01Icon} title="在下方排行勾選來源，比較它們的走勢" className="h-[200px] content-center py-0" />
+        ) : error && !loaded ? (
+          <div className="grid h-[200px] place-items-center text-13 text-danger">{errorMessage(error)}</div>
+        ) : !results.some((result) => result !== undefined) ? (
+          <Skeleton className="h-[200px]" />
+        ) : (
+          <div className={cx("transition-opacity", queries.some((query) => query.isFetching && query.isPlaceholderData) && "opacity-70")}>
+            <TrendChart
+              data={chartRows(results, sources, metric, interval)}
+              series={series}
+              height={200}
+              allowDecimals={isRate(metric)}
+              yWidth={isMoney(metric) ? 68 : 52}
+              formatTooltipY={(value) => formatMetric(metric, value, currency)}
+              formatY={(value) => formatMetricAxis(metric, value, currency)}
+              formatX={(x) => bucketTick(x, interval, multiDay)}
+              formatTooltipX={(x) => bucketTitle(x, interval)}
+            />
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}

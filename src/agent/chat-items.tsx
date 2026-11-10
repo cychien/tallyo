@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import { cx } from "../ui.js";
+import { cx } from "../lib/cx.js";
 import { ConfirmationCard, focusComposer } from "./confirmation-card.js";
 import { CheckIcon, CloseIcon, MinusIcon } from "./icons.js";
 
@@ -20,9 +20,9 @@ type ToolItem = Extract<Item, { kind: "tool" }>;
 type AskItem = Extract<Item, { kind: "ask" }>;
 
 export const PRIMARY =
-  "inline-flex items-center gap-1.5 rounded-md bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white enabled:hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-11.5 font-medium text-white enabled:hover:bg-brand-edge disabled:cursor-not-allowed disabled:opacity-40";
 export const SECONDARY =
-  "inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 enabled:hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center gap-1.5 rounded-md border border-line-3 bg-white px-3 py-1.5 text-11.5 font-medium text-ink enabled:hover:bg-sunk disabled:cursor-not-allowed disabled:opacity-40";
 
 /** `latest`: the newest item of a turn still running, the only time its thinking is shown. */
 export function ChatItemView({ item, latest }: { readonly item: Item; readonly latest: boolean }) {
@@ -42,17 +42,17 @@ export function ChatItemView({ item, latest }: { readonly item: Item; readonly l
       return <Tool item={item} />;
     case "plan":
       return (
-        <ul className="flex flex-col gap-1 text-xs text-zinc-500">
+        <ul className="flex flex-col gap-1 text-11.5 text-mute-2">
           {item.entries.map((entry, index) => (
             <li
               key={`${index}:${entry.content}`}
               className={cx(
                 "flex min-w-0 items-baseline gap-2",
-                entry.status === "in_progress" && "text-zinc-900",
-                entry.status === "completed" && "text-zinc-400",
+                entry.status === "in_progress" && "text-ink",
+                entry.status === "completed" && "text-faint",
               )}
             >
-              <span aria-hidden="true" className="w-3 shrink-0 text-center text-[10px]">
+              <span aria-hidden="true" className="w-3 shrink-0 text-center text-10">
                 {PLAN_MARK[entry.status]}
               </span>
               <span className="min-w-0 wrap-anywhere">{entry.content}</span>
@@ -67,7 +67,7 @@ export function ChatItemView({ item, latest }: { readonly item: Item; readonly l
     case "event":
       if (item.event === "device_pending") return null;
       return (
-        <p className="text-center text-xs text-zinc-500">
+        <p className="text-center text-11.5 text-mute-2">
           {EVENTS[item.event]}
           {item.detail ? `：${item.detail}` : ""}
         </p>
@@ -83,7 +83,7 @@ export function Working() {
     <div role="status" aria-label="處理中" className="flex h-5 items-center">
       <span aria-hidden="true" className="flex items-center gap-[3px]">
         {[0, 160, 320].map((delay) => (
-          <span key={delay} style={{ animationDelay: `${delay}ms` }} className="agent-dot size-1 rounded-full bg-zinc-500" />
+          <span key={delay} style={{ animationDelay: `${delay}ms` }} className="agent-dot size-1 rounded-full bg-mute-2" />
         ))}
       </span>
     </div>
@@ -101,7 +101,7 @@ const EVENTS = {
 } as const;
 
 function Meta({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
-  return <p className={cx("mt-1 text-xs text-zinc-500", className)}>{children}</p>;
+  return <p className={cx("mt-1 text-11.5 text-mute-2", className)}>{children}</p>;
 }
 
 const FAILURES: Record<TurnFailure, (host: string) => string> = {
@@ -130,11 +130,11 @@ function Prompt({ item }: { readonly item: PromptItem }) {
           : undefined;
   return (
     <div className="flex flex-col items-end">
-      <div className="max-w-[84%] rounded-xl bg-zinc-100 px-3 py-2 text-[13px] leading-[1.6] whitespace-pre-wrap text-zinc-900 wrap-anywhere">
+      <div className="max-w-[84%] rounded-xl bg-well px-3 py-2 text-13 leading-[21px] whitespace-pre-wrap text-ink wrap-anywhere">
         {item.text}
       </div>
       {meta ? (
-        <Meta className={cx(item.state === "failed" && "text-red-600")}>
+        <Meta className={cx(item.state === "failed" && "text-danger")}>
           {meta}
           {item.failure === "prompt_expired" ? (
             <button type="button" onClick={() => void resend(item.id)} className="ml-1 underline underline-offset-2">
@@ -172,7 +172,7 @@ function Reply({ text, streaming }: { readonly text: string; readonly streaming:
 
 function Thought({ text }: { readonly text: string }) {
   const shown = useStreamingText(text, true);
-  return <p className="line-clamp-2 text-xs text-zinc-500 italic wrap-anywhere">{shown.slice(-160)}</p>;
+  return <p className="line-clamp-2 text-11.5 text-mute-2 italic wrap-anywhere">{shown.slice(-160)}</p>;
 }
 
 const TOOL_STATE: Record<ToolItem["status"], string> = {
@@ -187,11 +187,11 @@ function ToolMark({ status }: { readonly status: ToolItem["status"] }) {
   switch (status) {
     case "pending":
     case "running":
-      return <span className="agent-dot size-1.5 rounded-full bg-zinc-500" />;
+      return <span className="agent-dot size-1.5 rounded-full bg-mute-2" />;
     case "done":
-      return <CheckIcon size={12} strokeWidth={2.2} />;
+      return <CheckIcon size={12} strokeWidth={2.4} />;
     case "failed":
-      return <CloseIcon size={12} strokeWidth={2.2} className="text-red-600" />;
+      return <CloseIcon size={12} strokeWidth={2.2} className="text-danger" />;
     case "cancelled":
       return <MinusIcon size={12} strokeWidth={2.2} />;
   }
@@ -204,9 +204,9 @@ function Tool({ item }: { readonly item: ToolItem }) {
       data-line
       data-status={item.status}
       title={item.title}
-      className={cx("flex min-w-0 items-center gap-2 text-xs", active ? "text-zinc-900" : "text-zinc-500")}
+      className={cx("flex min-w-0 items-center gap-2 text-11.5", active ? "text-ink" : "text-mute-2")}
     >
-      <span role="img" aria-label={TOOL_STATE[item.status]} className="grid w-3 shrink-0 place-items-center text-zinc-400">
+      <span role="img" aria-label={TOOL_STATE[item.status]} className="grid w-3 shrink-0 place-items-center text-faint">
         <ToolMark status={item.status} />
       </span>
       <span className="min-w-0 truncate">{item.title}</span>
@@ -246,9 +246,9 @@ function AskCard({ item }: { readonly item: AskItem }) {
         ? (item.choices.find((choice) => choice.id === answer.choice)?.label ?? "已回覆")
         : "已不需要回覆";
     return (
-      <div data-line title={item.question} className="flex min-w-0 items-center gap-2 text-xs text-zinc-500">
-        <span className="grid w-3 shrink-0 place-items-center text-zinc-400">
-          <CheckIcon size={12} strokeWidth={2.2} />
+      <div data-line title={item.question} className="flex min-w-0 items-center gap-2 text-11.5 text-mute-2">
+        <span className="grid w-3 shrink-0 place-items-center text-faint">
+          <CheckIcon size={12} strokeWidth={2.4} />
         </span>
         <span className="min-w-0 truncate">
           {chosen}：{item.question}
@@ -259,14 +259,14 @@ function AskCard({ item }: { readonly item: AskItem }) {
   return (
     <Chat.Ask
       item={item}
-      className="rounded-xl bg-white p-3.5 shadow-xs ring-1 ring-zinc-900/10 outline-none data-[state=open]:ring-amber-300"
+      className="rounded-xl bg-white p-3.5 shadow-xs ring-1 ring-ink/10 outline-none data-[state=open]:ring-warn-line"
     >
-      <p title={item.question} className="line-clamp-4 text-sm leading-relaxed text-zinc-900 wrap-anywhere">
+      <p title={item.question} className="line-clamp-4 text-12.5 leading-relaxed text-ink wrap-anywhere">
         {item.question}
       </p>
       {item.approval === "computer" ? <Meta>{`請在 ${host} 上核准`}</Meta> : null}
       {item.form ? (
-        <Chat.AskForm className="mt-2 [&_fieldset]:flex [&_fieldset]:flex-col [&_fieldset]:gap-2 [&_input:not([type=checkbox])]:h-9 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-md [&_input:not([type=checkbox])]:border [&_input:not([type=checkbox])]:border-zinc-300 [&_input:not([type=checkbox])]:px-2.5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1 [&_label]:text-xs [&_label]:text-zinc-500">
+        <Chat.AskForm className="mt-2 [&_fieldset]:flex [&_fieldset]:flex-col [&_fieldset]:gap-2 [&_input:not([type=checkbox])]:h-9 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-md [&_input:not([type=checkbox])]:border [&_input:not([type=checkbox])]:border-line-3 [&_input:not([type=checkbox])]:px-2.5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1 [&_label]:text-11.5 [&_label]:text-mute-2">
           <AskActions item={item} />
         </Chat.AskForm>
       ) : (

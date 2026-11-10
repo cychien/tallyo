@@ -16,6 +16,10 @@ export interface PolarApi {
   }): Promise<{ readonly url: string }>;
   /** A pre-authenticated customer portal link: invoices, payment method, plan switch, cancel. */
   createPortalSession(orgId: OrgId): Promise<{ readonly url: string }>;
+  /** The org's subscriptions that have not ended, asked of Polar rather than of webhooks that may still be on their way. */
+  activeSubscriptions(orgId: OrgId): Promise<readonly string[]>;
+  /** Ends a subscription now, with no further charge. One Polar has already ended or does not know is done. */
+  revokeSubscription(subscriptionId: string): Promise<void>;
 }
 
 export interface PolarConfig {
@@ -34,6 +38,15 @@ export class PolarError extends Error {
     super(`Polar ${path} answered ${status}: ${body.slice(0, 300)}`);
   }
 
+  /** An error whose body is Polar's `{ "error": name }`. */
+  names(name: string): boolean {
+    try {
+      return (JSON.parse(this.body) as { error?: unknown }).error === name;
+    } catch {
+      return false;
+    }
+  }
+
   /** A 422 whose validation errors name `field` in the request body. */
   rejectsField(field: string): boolean {
     if (this.status !== 422) return false;
@@ -49,12 +62,12 @@ export class PolarError extends Error {
 export function polarApi(config: PolarConfig): PolarApi {
   const base = config.server === "production" ? "https://api.polar.sh/v1" : "https://sandbox-api.polar.sh/v1";
   const doFetch = config.fetch ?? fetch;
-  async function post<T>(path: string, body: unknown): Promise<T> {
+  async function request(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       const response = await doFetch(`${base}${path}`, {
-        method: "POST",
-        headers: { authorization: `Bearer ${config.accessToken}`, "content-type": "application/json" },
-        body: JSON.stringify(body),
+        method,
+        headers: { authorization: `Bearer ${config.accessToken}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(15_000),
       });
       if (response.status === 429 && attempt < 2) {
@@ -63,8 +76,11 @@ export function polarApi(config: PolarConfig): PolarApi {
         continue;
       }
       if (!response.ok) throw new PolarError(path, response.status, await response.text());
-      return (await response.json()) as T;
+      return response;
     }
+  }
+  async function post<T>(path: string, body: unknown): Promise<T> {
+    return (await (await request("POST", path, body)).json()) as T;
   }
   return {
     async createCheckout(input) {
@@ -82,7 +98,28 @@ export function polarApi(config: PolarConfig): PolarApi {
       const session = await post<{ customer_portal_url: string }>("/customer-sessions/", { external_customer_id: orgId });
       return { url: session.customer_portal_url };
     },
+    async activeSubscriptions(orgId) {
+      const query = new URLSearchParams({ external_customer_id: orgId, active: "true", limit: "100" });
+      const page = (await (await request("GET", `/subscriptions/?${query}`)).json()) as { items: { id: string }[] };
+      return page.items.map((subscription) => subscription.id);
+    },
+    async revokeSubscription(subscriptionId) {
+      try {
+        await request("DELETE", `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+      } catch (error) {
+        if (error instanceof PolarError && (error.status === 404 || error.names("AlreadyCanceledSubscription"))) return;
+        throw error;
+      }
+    },
   };
+}
+
+/** A deployment without a Polar token has sold no subscription: none to end, and no checkout or portal to open. */
+export function polarUnconfigured(): PolarApi {
+  const missing = async (): Promise<never> => {
+    throw new Error("Set POLAR_ACCESS_TOKEN");
+  };
+  return { createCheckout: missing, createPortalSession: missing, activeSubscriptions: async () => [], revokeSubscription: missing };
 }
 
 export type PolarWebhook =

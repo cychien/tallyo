@@ -2,6 +2,7 @@ import type { Database } from "@parlor/data";
 import { eq } from "drizzle-orm";
 
 import { PLANS } from "../billing/index.js";
+import type { ClickHouseHttp } from "../clickhouse/http.js";
 import type { SiteCalendarInsertRow, SitePolicyInsertRow } from "../clickhouse/index.js";
 import { CALENDAR_FROM, CALENDAR_TO, type CalendarInterval, calendarIntervals, type EdgeSiteConfig, siteConfigKey } from "../ingest/index.js";
 import type { Platform } from "../platform/index.js";
@@ -208,6 +209,22 @@ export async function retireOrg(db: Database, platform: Platform, orgId: OrgId):
     "site_policies",
     facts.map((fact) => ({ ...project({ ...fact, site: { ...fact.site, deletedAt: platform.now() } }).policy, version })),
   );
+}
+
+/**
+ * `pnpm dev` pairs a copy of production's Postgres with an empty local ClickHouse: writes the site
+ * policy and calendar of every site the local ClickHouse lacks, so their pages query like production's.
+ * The edge (KV) is left alone; a site's next publish fills it.
+ */
+export async function seedControlPlane(db: Database, control: ClickHouseHttp, now: Date): Promise<{ readonly seeded: number }> {
+  const [facts, known] = await Promise.all([factsOf(db), control.select<{ site_id: number }>("SELECT DISTINCT site_id FROM site_policies", new Map())]);
+  const have = new Set(known.map((row) => Number(row.site_id)));
+  const missing = facts.filter((fact) => !have.has(fact.site.chId)).map((fact) => ({ facts: fact, projection: project(fact) }));
+  if (missing.length === 0) return { seeded: 0 };
+  const version = String(now.getTime());
+  await control.insert("site_policies", missing.map(({ projection }) => ({ ...projection.policy, version })));
+  await control.insert("site_calendars", missing.flatMap(({ facts: fact, projection }) => calendarRows(fact.site.chId, projection.calendar, now)));
+  return { seeded: missing.length };
 }
 
 export { parseRollupGate, type RollupGate, syncDataPlane } from "./data-plane.js";

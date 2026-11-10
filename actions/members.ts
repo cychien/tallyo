@@ -1,10 +1,11 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
 import { and, eq, gt, isNull } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { platform } from "../platform/index.js";
-import { invitations, memberships, orgs, user } from "../schema/index.js";
+import { invitations, memberships, orgAvatars, orgs, siteAvatars, sites, user } from "../schema/index.js";
 import {
   callerOf,
   formatScope,
@@ -18,12 +19,13 @@ import {
   ROLES,
   sha256Hex,
 } from "../tenancy/index.js";
-import { orgAction, userAction } from "./define.js";
+import { orgAction, publicAction, userAction } from "./define.js";
 
 export interface MemberSummary {
   readonly userId: string;
   readonly email: string;
   readonly name: string;
+  readonly image: string | null;
   readonly role: Role;
   readonly joinedAt: string;
 }
@@ -33,10 +35,35 @@ export interface InvitationSummary {
   readonly email: string;
   readonly role: Role;
   readonly expiresAt: string;
+  /** Null when an API key sent it. */
+  readonly invitedByName: string | null;
+}
+
+/** What an invitation link shows before it is accepted; the token is the only key to it. */
+export interface InvitationPreview {
+  readonly status: "valid" | "expired" | "used" | "invalid";
+  readonly email: string | null;
+  readonly role: Role | null;
+  readonly expiresAt: string | null;
+  readonly org: { readonly name: string; readonly avatar: string | null } | null;
+  readonly invitedByName: string | null;
+  /** The org's live sites; only while the invitation is valid. */
+  readonly sites: readonly { readonly name: string; readonly domain: string; readonly avatar: string | null }[];
+  readonly signedInEmail: string | null;
+  readonly emailMatches: boolean;
 }
 
 const role = z.enum(ROLES);
 const INVITATION_DAYS = 7;
+const inviter = alias(user, "inviter");
+const memberColumns = {
+  userId: memberships.userId,
+  role: memberships.role,
+  joinedAt: memberships.createdAt,
+  email: user.email,
+  name: user.name,
+  image: user.image,
+};
 
 async function owners(db: Database, scope: string): Promise<number> {
   const rows = await db
@@ -48,7 +75,7 @@ async function owners(db: Database, scope: string): Promise<number> {
 
 async function memberOf(db: Database, scope: string, userId: string): Promise<MemberSummary> {
   const [row] = await db
-    .select({ userId: memberships.userId, role: memberships.role, joinedAt: memberships.createdAt, email: user.email, name: user.name })
+    .select(memberColumns)
     .from(memberships)
     .innerJoin(user, eq(user.id, memberships.userId))
     .where(and(eq(memberships.scope, scope), eq(memberships.userId, userId)))
@@ -75,10 +102,10 @@ export const memberActions = {
     description: "List the members of the current organization and their roles.",
     role: "viewer",
     input: z.object({}),
-    reads: [memberships],
+    reads: [memberships, user],
     run: async (_input, { db, org }): Promise<readonly MemberSummary[]> => {
       const rows = await db
-        .select({ userId: memberships.userId, role: memberships.role, joinedAt: memberships.createdAt, email: user.email, name: user.name })
+        .select(memberColumns)
         .from(memberships)
         .innerJoin(user, eq(user.id, memberships.userId))
         .where(eq(memberships.scope, formatScope(org)))
@@ -94,11 +121,12 @@ export const memberActions = {
     reads: [invitations],
     run: async (_input, { db, org }): Promise<readonly InvitationSummary[]> => {
       const rows = await db
-        .select()
+        .select({ id: invitations.id, email: invitations.email, role: invitations.role, expiresAt: invitations.expiresAt, invitedByName: inviter.name })
         .from(invitations)
+        .leftJoin(inviter, eq(inviter.id, invitations.invitedBy))
         .where(and(eq(invitations.scope, formatScope(org)), isNull(invitations.acceptedAt), gt(invitations.expiresAt, platform().now())))
         .orderBy(invitations.createdAt);
-      return rows.map((row) => ({ id: row.id as InvitationId, email: row.email, role: row.role, expiresAt: row.expiresAt.toISOString() }));
+      return rows.map((row) => ({ ...row, id: row.id as InvitationId, expiresAt: row.expiresAt.toISOString() }));
     },
   }),
 
@@ -110,6 +138,7 @@ export const memberActions = {
     writes: [invitations],
     run: async ({ email, role: invited }, { db, org, access }): Promise<InvitationSummary> => {
       if (invited === "owner" && access.role !== "owner") throw new ActionError("forbidden", "Only an owner can invite an owner.");
+      const [sender] = access.caller.kind === "member" ? await db.select({ name: user.name }).from(user).where(eq(user.id, access.caller.userId)).limit(1) : [];
       const token = randomBase62(40);
       const id = newId("invitation");
       const expiresAt = new Date(platform().now().getTime() + INVITATION_DAYS * 86_400_000);
@@ -129,7 +158,7 @@ export const memberActions = {
         subject: `你受邀加入 ${named?.name ?? "Tallyo"} 的 Tallyo 組織`,
         text: `打開這個連結加入（${INVITATION_DAYS} 天內有效）：\n${platform().origin}/invite/${token}\n`,
       });
-      return { id: id as InvitationId, email: normalized, role: invited, expiresAt: expiresAt.toISOString() };
+      return { id: id as InvitationId, email: normalized, role: invited, expiresAt: expiresAt.toISOString(), invitedByName: sender?.name ?? null };
     },
   }),
 
@@ -145,6 +174,52 @@ export const memberActions = {
         .returning({ id: invitations.id });
       if (deleted.length === 0) throw new ActionError("not_found", "No such pending invitation.");
       return { revoked: invitationId as InvitationId };
+    },
+  }),
+
+  getInvitation: publicAction({
+    description:
+      "What an invitation link offers before you accept it, signed in or not: its status, the organization and its sites, " +
+      "who sent it, and whether you are signed in with the invited address. The token is the only key; an unknown one reveals nothing.",
+    input: z.object({ token: z.string().min(1).max(200) }),
+    reads: [invitations, orgs, orgAvatars, sites, siteAvatars],
+    run: async ({ token }, ctx): Promise<InvitationPreview> => {
+      const caller = callerOf(ctx.principal);
+      const [me] = caller.kind === "member" ? await ctx.db.select({ email: user.email }).from(user).where(eq(user.id, caller.userId)).limit(1) : [];
+      const signedInEmail = me?.email ?? null;
+      const [found] = await ctx.db
+        .select({ invitation: invitations, orgName: orgs.name, orgAvatar: orgAvatars.image, invitedByName: inviter.name })
+        .from(invitations)
+        .innerJoin(orgs, eq(orgs.scope, invitations.scope))
+        .leftJoin(orgAvatars, eq(orgAvatars.scope, invitations.scope))
+        .leftJoin(inviter, eq(inviter.id, invitations.invitedBy))
+        .where(eq(invitations.tokenHash, await sha256Hex(token)))
+        .limit(1);
+      if (!found) {
+        return { status: "invalid", email: null, role: null, expiresAt: null, org: null, invitedByName: null, sites: [], signedInEmail, emailMatches: false };
+      }
+      const { invitation } = found;
+      const status = invitation.acceptedAt ? "used" : invitation.expiresAt <= platform().now() ? "expired" : "valid";
+      const orgSites =
+        status === "valid"
+          ? await ctx.db
+              .select({ name: sites.name, domain: sites.domain, avatar: siteAvatars.image })
+              .from(sites)
+              .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
+              .where(and(eq(sites.scope, invitation.scope), isNull(sites.deletedAt)))
+              .orderBy(sites.createdAt)
+          : [];
+      return {
+        status,
+        email: invitation.email,
+        role: invitation.role,
+        expiresAt: invitation.expiresAt.toISOString(),
+        org: { name: found.orgName, avatar: found.orgAvatar },
+        invitedByName: found.invitedByName,
+        sites: orgSites,
+        signedInEmail,
+        emailMatches: signedInEmail?.toLowerCase() === invitation.email,
+      };
     },
   }),
 

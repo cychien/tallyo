@@ -1,18 +1,35 @@
 import { ActionError } from "@parlor/core";
+import type { Database } from "@parlor/data";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { openTrial } from "../billing/index.js";
+import { endSubscriptions, openTrial } from "../billing/index.js";
 import { retireOrg } from "../edge/index.js";
 import { platform } from "../platform/index.js";
-import { billingAccounts, memberships, orgs } from "../schema/index.js";
+import { billingAccounts, memberships, orgAvatars, orgs } from "../schema/index.js";
 import { callerOf, formatScope, newId, type OrgId, type OrgScope, parseScope, type Role } from "../tenancy/index.js";
+import { avatarSchema, setOrgAvatar } from "./avatars.js";
 import { orgAction, userAction } from "./define.js";
 
 export interface OrgSummary {
   readonly id: OrgId;
   readonly name: string;
+  /** A data URL, or null for the default mark. */
+  readonly avatar: string | null;
   readonly role: Role;
+}
+
+const orgName = z.string().trim().min(1).max(80);
+
+async function orgSummary(db: Database, org: OrgScope, role: Role): Promise<OrgSummary> {
+  const [row] = await db
+    .select({ name: orgs.name, avatar: orgAvatars.image })
+    .from(orgs)
+    .leftJoin(orgAvatars, eq(orgAvatars.scope, orgs.scope))
+    .where(eq(orgs.scope, formatScope(org)))
+    .limit(1);
+  if (!row) throw new ActionError("not_found", "No such organization.");
+  return { id: org.orgId, name: row.name, avatar: row.avatar, role };
 }
 
 export const orgActions = {
@@ -21,27 +38,25 @@ export const orgActions = {
       "List the organizations you belong to, with your role in each. Send an org's id as the " +
       "x-tallyo-org header (or ?org= on the MCP URL) to act in it.",
     input: z.object({}),
-    reads: [memberships, orgs],
+    reads: [memberships, orgs, orgAvatars],
     run: async (_input, ctx): Promise<readonly OrgSummary[]> => {
       const caller = callerOf(ctx.principal);
       if (caller.kind === "anonymous") throw new ActionError("unauthenticated", "Sign in first.");
-      if (caller.kind === "key") {
-        const [org] = await ctx.db.select().from(orgs).where(eq(orgs.id, caller.orgId)).limit(1);
-        return org ? [{ id: org.id as OrgId, name: org.name, role: caller.role }] : [];
-      }
+      if (caller.kind === "key") return [await orgSummary(ctx.db, { kind: "org", orgId: caller.orgId }, caller.role)];
       const rows = await ctx.db
-        .select({ id: orgs.id, name: orgs.name, role: memberships.role })
+        .select({ id: orgs.id, name: orgs.name, avatar: orgAvatars.image, role: memberships.role })
         .from(memberships)
         .innerJoin(orgs, eq(orgs.scope, memberships.scope))
+        .leftJoin(orgAvatars, eq(orgAvatars.scope, memberships.scope))
         .where(eq(memberships.userId, caller.userId))
         .orderBy(orgs.name);
-      return rows.map((row) => ({ id: row.id as OrgId, name: row.name, role: row.role }));
+      return rows.map((row) => ({ id: row.id as OrgId, name: row.name, avatar: row.avatar, role: row.role }));
     },
   }),
 
   createOrg: userAction({
     description: "Create an organization. You become its owner, and it starts a 14-day trial.",
-    input: z.object({ name: z.string().trim().min(1).max(80) }),
+    input: z.object({ name: orgName }),
     writes: [orgs, memberships, billingAccounts],
     run: async ({ name }, ctx): Promise<OrgSummary> => {
       const caller = callerOf(ctx.principal);
@@ -51,25 +66,37 @@ export const orgActions = {
       await ctx.db.insert(orgs).values({ id, scope: formatScope(org), name, createdBy: caller.userId });
       await ctx.db.insert(memberships).values({ scope: formatScope(org), userId: caller.userId, role: "owner" });
       await openTrial(ctx.db, org, platform().now());
-      return { id, name, role: "owner" };
+      return { id, name, avatar: null, role: "owner" };
+    },
+  }),
+
+  updateOrg: orgAction({
+    description: "Change the current organization's name or avatar.",
+    role: "admin",
+    input: z.object({ name: orgName.optional(), avatar: avatarSchema.optional() }),
+    writes: [orgs, orgAvatars],
+    run: async ({ name, avatar }, { db, org, access }): Promise<OrgSummary> => {
+      if (name !== undefined) await db.update(orgs).set({ name }).where(eq(orgs.scope, formatScope(org)));
+      if (avatar !== undefined) await setOrgAvatar(db, formatScope(org), avatar);
+      return orgSummary(db, org, access.role);
     },
   }),
 
   renameOrg: orgAction({
-    description: "Rename the current organization.",
+    description: "Rename the current organization; updateOrg also changes its avatar.",
     role: "admin",
-    input: z.object({ name: z.string().trim().min(1).max(80) }),
+    input: z.object({ name: orgName }),
     writes: [orgs],
     run: async ({ name }, { db, org, access }): Promise<OrgSummary> => {
-      await db.update(orgs).set({ name }).where(eq(orgs.id, org.orgId));
-      return { id: org.orgId, name, role: access.role };
+      await db.update(orgs).set({ name }).where(eq(orgs.scope, formatScope(org)));
+      return orgSummary(db, org, access.role);
     },
   }),
 
   deleteOrg: orgAction({
     description:
       "Delete the current organization, its sites, goals, reports and keys. Its analytics data " +
-      "is dropped by the retention job. Cancel the subscription in the billing portal first.",
+      "is dropped by the retention job. Its Polar subscriptions are revoked first, so it is never charged again.",
     role: "owner",
     input: z.object({ confirmName: z.string().describe("The organization's name, typed again") }),
     writes: [orgs, memberships],
@@ -80,10 +107,7 @@ export const orgActions = {
       if (row.name !== confirmName.trim()) {
         throw new ActionError("invalid_input", "confirmName does not match the organization's name.");
       }
-      const [account] = await db.select().from(billingAccounts).where(eq(billingAccounts.scope, row.scope)).limit(1);
-      if (account && (account.status === "active" || account.status === "past_due") && !account.cancelAtPeriodEnd) {
-        throw new ActionError("invalid_input", "Cancel the subscription in the billing portal before deleting the organization.");
-      }
+      await endSubscriptions(platform().polar, org.orgId);
       await retireOrg(db, platform(), org.orgId);
       await db.delete(orgs).where(and(eq(orgs.id, org.orgId), eq(orgs.scope, formatScope(org))));
       return { deleted: org.orgId };

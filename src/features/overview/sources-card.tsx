@@ -1,0 +1,208 @@
+import { ArrowDown02Icon, ArrowRight02Icon, ChartHistogramIcon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { Link } from "@tanstack/react-router";
+
+import { ATTRIBUTION_MODELS, type AttributionModel, type MetricKey, type RankingResult } from "../../../analytics/index.js";
+import { MixBar, type MixPart } from "../../components/charts/small-charts.js";
+import { Icon } from "../../components/icon.js";
+import { Card, CardFooter, CardHeader } from "../../components/ui/card.js";
+import { Delta, EmptyState, ShareBar, Skeleton } from "../../components/ui/feedback.js";
+import { Menu, MenuCheckItem } from "../../components/ui/overlay.js";
+import { SourceLabel } from "../../components/ui/source-label.js";
+import { Rank, Table, Td, Th, Tr } from "../../components/ui/table.js";
+import { t } from "../../i18n/index.js";
+import { channelColor, parseSource } from "../../lib/channels.js";
+import { changeOf, formatPercent } from "../../lib/format.js";
+import { MetricPicker } from "../report/metric-picker.js";
+import { changeKind, formatMetric, isRate } from "../report/metrics.js";
+import { goalMetric, overviewLabel, SOURCE_METRICS } from "./metrics.js";
+
+export const TOP_SOURCES = 6;
+
+export function SourcesCard({
+  siteId,
+  sources,
+  previous,
+  channels,
+  comparing,
+  metric,
+  onMetric,
+  goals,
+  goalNames,
+  onAttribution,
+}: {
+  readonly siteId: string;
+  readonly sources: RankingResult | undefined;
+  readonly previous: RankingResult | undefined;
+  readonly channels: RankingResult | undefined;
+  readonly comparing: boolean;
+  readonly metric: MetricKey;
+  readonly onMetric: (metric: MetricKey) => void;
+  readonly goals: readonly { readonly id: string; readonly name: string }[];
+  readonly goalNames: ReadonlyMap<string, string>;
+  readonly onAttribution: (attribution: AttributionModel) => void;
+}) {
+  const label = SOURCE_METRICS.find((choice) => choice.key === metric)?.label ?? overviewLabel(metric, goalNames);
+  return (
+    <Card className="flex flex-col">
+      <CardHeader
+        title="來源排行"
+        actions={<MetricPicker value={metric} onChange={onMetric} metrics={SOURCE_METRICS} goals={goals.map((goal) => ({ key: goalMetric(goal.id), label: goal.name }))} />}
+      />
+      {sources ? (
+        sources.rows.length === 0 ? (
+          <EmptyState icon={ChartHistogramIcon} title="這段期間沒有來源資料" className="flex-1 content-center" />
+        ) : (
+          <>
+            <ChannelMix channels={channels} />
+            <SourceTable sources={sources} previous={previous} comparing={comparing} metric={metric} label={label} />
+            <OtherSources sources={sources} metric={metric} />
+          </>
+        )
+      ) : (
+        <div className="grid gap-3 px-[18px] pt-0.5 pb-4">
+          <Skeleton className="h-2.5" />
+          {Array.from({ length: TOP_SOURCES }, (_, index) => (
+            <Skeleton key={index} className="h-8" />
+          ))}
+        </div>
+      )}
+      <CardFooter className="mt-auto items-start">
+        <Icon icon={InformationCircleIcon} size={13} className="mt-px text-faint" />
+        <div className="grid min-w-0 gap-1">
+          <span>{sources ? <AttributionCaption result={sources} onChange={onAttribution} /> : " "}</span>
+          {sources ? <DirectShareLine result={sources} /> : null}
+        </div>
+        <Link
+          to="/sites/$siteId/sources"
+          params={{ siteId }}
+          search={(previous) => previous}
+          className="ml-auto inline-flex shrink-0 items-center gap-1 text-12.5 font-medium text-mute-2 hover:text-ink-2"
+        >
+          詳細成效
+          <Icon icon={ArrowRight02Icon} size={13} />
+        </Link>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function ChannelMix({ channels }: { readonly channels: RankingResult | undefined }) {
+  const basis = channels?.metrics[0];
+  const parts: MixPart[] = (channels?.rows ?? [])
+    .map((row) => ({ key: row.value, label: row.value, value: basis ? (row.values[basis] ?? 0) : 0, color: channelColor(row.value) }))
+    .filter((part) => part.value > 0);
+  return <div className="px-[18px] pt-0.5 pb-3.5">{parts.length > 0 ? <MixBar parts={parts} /> : <Skeleton className="h-2.5" />}</div>;
+}
+
+function SourceTable({
+  sources,
+  previous,
+  comparing,
+  metric,
+  label,
+}: {
+  readonly sources: RankingResult;
+  readonly previous: RankingResult | undefined;
+  readonly comparing: boolean;
+  readonly metric: MetricKey;
+  readonly label: string;
+}) {
+  const currency = sources.meta.currency;
+  const rows = sources.rows.slice(0, TOP_SOURCES);
+  const max = Math.max(0, ...sources.rows.map((row) => row.values[metric] ?? 0));
+  const total = sources.rows.reduce((sum, row) => sum + (row.values[metric] ?? 0), 0);
+  const before = new Map(previous?.rows.map((row) => [row.value, row.values[metric]]));
+  const showVisitors = metric !== "visitors";
+  return (
+    <Table>
+      <thead>
+        <tr>
+          <Th align="left">來源</Th>
+          {showVisitors ? <Th>訪客</Th> : null}
+          <Th aria-sort="descending" className="font-medium text-ink">
+            <span className="inline-flex items-center gap-0.5">
+              {label}
+              <Icon icon={ArrowDown02Icon} size={11} strokeWidth={2} />
+            </span>
+          </Th>
+          {comparing ? <Th>較前期</Th> : null}
+          <Th>佔比</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, index) => {
+          const { channel } = parseSource(row.value);
+          const value = row.values[metric];
+          return (
+            <Tr key={row.value}>
+              <Td align="left">
+                <span className="flex items-center gap-2.5">
+                  <Rank n={index + 1} />
+                  <SourceLabel value={row.value} />
+                </span>
+              </Td>
+              {showVisitors ? <Td>{formatMetric("visitors", row.values.visitors, currency)}</Td> : null}
+              <Td className="font-medium">{formatMetric(metric, value, currency)}</Td>
+              {comparing ? (
+                <Td>{previous ? <Delta value={changeOf(value, before.get(row.value), changeKind(metric))} kind={changeKind(metric)} /> : <Skeleton className="ml-auto h-3 w-10" />}</Td>
+              ) : null}
+              <Td>
+                <span className="ml-auto block w-16" title={isRate(metric) || total <= 0 ? undefined : `佔 ${formatPercent((value ?? 0) / total)}`}>
+                  <ShareBar value={max > 0 ? (value ?? 0) / max : 0} color={channelColor(channel)} />
+                </span>
+              </Td>
+            </Tr>
+          );
+        })}
+      </tbody>
+    </Table>
+  );
+}
+
+function OtherSources({ sources, metric }: { readonly sources: RankingResult; readonly metric: MetricKey }) {
+  const rest = sources.rows.slice(TOP_SOURCES);
+  if (rest.length === 0) return null;
+  const total = rest.reduce((sum, row) => sum + (row.values[metric] ?? 0), 0);
+  return (
+    <p className="border-t border-line-2 px-[18px] py-2.5 text-11.5 text-mute-2">
+      其他 {rest.length.toLocaleString("zh-TW")}
+      {sources.truncated ? "+" : ""} 個來源
+      {isRate(metric) ? null : ` · ${formatMetric(metric, total, sources.meta.currency)}`}
+    </p>
+  );
+}
+
+/** The model named on every attributed number (D49); the model itself can be changed here. */
+function AttributionCaption({ result, onChange }: { readonly result: RankingResult; readonly onChange: (attribution: AttributionModel) => void }) {
+  const { attribution, lookbackDays } = result.meta;
+  if (!attribution) return <>計入每次造訪的來源</>;
+  return (
+    <>
+      依
+      <Menu
+        label="歸因模型"
+        width={200}
+        triggerClassName="mx-0.5 font-medium text-ink-2 underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:underline data-[popup-open]:underline"
+        trigger={t(`attribution.${attribution}`)}
+      >
+        {ATTRIBUTION_MODELS.map((model) => (
+          <MenuCheckItem key={model} checked={model === attribution} onSelect={() => onChange(model)}>
+            {t(`attribution.${model}`)}
+          </MenuCheckItem>
+        ))}
+      </Menu>
+      <span title={lookbackDays !== undefined ? t("attribution.lookback", { days: lookbackDays }) : undefined}>歸因</span>
+    </>
+  );
+}
+
+function DirectShareLine({ result }: { readonly result: RankingResult }) {
+  if (!result.meta.direct || result.meta.lookbackDays === undefined) return null;
+  const { onlyDirect, fromEarlierSource } = result.meta.direct;
+  if (onlyDirect === null || fromEarlierSource === null) return null;
+  return (
+    <span className="leading-relaxed text-faint">
+      {t("attribution.direct_share", { days: result.meta.lookbackDays, onlyDirect: formatPercent(onlyDirect), fromEarlierSource: formatPercent(fromEarlierSource) })}
+    </span>
+  );
+}

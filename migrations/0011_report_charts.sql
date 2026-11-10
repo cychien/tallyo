@@ -1,0 +1,1 @@
+ALTER TABLE "reports" ADD COLUMN "charts" jsonb DEFAULT '[]'::jsonb NOT NULL;

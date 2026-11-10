@@ -1,0 +1,45 @@
+import { useSyncExternalStore } from "react";
+
+/**
+ * Small per-browser UI memories: the last site opened (where / lands) and whether the left
+ * sidebar is collapsed. Each is a tiny store so every reader re-renders together.
+ */
+function stored<T extends string>(key: string, fallback: T | null) {
+  const listeners = new Set<() => void>();
+  const read = (): T | null => {
+    try {
+      return (localStorage.getItem(key) as T | null) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  let value = read();
+  return {
+    get: () => value,
+    set(next: T | null) {
+      value = next;
+      try {
+        if (next === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, next);
+      } catch {
+        // storage blocked: the memory lasts for this page only
+      }
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+export const lastSite = stored<string>("tallyo:site", null);
+export const sidebarMode = stored<"expanded" | "collapsed">("tallyo:sidebar", "expanded");
+
+export function useLastSite(): string | null {
+  return useSyncExternalStore(lastSite.subscribe, lastSite.get, lastSite.get);
+}
+
+export function useSidebarCollapsed(): boolean {
+  return useSyncExternalStore(sidebarMode.subscribe, sidebarMode.get, sidebarMode.get) === "collapsed";
+}

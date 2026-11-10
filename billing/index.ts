@@ -7,11 +7,13 @@ export {
   type BillingSummary,
   billingSummary,
   checkoutUrl,
+  endSubscriptions,
   openTrial,
   portalUrl,
+  type SiteUsage,
 } from "./account.js";
 export { type PaidPlanId, PAID_PLAN_IDS, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
-export { type PolarApi, polarApi } from "./polar.js";
+export { type PolarApi, polarApi, polarUnconfigured } from "./polar.js";
 export {
   type BillingAccount,
   type BillingStatus,

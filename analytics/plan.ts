@@ -1,6 +1,5 @@
 import {
   type DimensionName,
-  METRICS,
   type PairFilterDimension,
   ROLLUP_DIMENSIONS,
   ROLLUP_PAIRS,
@@ -59,12 +58,15 @@ export type RowsReason =
   | "two_dimensions"
   | "pair_sessions"
   | "daily_series"
-  | "sub_day_series";
+  | "sub_day_series"
+  | "no_rollup_slice";
 
 export interface RollupVisits {
   readonly source: "rollups";
   readonly build: number;
   readonly slice: RollupDimension;
+  /** The report counts events: every part carries them, so no edge day reads session_hours. */
+  readonly events: boolean;
   readonly values: FilterGroup | undefined;
   readonly pair: { readonly filter: PairFilterDimension; readonly values: FilterGroup } | undefined;
   readonly segments: readonly RangeSegment[];
@@ -118,8 +120,10 @@ export function planVisits(query: ResolvedQuery): VisitPlan {
   if (report.kind === "trend" && isSubDay(report.interval)) return { source: "rows", why: "sub_day_series" };
   if (windowDays(query) <= ROWS_MAX_DAYS) return { source: "rows", why: "recent" };
   if (query.window.dates.timezone !== rollups.timezone) return { source: "rows", why: "other_timezone" };
+  const named = [...query.filters.map((group) => group.dimension), ...(report.kind === "ranking" ? [report.dimension] : [])];
+  if (named.some((dimension) => dimension.kind === "builtin" && sliceOf(dimension) === undefined)) return { source: "rows", why: "no_rollup_slice" };
   if (report.kind === "trend" && report.interval !== "month") {
-    const slice = query.filters[0] ? builtinName(query.filters[0].dimension) : "total";
+    const slice = query.filters[0] ? sliceOf(query.filters[0].dimension) : "total";
     if (slice === undefined || !ROLLUP_DIMENSIONS[slice].daily) return { source: "rows", why: "daily_series" };
   }
 
@@ -134,24 +138,25 @@ export function planVisits(query: ResolvedQuery): VisitPlan {
   let pair: RollupVisits["pair"];
   if (report.kind === "ranking") {
     if (report.attribution === "first_touch") return { source: "rows", why: "first_touch_grouping" };
-    const name = builtinName(report.dimension);
+    const name = sliceOf(report.dimension);
     if (name === undefined) return { source: "rows", why: "property" };
     slice = name;
     if (group) {
-      const filter = builtinName(group.dimension)!;
+      const filter = sliceOf(group.dimension)!;
       if (filter === name) values = group;
       else if ((ROLLUP_PAIRS as readonly string[]).includes(filter) && ROLLUP_DIMENSIONS[name].paired) pair = { filter: filter as PairFilterDimension, values: group };
       else return { source: "rows", why: "two_dimensions" };
     }
     if (pair && report.metrics.some((metric) => metric.kind === "base" && metric.name === "sessions")) return { source: "rows", why: "pair_sessions" };
   } else if (group) {
-    slice = builtinName(group.dimension)!;
+    slice = sliceOf(group.dimension)!;
     values = group;
   }
 
   const calendar = { gen: rollups.gen, timezone: rollups.timezone };
   const daily = ROLLUP_DIMENSIONS[slice].daily && pair === undefined;
-  const fine = ROLLUP_DIMENSIONS[slice].fine === "session_hours" && midnightsOnWholeHours(query.window.dates) ? "session_hours" : "events";
+  const events = countsEvents(query);
+  const fine = ROLLUP_DIMENSIONS[slice].fine === "session_hours" && midnightsOnWholeHours(query.window.dates) && !events ? "session_hours" : "events";
   const segments = splitRange(query.window.dates, calendar, {
     months: report.kind === "ranking" || report.interval === "month",
     days: daily ? "rollup" : fine,
@@ -159,11 +164,18 @@ export function planVisits(query: ResolvedQuery): VisitPlan {
   });
   const geo = group && isGeo(group.dimension) ? group : undefined;
   const decode = report.kind === "ranking" ? (WIDE_DIMENSIONS.includes(slice as DimensionName) && sortsAdditively(report.sort) ? "shown_rows" : "all_values") : undefined;
-  return { source: "rollups", build: rollups.build, slice, values, pair, segments, geoContainment: geo, decode };
+  return { source: "rollups", build: rollups.build, slice, events, values, pair, segments, geoContainment: geo, decode };
 }
 
-function builtinName(dimension: ResolvedDimension): DimensionName | undefined {
-  return dimension.kind === "builtin" ? (dimension.key as DimensionName) : undefined;
+/** Whether the report asks for the `events` metric, which session_hours rows do not hold. */
+export function countsEvents(query: ResolvedQuery): boolean {
+  const report = query.report;
+  return report.kind !== "funnel" && report.metrics.some((metric) => metric.kind === "base" && metric.name === "events");
+}
+
+/** The dimension's visit rollup slice; undefined for a property and a dimension that has none. */
+function sliceOf(dimension: ResolvedDimension): Exclude<RollupDimension, "total"> | undefined {
+  return dimension.kind === "builtin" && dimension.key in ROLLUP_DIMENSIONS ? (dimension.key as Exclude<RollupDimension, "total">) : undefined;
 }
 
 function selectsByRow(dimension: ResolvedDimension): boolean {
@@ -174,8 +186,9 @@ function isGeo(dimension: ResolvedDimension): boolean {
   return dimension.kind === "builtin" && dimension.spec.level === "event" && dimension.spec.firstTouch !== undefined;
 }
 
+/** A sort the rollups' additive columns rank by, so only the shown rows need their visitors decoded. */
 function sortsAdditively(sort: string): boolean {
-  return sort === "pageviews" || (sort in METRICS && METRICS[sort as keyof typeof METRICS].attributed);
+  return sort === "pageviews" || sort === "events";
 }
 
 export function splitRange(dates: ResolvedRange, calendar: LocalCalendar, shape: SplitShape): readonly RangeSegment[] {

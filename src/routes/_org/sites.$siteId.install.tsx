@@ -1,0 +1,158 @@
+import { ArrowRight02Icon, Copy01Icon, Mail01Icon, AiMagicIcon, CheckIcon } from "@hugeicons/core-free-icons";
+import { ensureActionQueryData, useActionQuery, useActionSuspenseQuery } from "@parlor/client/react";
+import { routeActionErrors } from "@parlor/client/router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+
+import { Icon } from "../../components/icon.js";
+import { SplitHeading, SplitLayout } from "../../components/split-layout.js";
+import { Button } from "../../components/ui/button.js";
+import { useCopy } from "../../components/ui/feedback.js";
+import { Snippet } from "../../components/ui/snippet.js";
+import { engineerEmail, installPrompt, visitSummary } from "../../features/onboarding/install.js";
+import { InstallArt } from "../../features/onboarding/install-art.js";
+import { OnboardingFooter, StepDots } from "../../features/onboarding/steps.js";
+import { cx } from "../../lib/cx.js";
+
+export const Route = createFileRoute("/_org/sites/$siteId/install")({
+  staticData: {
+    description:
+      "Install a site's tracking snippet: copy it, copy a prompt for a coding agent, or email it to an engineer. " +
+      "Checks every few seconds for the first event; once one arrives it shows where the first visit came from and opens the site's overview.",
+  },
+  loader: ({ context, params }) =>
+    Promise.all([ensureActionQueryData(context, "getSite", { siteId: params.siteId }), ensureActionQueryData(context, "listSites", {})]).catch(routeActionErrors()),
+  component: Install,
+});
+
+const POLL_MS = 3000;
+const ADVANCE_MS = 2600;
+
+function Install() {
+  const { siteId } = Route.useParams();
+  const { data: site } = useActionSuspenseQuery("getSite", { siteId });
+  const { data: sites } = useActionSuspenseQuery("listSites", {});
+  const activity = useActionQuery("getSiteActivity", { siteId }, { refetchInterval: (query) => (query.state.data?.lastEventAt ? false : POLL_MS) });
+  const navigate = useNavigate();
+  const snippetCopy = useCopy();
+  const promptCopy = useCopy();
+  const emailCopy = useCopy(5000);
+  const detected = Boolean(activity.data?.lastEventAt);
+  const arrived = useArrival(activity.data ? detected : null);
+  const first = sites.length <= 1;
+  const snippet = site.install.snippet;
+  const email = engineerEmail(site.domain, snippet);
+  const openOverview = () => void navigate({ to: "/sites/$siteId", params: { siteId } });
+
+  useEffect(() => {
+    if (!arrived) return;
+    const timer = setTimeout(() => void navigate({ to: "/sites/$siteId", params: { siteId } }), ADVANCE_MS);
+    return () => clearTimeout(timer);
+  }, [arrived, navigate, siteId]);
+
+  return (
+    <SplitLayout art={<InstallArt siteName={site.name} domain={site.domain} snippet={snippet} />} legal={false} footer={<OnboardingFooter />}>
+      <StepDots step={first ? 3 : 2} total={first ? 3 : 2} />
+      <SplitHeading title="安裝追蹤碼">
+        貼到 {site.domain} 每一頁的 <code className="rounded-xs bg-line-2 px-[5px] py-px font-mono text-12.5 text-ink-2">&lt;head&gt;</code> 裡就完成了。
+      </SplitHeading>
+      <div className="mt-6 overflow-hidden rounded-xl border border-line-3 bg-white sm:-mx-10">
+        <pre className="overflow-x-auto px-[18px] py-4 font-mono text-12.5 leading-[22px] whitespace-pre text-ink-2">
+          <Snippet html={snippet} breakBefore={["data-site"]} emphasize={["data-site"]} />
+        </pre>
+        <div role="status" className={cx("flex items-center gap-2.5 border-t px-3.5 py-2.5 text-12.5", detected ? "border-[#dcebe2] bg-[#f3f8f5] text-[#5e7a6e]" : "border-line-2 bg-sunk text-mute-2")}>
+          {detected ? (
+            <>
+              <span className="grid size-5 flex-none place-items-center rounded-full bg-brand text-white">
+                <Icon icon={CheckIcon} size={11} strokeWidth={2.8} />
+              </span>
+              <span className="min-w-0">
+                <b className="mr-2 font-medium text-brand-ink">{activity.data?.firstVisit ? "偵測到第一位訪客！" : "收到第一個事件！"}</b>
+                {visitSummary(activity.data?.firstVisit ?? null)}
+              </span>
+            </>
+          ) : (
+            <>
+              <Radar />
+              <span>
+                <b className="font-medium text-ink-2">等待第一位訪客…</b>
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+      {arrived ? (
+        <>
+          <Advance />
+          <Button variant="primary" size="lg" iconEnd={ArrowRight02Icon} onClick={openOverview} className="mt-4 w-full">
+            馬上前往總覽
+          </Button>
+        </>
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+            <Button variant="primary" size="lg" icon={snippetCopy.copied ? CheckIcon : Copy01Icon} onClick={() => snippetCopy.copy(snippet)}>
+              {snippetCopy.copied ? "已複製" : "複製安裝碼"}
+            </Button>
+            <Button size="lg" icon={promptCopy.copied ? CheckIcon : AiMagicIcon} onClick={() => promptCopy.copy(installPrompt(site.domain, snippet))} className="[&_svg]:!size-3.5 [&_svg]:!text-brand">
+              {promptCopy.copied ? "已複製 prompt" : "複製 prompt 給 AI"}
+            </Button>
+          </div>
+          <div className="mt-4 flex justify-center text-12.5">
+            <a
+              href={email.mailto}
+              onClick={() => emailCopy.copy(email.body)}
+              className="flex items-center gap-1.5 rounded-sm font-medium text-[#5e5b54] hover:text-ink [&_svg]:text-mute-2"
+            >
+              <Icon icon={emailCopy.copied ? CheckIcon : Mail01Icon} size={14} />
+              {emailCopy.copied ? "信件內容已複製" : "寄給工程師"}
+            </a>
+          </div>
+          <p className="mt-5 text-center text-13 text-mute-2">
+            {detected ? "已經在收集數據了。" : "晚點再裝？"}
+            <Link to="/sites/$siteId" params={{ siteId }} className="rounded-sm font-medium text-[#5e5b54] hover:text-ink">
+              {detected ? "前往總覽 →" : "先進總覽看看 →"}
+            </Link>
+          </p>
+        </>
+      )}
+    </SplitLayout>
+  );
+}
+
+/** True once events start arriving while this page waits; false when they were already arriving. */
+function useArrival(detected: boolean | null): boolean {
+  const waited = useRef(false);
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    if (detected === false) waited.current = true;
+    if (detected && waited.current) setArrived(true);
+  }, [detected]);
+  return arrived;
+}
+
+function Radar() {
+  return (
+    <span className="relative grid size-5 flex-none place-items-center">
+      <i className="absolute inset-0 animate-ping-soft rounded-full bg-brand opacity-0" />
+      <i className="absolute inset-0 animate-ping-soft rounded-full bg-brand opacity-0 [animation-delay:1.1s]" />
+      <b className="relative size-2 rounded-full bg-brand shadow-[0_0_0_3px_var(--color-mist)]" />
+    </span>
+  );
+}
+
+function Advance() {
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const animation = bar.current?.animate([{ width: "0%" }, { width: "100%" }], { duration: ADVANCE_MS, easing: "linear", fill: "forwards" });
+    return () => animation?.cancel();
+  }, []);
+  return (
+    <div className="mt-[18px] flex items-center gap-2.5 text-12 text-[#5e7a6e]">
+      <span>正在進入總覽</span>
+      <i className="h-1 flex-1 overflow-hidden rounded-[2px] bg-[#dcebe2]">
+        <b ref={bar} className="block h-full w-0 rounded-[2px] bg-brand" />
+      </i>
+    </div>
+  );
+}

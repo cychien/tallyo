@@ -21,6 +21,7 @@ https://cychien.github.io/parlor/llms.txt (every page, as Markdown) before chang
 
 ## Commands
 
-- `pnpm dev`: runs until stopped; the app is on http://localhost:5173, on production data that it
-  never writes (README). `pnpm dev:local` runs it on empty local data.
+- `pnpm dev`: runs until stopped; the app is on http://localhost:5173, on a Neon branch of production's
+  Postgres and a local ClickHouse, writing nothing to production (README). `pnpm dev:local` runs it on
+  empty local data.
 - `pnpm typecheck` and `pnpm test` must pass before you finish.

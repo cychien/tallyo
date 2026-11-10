@@ -28,9 +28,9 @@ export interface UsageDeps {
  *    (received_at only). Events received in it can still be written long after it closes (a
  *    queue backlog, ClickHouse down, the parked queue), so a closed head's count is stored with
  *    the `site_usage_hourly` total of its hour at the time, read in step 1 before the count, and
- *    recounted whenever that total moves; while the head is open it is counted every cycle. A new
- *    period (applySubscription) nulls both.
- *    usage = fullHours + head.
+ *    recounted whenever that total moves; while the head is open it is counted every cycle. It is
+ *    counted and kept per site. A new period (applySubscription) nulls it.
+ *    usage = fullHours + head, summed per site into `usageBySite`, whose total is `usageEvents`.
  * 3. For every billing account, `decide(account, usage, now)`. Accounts whose verdict changed are
  *    updated in one transaction each, with `usageEvents`/`usageAt` refreshed for all.
  * 4. An org that newly stopped and was not yet told for this period gets one email to its owners
@@ -44,12 +44,12 @@ export async function runUsageCycle(
 ): Promise<{ readonly changedOrgs: readonly OrgId[] }> {
   const accounts = await deps.db.select().from(billingAccounts);
   if (accounts.length === 0) return { changedOrgs: [] };
-  const siteRows = await deps.db.select({ scope: sites.scope, chId: sites.chId }).from(sites);
-  const sitesOf = new Map<string, number[]>();
-  for (const site of siteRows) sitesOf.set(site.scope, [...(sitesOf.get(site.scope) ?? []), site.chId]);
+  const siteRows = await deps.db.select({ scope: sites.scope, id: sites.id, chId: sites.chId }).from(sites);
+  const sitesOf = new Map<string, { readonly id: string; readonly chId: number }[]>();
+  for (const site of siteRows) sitesOf.set(site.scope, [...(sitesOf.get(site.scope) ?? []), site]);
 
   const periods = accounts.flatMap((account) =>
-    (sitesOf.get(account.scope) ?? []).map((chId) => [chId, clickhouseTime(floorHour(account.periodStart)), clickhouseTime(ceilHour(account.periodStart))]),
+    (sitesOf.get(account.scope) ?? []).map(({ chId }) => [chId, clickhouseTime(floorHour(account.periodStart)), clickhouseTime(ceilHour(account.periodStart))]),
   );
   const fullHours = new Map<number, number>();
   const headHours = new Map<number, number>();
@@ -71,14 +71,13 @@ export async function runUsageCycle(
 
   const changedOrgs: OrgId[] = [];
   for (const row of accounts) {
-    const siteIds = sitesOf.get(row.scope) ?? [];
+    const orgSites = sitesOf.get(row.scope) ?? [];
     const headClosed = now >= ceilHour(row.periodStart);
-    const headHourEvents = siteIds.reduce((sum, chId) => sum + (headHours.get(chId) ?? 0), 0);
-    const recount = !headClosed || row.usageHeadEvents === null || row.usageHeadHourEvents !== headHourEvents;
-    const head = recount
-      ? siteIds.length === 0 ? 0 : await headEvents(deps.control, siteIds, row.periodStart, ceilHour(row.periodStart))
-      : row.usageHeadEvents!;
-    const usage = siteIds.reduce((sum, chId) => sum + (fullHours.get(chId) ?? 0), 0) + head;
+    const headHourEvents = orgSites.reduce((sum, { chId }) => sum + (headHours.get(chId) ?? 0), 0);
+    const recount = !headClosed || row.usageHeadBySite === null || row.usageHeadHourEvents !== headHourEvents;
+    const headBySite = recount ? await headEventsBySite(deps.control, orgSites, row.periodStart, ceilHour(row.periodStart)) : row.usageHeadBySite!;
+    const usageBySite = nonZero(orgSites.map(({ id, chId }) => [id, (fullHours.get(chId) ?? 0) + (headBySite[id] ?? 0)]));
+    const usage = total(usageBySite);
     const account = accountOf(row);
     const verdict = decide(account, usage, now);
     const changed = verdict.collecting !== row.collecting || verdict.stopReason !== row.stopReason;
@@ -87,8 +86,9 @@ export async function runUsageCycle(
       .update(billingAccounts)
       .set({
         usageEvents: usage,
+        usageBySite,
         usageAt: now,
-        ...(headClosed && recount ? { usageHeadEvents: head, usageHeadHourEvents: headHourEvents } : {}),
+        ...(headClosed && recount ? { usageHeadEvents: total(headBySite), usageHeadHourEvents: headHourEvents, usageHeadBySite: headBySite } : {}),
         ...(changed ? { collecting: verdict.collecting, stopReason: verdict.stopReason, updatedAt: now } : {}),
         ...(notify ? { stopNotifiedFor: row.periodStart } : {}),
       })
@@ -112,18 +112,33 @@ function clickhouseTime(at: Date): string {
   return at.toISOString().slice(0, 19).replace("T", " ");
 }
 
-async function headEvents(control: ClickHouseHttp, siteIds: readonly number[], from: Date, to: Date): Promise<number> {
-  if (from.getTime() === to.getTime()) return 0;
-  const [row] = await control.select<{ events: string }>(
-    `SELECT count() AS events FROM site_events_receipt(from = {from:DateTime64(3, 'UTC')}, to = {to:DateTime64(3, 'UTC')})
-     WHERE site_id IN {sites:Array(UInt32)}`,
+function total(bySite: Record<string, number>): number {
+  return Object.values(bySite).reduce((sum, events) => sum + events, 0);
+}
+
+function nonZero(entries: readonly (readonly [string, number])[]): Record<string, number> {
+  return Object.fromEntries(entries.filter(([, events]) => events > 0));
+}
+
+async function headEventsBySite(
+  control: ClickHouseHttp,
+  orgSites: readonly { readonly id: string; readonly chId: number }[],
+  from: Date,
+  to: Date,
+): Promise<Record<string, number>> {
+  if (orgSites.length === 0 || from.getTime() === to.getTime()) return {};
+  const rows = await control.select<{ site_id: number; events: string }>(
+    `SELECT site_id, count() AS events FROM site_events_receipt(from = {from:DateTime64(3, 'UTC')}, to = {to:DateTime64(3, 'UTC')})
+     WHERE site_id IN {sites:Array(UInt32)}
+     GROUP BY site_id`,
     new Map([
       ["from", from.toISOString().replace("T", " ").replace("Z", "")],
       ["to", to.toISOString().replace("T", " ").replace("Z", "")],
-      ["sites", `[${siteIds.join(",")}]`],
+      ["sites", `[${orgSites.map(({ chId }) => chId).join(",")}]`],
     ]),
   );
-  return Number(row?.events ?? 0);
+  const counted = new Map(rows.map((row) => [row.site_id, Number(row.events)]));
+  return nonZero(orgSites.map(({ id, chId }) => [id, counted.get(chId) ?? 0]));
 }
 
 const STOP_TEXT: Record<StopReason, string> = {

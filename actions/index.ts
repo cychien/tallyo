@@ -1,5 +1,7 @@
 import { createRegistry } from "@parlor/core/registry";
 
+import { accountActions } from "./account.js";
+import { activityActions } from "./activity.js";
 import { apiKeyActions } from "./api-keys.js";
 import { billingActions } from "./billing.js";
 import { goalActions } from "./goals.js";
@@ -11,11 +13,13 @@ import { siteActions } from "./sites.js";
 
 /** Every action is a UI hook, an HTTP endpoint and an MCP tool (D21). */
 export const registry = createRegistry({
+  ...accountActions,
   ...orgActions,
   ...memberActions,
   ...siteActions,
   ...goalActions,
   ...queryActions,
+  ...activityActions,
   ...reportActions,
   ...apiKeyActions,
   ...billingActions,

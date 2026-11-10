@@ -1,8 +1,8 @@
 import type { EventColumn } from "../../clickhouse/tables.js";
 import { DIRECT } from "../../ingest/index.js";
-import type { FirstTouchField } from "../catalog.js";
+import { dimensionParts, type FirstTouchField, supportsFirstTouch } from "../catalog.js";
 import type { FilterGroup, ResolvedDimension, UtcWindow } from "../resolve.js";
-import { and, carries, dimensionExpr, groupPredicate } from "./predicates.js";
+import { and, carries, dimensionExpr, groupPredicate, qualifiedValue } from "./predicates.js";
 import { canonicalSession, join, p, PENDING_HASHES, PENDING_PERSONS, raw, SITE_PARAM, type SharedSubqueries, type Sql, sql } from "./sql.js";
 
 /**
@@ -72,9 +72,9 @@ const SESSION_HOURS_COLUMNS: ReadonlySet<string> = new Set<EventColumn>([
   "city",
 ]);
 
-/** Whether session_hours stores the dimension's column (every session-level dimension and geo). */
+/** Whether session_hours stores the dimension's columns (every session-level dimension and geo). */
 export function inSessionHours(dimension: ResolvedDimension): boolean {
-  return dimension.kind === "builtin" && SESSION_HOURS_COLUMNS.has(dimension.spec.column);
+  return dimension.kind === "builtin" && dimensionParts(dimension.spec).every((part) => SESSION_HOURS_COLUMNS.has(part.column));
 }
 
 /** `eventsSource` over any `RowSource`. */
@@ -188,11 +188,13 @@ export function isSessionLevel(dimension: ResolvedDimension): boolean {
 
 /** Session-level dimensions and geo are read through the attribution model on the conversion side (A10). */
 export function attributedFilter(dimension: ResolvedDimension): boolean {
-  return dimension.kind === "builtin" && dimension.spec.firstTouch !== undefined;
+  return dimension.kind === "builtin" && supportsFirstTouch(dimension.spec);
 }
 
-export function firstTouchFieldOf(dimension: ResolvedDimension): FirstTouchField | undefined {
-  return dimension.kind === "builtin" ? dimension.spec.firstTouch : undefined;
+/** The first-touch fields a dimension's value is read from. */
+export function firstTouchFieldsOf(dimension: ResolvedDimension): readonly FirstTouchField[] {
+  if (!attributedFilter(dimension) || dimension.kind !== "builtin") throw new Error(`The first-touch tuple does not record ${dimension.key}`);
+  return dimensionParts(dimension.spec).map((part) => part.firstTouch!);
 }
 
 /**
@@ -222,9 +224,10 @@ export function firstTouchSource(fields: readonly FirstTouchField[], pids?: Sql)
 GROUP BY pid`;
 }
 
-/** A first-touch field of a joined `firstTouchSource`, as text. */
-export function firstTouchValue(field: FirstTouchField, alias = "ft"): Sql {
-  return raw(`toString(${alias}.${field})`);
+/** A dimension's value read from a joined `firstTouchSource`, as text. */
+export function firstTouchValue(dimension: ResolvedDimension, alias = "ft"): Sql {
+  const fields = firstTouchFieldsOf(dimension).map((field) => raw(`toString(${alias}.${field})`));
+  return fields.length === 1 ? fields[0]! : qualifiedValue(fields[0]!, fields[1]!);
 }
 
 /**

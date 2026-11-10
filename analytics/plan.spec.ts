@@ -82,7 +82,23 @@ describe("planVisits answers from rollups exactly where the slices hold the answ
     expect(plan({ range: ALL_TIME, report: { kind: "ranking", dimension: "page", metrics: ["pageviews", "visitors"], sort: "visitors" } })).toMatchObject({ decode: "all_values" });
   });
 
+  test("a report counting events reads its edge days from the events, which session_hours cannot count", () => {
+    const edges = (metrics: readonly ("visitors" | "events")[]) => {
+      const planned = planVisits(resolveQuery(READY, reportDefinitionSchema.parse({ range: ALL_TIME, report: { kind: "ranking", dimension: "campaign", metrics: [...metrics] } }), new Map(), NOW));
+      return planned.source === "rollups" ? planned.segments.flatMap((segment) => (segment.kind === "fine_days" ? [segment.source] : [])) : planned.why;
+    };
+    expect(edges(["visitors"])).toEqual(["session_hours", "session_hours"]);
+    expect(edges(["visitors", "events"])).toEqual(["events", "events"]);
+  });
+
+  test("a wide ranking by events decodes the shown rows too; one by revenue decodes every value", () => {
+    expect(plan({ range: ALL_TIME, report: { kind: "ranking", dimension: "page", metrics: ["events", "visitors"], sort: "events" } })).toMatchObject({ decode: "shown_rows" });
+    expect(plan({ range: ALL_TIME, report: { kind: "ranking", dimension: "page", metrics: ["revenue", "visitors"], sort: "revenue" } })).toMatchObject({ decode: "all_values" });
+  });
+
   test.each([
+    ["no_rollup_slice", { range: ALL_TIME, report: { kind: "ranking", dimension: "source", metrics: [...VISITS] } }, READY],
+    ["no_rollup_slice", { range: ALL_TIME, filters: [{ dimension: "source", op: "is", values: ["Direct"] }], report: { kind: "trend", interval: "day", metrics: [...VISITS] } }, READY],
     ["not_ready", { range: ALL_TIME, report: { kind: "trend", interval: "month", metrics: [...VISITS] } }, siteHandle(1)],
     ["recent", { range: { last: "90d" }, report: { kind: "trend", interval: "month", metrics: [...VISITS] } }, READY],
     ["event_level_filter", { range: ALL_TIME, filters: [{ dimension: "page", op: "is", values: ["/"] }], report: { kind: "trend", interval: "month", metrics: [...VISITS] } }, READY],
