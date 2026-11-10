@@ -14,7 +14,6 @@ import { Field, PasswordInput } from "../../components/ui/field.js";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp.js";
 import { useEnterApp } from "./enter-app.js";
 import { failureMessage } from "./flow.js";
-import { noteGoogleLinked } from "./linked-notice.js";
 
 const RESEND_AFTER_S = 60;
 const CODE_LENGTH = 6;
@@ -128,7 +127,6 @@ function useLinkAfterProof(account: PendingAccount, token: string, next: string)
         return;
       }
       await join.mutateAsync({ token });
-      noteGoogleLinked();
       await enterApp(next);
     } catch (failure) {
       const code = (failure as { readonly code?: unknown }).code;
@@ -184,7 +182,6 @@ function CodeStep({ account, token, next }: { readonly account: PendingAccount; 
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [accepted, setAccepted] = useState(false);
   const [wait, setWait] = useState(RESEND_AFTER_S);
   const proof = useLinkAfterProof(account, token, next);
   const sent = useRef(false);
@@ -220,7 +217,6 @@ function CodeStep({ account, token, next }: { readonly account: PendingAccount; 
       setBusy(false);
       return;
     }
-    setAccepted(true);
     await proof.link();
     setBusy(false);
   };
@@ -242,8 +238,6 @@ function CodeStep({ account, token, next }: { readonly account: PendingAccount; 
           onComplete={(otp: string) => void verify(otp)}
           autoComplete="one-time-code"
           aria-invalid={error ? true : undefined}
-          success={accepted}
-          disabled={accepted}
           autoFocus
         >
           <InputOTPGroup>

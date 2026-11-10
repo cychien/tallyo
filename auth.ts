@@ -55,10 +55,7 @@ export function createAuth(database: DatabaseHandle) {
       hooks: { before: enforcePasswordPolicy },
     }),
     database: drizzleAdapter(database.db, { provider: "pg", schema }),
-    databaseHooks: {
-      session: { create: { before: withoutSessionIp } },
-      account: { create: { after: noteGoogleLinked } },
-    },
+    databaseHooks: { session: { create: { before: withoutSessionIp } } },
   };
   const deferred: BetterAuthInstance = {
     options,
@@ -122,9 +119,6 @@ export async function withoutSessionIp<T extends { ipAddress?: string | null | u
 
 const RESET_TTL_S = 3600;
 const CODE_TTL_S = 600;
-/** Read once by the app after a sign-in that linked Google to an existing account, to say so. */
-const LINKED_COOKIE = "tallyo_linked";
-
 /**
  * Google joining an account it did not create: auto-linked only when linking.ts allows, else stopped
  * with a short-lived token naming the account, so the sign-in page can ask for its password or a code.
@@ -149,15 +143,6 @@ const gateGoogleLink: NonNullable<NonNullable<BetterAuthOptions["user"]>["valida
   if (allowed) return undefined;
   const link = { userId: user.id, googleAccountId: typeof googleAccountId === "string" ? googleAccountId : null, googleVerified: user.emailVerified === true };
   return { error: LINK_NEEDS_VERIFICATION, errorDescription: await pendingLinkToken(link, ctx.context.secret) };
-};
-
-type AccountCreated = NonNullable<NonNullable<NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["account"]>["create"]>["after"]>;
-
-const noteGoogleLinked: AccountCreated = async (account, ctx) => {
-  if (account.providerId !== "google" || !ctx) return;
-  const accounts = await ctx.context.internalAdapter.findAccounts(account.userId);
-  if (!accounts.some((other) => other.providerId === "credential")) return;
-  ctx.setCookie(LINKED_COOKIE, "google", { path: "/", maxAge: 600, sameSite: "lax", secure: ctx.context.baseURL.startsWith("https:") });
 };
 
 interface Mail {

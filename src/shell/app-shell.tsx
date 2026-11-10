@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 
 import { AgentDock, AskTallyoButton } from "../agent/agent-dock.js";
 import { IconButton } from "../components/ui/button.js";
-import { LinkedNotice } from "../features/auth/linked-notice.js";
 import { BillingBar, BillingReminder } from "../features/billing/notices.js";
 import { TooltipProvider } from "../components/ui/overlay.js";
 import { cx } from "../lib/cx.js";
@@ -70,7 +69,6 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
             </BaseDialog.Root>
             <div className="@container/main flex h-dvh min-w-0 flex-1 flex-col">
               <div ref={setHeaderSlot} className="relative z-20 shrink-0" />
-              <LinkedNotice />
               <BillingBar />
               <div ref={setScroller} data-page-scroller="" className="min-h-0 flex-1 overflow-y-auto">
                 {children}
