@@ -80,3 +80,16 @@ export async function suggestValues(
 WHERE ${window} AND name != '' AND startsWith(lower(name), lower(${p.string(prefix)})) GROUP BY name ORDER BY events DESC, name LIMIT 50`,
   );
 }
+
+/** The country each city was seen in most over a range: a city's name alone does not say where it is. */
+export async function cityCountries(deps: AnalyticsDeps, site: SiteHandle, range: Range, cities: readonly string[]): Promise<Readonly<Record<string, string>>> {
+  if (cities.length === 0) return {};
+  const rows = await inRange<{ city: string; country: string }>(
+    deps,
+    site,
+    range,
+    (window) => sql`SELECT toString(e.city) AS city, toString(topK(1)(e.country)[1]) AS country FROM site_events(site_id = ${SITE_PARAM}) AS e
+WHERE ${window} AND has(${p.strings(cities)}, toString(e.city)) AND e.country != '' GROUP BY city`,
+  );
+  return Object.fromEntries(rows.map((row) => [row.city, row.country]));
+}

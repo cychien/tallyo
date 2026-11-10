@@ -1,6 +1,6 @@
 import { useActionQuery } from "@parlor/client/react";
 import { HelpCircleIcon, Settings01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
-import { Link } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { Icon, type IconData } from "../components/icon.js";
@@ -8,6 +8,9 @@ import { SoonTag } from "../components/ui/badge.js";
 import { IconButton } from "../components/ui/button.js";
 import { Tooltip } from "../components/ui/overlay.js";
 import { isFunnel } from "../features/funnels/steps.js";
+import type { SavedReport } from "../features/reports/describe.js";
+import { reportPinKey } from "../features/reports/report-actions.js";
+import { useIntents } from "../lib/latest-intent.js";
 import { useCanAdmin } from "../lib/active-org.js";
 import { cx } from "../lib/cx.js";
 import { COMING_SOON, HELP_URL, SITE_PAGES, SITE_SETTINGS } from "./nav.js";
@@ -25,11 +28,14 @@ const ACTIVE = "bg-white font-medium text-ink shadow-raised hover:bg-white [&_sv
  */
 export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: { readonly siteId: string | null; readonly collapsed: boolean; readonly onNavigate?: () => void; readonly inDrawer?: boolean }) {
   const canAdmin = useCanAdmin();
+  const pinned = usePinnedReports(siteId);
+  const { reportId } = useParams({ strict: false });
+  const onPinned = !collapsed && pinned.some((report) => report.id === reportId);
   return (
     <nav
       aria-label="主要導覽"
       className={cx(
-        "surface-noise relative flex h-full flex-col overflow-y-auto border-r border-sidebar-edge bg-sidebar pb-3",
+        "surface-noise relative flex h-full flex-col border-r border-sidebar-edge bg-sidebar pb-3",
         collapsed ? "w-[60px] px-2" : "w-[248px] px-3",
       )}
     >
@@ -59,42 +65,53 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
       <SiteSwitcher siteId={siteId} collapsed={collapsed} />
       <div className="h-5 shrink-0" />
 
-      {siteId ? (
-        <>
-          <Section label="分析" collapsed={collapsed} first />
-          <div className="grid gap-0.5">
-            {SITE_PAGES.map((page) => (
-              <NavLink key={page.to} to={page.to} siteId={siteId} exact={page.exact} icon={page.icon} label={page.label} collapsed={collapsed} onNavigate={onNavigate} />
-            ))}
-          </div>
-          <Section label="推廣" collapsed={collapsed} />
-          <div className="grid gap-0.5">
-            {COMING_SOON.map((item) => (
-              <Hint key={item.label} label={`${item.label}（即將推出）`} collapsed={collapsed}>
-                <span aria-disabled className={cx(ITEM, "cursor-default text-mute-2 hover:bg-transparent", collapsed && "justify-center px-0")}>
-                  <Icon icon={item.icon} size={18} />
-                  {collapsed ? null : (
-                    <>
-                      <span className="truncate">{item.label}</span>
-                      <SoonTag />
-                    </>
-                  )}
-                </span>
-              </Hint>
-            ))}
-          </div>
-          <PinnedReports siteId={siteId} collapsed={collapsed} onNavigate={onNavigate} />
-          {canAdmin ? (
-            <>
-              <Section label="網站" collapsed={collapsed} />
-              <NavLink to={SITE_SETTINGS.to} siteId={siteId} exact={false} icon={SITE_SETTINGS.icon} label={SITE_SETTINGS.label} collapsed={collapsed} onNavigate={onNavigate} />
-            </>
-          ) : null}
-        </>
-      ) : null}
+      <div className={cx("min-h-0 flex-1 overflow-y-auto pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]", collapsed ? "-mx-2 px-2" : "-mx-3 px-3")}>
+        {siteId ? (
+          <>
+            <Section label="分析" collapsed={collapsed} first />
+            <div className="grid gap-0.5">
+              {SITE_PAGES.map((page) => (
+                <NavLink
+                  key={page.to}
+                  to={page.to}
+                  siteId={siteId}
+                  exact={page.exact}
+                  icon={page.icon}
+                  label={page.label}
+                  collapsed={collapsed}
+                  onNavigate={onNavigate}
+                  inactive={onPinned && page.to === "/sites/$siteId/reports"}
+                />
+              ))}
+            </div>
+            <Section label="推廣" collapsed={collapsed} />
+            <div className="grid gap-0.5">
+              {COMING_SOON.map((item) => (
+                <Hint key={item.label} label={`${item.label}（即將推出）`} collapsed={collapsed}>
+                  <span aria-disabled className={cx(ITEM, "cursor-default text-mute-2 hover:bg-transparent", collapsed && "justify-center px-0")}>
+                    <Icon icon={item.icon} size={18} />
+                    {collapsed ? null : (
+                      <>
+                        <span className="truncate">{item.label}</span>
+                        <SoonTag />
+                      </>
+                    )}
+                  </span>
+                </Hint>
+              ))}
+            </div>
+            <PinnedReports siteId={siteId} reports={pinned} collapsed={collapsed} onNavigate={onNavigate} />
+            {canAdmin ? (
+              <>
+                <Section label="網站" collapsed={collapsed} />
+                <NavLink to={SITE_SETTINGS.to} siteId={siteId} exact={false} icon={SITE_SETTINGS.icon} label={SITE_SETTINGS.label} collapsed={collapsed} onNavigate={onNavigate} />
+              </>
+            ) : null}
+          </>
+        ) : null}
+      </div>
 
-      <div className="min-h-6 flex-1" />
-      <div className="grid gap-0.5">
+      <div className="grid shrink-0 gap-0.5">
         <Hint label="設定" collapsed={collapsed}>
           <Link to="/settings" onClick={onNavigate} className={cx(ITEM, collapsed && "justify-center px-0")} activeProps={{ className: ACTIVE }}>
             <Icon icon={Settings01Icon} size={18} />
@@ -141,6 +158,7 @@ function NavLink({
   label,
   collapsed,
   onNavigate,
+  inactive = false,
 }: {
   readonly to: string;
   readonly siteId: string;
@@ -149,6 +167,8 @@ function NavLink({
   readonly label: string;
   readonly collapsed: boolean;
   readonly onNavigate?: (() => void) | undefined;
+  /** A page under it that the sidebar lists on its own, such as a pinned report, takes the highlight instead. */
+  readonly inactive?: boolean;
 }) {
   return (
     <Hint label={label} collapsed={collapsed}>
@@ -158,7 +178,7 @@ function NavLink({
         onClick={onNavigate}
         activeOptions={{ exact, includeSearch: false }}
         className={cx(ITEM, collapsed && "justify-center px-0")}
-        activeProps={{ className: ACTIVE }}
+        activeProps={inactive ? {} : { className: ACTIVE }}
       >
         <Icon icon={icon} size={18} />
         {collapsed ? null : <span className="truncate">{label}</span>}
@@ -167,25 +187,41 @@ function NavLink({
   );
 }
 
-/** Reports pinned to the sidebar (org-shared, per site); hidden when collapsed or empty. */
-function PinnedReports({ siteId, collapsed, onNavigate }: { readonly siteId: string; readonly collapsed: boolean; readonly onNavigate?: (() => void) | undefined }) {
-  const reports = useActionQuery("listReports", { siteId });
-  const pinned = (reports.data ?? []).filter((report) => report.pinned && !isFunnel(report));
-  if (collapsed || pinned.length === 0) return null;
+function usePinnedReports(siteId: string | null) {
+  const reports = useActionQuery("listReports", { siteId: siteId ?? "" }, { enabled: siteId !== null });
+  const intents = useIntents();
+  if (!siteId) return [];
+  const pinned = (report: SavedReport) => (intents.get(reportPinKey(report.id)) as boolean | undefined) ?? report.pinned;
+  return (reports.data ?? []).filter((report) => pinned(report) && !isFunnel(report)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/** Reports pinned to the sidebar (org-shared, per site), oldest first so a new one joins at the bottom; hidden when collapsed or empty. */
+function PinnedReports({
+  siteId,
+  reports,
+  collapsed,
+  onNavigate,
+}: {
+  readonly siteId: string;
+  readonly reports: ReturnType<typeof usePinnedReports>;
+  readonly collapsed: boolean;
+  readonly onNavigate?: (() => void) | undefined;
+}) {
+  if (collapsed || reports.length === 0) return null;
   return (
     <>
       <Section label="釘選的報表" collapsed={false} />
       <div className="grid gap-0.5">
-        {pinned.map((report) => (
+        {reports.map((report) => (
           <Link
             key={report.id}
             to="/sites/$siteId/reports/$reportId"
             params={{ siteId, reportId: report.id }}
             onClick={onNavigate}
-            className="flex h-[30px] min-w-0 items-center gap-[9px] rounded-md px-2.5 text-13 whitespace-nowrap text-mute hover:bg-ink/[0.04] hover:text-ink"
-            activeProps={{ className: "!text-ink font-medium bg-ink/[0.04]" }}
+            className="group flex h-[30px] min-w-0 items-center gap-[9px] rounded-md px-2.5 text-13 whitespace-nowrap text-mute transition-colors hover:bg-ink/[0.04] hover:text-ink"
+            activeProps={{ className: "!bg-white font-medium !text-ink shadow-raised" }}
           >
-            <i className="size-1.5 shrink-0 rounded-[2px] bg-ghost" />
+            <i className="size-1.5 shrink-0 rounded-[2px] bg-ghost group-data-[status=active]:bg-brand" />
             <span className="truncate">{report.name}</span>
           </Link>
         ))}

@@ -2,6 +2,7 @@ import type { MetricKey } from "../../../analytics/index.js";
 import { Card } from "../../components/ui/card.js";
 import { Segmented } from "../../components/ui/choice.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
+import { isSettling, useSettledView } from "../report/settling.js";
 import { CardBar } from "./card-bar.js";
 import { MetricMenu } from "./metric-menu.js";
 import { metricChoices, RANKING_METRICS } from "./metrics.js";
@@ -31,7 +32,9 @@ export function PagesCard({
 }) {
   const spec = pagesRanking(tab);
   const ranking = useRanking(page, tab, metric, spec.options);
-  const rows = rankingRows(page, tab, metric, ranking.data, spec.options);
+  const stale = isSettling(ranking);
+  const shown = useSettledView({ tab, metric }, !stale);
+  const rows = rankingRows(page, shown.tab, shown.metric, ranking.data, pagesRanking(shown.tab).options);
   return (
     <Card className="flex flex-col">
       <CardBar
@@ -50,7 +53,7 @@ export function PagesCard({
           options={(Object.keys(TAB_LABELS) as PageTab[]).map((value) => ({ value, label: TAB_LABELS[value] }))}
         />
       </CardBar>
-      <RankingBars key={tab} page={page} dimension={tab} metric={metric} result={ranking.data} loading={ranking.isPending} rows={rows} labelHeader={TAB_LABELS[tab]} />
+      <RankingBars key={shown.tab} page={page} dimension={shown.tab} metric={shown.metric} result={ranking.data} loading={ranking.isPending} stale={stale} rows={rows} labelHeader={TAB_LABELS[shown.tab]} />
     </Card>
   );
 }

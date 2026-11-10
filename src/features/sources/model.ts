@@ -11,10 +11,10 @@ export const PAGE_SIZE = 10;
 export const RANKING_LIMIT = 500;
 
 /** Metrics every row carries, so switching columns never refetches. */
-export const COLUMN_METRICS = ["visitors", "sessions", "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const satisfies readonly MetricName[];
+export const COLUMN_METRICS = ["visitors", "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const satisfies readonly MetricName[];
 export type ColumnMetric = (typeof COLUMN_METRICS)[number];
 export type ColumnKey = ColumnMetric | "change" | "share";
-export const COLUMN_ORDER: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate", "sessions", "orders", "revenue", "paying_visitors", "revenue_per_visitor"];
+export const COLUMN_ORDER: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate", "orders", "revenue", "paying_visitors", "revenue_per_visitor"];
 export const DEFAULT_COLUMNS: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate"];
 
 export const BASE_METRICS = ["revenue", "visitors", "paying_visitors", "revenue_rate"] as const satisfies readonly MetricName[];

@@ -3,17 +3,26 @@ import { boolean, index, json, jsonb, pgTable, primaryKey, text, timestamp } fro
 import type { QueryResult, Range, ReportDefinitionInput } from "../analytics/index.js";
 import { siteScopeFk } from "./sites.js";
 
-/** One chart of a saved report with several: its title and its definition, as written. */
+/**
+ * The app card a chart was saved from, so the report draws it as that card with its tabs and
+ * selects; `map` is the regions card on its map tab, the one card a definition cannot tell apart.
+ */
+export const CHART_VIEWS = ["acquisition", "map", "geo", "heatmap", "pages", "events"] as const;
+export type ChartView = (typeof CHART_VIEWS)[number];
+
+/** One chart of a saved report: its title, its definition as written, and the card it came from. */
 export interface StoredChart {
   readonly title: string;
   readonly definition: ReportDefinitionInput;
+  readonly view?: ChartView;
 }
 
 /**
  * D22. A saved report stores a report definition as the caller wrote it (relative ranges stay
  * relative) and re-parses it on every run, so a definition that no longer parses after a model
  * change surfaces as an issue instead of a crash. A report of several charts lists them all in
- * `charts`, the first one's definition also in `definition`; a single chart leaves `charts` empty.
+ * `charts`, the first one's definition also in `definition`; a single chart leaves `charts` empty
+ * unless it names the card it came from.
  * A funnel is a report of one funnel chart with no `funnelId`; a report of a funnel under its own
  * range and filters names it in `funnelId`, runs on its current steps and goes when it is deleted.
  */

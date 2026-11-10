@@ -239,9 +239,9 @@ export const siteActions = {
   }),
 
   pinGoals: siteAction({
-    description: "Choose up to three goals, in order, for the site's overview (D9).",
+    description: "Choose which goals the site's overview shows, in order (D9). Any number; an empty list pins none.",
     role: "admin",
-    input: z.object({ siteId: siteIdSchema, goalIds: z.array(goalIdSchema).max(3) }),
+    input: z.object({ siteId: siteIdSchema, goalIds: z.array(goalIdSchema) }),
     writes: [sites],
     run: async ({ siteId, goalIds }, { db, org }): Promise<SiteDetail> => {
       const scope = formatScope(org);

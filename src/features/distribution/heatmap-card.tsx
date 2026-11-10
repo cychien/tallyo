@@ -13,6 +13,7 @@ import type { Computed } from "../report/queries.js";
 import { isLive, LIVE_REFRESH_MS, rangeOf, type RangeKey, type ReportSearch } from "../report/search.js";
 import { hourOfWeek, localHourNow, shiftDate, utcOffsetLabel, WEEKDAY_LABELS } from "./hour-of-week.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
+import { isSettling, settling, useSettledView } from "../report/settling.js";
 import { MetricMenu } from "./metric-menu.js";
 import { HEATMAP_METRICS, labelOf, metricChoices, metricRef } from "./metrics.js";
 import type { DistributionPage } from "./page.js";
@@ -79,6 +80,8 @@ export function HeatmapCard({
     placeholderData: keepPreviousData,
     refetchInterval: isLive(page.search.range) ? LIVE_REFRESH_MS : false,
   });
+  const stale = isSettling(query);
+  const shownMetric = useSettledView(metric, !stale);
   const result = input ? (query.data as (TrendResult & Computed) | undefined) : undefined;
   const timezone = result?.meta.range.timezone ?? page.totals?.meta.range.timezone;
   return (
@@ -105,18 +108,18 @@ export function HeatmapCard({
           <Notice tone="error">{errorMessage(query.error)}</Notice>
         </div>
       ) : (
-        <HourOfWeekHeatmap result={result} metric={metric} label={labelOf(metric, page.goals)} />
+        <HourOfWeekHeatmap result={result} metric={shownMetric} label={labelOf(shownMetric, page.goals)} stale={stale} />
       )}
     </Card>
   );
 }
 
 /** An hourly trend folded into weekday by local hour, its peak under it; a skeleton until it loads. */
-export function HourOfWeekHeatmap({ result, metric, label }: { readonly result: TrendResult | undefined; readonly metric: MetricKey; readonly label: string }) {
+export function HourOfWeekHeatmap({ result, metric, label, stale = false }: { readonly result: TrendResult | undefined; readonly metric: MetricKey; readonly label: string; readonly stale?: boolean }) {
   const grid = result ? hourOfWeek(result.series, metric, localHourNow(result.meta.range.timezone)) : undefined;
   const currency = result?.meta.currency ?? "TWD";
   return (
-    <>
+    <div aria-busy={stale || undefined} className={settling(stale)}>
       <div className="px-[18px] pt-1.5">
         {grid ? (
           <Heatmap
@@ -150,6 +153,6 @@ export function HourOfWeekHeatmap({ result, metric, label }: { readonly result: 
         </p>
         <HeatLegend className="ml-auto" />
       </div>
-    </>
+    </div>
   );
 }

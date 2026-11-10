@@ -28,7 +28,7 @@ export function KpiTile({
 }) {
   const body = (
     <>
-      <span className={cx("flex min-w-0 items-center text-12.5 whitespace-nowrap", selected ? "font-medium text-ink" : "text-mute-2")} title={title}>
+      <span className={cx("flex min-w-0 items-center text-13 whitespace-nowrap", selected ? "font-medium text-ink" : "text-mute-2")} title={title}>
         {label}
       </span>
       <span className="truncate text-19 font-semibold tracking-[-0.025em] text-ink @xl/main:text-21">{value}</span>

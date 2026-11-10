@@ -1,3 +1,5 @@
+import { useActionQuery } from "@parlor/client/react";
+import { keepPreviousData } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import type { MetricKey } from "../../../analytics/index.js";
@@ -7,9 +9,12 @@ import { Card } from "../../components/ui/card.js";
 import { Segmented } from "../../components/ui/choice.js";
 import { Skeleton } from "../../components/ui/feedback.js";
 import { countryName, flagEmoji } from "../../lib/countries.js";
+import { cx } from "../../lib/cx.js";
 import { formatPercent } from "../../lib/format.js";
 import { formatMetric } from "../report/metrics.js";
+import { rangeOf } from "../report/search.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
+import { isSettling, settling, useSettled } from "../report/settling.js";
 import { CardBar } from "./card-bar.js";
 import { MetricMenu } from "./metric-menu.js";
 import { labelOf, metricChoices, RANKING_METRICS, shareBase } from "./metrics.js";
@@ -41,9 +46,16 @@ export function GeoCard({
   readonly onSave?: (() => void) | undefined;
 }) {
   const spec = geoRanking(tab);
-  const dimension = spec.dimension;
-  const ranking = useRanking(page, dimension, metric, spec.options);
-  const rows = rankingRows(page, dimension, metric, ranking.data, spec.options);
+  const ranking = useRanking(page, spec.dimension, metric, spec.options);
+  const rankingStale = isSettling(ranking);
+  const cities = spec.dimension === "city" && !rankingStale ? (ranking.data?.rows.map((row) => row.value).filter(Boolean) ?? []) : [];
+  const countries = useActionQuery("cityCountries", { siteId: page.siteId, range: rangeOf(page.search.range), cities }, { enabled: cities.length > 0, placeholderData: keepPreviousData });
+  const stale = rankingStale || (cities.length > 0 && (countries.isPending || countries.isPlaceholderData));
+  const shown = useSettled({ tab, metric }, [ranking.data, countries.data] as const, !stale);
+  const [result, cityCountries] = shown.data;
+  const shownSpec = geoRanking(shown.view.tab);
+  const dimension = shownSpec.dimension;
+  const rows = rankingRows(page, dimension, shown.view.metric, result, { ...shownSpec.options, cityCountries });
   return (
     <Card className="flex flex-col">
       <CardBar
@@ -62,10 +74,10 @@ export function GeoCard({
           options={(Object.keys(TAB_LABELS) as GeoTab[]).map((value) => ({ value, label: TAB_LABELS[value] }))}
         />
       </CardBar>
-      {tab === "map" ? (
-        <MapBody page={page} metric={metric} result={ranking.data} loading={ranking.isPending} tips={new Map(rows.map((row) => [row.key, row.tip]))} />
+      {shown.view.tab === "map" ? (
+        <MapBody page={page} metric={shown.view.metric} result={result} loading={ranking.isPending} stale={stale} tips={new Map(rows.map((row) => [row.key, row.tip]))} />
       ) : (
-        <RankingBars key={dimension} page={page} dimension={dimension} metric={metric} result={ranking.data} loading={ranking.isPending} rows={rows} labelHeader={TAB_LABELS[tab]} />
+        <RankingBars key={dimension} page={page} dimension={dimension} metric={shown.view.metric} result={result} loading={ranking.isPending} stale={stale} rows={rows} labelHeader={TAB_LABELS[shown.view.tab]} />
       )}
     </Card>
   );
@@ -76,12 +88,14 @@ function MapBody({
   metric,
   result,
   loading,
+  stale,
   tips,
 }: {
   readonly page: DistributionPage;
   readonly metric: MetricKey;
   readonly result: ReturnType<typeof useRanking>["data"];
   readonly loading: boolean;
+  readonly stale: boolean;
   readonly tips: ReadonlyMap<string, ReactNode>;
 }) {
   const values = new Map((result?.rows ?? []).flatMap((row) => (typeof row.values[metric] === "number" ? [[row.value, row.values[metric]!] as const] : [])));
@@ -90,7 +104,7 @@ function MapBody({
   const top = (result?.rows ?? []).filter((row) => (row.values[metric] ?? 0) > 0).slice(0, 3);
   const leader = top[0];
   return (
-    <div className="flex flex-1 flex-col">
+    <div aria-busy={stale || undefined} className={cx("flex flex-1 flex-col", settling(stale))}>
       <WorldMap
         label={`各國${labelOf(metric, page.goals)}地圖`}
         values={values}

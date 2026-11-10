@@ -8,7 +8,9 @@ import { ButtonLink } from "../../components/ui/button.js";
 import { Card, CardFooter, CardHeader } from "../../components/ui/card.js";
 import { EmptyState, Notice, Skeleton } from "../../components/ui/feedback.js";
 import { Select } from "../../components/ui/select.js";
+import { cx } from "../../lib/cx.js";
 import { errorMessage, formatPercent } from "../../lib/format.js";
+import { settling } from "../report/settling.js";
 
 export interface SavedFunnel {
   readonly id: string;
@@ -22,6 +24,7 @@ export function FunnelCard({
   onSelect,
   result,
   error,
+  stale,
 }: {
   readonly siteId: string;
   readonly funnels: readonly SavedFunnel[];
@@ -29,6 +32,8 @@ export function FunnelCard({
   readonly onSelect: (id: string) => void;
   readonly result: FunnelResult | undefined;
   readonly error: unknown;
+  /** An earlier funnel shown while the one asked for loads. */
+  readonly stale: boolean;
 }) {
   if (funnels.length === 0) {
     return (
@@ -78,10 +83,10 @@ export function FunnelCard({
       ) : steps[0]!.count === 0 ? (
         <EmptyState icon={FilterIcon} title="這段期間沒有人進入漏斗" className="flex-1 content-center" />
       ) : (
-        <>
+        <div aria-busy={stale || undefined} className={cx("flex flex-1 flex-col", settling(stale))}>
           <FunnelBars steps={steps} highlight={weakest} className="flex-1 px-[18px] pt-3 pb-2.5" />
           {weakest !== null ? <WeakestCallout from={steps[weakest - 1]!.label} to={steps[weakest]!.label} drop={funnelDropOffs(steps)[weakest - 1] ?? 0} /> : null}
-        </>
+        </div>
       )}
       <CardFooter>
         <Link

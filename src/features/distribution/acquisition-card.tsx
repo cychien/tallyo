@@ -6,6 +6,7 @@ import { Card } from "../../components/ui/card.js";
 import { Segmented } from "../../components/ui/choice.js";
 import { Menu, MenuCheckItem } from "../../components/ui/overlay.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
+import { isSettling, useSettledView } from "../report/settling.js";
 import { CardBar } from "./card-bar.js";
 import { MetricMenu } from "./metric-menu.js";
 import { metricChoices, RANKING_METRICS } from "./metrics.js";
@@ -36,9 +37,12 @@ export function AcquisitionCard({
   readonly onSave?: (() => void) | undefined;
 }) {
   const spec = acquisitionRanking(tab, utm);
-  const dimension: DimensionName = spec.dimension;
-  const ranking = useRanking(page, dimension, metric, spec.options);
-  const rows = rankingRows(page, dimension, metric, ranking.data, spec.options);
+  const ranking = useRanking(page, spec.dimension, metric, spec.options);
+  const stale = isSettling(ranking);
+  const shown = useSettledView({ tab, utm, metric }, !stale);
+  const shownSpec = acquisitionRanking(shown.tab, shown.utm);
+  const dimension: DimensionName = shownSpec.dimension;
+  const rows = rankingRows(page, dimension, shown.metric, ranking.data, shownSpec.options);
   return (
     <Card className="flex flex-col">
       <CardBar
@@ -61,12 +65,13 @@ export function AcquisitionCard({
         key={dimension}
         page={page}
         dimension={dimension}
-        metric={metric}
+        metric={shown.metric}
         result={ranking.data}
         loading={ranking.isPending}
+        stale={stale}
         rows={rows}
         labelHeader={
-          tab === "utm" ? (
+          shown.tab === "utm" ? (
             <Menu
               label="UTM 欄位"
               triggerClassName="-ml-1 flex h-6 items-center gap-1 rounded-[6px] px-1 text-12 font-medium text-ink-2 outline-none hover:bg-well focus-visible:shadow-focus data-[popup-open]:bg-well"
@@ -84,7 +89,7 @@ export function AcquisitionCard({
               ))}
             </Menu>
           ) : (
-            TAB_LABELS[tab]
+            TAB_LABELS[shown.tab]
           )
         }
       />

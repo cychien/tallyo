@@ -1,37 +1,41 @@
-import { useActionMutation } from "@parlor/client/react";
-import { Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, Pin02Icon } from "@hugeicons/core-free-icons";
+import { actionQueryOptions, callAndRefresh, useActionClient, useActionMutation } from "@parlor/client/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 
 import { Icon } from "../../components/icon.js";
 import { Button } from "../../components/ui/button.js";
 import { Field, FormError, Input, Textarea } from "../../components/ui/field.js";
+import { PinButton } from "../../components/ui/pin-button.js";
 import { Dialog, Menu, MenuItem, MenuSeparator } from "../../components/ui/overlay.js";
 import { cx } from "../../lib/cx.js";
+import { chooseLatest, useIntent } from "../../lib/latest-intent.js";
 import type { SavedReport } from "./describe.js";
 
-/** The pin toggle: pinned reports list first and appear in everyone's sidebar. */
+export function reportPinKey(reportId: string): string {
+  return `report-pin:${reportId}`;
+}
+
+/** The pin toggle: pinned reports appear in everyone's sidebar. It flips at once; only the last of quick clicks is saved. */
 export function PinToggle({ siteId, report, size = "sm", className }: { readonly siteId: string; readonly report: SavedReport; readonly size?: "sm" | "md"; readonly className?: string | undefined }) {
-  const pin = useActionMutation("pinReport");
-  const pinned = pin.isPending && pin.variables ? pin.variables.pinned : report.pinned;
+  const client = useActionClient();
+  const queryClient = useQueryClient();
+  const key = reportPinKey(report.id);
+  const pinned = useIntent<boolean>(key) ?? report.pinned;
+  const toggle = () => {
+    const { queryKey } = actionQueryOptions({ client, queryClient }, "listReports", { siteId });
+    chooseLatest(
+      key,
+      !pinned,
+      async (next: boolean) => {
+        const saved = queryClient.getQueryData<readonly SavedReport[]>(queryKey)?.find((candidate) => candidate.id === report.id);
+        if (saved?.pinned !== next) await callAndRefresh({ client, queryClient }, "pinReport", { siteId, reportId: report.id, pinned: next });
+      },
+      () => void queryClient.invalidateQueries({ queryKey }),
+    );
+  };
   const label = pinned ? "取消釘選" : "釘選到側欄";
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={pinned}
-      title={label}
-      disabled={pin.isPending}
-      onClick={() => pin.mutate({ siteId, reportId: report.id, pinned: !pinned })}
-      className={cx(
-        "grid shrink-0 place-items-center rounded-[7px] transition-colors hover:bg-well",
-        size === "sm" ? "size-[26px]" : "size-8 rounded-md",
-        pinned ? "text-brand [&_path]:fill-brand-line" : "text-ghost hover:text-ink-2",
-        className,
-      )}
-    >
-      <Icon icon={Pin02Icon} size={size === "sm" ? 14 : 16} />
-    </button>
-  );
+  return <PinButton pinned={pinned} aria-label={label} title={label} iconSize={size === "sm" ? 14 : 16} onClick={toggle} className={cx(size === "sm" ? "h-[26px] w-5" : "h-8 w-6", className)} />;
 }
 
 /** ⋯ on a report: 重新命名 and 刪除, each confirmed in a dialog. */

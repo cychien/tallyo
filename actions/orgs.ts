@@ -1,13 +1,13 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { endSubscriptions, openTrial } from "../billing/index.js";
 import { retireOrg } from "../edge/index.js";
 import { platform } from "../platform/index.js";
-import { billingAccounts, memberships, orgAvatars, orgs } from "../schema/index.js";
-import { callerOf, formatScope, newId, type OrgId, type OrgScope, parseScope, type Role } from "../tenancy/index.js";
+import { billingAccounts, memberships, orgAvatars, orgs, sites } from "../schema/index.js";
+import { callerOf, formatScope, newId, type OrgId, type OrgScope, parseScope, type Role, siteIdSchema } from "../tenancy/index.js";
 import { avatarSchema, setOrgAvatar } from "./avatars.js";
 import { orgAction, userAction } from "./define.js";
 
@@ -51,6 +51,31 @@ export const orgActions = {
         .where(eq(memberships.userId, caller.userId))
         .orderBy(orgs.name);
       return rows.map((row) => ({ id: row.id as OrgId, name: row.name, avatar: row.avatar, role: row.role }));
+    },
+  }),
+
+  siteOrg: userAction({
+    description:
+      "Which of your organizations a site belongs to, so a link to a site in another of your organizations can switch to it. " +
+      "not_found when the site is deleted or in no organization you belong to.",
+    input: z.object({ siteId: siteIdSchema }),
+    reads: [memberships, sites],
+    run: async ({ siteId }, ctx): Promise<{ readonly orgId: OrgId }> => {
+      const caller = callerOf(ctx.principal);
+      if (caller.kind === "anonymous") throw new ActionError("unauthenticated", "Sign in first.");
+      const site = and(eq(sites.id, siteId), isNull(sites.deletedAt));
+      const [row] =
+        caller.kind === "key"
+          ? await ctx.db.select({ scope: sites.scope }).from(sites).where(and(site, eq(sites.scope, formatScope({ kind: "org", orgId: caller.orgId })))).limit(1)
+          : await ctx.db
+              .select({ scope: sites.scope })
+              .from(sites)
+              .innerJoin(memberships, eq(memberships.scope, sites.scope))
+              .where(and(site, eq(memberships.userId, caller.userId)))
+              .limit(1);
+      const scope = row ? parseScope(row.scope) : null;
+      if (scope?.kind !== "org") throw new ActionError("not_found", "No such site in your organizations.");
+      return { orgId: scope.orgId };
     },
   }),
 

@@ -4,6 +4,7 @@ import { Badge } from "../../components/ui/badge.js";
 import { Card } from "../../components/ui/card.js";
 import { formatMetric, metricLabel } from "../report/metrics.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
+import { isSettling, useSettledView } from "../report/settling.js";
 import { CardBar, CardTitle } from "./card-bar.js";
 import { MetricMenu } from "./metric-menu.js";
 import { EVENT_METRICS } from "./metrics.js";
@@ -33,11 +34,12 @@ export function EventsCard({
   readonly onChange: (patch: { readonly eventsMetric?: DistributionState["eventsMetric"] }) => void;
   readonly onSave?: (() => void) | undefined;
 }) {
-  const other = metric === "visitors" ? "events" : "visitors";
   const ranking = useRanking(page, EVENTS_RANKING.dimension, metric, EVENTS_RANKING.options);
+  const stale = isSettling(ranking);
+  const shownMetric = useSettledView(metric, !stale);
+  const other = shownMetric === "visitors" ? "events" : "visitors";
   const result = ranking.data ? { ...ranking.data, rows: ranking.data.rows.filter((row) => row.value !== PAGEVIEW_EVENT).slice(0, 50) } : undefined;
-  const rows = rankingRows(page, "event", metric, result, {
-    icon: () => null,
+  const rows = rankingRows(page, "event", shownMetric, result, {
     tag: (event) =>
       goalsOf(page.goals, event).length > 0 ? (
         <Badge tone="green" size="sm" className="font-medium text-brand-ink">
@@ -64,7 +66,7 @@ export function EventsCard({
       >
         <CardTitle>事件</CardTitle>
       </CardBar>
-      <RankingBars page={page} dimension="event" metric={metric} result={result} loading={ranking.isPending} rows={rows} labelHeader="事件" />
+      <RankingBars page={page} dimension="event" metric={shownMetric} result={result} loading={ranking.isPending} stale={stale} rows={rows} labelHeader="事件" />
     </Card>
   );
 }

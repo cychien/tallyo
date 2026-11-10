@@ -3,10 +3,12 @@ import { type ReactNode, useState } from "react";
 import { DIMENSIONS, type DimensionName, type MetricKey, type MetricName, type RankingResult, type ReportDefinitionInput, supportsFirstTouch } from "../../../analytics/index.js";
 import { BarList, type BarListRow } from "../../components/charts/bar-list.js";
 import { TipCard, type TipRow } from "../../components/charts/hover-tip.js";
+import { cx } from "../../lib/cx.js";
 import { formatPercent } from "../../lib/format.js";
 import { formatMetric, metricLabel } from "../report/metrics.js";
 import { type Computed, useSiteReport } from "../report/queries.js";
 import { rangeOf, type ReportSearch } from "../report/search.js";
+import { settling } from "../report/settling.js";
 import { describeValue } from "./dimension-values.js";
 import { hasShare, labelOf, metricRef, REVENUE_DETAIL, shareBase, shareHeader, uniqueMetrics } from "./metrics.js";
 import type { DistributionPage } from "./page.js";
@@ -50,7 +52,8 @@ export function rankingDefinition(search: ReportSearch, ranking: CardRanking, me
 export interface RankingRowOptions {
   readonly detail?: RankingDetail;
   readonly tag?: ((value: string) => ReactNode) | undefined;
-  readonly icon?: ((value: string) => ReactNode) | undefined;
+  /** A city's country, so its row shows the flag. */
+  readonly cityCountries?: Readonly<Record<string, string>> | undefined;
   readonly extraTip?: ((row: RankingResult["rows"][number]) => readonly TipRow[]) | undefined;
 }
 
@@ -64,7 +67,7 @@ export function rankingRows(page: DistributionPage, dimension: DimensionName, me
   const base = shareBase(metric, page.totals?.totals);
   return result.rows.map((row) => {
     const value = row.values[metric] ?? null;
-    const described = describeValue(dimension, row.value);
+    const described = describeValue(dimension, row.value, options.cityCountries?.[row.value]);
     const share = base !== null && value !== null ? value / base : null;
     const tip: TipRow[] = [{ color: VALUE_COLOR, label: labelOf(metric, page.goals), value: formatMetric(metric, value, currency) }];
     if (share !== null) tip.push({ muted: true, label: shareHeader(metric, page.goals).replace(/^佔/, "佔全部"), value: formatPercent(share) });
@@ -80,7 +83,7 @@ export function rankingRows(page: DistributionPage, dimension: DimensionName, me
     return {
       key: row.value,
       label: described.label,
-      icon: options.icon ? options.icon(row.value) : described.icon,
+      icon: described.icon,
       tag: options.tag?.(row.value),
       selectable: row.value !== "",
       value,
@@ -90,7 +93,7 @@ export function rankingRows(page: DistributionPage, dimension: DimensionName, me
         <TipCard
           title={
             <>
-              {options.icon ? options.icon(row.value) : described.icon}
+              {described.icon}
               <span className="min-w-0 truncate">{described.text}</span>
             </>
           }
@@ -111,6 +114,7 @@ export function RankingBars({
   labelHeader,
   result,
   loading,
+  stale,
   rows,
 }: {
   readonly page: DistributionPage;
@@ -119,13 +123,15 @@ export function RankingBars({
   readonly labelHeader: ReactNode;
   readonly result: (RankingResult & Computed) | undefined;
   readonly loading: boolean;
+  /** An earlier answer shown while the one asked for loads. */
+  readonly stale: boolean;
   readonly rows: readonly BarListRow[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? rows : rows.slice(0, COLLAPSED_ROWS);
   const hidden = rows.length - COLLAPSED_ROWS;
   return (
-    <div className="flex flex-1 flex-col pb-2.5">
+    <div aria-busy={stale || undefined} className={cx("flex flex-1 flex-col pb-2.5", settling(stale))}>
       <BarList
         rows={shown}
         labelHeader={labelHeader}

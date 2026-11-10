@@ -106,7 +106,7 @@ export function AvatarUploader({
     <div className="flex items-center gap-4">
       <Avatar kind={kind} name={name} seed={seed} image={image} size={64} className={kind === "person" ? "" : "!rounded-[16px] text-26"} />
       <div className="grid gap-2">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-0.5">
           <Button icon={PlusIcon} onClick={() => input.current?.click()} disabled={disabled || busy} loading={busy && lastChange === "upload"}>
             {kind === "person" ? "上傳照片" : "上傳圖片"}
           </Button>

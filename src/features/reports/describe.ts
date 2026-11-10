@@ -1,6 +1,6 @@
 import { ChartHistogramIcon, FilterIcon, UserCircleIcon } from "@hugeicons/core-free-icons";
 
-import type { DashboardSummary, SavedReport } from "../../../actions/reports.js";
+import type { DashboardSummary, ReportChart, SavedReport } from "../../../actions/reports.js";
 import type { DimensionName, Filter, MetricKey, QueryResult, Range, ReportDefinitionInput } from "../../../analytics/index.js";
 import type { IconData } from "../../components/icon.js";
 import { t } from "../../i18n/index.js";
@@ -29,7 +29,8 @@ function isAcquisition(dimension: Filter["dimension"] | undefined): boolean {
 }
 
 /** Which page a saved report belongs to: the list's category filter and its 在…開啟 link. */
-export function reportCategory(definition: ReportDefinitionInput): ReportCategory {
+export function reportCategory(definition: ReportDefinitionInput, charts: readonly ReportChart[] = []): ReportCategory {
+  if (charts.some((chart) => chart.view)) return "distribution";
   const report = definition.report;
   if (report.kind === "funnel") return "funnels";
   if (report.kind === "ranking") return isAcquisition(report.dimension) ? "sources" : "distribution";
@@ -48,7 +49,7 @@ export function rangeLabel(range: Range): string {
 
 /** A dimension value as people read it: source and channel values get their friendly names. */
 export function dimensionValueText(dimension: string, value: string): string {
-  if (value === "") return "（無）";
+  if (value === "") return "(無)";
   if (dimension === "source") return sourceName(parseSource(value));
   if (dimension === "channel") return sourceName({ domain: null, channel: value });
   if (dimension === "country") return countryName(value);

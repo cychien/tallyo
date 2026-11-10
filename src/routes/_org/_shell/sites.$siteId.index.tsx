@@ -8,7 +8,7 @@ import * as z from "zod/mini";
 import { ATTRIBUTION_MODELS, type FunnelResult, type MetricKey, type QueryInput } from "../../../../analytics/index.js";
 import { Button } from "../../../components/ui/button.js";
 import { Notice } from "../../../components/ui/feedback.js";
-import { CreateGoalDialog } from "../../../features/goals/create-goal-dialog.js";
+import { GoalDialog } from "../../../features/goals/goal-dialog.js";
 import { FunnelCard } from "../../../features/overview/funnel-card.js";
 import { useLiveVisitors } from "../../../features/overview/live.js";
 import { goalMetric, KPI_METRICS, shareBasis } from "../../../features/overview/metrics.js";
@@ -16,7 +16,8 @@ import { SourcesCard } from "../../../features/overview/sources-card.js";
 import { TrendCard } from "../../../features/overview/trend-card.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import { metricRefOf } from "../../../features/report/metrics.js";
-import { usePreviousReport, useSiteReport } from "../../../features/report/queries.js";
+import { usePreviousReport, useSiteReport, useWideTrend } from "../../../features/report/queries.js";
+import { isSettling } from "../../../features/report/settling.js";
 import { COMPARE_KEYS, intervalOf, RANGE_KEYS, RANGE_LABELS, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
 import { errorMessage } from "../../../lib/format.js";
@@ -85,9 +86,7 @@ function Overview() {
     },
   });
 
-  const trendReport = { kind: "trend", interval, metrics: [...tiles].map(metricRefOf) } as const;
-  const trend = useSiteReport(siteId, search, trendReport);
-  const previousTrend = usePreviousReport(siteId, search, trendReport, trend.data);
+  const { current: trend, previous: previousTrend } = useWideTrend(siteId, search, interval, [...tiles].map(metricRefOf));
   const live = useLiveVisitors(siteId);
 
   const sourceReport = {
@@ -137,6 +136,7 @@ function Overview() {
             onMetric={setMetric}
             interval={interval}
             rangeLabel={RANGE_LABELS[search.range]}
+            stale={isSettling(trend) || isSettling(previousTrend)}
           />
           <div className="grid items-stretch gap-4 @5xl/main:grid-cols-[minmax(0,1fr)_340px]">
             <SourcesCard
@@ -150,6 +150,7 @@ function Overview() {
               goals={goals}
               goalNames={goalNames}
               onAttribution={(attribution) => update({ attribution })}
+              stale={isSettling(sources) || isSettling(previousSources) || isSettling(channels)}
             />
             <FunnelCard
               siteId={siteId}
@@ -158,11 +159,12 @@ function Overview() {
               onSelect={setFunnel}
               result={funnelData}
               error={funnel ? funnelResult.error : null}
+              stale={funnel !== undefined && isSettling(funnelResult)}
             />
           </div>
         </div>
       </div>
-      <CreateGoalDialog siteId={siteId} open={creatingGoal} onOpenChange={setCreatingGoal} />
+      <GoalDialog siteId={siteId} open={creatingGoal} onOpenChange={setCreatingGoal} />
     </Page>
   );
 }

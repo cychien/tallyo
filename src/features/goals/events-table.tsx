@@ -8,6 +8,7 @@ import { Delta, EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { pageOf, Pagination } from "../../components/ui/pagination.js";
 import { SortTh, Table, Td, Th, Tr } from "../../components/ui/table.js";
 import { changeOf, formatNumber, formatRelative } from "../../lib/format.js";
+import { settling } from "../report/settling.js";
 import type { EventRow, Goal } from "./queries.js";
 
 type SortKey = "events" | "visitors" | "change" | "lastSeenAt";
@@ -21,6 +22,7 @@ export function EventsTable({
   goals,
   comparing,
   loading,
+  stale,
   truncated,
   canAdmin,
   onMakeGoal,
@@ -29,6 +31,8 @@ export function EventsTable({
   readonly goals: readonly Goal[];
   readonly comparing: boolean;
   readonly loading: boolean;
+  /** Earlier rows shown while the ones asked for load. */
+  readonly stale: boolean;
   readonly truncated: boolean;
   readonly canAdmin: boolean;
   readonly onMakeGoal: (event: string) => void;
@@ -76,7 +80,7 @@ export function EventsTable({
         <EmptyState icon={FlashIcon} title="這段期間沒有自訂事件" className="border-t border-line-2" />
       ) : (
         <>
-          <Table>
+          <Table aria-busy={stale || undefined} className={settling(stale)}>
             <thead>
               <tr>
                 <Th align="left">事件</Th>

@@ -9,11 +9,11 @@ import * as z from "zod/mini";
 import { SERIES_COLORS } from "../../../components/charts/series-chips.js";
 import { Button } from "../../../components/ui/button.js";
 import { Notice } from "../../../components/ui/feedback.js";
-import { CreateGoalDialog, type GoalPrefill } from "../../../features/goals/create-goal-dialog.js";
+import { GoalDialog, type GoalPrefill } from "../../../features/goals/goal-dialog.js";
 import { EventsTable } from "../../../features/goals/events-table.js";
 import { GoalTrendCard } from "../../../features/goals/goal-trend.js";
 import { GoalsTable, MAX_CHECKED_GOALS } from "../../../features/goals/goals-table.js";
-import { useEventStats, useGoalTrends, useTopSources } from "../../../features/goals/queries.js";
+import { type Goal, useEventStats, useGoalTrends, useTopSources } from "../../../features/goals/queries.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import { COMPARE_KEYS, RANGE_KEYS, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
@@ -37,8 +37,8 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/goals")({
   staticData: {
     description:
       "A site's goals and events over the range. Goals: completions (persons), conversion rate, change against the previous period, " +
-      "top source under the attribution model, a trend comparing up to 6 checked goals, pin up to 3 to the overview, " +
-      "copy one into a new goal, or delete one; goals cannot be edited or renamed. Events: every custom event with times fired, " +
+      "top source under the attribution model, a trend comparing up to 6 checked goals, pin any number to the overview, " +
+      "edit, copy or delete one. Events: every custom event with times fired, " +
       "persons, change and when it was last seen; an event no goal uses can be made a goal. 建立目標 creates a goal from a " +
       "page path pattern or an event name, with optional property conditions.",
     views: [goalsView],
@@ -60,21 +60,21 @@ function GoalsPage() {
   const { data: site } = useActionSuspenseQuery("getSite", { siteId });
   const canAdmin = useCanAdmin();
 
-  const [picked, setPicked] = useState<readonly string[] | null>(null);
+  // The goals pinned when the page opens; pinning one later leaves the chart as it is.
+  const [picked, setPicked] = useState<readonly string[]>(() => (site.pinnedGoals.length > 0 ? site.pinnedGoals : goals.slice(0, 3).map((goal) => goal.id)));
   const live = new Set(goals.map((goal) => goal.id));
-  const fallback = site.pinnedGoals.length > 0 ? site.pinnedGoals : goals.slice(0, 3).map((goal) => goal.id);
-  const checked = (picked ?? fallback).filter((id) => live.has(id as never)).slice(0, MAX_CHECKED_GOALS);
+  const checked = picked.filter((id) => live.has(id as never)).slice(0, MAX_CHECKED_GOALS);
   const colorOf = (goalId: string) => {
     const index = checked.indexOf(goalId);
     return index === -1 ? undefined : SERIES_COLORS[index];
   };
   const toggle = (goalId: string, on: boolean) => setPicked(on ? [...checked, goalId] : checked.filter((id) => id !== goalId));
 
-  const [dialog, setDialog] = useState<{ readonly open: boolean; readonly prefill?: GoalPrefill | undefined }>({ open: false });
+  const [dialog, setDialog] = useState<{ readonly open: boolean; readonly prefill?: GoalPrefill | undefined; readonly editing?: Goal | undefined }>({ open: false });
   const openCreate = (prefill?: GoalPrefill) => setDialog({ open: true, prefill });
 
   const trends = useGoalTrends(siteId, search, goals);
-  const sources = useTopSources(siteId, search, goals);
+  const topSources = useTopSources(siteId, search, goals);
   const events = useEventStats(siteId, search);
 
   const { ref } = useAgentView(goalsView, {
@@ -116,6 +116,7 @@ function GoalsPage() {
               results={trends.results}
               interval={trends.interval}
               onRemove={(goalId) => toggle(goalId, false)}
+              stale={trends.stale}
             />
           ) : null}
           <GoalsTable
@@ -125,30 +126,33 @@ function GoalsPage() {
             previousTotals={trends.previousTotals}
             comparing={trends.comparing}
             loading={trends.loading}
-            sources={sources}
+            stale={trends.stale || topSources.stale}
+            sources={topSources.sources}
             checked={checked}
             colorOf={colorOf}
             onToggle={toggle}
             pinned={site.pinnedGoals}
             canAdmin={canAdmin}
-            onCreate={openCreate}
+            onEdit={(goal) => setDialog({ open: true, editing: goal })}
           />
           <EventsTable
             rows={events.rows}
             goals={goals}
             comparing={events.comparing}
             loading={events.loading}
+            stale={events.stale}
             truncated={events.truncated}
             canAdmin={canAdmin}
             onMakeGoal={(event) => openCreate({ match: { kind: "event", event } })}
           />
         </div>
       </div>
-      <CreateGoalDialog
+      <GoalDialog
         siteId={siteId}
         open={dialog.open}
         onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
         prefill={dialog.prefill}
+        editing={dialog.editing}
         onCreated={(goal) => {
           if (checked.length < MAX_CHECKED_GOALS) setPicked([...checked, goal.id]);
         }}

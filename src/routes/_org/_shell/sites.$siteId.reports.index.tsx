@@ -42,12 +42,11 @@ const savedReportsView = defineAgentView({
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/reports/")({
   staticData: {
     description:
-      "A site's saved reports as cards, each drawn from its latest result (runReport): a trend's lines, a ranking's top rows or a funnel's steps, with its headline number, conditions, author and last update. Search, filter by page (數據分佈, 來源分析, 漏斗分析) or pinned, sort, and pin, rename or delete a report; a card opens the report.",
+      "A site's saved reports as cards, each drawn from its latest result (runReport): a trend's lines, a ranking's top rows or a funnel's steps, with its conditions, author and last update. Search, filter by page (數據分佈, 來源分析, 漏斗分析) or pinned, sort, and pin, rename or delete a report; a card opens the report.",
     views: [savedReportsView],
   },
   validateSearch: listSearch,
-  loader: ({ context, params }) =>
-    Promise.all([ensureActionQueryData(context, "listReports", { siteId: params.siteId }), ensureActionQueryData(context, "listGoals", { siteId: params.siteId })]),
+  loader: ({ context, params }) => ensureActionQueryData(context, "listReports", { siteId: params.siteId }),
   component: SavedReports,
 });
 
@@ -67,9 +66,7 @@ function SavedReports() {
   const navigate = Route.useNavigate();
   const { data: everything } = useActionSuspenseQuery("listReports", { siteId });
   const reports = everything.filter((report) => !isFunnel(report));
-  const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
   const canEdit = useCanAdmin();
-  const labels = { goalNames: new Map(goals.map((goal) => [goal.id as string, goal.name])) };
 
   const query = search.q ?? "";
   const category: CategoryFilter = search.category ?? "all";
@@ -94,7 +91,7 @@ function SavedReports() {
 
   const needle = query.trim().toLowerCase();
   const shown = reports
-    .filter((report) => category === "all" || reportCategory(report.definition) === category)
+    .filter((report) => category === "all" || reportCategory(report.definition, report.charts) === category)
     .filter((report) => !pinnedOnly || report.pinned)
     .filter((report) => !needle || report.name.toLowerCase().includes(needle) || (report.description ?? "").toLowerCase().includes(needle))
     .sort(compareReports(sort));
@@ -144,7 +141,7 @@ function SavedReports() {
           ) : (
             <div className="mt-4 grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @4xl/main:grid-cols-3">
               {shown.map((report) => (
-                <ReportCard key={report.id} siteId={siteId} report={report} labels={labels} canEdit={canEdit} />
+                <ReportCard key={report.id} siteId={siteId} report={report} canEdit={canEdit} />
               ))}
             </div>
           )}

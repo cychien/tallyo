@@ -17,6 +17,7 @@ describe("reportCategory", () => {
     expect(reportCategory(ranking("source"))).toBe("sources");
     expect(reportCategory(ranking("channel"))).toBe("sources");
     expect(reportCategory(ranking("landing_page"))).toBe("distribution");
+    expect(reportCategory(ranking("channel"), [{ title: "渠道排行", definition: ranking("channel"), view: "acquisition" }])).toBe("distribution");
   });
 
   it("files a trend narrowed to a source under 來源分析", () => {

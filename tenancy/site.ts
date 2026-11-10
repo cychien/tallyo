@@ -25,7 +25,7 @@ export interface SiteHandle {
   readonly timezone: string;
   /** Reporting currency; changing it re-expresses all history at query time (D12). */
   readonly currency: Currency;
-  /** The goals the overview pins, at most three, in order (D9). */
+  /** The goals the overview pins, in order (D9). */
   readonly pinnedGoals: readonly GoalId[];
   readonly history: SiteHistory;
   readonly rollups: RollupReadiness;

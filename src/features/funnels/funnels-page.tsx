@@ -11,9 +11,11 @@ import { EmptyState, Notice, Skeleton } from "../../components/ui/feedback.js";
 import { Highlight } from "../../components/ui/highlight.js";
 import { Menu, MenuItem, MenuSeparator } from "../../components/ui/overlay.js";
 import { Select } from "../../components/ui/select.js";
+import { cx } from "../../lib/cx.js";
 import { errorMessage, formatNumber, formatPercent } from "../../lib/format.js";
 import { Freshness } from "../report/freshness.js";
 import { useSiteReport } from "../report/queries.js";
+import { isSettling, settling, useSettled } from "../report/settling.js";
 import { SaveChartButton, SaveReportButton, SaveReportDialog } from "../report/save-report-dialog.js";
 import { RANGE_KEYS, rangeOf, type ReportSearch } from "../report/search.js";
 import { ReportToolbar } from "../report/toolbar.js";
@@ -79,7 +81,6 @@ export function FunnelsPage({ siteId, search, onChange }: { readonly siteId: str
       <div ref={ref}>
         {selected ? (
           <FunnelView
-            key={`${selected.id}:${JSON.stringify(selected.definition.report)}`}
             siteId={siteId}
             search={search}
             onChange={onChange}
@@ -174,13 +175,16 @@ function FunnelView({
   const filtered = search.filters.length > 0;
   const main = useSiteReport(siteId, search, report, { filters: [...ownFilters, ...search.filters] });
   const baseline = useSiteReport(siteId, search, report, { filters: ownFilters, enabled: filtered });
-  const result = main.data;
-  const comparison = filtered ? baseline.data : undefined;
-  const loading = !result || (filtered && !comparison);
-  const error = main.error ?? (filtered ? baseline.error : null);
-  const labels = spec.steps.map((step, index) => stepLabel(step, goals, result?.steps[index]?.label));
-  const windowDays = result?.meta.windowDays ?? spec.window?.days ?? DEFAULT_WINDOW_DAYS;
   const segment = search.filters.length === 1 ? search.filters[0]!.values.join("、") : "篩選後的訪客";
+  const ready = main.data !== undefined && !isSettling(main) && (!filtered || (baseline.data !== undefined && !isSettling(baseline)));
+  const shown = useSettled({ name: funnel.name, spec, filtered, segment }, [main.data, filtered ? baseline.data : undefined] as const, ready);
+  const [result, shownComparison] = shown.data;
+  const comparison = shown.view.filtered ? shownComparison : undefined;
+  const loading = !result || (shown.view.filtered && !comparison);
+  const stale = !ready && !loading;
+  const error = main.error ?? (filtered ? baseline.error : null);
+  const labels = shown.view.spec.steps.map((step, index) => stepLabel(step, goals, result?.steps[index]?.label));
+  const windowDays = result?.meta.windowDays ?? shown.view.spec.window?.days ?? DEFAULT_WINDOW_DAYS;
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -227,17 +231,17 @@ function FunnelView({
         onChange={onChange}
         compare={false}
         resolved={result?.meta.range}
-        end={result && !loading && !error ? <Summary result={result} comparison={comparison} /> : error ? null : <Skeleton className="h-4 w-72" />}
+        end={result && !loading && !error ? <Summary result={result} comparison={comparison} stale={stale} /> : error ? null : <Skeleton className="h-4 w-72" />}
       />
 
       <Card className="mt-4">
         <CardHeader
-          title={funnel.name}
-          sub={`${windowDays} 天內依序完成 · ${spec.steps.length} 個步驟`}
+          title={shown.view.name}
+          sub={`${windowDays} 天內依序完成 · ${shown.view.spec.steps.length} 個步驟`}
           actions={
             <>
               {canAdmin ? <SaveChartButton chart="這個漏斗" onClick={() => setSaving(true)} /> : null}
-              {filtered ? <FunnelLegend primary={segment} /> : null}
+              {shown.view.filtered ? <FunnelLegend primary={shown.view.segment} /> : null}
             </>
           }
         />
@@ -255,7 +259,9 @@ function FunnelView({
         ) : (result.total.counts[0] ?? 0) === 0 ? (
           <EmptyState icon={FilterIcon} title="這段期間沒有人進入漏斗" className="pt-6 pb-12" />
         ) : (
-          <FunnelChart steps={chartSteps(spec, labels, result, comparison)} />
+          <div aria-busy={stale || undefined} className={settling(stale)}>
+            <FunnelChart steps={chartSteps(shown.view.spec, labels, result, comparison)} />
+          </div>
         )}
       </Card>
 
@@ -263,6 +269,7 @@ function FunnelView({
         <StepIntervals
           labels={labels}
           medians={result.total.medianSeconds}
+          stale={stale}
           actions={canAdmin ? <SaveChartButton chart="步驟間隔" onClick={() => setSaving(true)} /> : null}
           className="mt-4"
         />
@@ -291,10 +298,10 @@ function chartSteps(spec: FunnelSpec, labels: readonly string[], result: FunnelR
   }));
 }
 
-function Summary({ result, comparison }: { readonly result: FunnelResult; readonly comparison: FunnelResult | undefined }) {
+function Summary({ result, comparison, stale }: { readonly result: FunnelResult; readonly comparison: FunnelResult | undefined; readonly stale: boolean }) {
   const counts = result.total.counts;
   return (
-    <span className="text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2">
+    <span aria-busy={stale || undefined} className={cx("text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", settling(stale))}>
       <b>{formatNumber(counts[0])}</b> 人進入漏斗 · <b>{formatNumber(counts.at(-1))}</b> 人完成 · 整體轉換率 <b>{formatPercent(result.total.conversion)}</b>
       {comparison ? `（全部訪客 ${formatPercent(comparison.total.conversion)}）` : null}
     </span>

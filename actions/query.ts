@@ -2,6 +2,7 @@ import { getTableName } from "drizzle-orm";
 import { z } from "zod";
 
 import {
+  cityCountries,
   describeQueryModel,
   dimensionRefSchema,
   type EventNameStats,
@@ -81,5 +82,16 @@ export const queryActions = {
     }),
     run: ({ dimension, range, prefix }, { db, site }): Promise<readonly NameCount[]> =>
       suggestValues(analyticsDeps(db), site, dimension, range, prefix),
+  }),
+
+  cityCountries: siteAction({
+    description: "The country (ISO 3166-1 alpha-2) each of these cities was seen in most over a range, so a city reads with its country. Cities never seen are left out.",
+    role: "viewer",
+    input: z.object({
+      siteId: siteIdSchema,
+      range: rangeSchema.default({ last: "30d" }),
+      cities: z.array(z.string().max(200)).max(200),
+    }),
+    run: ({ range, cities }, { db, site }): Promise<Readonly<Record<string, string>>> => cityCountries(analyticsDeps(db), site, range, cities),
   }),
 };

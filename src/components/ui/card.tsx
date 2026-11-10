@@ -83,7 +83,7 @@ export function SettingsCard({
       {footer ? (
         <div
           className={cx(
-            "flex min-h-[52px] flex-wrap items-center gap-3 rounded-b-card border-t py-2.5 pr-3 pl-5 text-12.5 text-mute-2",
+            "surface-noise relative flex min-h-[52px] flex-wrap items-center gap-3 rounded-b-card border-t py-2.5 pr-3 pl-5 text-12.5 text-mute-2",
             tone === "danger" ? "border-[#f5e1de] bg-danger-tint" : "border-line-2 bg-footer",
           )}
         >

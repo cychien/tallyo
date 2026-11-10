@@ -9,7 +9,12 @@ import { Card } from "../../../components/ui/card.js";
 import { EmptyState, Notice, Skeleton } from "../../../components/ui/feedback.js";
 import { t } from "../../../i18n/index.js";
 import { errorMessage } from "../../../lib/format.js";
-import type { ReportDefinitionInput } from "../../../../analytics/index.js";
+import type { DimensionName, ReportDefinitionInput } from "../../../../analytics/index.js";
+import { goalIdOf } from "../../../features/distribution/metrics.js";
+import { withValueFilter } from "../../../features/distribution/page.js";
+import { fullRows, SavedDistributionCard, savedCardOf } from "../../../features/distribution/saved-card.js";
+import type { ReportSearch } from "../../../features/report/search.js";
+import { cx } from "../../../lib/cx.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import type { MetricLabelContext } from "../../../features/report/metrics.js";
 import type { Computed } from "../../../features/report/queries.js";
@@ -73,8 +78,17 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
   const goalNames = new Map(goals.map((goal) => [goal.id as string, goal.name]));
   for (const issue of run.data?.issues ?? []) if (issue.kind === "goal_deleted") goalNames.set(issue.goalId, `${issue.goalName}（已刪除）`);
   const labels = { goalNames };
-  const category = CATEGORIES[reportCategory(report.definition)];
-  const [range, ...conditions] = reportConditions(report.definition, { withShape: report.charts.length === 1 });
+  const category = CATEGORIES[reportCategory(report.definition, report.charts)];
+  const cards = report.charts.map(savedCardOf);
+  const full = fullRows(cards.map((card) => card !== null && !card.wide));
+  const titled = report.charts.length > 1 && cards.some((card) => card === null);
+  const [range, ...conditions] = reportConditions(report.definition, { withShape: report.charts.length === 1 && cards[0] === null });
+  const drillDown = (search: ReportSearch, dimension: DimensionName, value: string) =>
+    void navigate({
+      to: "/sites/$siteId/distribution",
+      params: { siteId },
+      search: (previous) => ({ ...previous, range: search.range, attribution: search.attribution, filters: withValueFilter(search.filters, dimension, value) }),
+    });
   const attribution = run.data && run.data.kind !== "trend" ? run.data.meta.attribution : report.definition.attribution;
 
   return (
@@ -93,9 +107,9 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
               在{category.label}開啟
             </ButtonLink>
             {canEdit ? (
-              <span className="flex items-center gap-0.5">
+              <span className="flex items-center">
                 <PinToggle siteId={siteId} report={report} size="md" />
-                <ReportMenu siteId={siteId} report={report} size="md" onDeleted={() => void navigate({ to: "/sites/$siteId/reports", params: { siteId }, search: (previous) => previous })} />
+                <ReportMenu siteId={siteId} report={report} size="md" triggerClassName="!w-7" onDeleted={() => void navigate({ to: "/sites/$siteId/reports", params: { siteId }, search: (previous) => previous })} />
               </span>
             ) : null}
           </>
@@ -122,18 +136,31 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
           {report.createdByName ?? "API 金鑰"} 儲存 · {sinceText(report.updatedAt)}更新
         </span>
       </div>
-      {report.charts.length > 1 ? (
-        <div className="grid gap-7">
-          {report.charts.map((chart, index) => (
-            <section key={index} className="grid gap-2.5">
+      <div className={cx("grid gap-x-4 @3xl/main:grid-cols-2", titled ? "gap-y-7" : "gap-y-4")}>
+        {report.charts.map((chart, index) => {
+          const card = cards[index];
+          const span = full[index] ? "@3xl/main:col-span-2" : undefined;
+          if (card) {
+            const goal = goalIdOf(card.metric);
+            return (
+              <div key={index} className={cx("grid content-start gap-4", span)}>
+                {goal && !goals.some((candidate) => candidate.id === goal) ? <Notice tone="warn">這張圖表用到的目標已刪除，改顯示第一個指標。</Notice> : null}
+                <SavedDistributionCard siteId={siteId} card={card} goals={goals} onFilter={drillDown} />
+              </div>
+            );
+          }
+          return report.charts.length > 1 ? (
+            <section key={index} className={cx("grid content-start gap-2.5", span)}>
               <h2 className="text-15 font-medium text-ink">{chart.title}</h2>
               <ChartResult siteId={siteId} reportId={report.id} chart={index} definition={chart.definition} labels={labels} />
             </section>
-          ))}
-        </div>
-      ) : (
-        <ChartResult siteId={siteId} reportId={report.id} chart={0} definition={report.definition} labels={labels} />
-      )}
+          ) : (
+            <div key={index} className={span}>
+              <ChartResult siteId={siteId} reportId={report.id} chart={0} definition={report.definition} labels={labels} />
+            </div>
+          );
+        })}
+      </div>
     </Page>
   );
 }

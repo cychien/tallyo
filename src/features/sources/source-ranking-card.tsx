@@ -15,6 +15,7 @@ import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
 import { changeKind, formatMetric, isRate } from "../report/metrics.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
+import { settling } from "../report/settling.js";
 import { COLUMN_ORDER, type ColumnKey, columnLabel, FEW_VISITORS, MAX_COMPARED_SOURCES, PAGE_SIZE, RANKING_LIMIT, type SortKey, type SourceRow } from "./model.js";
 
 function FewTag() {
@@ -33,6 +34,7 @@ function RateValue({ text, few }: { readonly text: string; readonly few: boolean
 export function SourceRankingCard({
   rows,
   loading,
+  stale,
   failed,
   truncated,
   metric,
@@ -56,6 +58,8 @@ export function SourceRankingCard({
 }: {
   readonly rows: readonly SourceRow[];
   readonly loading: boolean;
+  /** Earlier rows shown while the ones asked for load. */
+  readonly stale: boolean;
   readonly failed: boolean;
   readonly truncated: boolean;
   readonly metric: MetricKey;
@@ -176,7 +180,7 @@ export function SourceRankingCard({
           )}
         </div>
       ) : (
-        <>
+        <div aria-busy={stale || undefined} className={settling(stale)}>
           <Table className="[&_td]:h-12">
             <thead>
               <tr>
@@ -231,7 +235,7 @@ export function SourceRankingCard({
               </>
             }
           />
-        </>
+        </div>
       )}
     </Card>
   );

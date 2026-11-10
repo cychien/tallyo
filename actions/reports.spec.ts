@@ -106,6 +106,20 @@ test("several charts save as one report, each run on its own; replacing the defi
   await expect(owner.call("saveReport", { siteId, name: "Nothing" })).rejects.toThrow(/Invalid input/);
 });
 
+test("a chart keeps the card it was saved from, even alone, until its definition is replaced", async () => {
+  const owner = app.as("owner", orgId);
+  const countries: ReportDefinitionInput = { range: { last: "30d" }, report: { kind: "ranking", dimension: "country", metrics: ["visitors"] } };
+  const pages: ReportDefinitionInput = { range: { last: "30d" }, report: { kind: "ranking", dimension: "page", metrics: ["visitors"] } };
+  const report = await owner.call("saveReport", { siteId, name: "Map", charts: [{ title: "國家排行", definition: countries, view: "map" }] });
+  expect(report.charts).toMatchObject([{ title: "國家排行", view: "map" }]);
+  expect(await owner.call("runReport", { siteId, reportId: report.id })).toMatchObject({ kind: "ranking" });
+
+  const both = await owner.call("saveReport", { siteId, name: "Both", charts: [{ title: "國家排行", definition: countries, view: "geo" }, { title: "頁面排行", definition: pages, view: "pages" }] });
+  const updated = await owner.call("updateReport", { siteId, reportId: both.id, definition: pages });
+  expect(updated.charts.map((chart) => chart.view)).toEqual([undefined, "pages"]);
+  await expect(owner.call("saveReport", { siteId, name: "Bad", charts: [{ title: "x", definition: pages, view: "sidebar" as "pages" }] })).rejects.toThrow(/Invalid/);
+});
+
 test("a report of a funnel runs on the funnel as it is now, and goes with it", async () => {
   const owner = app.as("owner", orgId);
   const steps: Extract<ReportDefinitionInput["report"], { kind: "funnel" }>["steps"] = [{ match: { kind: "pageview", path: "/" } }, { match: { kind: "event", event: "signup" } }];

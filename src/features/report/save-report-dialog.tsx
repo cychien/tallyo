@@ -1,16 +1,18 @@
 import { useActionMutation } from "@parlor/client/react";
 import { Bookmark01Icon, Calendar03Icon } from "@hugeicons/core-free-icons";
+import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 
 import type { ReportDefinitionInput } from "../../../analytics/index.js";
+import type { ChartView } from "../../../actions/reports.js";
 import { Icon } from "../../components/icon.js";
 import { Badge, Chip } from "../../components/ui/badge.js";
-import { Button, ButtonLink } from "../../components/ui/button.js";
+import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/choice.js";
-import { Notice } from "../../components/ui/feedback.js";
 import { FormError, Input } from "../../components/ui/field.js";
 import { Dialog, Tooltip } from "../../components/ui/overlay.js";
 import { sourceText } from "../../components/ui/source-label.js";
+import { toast } from "../../components/ui/toast.js";
 import { t } from "../../i18n/index.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
@@ -27,11 +29,8 @@ export interface SaveableChart {
   /** How it saves differently from the page's conditions, e.g. 存成近 30 天; shown muted. */
   readonly note?: string | undefined;
   readonly defaultChecked?: boolean | undefined;
-}
-
-interface Saved {
-  readonly id: string;
-  readonly name: string;
+  /** The card it is saved from, so the report draws it as that card. */
+  readonly view?: ChartView | undefined;
 }
 
 const DEFAULT_ATTRIBUTION = "last_non_direct";
@@ -101,7 +100,7 @@ export function SaveChartButton({ chart, onClick, className }: { readonly chart:
 /**
  * 存成報表: a name, an optional description, the conditions the report keeps, which of the page's
  * charts it holds and whether to pin it to everyone's sidebar. The suggested name comes from the
- * charts picked on opening. After saving it offers to open the report.
+ * charts picked on opening. Saving closes it and offers to open the report from a toast.
  */
 export function SaveReportDialog({
   open,
@@ -130,7 +129,7 @@ export function SaveReportDialog({
   const [description, setDescription] = useState("");
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [pinned, setPinned] = useState(true);
-  const [saved, setSaved] = useState<Saved | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!open) return;
@@ -139,7 +138,6 @@ export function SaveReportDialog({
     setDescription("");
     setPicked(initial.map((chart) => chart.key));
     setPinned(true);
-    setSaved(null);
     save.reset();
     // Only on opening: the page's props keep changing while the dialog is open.
   }, [open]);
@@ -153,35 +151,15 @@ export function SaveReportDialog({
       name: trimmed,
       description: description.trim() || null,
       pinned,
-      charts: chosen.map((chart) => ({ title: chart.label, definition: chart.definition })),
+      charts: chosen.map((chart) => ({ title: chart.label, definition: chart.definition, ...(chart.view ? { view: chart.view } : {}) })),
       ...(funnelId ? { funnelId } : {}),
     });
-    setSaved({ id: report.id, name: report.name });
+    onOpenChange(false);
+    toast({
+      title: `已存成報表「${report.name}」`,
+      action: { label: "打開報表", onClick: () => void navigate({ to: "/sites/$siteId/reports/$reportId", params: { siteId, reportId: report.id } }) },
+    });
   };
-
-  if (saved) {
-    return (
-      <Dialog
-        open={open}
-        onOpenChange={onOpenChange}
-        title="已存成報表"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              完成
-            </Button>
-            <ButtonLink variant="primary" to="/sites/$siteId/reports/$reportId" params={{ siteId, reportId: saved.id }} onClick={() => onOpenChange(false)}>
-              打開報表
-            </ButtonLink>
-          </>
-        }
-      >
-        <Notice tone="ok" title={`「${saved.name}」已儲存`}>
-          打開就是最新的數字{pinned ? "，也已釘選到側欄" : ""}。
-        </Notice>
-      </Dialog>
-    );
-  }
 
   return (
     <Dialog

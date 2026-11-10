@@ -11,7 +11,6 @@ import { CheckboxField, RadioGroup } from "../../components/ui/choice.js";
 import { Field, FormError, Input } from "../../components/ui/field.js";
 import { Dialog } from "../../components/ui/overlay.js";
 import { errorMessage, formatNumber } from "../../lib/format.js";
-import { MAX_PINNED_GOALS, PINS_FULL_TEXT } from "./pins.js";
 
 export interface GoalPrefill {
   readonly name?: string | undefined;
@@ -22,61 +21,49 @@ type Kind = MatcherInput["kind"];
 
 const SUGGESTION_RANGE = { last: "30d" } as const;
 
-/**
- * 建立目標: a name, what completes it (a page path or an event) and whether the overview shows it. The goals page and the overview both open it;
- * `prefill` starts it from an event or from an existing goal.
- */
-export function CreateGoalDialog({
-  siteId,
-  open,
-  onOpenChange,
-  prefill,
-  onCreated,
-}: {
+interface GoalDialogProps {
   readonly siteId: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /** Starts a new goal from an event. */
   readonly prefill?: GoalPrefill | undefined;
+  /** The goal to change instead of creating one. */
+  readonly editing?: GoalSummary | undefined;
   readonly onCreated?: ((goal: GoalSummary) => void) | undefined;
-}) {
-  const [session, setSession] = useState(0);
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setSession((n) => n + 1);
-  }
-  return <GoalForm key={session} siteId={siteId} open={open} onOpenChange={onOpenChange} prefill={prefill} onCreated={onCreated} />;
 }
 
-function GoalForm({
-  siteId,
-  open,
-  onOpenChange,
-  prefill,
-  onCreated,
-}: {
-  readonly siteId: string;
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly prefill: GoalPrefill | undefined;
-  readonly onCreated: ((goal: GoalSummary) => void) | undefined;
-}) {
+/**
+ * 建立目標 or 修改目標: a name, what completes it (a page path or an event) and, for a new one, whether the overview shows it.
+ * The goals page and the overview both open it.
+ */
+export function GoalDialog(props: GoalDialogProps) {
+  const [session, setSession] = useState(0);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (props.open !== wasOpen) {
+    setWasOpen(props.open);
+    if (props.open) setSession((n) => n + 1);
+  }
+  return <GoalForm key={session} {...props} />;
+}
+
+function GoalForm({ siteId, open, onOpenChange, prefill, editing, onCreated }: GoalDialogProps) {
   const formId = useId();
   const site = useActionQuery("getSite", { siteId });
   const pinned = site.data?.pinnedGoals ?? [];
-  const pinsFull = pinned.length >= MAX_PINNED_GOALS;
 
-  const [name, setName] = useState(prefill?.name ?? "");
-  const [kind, setKind] = useState<Kind>(prefill?.match?.kind ?? "event");
-  const [event, setEvent] = useState(prefill?.match?.kind === "event" ? prefill.match.event : "");
-  const [path, setPath] = useState(prefill?.match?.kind === "pageview" ? prefill.match.path : "");
-  const [pin, setPin] = useState(!pinsFull);
+  const start: GoalPrefill | undefined = editing ?? prefill;
+  const [name, setName] = useState(start?.name ?? "");
+  const [kind, setKind] = useState<Kind>(start?.match?.kind ?? "event");
+  const [event, setEvent] = useState(start?.match?.kind === "event" ? start.match.event : "");
+  const [path, setPath] = useState(start?.match?.kind === "pageview" ? start.match.path : "");
+  const [pin, setPin] = useState(true);
   const [attempted, setAttempted] = useState(false);
   const [created, setCreated] = useState<GoalSummary | null>(null);
 
   const create = useActionMutation("createGoal");
+  const update = useActionMutation("updateGoal");
   const pinGoals = useActionMutation("pinGoals");
-  const busy = create.isPending || pinGoals.isPending;
+  const busy = create.isPending || update.isPending || pinGoals.isPending;
 
   const target = kind === "event" ? event.trim() : path.trim();
   const targetError = !target
@@ -100,12 +87,19 @@ function GoalForm({
     }
     setAttempted(true);
     if (nameError || targetError) return;
-    const match: MatcherInput = kind === "event" ? { kind, event: target } : { kind, path: target };
+    // The form has no property conditions; a goal being changed keeps its own while its kind stays.
+    const where = editing?.match.kind === kind ? editing.match.where : [];
+    const match: MatcherInput = kind === "event" ? { kind, event: target, where } : { kind, path: target, where };
+    if (editing) {
+      const saved = await update.mutateAsync({ siteId, goalId: editing.id, name: name.trim(), match }).catch(() => null);
+      if (saved) onOpenChange(false);
+      return;
+    }
     const goal = await create.mutateAsync({ siteId, name: name.trim(), match }).catch(() => null);
     if (!goal) return;
     setCreated(goal);
     onCreated?.(goal);
-    if (pin && !pinsFull) {
+    if (pin) {
       const ok = await pinGoals
         .mutateAsync({ siteId, goalIds: [...pinned, goal.id] })
         .then(() => true)
@@ -119,7 +113,7 @@ function GoalForm({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="建立目標"
+      title={editing ? "修改目標" : "建立目標"}
       footer={
         <>
           {created ? null : (
@@ -128,7 +122,7 @@ function GoalForm({
             </Button>
           )}
           <Button type="submit" form={formId} variant="primary" loading={busy}>
-            {created ? "完成" : "建立目標"}
+            {created ? "完成" : editing ? "儲存" : "建立目標"}
           </Button>
         </>
       }
@@ -163,10 +157,12 @@ function GoalForm({
             <PathInput siteId={siteId} value={path} onChange={setPath} invalid={attempted && Boolean(targetError)} />
           )}
         </Field>
-        <CheckboxField checked={pin && !pinsFull} onChange={setPin} disabled={pinsFull || Boolean(created)} description={pinsFull ? `${PINS_FULL_TEXT}，先取消釘選一個再來` : undefined}>
-          釘選到總覽
-        </CheckboxField>
-        {created && pinGoals.error ? <FormError error={new Error(`目標已建立，但沒能釘選到總覽：${errorMessage(pinGoals.error)}`)} /> : <FormError error={create.error} />}
+        {editing ? null : (
+          <CheckboxField checked={pin} onChange={setPin} disabled={Boolean(created)}>
+            釘選到總覽
+          </CheckboxField>
+        )}
+        {created && pinGoals.error ? <FormError error={new Error(`目標已建立，但沒能釘選到總覽：${errorMessage(pinGoals.error)}`)} /> : <FormError error={editing ? update.error : create.error} />}
       </form>
     </Dialog>
   );

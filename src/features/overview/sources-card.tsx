@@ -14,6 +14,7 @@ import { channelColor, parseSource } from "../../lib/channels.js";
 import { changeOf, formatPercent } from "../../lib/format.js";
 import { MetricPicker } from "../report/metric-picker.js";
 import { changeKind, formatMetric, isRate } from "../report/metrics.js";
+import { settling, useSettledView } from "../report/settling.js";
 import { goalMetric, overviewLabel, SOURCE_METRICS } from "./metrics.js";
 
 export const TOP_SOURCES = 6;
@@ -29,6 +30,7 @@ export function SourcesCard({
   goals,
   goalNames,
   onAttribution,
+  stale,
 }: {
   readonly siteId: string;
   readonly sources: RankingResult | undefined;
@@ -40,8 +42,11 @@ export function SourcesCard({
   readonly goals: readonly { readonly id: string; readonly name: string }[];
   readonly goalNames: ReadonlyMap<string, string>;
   readonly onAttribution: (attribution: AttributionModel) => void;
+  /** Earlier sources shown while the ones asked for load. */
+  readonly stale: boolean;
 }) {
-  const label = SOURCE_METRICS.find((choice) => choice.key === metric)?.label ?? overviewLabel(metric, goalNames);
+  const shownMetric = useSettledView(metric, !stale);
+  const label = SOURCE_METRICS.find((choice) => choice.key === shownMetric)?.label ?? overviewLabel(shownMetric, goalNames);
   return (
     <Card className="flex flex-col">
       <CardHeader
@@ -52,11 +57,11 @@ export function SourcesCard({
         sources.rows.length === 0 ? (
           <EmptyState icon={ChartHistogramIcon} title="這段期間沒有來源資料" className="flex-1 content-center" />
         ) : (
-          <>
+          <div aria-busy={stale || undefined} className={settling(stale)}>
             <ChannelMix channels={channels} />
-            <SourceTable sources={sources} previous={previous} comparing={comparing} metric={metric} label={label} />
-            <OtherSources sources={sources} metric={metric} />
-          </>
+            <SourceTable sources={sources} previous={previous} comparing={comparing} metric={shownMetric} label={label} />
+            <OtherSources sources={sources} metric={shownMetric} />
+          </div>
         )
       ) : (
         <div className="grid gap-3 px-[18px] pt-0.5 pb-4">

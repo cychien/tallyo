@@ -8,10 +8,10 @@ import { Icon } from "../../components/icon.js";
 import { Card } from "../../components/ui/card.js";
 import { EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { sourceText } from "../../components/ui/source-label.js";
-import { cx } from "../../lib/cx.js";
 import { errorMessage } from "../../lib/format.js";
 import { formatMetric, formatMetricAxis, isMoney, isRate, metricRefOf } from "../report/metrics.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
+import { isSettling, settling, useSettled } from "../report/settling.js";
 import { isLive, LIVE_REFRESH_MS, rangeOf, type ReportSearch } from "../report/search.js";
 import { bucketTick, bucketTitle, currentBucket } from "../report/trend.js";
 
@@ -85,13 +85,16 @@ export function SourceTrendCard({
   readonly onSave: (() => void) | undefined;
 }) {
   const queries = useSourceTrends(siteId, search, sources, metric, interval);
-  const results = queries.map((query) => query.data as TrendResult | undefined);
+  const stale = queries.some((query) => query.data === undefined || isSettling(query)) && queries.some((query) => query.data !== undefined);
+  const shown = useSettled({ metric, sources, interval }, queries.map((query) => query.data as TrendResult | undefined), !stale);
+  const results = shown.data;
   const error = queries.find((query) => query.error)?.error;
   const loaded = results.length > 0 && results.every((result) => result !== undefined);
   const currency = results.find((result) => result !== undefined)?.meta.currency ?? "TWD";
   const range = results.find((result) => result !== undefined)?.meta.range;
   const multiDay = range !== undefined && range.from !== range.to;
-  const series: TrendSeries[] = sources.map(({ source, color }) => ({ key: source, label: sourceText(source, ambiguous.has(source)), color }));
+  const drawn = shown.view;
+  const series: TrendSeries[] = drawn.sources.map(({ source, color }) => ({ key: source, label: sourceText(source, ambiguous.has(source)), color }));
 
   return (
     <Card className="mt-4">
@@ -118,7 +121,7 @@ export function SourceTrendCard({
         )}
         {onSave ? <SaveChartButton chart="來源趨勢比較" onClick={onSave} className="absolute top-2.5 right-3.5" /> : null}
       </header>
-      <div className="mx-[18px] mt-1 mb-4">
+      <div className="px-[18px] pt-1 pb-3">
         {sources.length === 0 ? (
           <EmptyState icon={ChartLineData01Icon} title="在下方排行勾選來源，比較它們的走勢" className="h-[200px] content-center py-0" />
         ) : error && !loaded ? (
@@ -126,17 +129,17 @@ export function SourceTrendCard({
         ) : !results.some((result) => result !== undefined) ? (
           <Skeleton className="h-[200px]" />
         ) : (
-          <div className={cx("transition-opacity", queries.some((query) => query.isFetching && query.isPlaceholderData) && "opacity-70")}>
+          <div aria-busy={stale || undefined} className={settling(stale)}>
             <TrendChart
-              data={chartRows(results, sources, metric, interval)}
+              data={chartRows(results, drawn.sources, drawn.metric, drawn.interval)}
               series={series}
               height={200}
-              allowDecimals={isRate(metric)}
-              yWidth={isMoney(metric) ? 68 : 52}
-              formatTooltipY={(value) => formatMetric(metric, value, currency)}
-              formatY={(value) => formatMetricAxis(metric, value, currency)}
-              formatX={(x) => bucketTick(x, interval, multiDay)}
-              formatTooltipX={(x) => bucketTitle(x, interval)}
+              allowDecimals={isRate(drawn.metric)}
+              yWidth={isMoney(drawn.metric) ? 68 : 52}
+              formatTooltipY={(value) => formatMetric(drawn.metric, value, currency)}
+              formatY={(value) => formatMetricAxis(drawn.metric, value, currency)}
+              formatX={(x) => bucketTick(x, drawn.interval, multiDay)}
+              formatTooltipX={(x) => bucketTitle(x, drawn.interval)}
             />
           </div>
         )}

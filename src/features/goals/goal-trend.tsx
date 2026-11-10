@@ -4,6 +4,7 @@ import { TrendChart, type TrendRow } from "../../components/charts/trend-chart.j
 import { Card } from "../../components/ui/card.js";
 import { Skeleton } from "../../components/ui/feedback.js";
 import { formatCompact, formatNumber } from "../../lib/format.js";
+import { settling, useSettledView } from "../report/settling.js";
 import { bucketTick, bucketTitle, currentBucket } from "../report/trend.js";
 import { conversionsKey } from "./queries.js";
 
@@ -17,14 +18,18 @@ export interface CheckedGoal {
 export function GoalTrendCard({
   checked,
   results,
-  interval,
+  interval: asked,
   onRemove,
+  stale,
 }: {
   readonly checked: readonly CheckedGoal[];
   readonly results: readonly (TrendResult | undefined)[];
   readonly interval: Interval;
   readonly onRemove: (goalId: string) => void;
+  /** Earlier trends shown while the ones asked for load. */
+  readonly stale: boolean;
 }) {
+  const interval = useSettledView(asked, !stale);
   const ready = results.length > 0 && results.every((result) => result !== undefined);
   const first = results[0];
   const rows: TrendRow[] = [];
@@ -51,19 +56,21 @@ export function GoalTrendCard({
           <p className="text-12.5 text-mute-2">在下方勾選目標，比較它們的完成人數趨勢。</p>
         )}
       </div>
-      <div className="mx-[18px] mt-1 mb-4">
+      <div className="px-[18px] pt-1 pb-3">
         {!ready ? (
           <Skeleton className="h-[200px]" />
         ) : (
-          <TrendChart
-            data={rows}
-            series={checked.map((goal) => ({ key: goal.id, label: goal.name, color: goal.color }))}
-            height={200}
-            yWidth={40}
-            formatY={(value) => (Number.isInteger(value) ? formatCompact(value) : formatNumber(value))}
-            formatX={(x) => bucketTick(x, interval, multiDay)}
-            formatTooltipX={(x) => bucketTitle(x, interval)}
-          />
+          <div aria-busy={stale || undefined} className={settling(stale)}>
+            <TrendChart
+              data={rows}
+              series={checked.map((goal) => ({ key: goal.id, label: goal.name, color: goal.color }))}
+              height={200}
+              yWidth={40}
+              formatY={(value) => (Number.isInteger(value) ? formatCompact(value) : formatNumber(value))}
+              formatX={(x) => bucketTick(x, interval, multiDay)}
+              formatTooltipX={(x) => bucketTitle(x, interval)}
+            />
+          </div>
         )}
       </div>
     </Card>

@@ -39,7 +39,7 @@ export function Heatmap({
               return (
                 <i
                   key={column}
-                  className="h-6 rounded-[4px] hover:outline-[1.5px] hover:-outline-offset-1 hover:outline-ink hover:outline-solid"
+                  className="h-6 cursor-pointer rounded-[4px] hover:outline-[1.5px] hover:-outline-offset-1 hover:outline-ink hover:outline-solid"
                   style={{ background: color }}
                   onMouseMove={renderTip ? (event) => show(event, renderTip(row, column, value, color)) : undefined}
                   onMouseLeave={renderTip ? hide : undefined}

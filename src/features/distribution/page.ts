@@ -1,7 +1,8 @@
-import type { DimensionName, TrendResult } from "../../../analytics/index.js";
+import type { DimensionName, MetricKey, TrendResult } from "../../../analytics/index.js";
 import type { GoalSummary } from "../../../actions/goals.js";
-import type { Computed } from "../report/queries.js";
+import { type Computed, useSiteReport } from "../report/queries.js";
 import type { FilterSearch, ReportSearch } from "../report/search.js";
+import { goalIdOf, metricRef, TOTAL_METRICS, uniqueMetrics } from "./metrics.js";
 
 /** What every distribution card reads from the page: the shared report state and the totals shares divide by. */
 export interface DistributionPage {
@@ -21,4 +22,10 @@ export function withValueFilter(filters: readonly FilterSearch[], dimension: Dim
   const next: FilterSearch = { dimension, op: "is", values: [value] };
   if (index === -1) return [...filters, next];
   return filters.map((filter, at) => (at === index ? next : filter));
+}
+
+/** The totals the cards' shares divide by, with the conversions of any goal a card ranks by. */
+export function useDistributionTotals(siteId: string, search: ReportSearch, ranked: readonly MetricKey[]) {
+  const goalTotals = ranked.filter((key) => goalIdOf(key) !== null);
+  return useSiteReport(siteId, search, { kind: "trend", interval: "month", metrics: uniqueMetrics([...TOTAL_METRICS, ...goalTotals]).map(metricRef) });
 }

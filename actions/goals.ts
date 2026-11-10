@@ -34,8 +34,7 @@ export const goalActions = {
   createGoal: siteAction({
     description:
       "Create a goal: an event name, or a pageview path pattern (* matches anything), optionally " +
-      "with property conditions. Goals cannot be edited; delete and create again to change one. " +
-      "Reports compute goals from raw events, so a new goal applies to past data too.",
+      "with property conditions. Reports compute goals from raw events, so a new goal applies to past data too.",
     role: "admin",
     input: z.object({
       siteId: siteIdSchema,
@@ -56,6 +55,29 @@ export const goalActions = {
         })
         .returning();
       return { id: row!.id as GoalId, name: row!.name, match: row!.matcher, createdAt: row!.createdAt.toISOString() };
+    },
+  }),
+
+  updateGoal: siteAction({
+    description:
+      "Rename a goal or change what completes it. Reports compute goals from raw events, so the new definition applies to past data too; " +
+      "saved reports, funnels and pins that use the goal follow it.",
+    role: "admin",
+    input: z.object({
+      siteId: siteIdSchema,
+      goalId: goalIdSchema,
+      name: z.string().trim().min(1).max(80),
+      match: matcherSchema,
+    }),
+    writes: [goals],
+    run: async ({ siteId, goalId, name, match }, { db, org }): Promise<GoalSummary> => {
+      const [row] = await db
+        .update(goals)
+        .set({ name, matcher: match })
+        .where(and(eq(goals.id, goalId), eq(goals.scope, formatScope(org)), eq(goals.siteId, siteId), isNull(goals.deletedAt)))
+        .returning();
+      if (!row) throw new ActionError("not_found", `No goal ${goalId} on this site.`);
+      return { id: row.id as GoalId, name: row.name, match: row.matcher, createdAt: row.createdAt.toISOString() };
     },
   }),
 

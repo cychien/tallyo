@@ -101,7 +101,7 @@ export function Delta({ value, kind = "relative", invert = false, className }: {
   const text = kind === "points" ? `${Math.abs(rounded).toFixed(2)} pp` : `${Math.abs(rounded).toFixed(1)}%`;
   return (
     <span className={cx("inline-flex items-center gap-0.5 text-12 font-medium whitespace-nowrap", direction === "flat" ? "text-mute-2" : good ? "text-up" : "text-down", className)}>
-      {direction === "flat" ? null : <Icon icon={direction === "up" ? ArrowUp02Icon : ArrowDown02Icon} size={11} strokeWidth={2} />}
+      {direction === "flat" ? null : <Icon icon={direction === "up" ? ArrowUp02Icon : ArrowDown02Icon} size={11} strokeWidth={2.4} />}
       {text}
     </span>
   );

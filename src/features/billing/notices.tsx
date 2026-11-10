@@ -56,7 +56,7 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
       tone: "error",
       icon: PauseCircleIcon,
       title: `${billing.status === "trialing" ? "試用" : "本期"}的 ${formatNumber(billing.plan.monthlyEvents)} 個事件已用完，資料收集已暫停`,
-      action: owner(subscribed ? ({ label: "升級方案", kind: "portal", look: "primary" } as const) : ({ label: "選擇方案", kind: "plans", look: "primary" } as const)),
+      action: owner({ label: subscribed ? "升級方案" : "選擇方案", kind: "plans", look: "primary" } as const),
       pinned: false,
       reminder: "已達方案上限",
     };

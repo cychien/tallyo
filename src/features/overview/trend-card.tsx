@@ -11,6 +11,7 @@ import { KpiTile } from "../../components/ui/kpi.js";
 import { cx } from "../../lib/cx.js";
 import { changeOf } from "../../lib/format.js";
 import { changeKind, formatMetric, formatMetricAxis, isMoney, isRate } from "../report/metrics.js";
+import { settling } from "../report/settling.js";
 import { bucketTick, bucketTitle, trendRows } from "../report/trend.js";
 import { KPI_HINTS, KPI_METRICS, overviewLabel } from "./metrics.js";
 import type { LiveVisitors } from "./live.js";
@@ -41,6 +42,7 @@ export function TrendCard({
   onMetric,
   interval,
   rangeLabel,
+  stale,
 }: {
   readonly trend: TrendResult | undefined;
   readonly previous: TrendResult | undefined;
@@ -52,8 +54,11 @@ export function TrendCard({
   readonly onMetric: (metric: MetricKey) => void;
   readonly interval: Interval;
   readonly rangeLabel: string;
+  /** Earlier numbers shown while the ones asked for load. */
+  readonly stale: boolean;
 }) {
   const currency = trend?.meta.currency ?? "TWD";
+  const fade = settling(stale);
   const tile = (key: MetricKey, label: ReactNode, hint?: string) => {
     const value = trend?.totals[key];
     return (
@@ -63,8 +68,8 @@ export function TrendCard({
         title={hint}
         selected={metric === key}
         onSelect={() => onMetric(key)}
-        value={trend ? formatMetric(key, value, currency) : <Skeleton className="my-1 h-5 w-24" />}
-        foot={comparing ? <Delta value={changeOf(value, previous?.totals[key], changeKind(key))} kind={changeKind(key)} /> : null}
+        value={trend ? <span className={fade}>{formatMetric(key, value, currency)}</span> : <Skeleton className="my-1 h-5 w-24" />}
+        foot={comparing ? <Delta value={changeOf(value, previous?.totals[key], changeKind(key))} kind={changeKind(key)} className={fade} /> : null}
       />
     );
   };
@@ -98,7 +103,7 @@ export function TrendCard({
           <ChartLegend series={series} />
         </div>
       </div>
-      <div className="mx-[18px] mt-1.5 mb-3">
+      <div aria-busy={stale || undefined} className={cx("mx-[18px] mt-1.5 mb-3", fade)}>
         {trend ? (
           <TrendChart
             data={trendRows(trend, metric, interval, comparing ? previous : undefined)}

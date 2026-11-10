@@ -1,5 +1,6 @@
-import { useActionMutation } from "@parlor/client/react";
-import { Copy01Icon, Delete02Icon, MoreHorizontalIcon, Pin02Icon, Target02Icon } from "@hugeicons/core-free-icons";
+import { actionQueryOptions, callAndRefresh, useActionClient, useActionMutation } from "@parlor/client/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, Target02Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
 
 import { Icon } from "../../components/icon.js";
@@ -7,17 +8,18 @@ import { ChannelTag } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";
 import { Card, CardHeader } from "../../components/ui/card.js";
 import { Checkbox } from "../../components/ui/choice.js";
+import { PinButton } from "../../components/ui/pin-button.js";
 import { Delta, EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { FormError } from "../../components/ui/field.js";
 import { pageOf, Pagination } from "../../components/ui/pagination.js";
 import { Dialog, Menu, MenuItem, MenuSeparator, Tooltip } from "../../components/ui/overlay.js";
 import { SortTh, Table, Td, Th, Tr } from "../../components/ui/table.js";
 import { parseSource, sourceName } from "../../lib/channels.js";
-import { cx } from "../../lib/cx.js";
 import { changeOf, formatNumber, formatPercent } from "../../lib/format.js";
-import type { GoalPrefill } from "./create-goal-dialog.js";
+import { chooseLatest, useIntent } from "../../lib/latest-intent.js";
+import { settling } from "../report/settling.js";
 import { MatcherLabel } from "./matcher-label.js";
-import { MAX_PINNED_GOALS, PINS_FULL_TEXT } from "./pins.js";
+import type { SiteDetail } from "../../../actions/sites.js";
 import type { Goal, GoalNumbers } from "./queries.js";
 
 export const MAX_CHECKED_GOALS = 6;
@@ -35,13 +37,14 @@ export function GoalsTable({
   previousTotals,
   comparing,
   loading,
+  stale,
   sources,
   checked,
   colorOf,
   onToggle,
-  pinned,
+  pinned: savedPins,
   canAdmin,
-  onCreate,
+  onEdit,
 }: {
   readonly siteId: string;
   readonly goals: readonly Goal[];
@@ -49,18 +52,24 @@ export function GoalsTable({
   readonly previousTotals: ReadonlyMap<string, number | null>;
   readonly comparing: boolean;
   readonly loading: boolean;
+  /** Earlier numbers shown while the ones asked for load. */
+  readonly stale: boolean;
   readonly sources: ReadonlyMap<string, { readonly loading: boolean; readonly source: string | null }>;
   readonly checked: readonly string[];
   readonly colorOf: (goalId: string) => string | undefined;
   readonly onToggle: (goalId: string, checked: boolean) => void;
   readonly pinned: readonly string[];
   readonly canAdmin: boolean;
-  readonly onCreate: (prefill?: GoalPrefill) => void;
+  readonly onEdit: (goal: Goal) => void;
 }) {
   const [sort, setSort] = useState<{ readonly key: SortKey; readonly order: "asc" | "desc" }>({ key: "conversions", order: "desc" });
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState<Goal | null>(null);
-  const pin = useActionMutation("pinGoals");
+  const client = useActionClient();
+  const queryClient = useQueryClient();
+  const pinKey = `goal-pins:${siteId}`;
+  const pinned = useIntent<readonly string[]>(pinKey) ?? savedPins;
+  const [pinError, setPinError] = useState<unknown>(null);
 
   const valueOf = (goal: Goal): number | null => {
     const numbers = totals.get(goal.id);
@@ -81,8 +90,22 @@ export function GoalsTable({
     setSort((current) => ({ key, order: current.key === key && current.order === "desc" ? "asc" : "desc" }));
     setPage(1);
   };
-  const togglePin = (goalId: string) =>
-    pin.mutate({ siteId, goalIds: pinned.includes(goalId) ? pinned.filter((id) => id !== goalId) : [...pinned, goalId] });
+  const togglePin = (goalId: string) => {
+    setPinError(null);
+    const { queryKey } = actionQueryOptions({ client, queryClient }, "getSite", { siteId });
+    chooseLatest(
+      pinKey,
+      pinned.includes(goalId) ? pinned.filter((id) => id !== goalId) : [...pinned, goalId],
+      async (goalIds: readonly string[]) => {
+        const saved = queryClient.getQueryData<SiteDetail>(queryKey)?.pinnedGoals;
+        if (saved?.join() !== goalIds.join()) await callAndRefresh({ client, queryClient }, "pinGoals", { siteId, goalIds: [...goalIds] });
+      },
+      (error) => {
+        setPinError(error);
+        void queryClient.invalidateQueries({ queryKey });
+      },
+    );
+  };
 
   if (goals.length === 0) {
     return (
@@ -96,7 +119,7 @@ export function GoalsTable({
   return (
     <Card>
       <CardHeader title="目標" sub={`勾選最多 ${MAX_CHECKED_GOALS} 個比較趨勢`} />
-      <Table>
+      <Table aria-busy={stale || undefined} className={settling(stale)}>
         <thead>
           <tr>
             <Th className="w-11" aria-label="加入趨勢" />
@@ -125,7 +148,6 @@ export function GoalsTable({
             const isPinned = pinned.includes(goal.id);
             const numbers = totals.get(goal.id);
             const source = sources.get(goal.id);
-            const full = !isPinned && pinned.length >= MAX_PINNED_GOALS;
             return (
               <Tr key={goal.id} selected={isChecked}>
                 <Td align="left" className="w-11">
@@ -138,7 +160,7 @@ export function GoalsTable({
                   />
                 </Td>
                 <Td align="left" className="!pl-0">
-                  <div className="grid max-w-[22rem] min-w-40 gap-[3px] py-2">
+                  <div className="grid max-w-[22rem] min-w-40 py-2">
                     <b className="truncate text-13.5 font-medium text-ink">{goal.name}</b>
                     <MatcherLabel matcher={goal.match} />
                   </div>
@@ -154,7 +176,7 @@ export function GoalsTable({
                   <TopSource state={source} />
                 </Td>
                 <Td align="center">
-                  <PinToggle pinned={isPinned} disabled={!canAdmin || full || pin.isPending} full={full} readOnly={!canAdmin} onToggle={() => togglePin(goal.id)} />
+                  <PinToggle pinned={isPinned} readOnly={!canAdmin} onToggle={() => togglePin(goal.id)} />
                 </Td>
                 <Td className="w-11">
                   <Menu
@@ -163,8 +185,8 @@ export function GoalsTable({
                     triggerClassName="grid size-7 place-items-center rounded-[7px] text-ghost outline-none hover:bg-well hover:text-ink-2 focus-visible:shadow-focus data-[popup-open]:bg-well data-[popup-open]:text-ink-2"
                     trigger={<Icon icon={MoreHorizontalIcon} size={15} />}
                   >
-                    <MenuItem icon={Copy01Icon} disabled={!canAdmin} onSelect={() => onCreate({ name: goal.name, match: goal.match })}>
-                      複製並修改
+                    <MenuItem icon={PencilEdit02Icon} disabled={!canAdmin} onSelect={() => onEdit(goal)}>
+                      修改
                     </MenuItem>
                     <MenuSeparator />
                     <MenuItem icon={Delete02Icon} tone="danger" disabled={!canAdmin} onSelect={() => setDeleting(goal)}>
@@ -183,9 +205,9 @@ export function GoalsTable({
         onPage={setPage}
         summary={`第 ${shown.first}–${shown.last} 個，共 ${formatNumber(goals.length)} 個目標`}
       />
-      {pin.error ? (
+      {pinError ? (
         <div className="border-t border-line-2 px-[18px] py-3">
-          <FormError error={pin.error} />
+          <FormError error={pinError} />
         </div>
       ) : null}
       <DeleteGoalDialog siteId={siteId} goal={deleting} onClose={() => setDeleting(null)} />
@@ -205,25 +227,11 @@ function TopSource({ state }: { readonly state: { readonly loading: boolean; rea
   );
 }
 
-function PinToggle({ pinned, disabled, full, readOnly, onToggle }: { readonly pinned: boolean; readonly disabled: boolean; readonly full: boolean; readonly readOnly: boolean; readonly onToggle: () => void }) {
-  const label = readOnly ? (pinned ? "已釘選到總覽" : "未釘選") : pinned ? "已釘選到總覽，按一下取消" : full ? PINS_FULL_TEXT : "釘選到總覽";
+function PinToggle({ pinned, readOnly, onToggle }: { readonly pinned: boolean; readonly readOnly: boolean; readonly onToggle: () => void }) {
+  const label = readOnly ? (pinned ? "已釘選到總覽" : "未釘選") : pinned ? "已釘選到總覽，按一下取消" : "釘選到總覽";
   return (
     <Tooltip content={label}>
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={pinned}
-        aria-disabled={disabled || undefined}
-        onClick={disabled ? undefined : onToggle}
-        className={cx(
-          "inline-grid size-7 place-items-center rounded-[7px] align-middle outline-none focus-visible:shadow-focus",
-          pinned ? "text-brand [&_path]:fill-brand-line" : "text-ghost",
-          disabled ? "cursor-default" : "hover:bg-well hover:text-ink-2",
-          pinned && !disabled && "hover:text-brand",
-        )}
-      >
-        <Icon icon={Pin02Icon} size={15} />
-      </button>
+      <PinButton pinned={pinned} readOnly={readOnly} aria-label={label} iconSize={15} onClick={onToggle} className="inline-grid h-7 w-6 align-middle" />
     </Tooltip>
   );
 }

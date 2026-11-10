@@ -3,23 +3,25 @@ import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router"
 import { useState } from "react";
 
 import type { MetricKey } from "../../../../analytics/index.js";
+import type { ChartView } from "../../../../actions/reports.js";
 import { Notice, Skeleton } from "../../../components/ui/feedback.js";
 import { AcquisitionCard, acquisitionRanking } from "../../../features/distribution/acquisition-card.js";
 import { EventsCard, EVENTS_RANKING } from "../../../features/distribution/events-card.js";
 import { GeoCard, geoRanking } from "../../../features/distribution/geo-card.js";
 import { HEATMAP_LABEL, HeatmapCard, heatmapChart } from "../../../features/distribution/heatmap-card.js";
-import { goalIdOf, HEATMAP_METRICS, labelOf, metricChoices, metricRef, RANKING_METRICS, TOTAL_METRICS, uniqueMetrics, validMetric } from "../../../features/distribution/metrics.js";
-import { type DistributionPage, withValueFilter } from "../../../features/distribution/page.js";
+import { HEATMAP_METRICS, labelOf, metricChoices, RANKING_METRICS, validMetric } from "../../../features/distribution/metrics.js";
+import { type DistributionPage, useDistributionTotals, withValueFilter } from "../../../features/distribution/page.js";
 import { PagesCard, pagesRanking } from "../../../features/distribution/pages-card.js";
 import { type CardRanking, rankingDefinition } from "../../../features/distribution/ranking.js";
 import { type DistributionState, distributionView, INITIAL_STATE } from "../../../features/distribution/view.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import { formatMetric } from "../../../features/report/metrics.js";
-import { useSiteReport } from "../../../features/report/queries.js";
 import { type SaveableChart, SaveReportButton, SaveReportDialog } from "../../../features/report/save-report-dialog.js";
 import type { ReportSearch } from "../../../features/report/search.js";
+import { isSettling, settling } from "../../../features/report/settling.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
+import { cx } from "../../../lib/cx.js";
 import { errorMessage } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
@@ -58,8 +60,7 @@ function Distribution() {
     set: (next) => setState(next),
   });
 
-  const goalTotals = uniqueMetrics([acquisitionMetric, geoMetric, pagesMetric].filter((key) => goalIdOf(key) !== null));
-  const totals = useSiteReport(siteId, search, { kind: "trend", interval: "month", metrics: uniqueMetrics([...TOTAL_METRICS, ...goalTotals]).map(metricRef) });
+  const totals = useDistributionTotals(siteId, search, [acquisitionMetric, geoMetric, pagesMetric]);
   const page: DistributionPage = {
     siteId,
     search,
@@ -68,8 +69,9 @@ function Distribution() {
     filterBy: (dimension, value) => update({ filters: withValueFilter(search.filters, dimension, value) }),
   };
 
-  const ranked = (key: ChartKey, ranking: CardRanking, metric: MetricKey): SaveableChart => ({
+  const ranked = (key: ChartKey, ranking: CardRanking, metric: MetricKey, view: ChartView = key as ChartView): SaveableChart => ({
     key,
+    view,
     label: ranking.label,
     hint: labelOf(metric, goals),
     definition: rankingDefinition(search, ranking, metric),
@@ -78,8 +80,8 @@ function Distribution() {
   const heatmap = heatmapChart(search, heatmapMetric);
   const charts: SaveableChart[] = [
     ranked("acquisition", acquisitionRanking(state.acquisition, state.utm), acquisitionMetric),
-    ranked("geo", geoRanking(state.geo), geoMetric),
-    { key: "heatmap", label: HEATMAP_LABEL, hint: labelOf(heatmapMetric, goals), definition: heatmap.definition, note: heatmap.note, defaultChecked: saving === "page" || saving === "heatmap" },
+    ranked("geo", geoRanking(state.geo), geoMetric, state.geo === "map" ? "map" : "geo"),
+    { key: "heatmap", view: "heatmap", label: HEATMAP_LABEL, hint: labelOf(heatmapMetric, goals), definition: heatmap.definition, note: heatmap.note, defaultChecked: saving === "page" || saving === "heatmap" },
     ranked("pages", pagesRanking(state.pages), pagesMetric),
     ranked("events", EVENTS_RANKING, state.eventsMetric),
   ];
@@ -97,7 +99,7 @@ function Distribution() {
           compare={false}
           end={
             <>
-              <TotalsLine totals={totals.data} />
+              <TotalsLine totals={totals.data} stale={isSettling(totals)} />
               <SaveReportButton canAdmin={canAdmin} onClick={() => setSaving("page")} />
             </>
           }
@@ -136,11 +138,11 @@ function Distribution() {
 
 type ChartKey = "acquisition" | "geo" | "heatmap" | "pages" | "events";
 
-function TotalsLine({ totals }: { readonly totals: DistributionPage["totals"] }) {
+function TotalsLine({ totals, stale }: { readonly totals: DistributionPage["totals"]; readonly stale: boolean }) {
   if (!totals) return <Skeleton className="h-4 w-56" />;
   const currency = totals.meta.currency;
   return (
-    <span className="text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2">
+    <span aria-busy={stale || undefined} className={cx("text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", settling(stale))}>
       <b>{formatMetric("visitors", totals.totals.visitors, currency)}</b> 位不重複訪客 · <b>{formatMetric("revenue", totals.totals.revenue, currency)}</b> 營收
     </span>
   );

@@ -14,6 +14,7 @@ import { ambiguousSources } from "../../../components/ui/source-label.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import { formatMetric, isRate, metricLabel, metricRefOf } from "../../../features/report/metrics.js";
 import { usePreviousReport, useSiteReport } from "../../../features/report/queries.js";
+import { isSettling, settling, useSettledView } from "../../../features/report/settling.js";
 import { type SaveableChart, SaveReportButton, SaveReportDialog } from "../../../features/report/save-report-dialog.js";
 import { rangeOf, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
@@ -34,6 +35,7 @@ import {
 import { SourceRankingCard } from "../../../features/sources/source-ranking-card.js";
 import { sourceFilters, SourceTrendCard } from "../../../features/sources/source-trend-card.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
+import { cx } from "../../../lib/cx.js";
 import { errorMessage, formatNumber, formatPercent } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
@@ -42,7 +44,7 @@ const sourcesView = defineAgentView({
   description:
     "The sources page's own settings (range, comparison, filters and attribution are the URL's, shared with the other site pages). " +
     "metric: what sources are ranked by, one of revenue, visitors, paying_visitors, revenue_rate, or goal:<goalId>:conversions / goal:<goalId>:rate for a goal pinned to the overview. " +
-    "sort and order: the table's sort column, the metric itself, visitors, sessions, orders, revenue, paying_visitors, revenue_rate, revenue_per_visitor or change (against the previous period), desc or asc. " +
+    "sort and order: the table's sort column, the metric itself, visitors, orders, revenue, paying_visitors, revenue_rate, revenue_per_visitor or change (against the previous period), desc or asc. " +
     `sources: the source values whose trends the chart compares, at most ${MAX_COMPARED_SOURCES}, written as the source dimension's values ("google.com · Organic Search", "Direct"). ` +
     "The numbers come from the query tool: a ranking by the source dimension, and one trend per compared source filtered to it.",
   schema: z.object({
@@ -115,10 +117,12 @@ function Sources() {
   const totalsData = totals.data as TrendResult | undefined;
   const siteVisitors = search.filters.length > 0 ? (siteTotals.data as TrendResult | undefined)?.totals.visitors : undefined;
 
-  const rows = sourceRows(ranking.data, comparing ? previous.data : undefined, metric, totalsData?.totals[metric]);
+  const tableStale = isSettling(ranking) || isSettling(previous) || isSettling(totals);
+  const shown = useSettledView({ metric, sort }, !tableStale);
+  const rows = sourceRows(ranking.data, comparing ? previous.data : undefined, shown.metric, totalsData?.totals[shown.metric]);
   const visible = hideFew ? rows.filter((row) => !row.few) : rows;
-  const sorted = sortRows(visible, sort, order);
-  const columns = columnsFor(metric, pickedColumns, comparing);
+  const sorted = sortRows(visible, shown.sort, order);
+  const columns = columnsFor(shown.metric, pickedColumns, comparing);
   const currency = ranking.data?.meta.currency ?? site.currency;
 
   const ambiguous = ambiguousSources(rows.map((row) => row.source));
@@ -212,7 +216,11 @@ function Sources() {
           search={search}
           onChange={update}
           resolved={ranking.data?.meta.range}
-          end={<span className="text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2">{summary ?? (totals.error ? null : <Skeleton className="h-4 w-72" />)}</span>}
+          end={
+            <span aria-busy={isSettling(totals) || undefined} className={cx("text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", settling(isSettling(totals)))}>
+              {summary ?? (totals.error ? null : <Skeleton className="h-4 w-72" />)}
+            </span>
+          }
         />
         {ranking.error ? (
           <Notice tone="error" className="mt-4">
@@ -232,15 +240,16 @@ function Sources() {
         <SourceRankingCard
           rows={sorted}
           loading={ranking.data === undefined && !ranking.error}
+          stale={tableStale}
           failed={ranking.data === undefined && Boolean(ranking.error)}
           truncated={ranking.data?.truncated ?? false}
-          metric={metric}
-          metricName={metricName}
+          metric={shown.metric}
+          metricName={metricLabel(shown.metric, labels)}
           currency={currency}
           columns={columns}
           pickedColumns={pickedColumns}
           onPickColumns={setPickedColumns}
-          sort={sort}
+          sort={shown.sort}
           order={order}
           onSort={pickSort}
           compared={colors}

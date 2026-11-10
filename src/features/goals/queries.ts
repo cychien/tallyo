@@ -1,13 +1,14 @@
-import { actionQueryOptions, useActionClient, useActionQuery } from "@parlor/client/react";
-import { keepPreviousData, useQueries, useQueryClient } from "@tanstack/react-query";
+import { actionQueryOptions, useActionQuery } from "@parlor/client/react";
+import { keepPreviousData, useQueries } from "@tanstack/react-query";
 
 import type { GoalSummary } from "../../../actions/goals.js";
 import type { MetricKey, QueryInput, RankingResult, TrendResult } from "../../../analytics/index.js";
-import { type Computed, usePreviousReport, useSiteReport } from "../report/queries.js";
+import { chunks, type Computed, MAX_QUERY_METRICS, usePreviousReport, useQueryContext, useSiteReport } from "../report/queries.js";
+import { isSettling } from "../report/settling.js";
 import { intervalOf, isLive, LIVE_REFRESH_MS, previousRange, rangeOf, type ReportSearch } from "../report/search.js";
 
-/** A trend takes at most 16 metrics: two per goal. */
-const GOALS_PER_QUERY = 8;
+/** Two metrics per goal. */
+const GOALS_PER_QUERY = MAX_QUERY_METRICS / 2;
 
 export type Goal = GoalSummary;
 
@@ -18,16 +19,6 @@ export interface GoalNumbers {
 
 export const conversionsKey = (goal: string): MetricKey => `goal:${goal}:conversions` as MetricKey;
 export const rateKey = (goal: string): MetricKey => `goal:${goal}:rate` as MetricKey;
-
-function chunks<T>(items: readonly T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let index = 0; index < items.length; index += size) out.push(items.slice(index, index + size));
-  return out;
-}
-
-function useQueryContext() {
-  return { client: useActionClient(), queryClient: useQueryClient() };
-}
 
 function baseInput(siteId: string, search: ReportSearch): Omit<QueryInput, "report" | "range"> {
   return { siteId, filters: search.filters, attribution: search.attribution };
@@ -104,6 +95,7 @@ export function useGoalTrends(siteId: string, search: ReportSearch, goals: reado
     totals,
     previousTotals,
     loading: current.some((query) => query.isPending),
+    stale: current.some(isSettling) || (comparing && previous.some(isSettling)),
     error: current.find((query) => query.error)?.error ?? null,
   };
 }
@@ -129,7 +121,7 @@ export function useTopSources(siteId: string, search: ReportSearch, goals: reado
     const credited = row && (row.values[conversionsKey(goal.id)] ?? 0) > 0 ? row.value : null;
     sources.set(goal.id, { loading: query.isPending, source: credited });
   });
-  return sources;
+  return { sources, stale: queries.some(isSettling) };
 }
 
 export interface EventRow {
@@ -166,5 +158,6 @@ export function useEventStats(siteId: string, search: ReportSearch) {
       previousVisitors: !comparing ? undefined : previousRows ? (previousByName.get(row.value) ?? 0) : null,
       lastSeenAt: lastSeen.get(row.value) ?? null,
     }));
-  return { rows, result, comparing, truncated: result?.truncated ?? false, loading: current.isPending, error: current.error };
+  const stale = isSettling(current) || (comparing && isSettling(previous)) || isSettling(seen);
+  return { rows, result, comparing, truncated: result?.truncated ?? false, loading: current.isPending, stale, error: current.error };
 }

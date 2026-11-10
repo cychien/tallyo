@@ -18,7 +18,7 @@ export const distributionView = defineAgentView({
     "The distribution page's cards: which tab and metric each one shows. acquisition ranks channel, referrer (來源網域), campaign, " +
     "search_keyword or utm (then utm picks utm_source, utm_medium, utm_content or utm_term); geo shows the world map or ranks country, region or city; " +
     "pages ranks page, landing_page or hostname; the heatmap averages each weekday and local hour over an hourly trend (the last 31 days when the range is longer); " +
-    "eventsMetric ranks events by visitors or events (times fired). acquisitionMetric, geoMetric and pagesMetric are visitors, sessions, pageviews, revenue, " +
+    "eventsMetric ranks events by visitors or events (times fired). acquisitionMetric, geoMetric and pagesMetric are visitors, pageviews, revenue, " +
     "paying_visitors, revenue_rate or goal:<goalId>:conversions; heatmapMetric is any of those but revenue_rate. The range and filters are the page's URL search; " +
     "clicking a row adds an `is` filter on that value.",
   schema: z.object({

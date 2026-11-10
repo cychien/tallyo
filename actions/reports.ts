@@ -11,7 +11,7 @@ import {
   reportDefinitionSchema,
 } from "../analytics/index.js";
 import { platform } from "../platform/index.js";
-import { dashboards, goals, reports, sites, type StoredChart, user } from "../schema/index.js";
+import { CHART_VIEWS, type ChartView, dashboards, goals, reports, sites, type StoredChart, user } from "../schema/index.js";
 import {
   type DashboardId,
   dashboardIdSchema,
@@ -25,6 +25,8 @@ import {
 import { siteAction } from "./define.js";
 import { FRESHNESS_NOTE } from "./query.js";
 import { type SnapshotResult, snapshotQuery, snapshotTags } from "./snapshots.js";
+
+export type { ChartView };
 
 export interface SavedReport {
   readonly id: ReportId;
@@ -48,6 +50,8 @@ export interface SavedReport {
 export interface ReportChart {
   readonly title: string;
   readonly definition: ReportDefinitionInput;
+  /** The app card it was saved from; absent when saved through the API or by an agent. */
+  readonly view?: ChartView;
 }
 
 export const MAX_REPORT_CHARTS = 8;
@@ -78,17 +82,26 @@ const description = z
   .describe("What the report is for, in a sentence or two; null or empty to clear it");
 
 const chartsInput = z
-  .array(z.object({ title: name.describe("The chart's heading in the report"), definition: reportDefinitionSchema }))
+  .array(
+    z.object({
+      title: name.describe("The chart's heading in the report"),
+      definition: reportDefinitionSchema,
+      view: z.enum(CHART_VIEWS).optional().describe("The app card it was saved from, so the app draws it as that card; leave it out"),
+    }),
+  )
   .min(1)
   .max(MAX_REPORT_CHARTS)
   .describe("Several charts saved as one report, shown in order; pass this or `definition`");
 
 type ReportRow = typeof reports.$inferSelect;
 
-/** The columns a report's charts are stored in: one chart in `definition` alone, several in `charts` too. */
-function storedCharts(charts: readonly { readonly title: string; readonly definition: ReportDefinition }[]): { readonly definition: ReportDefinitionInput; readonly charts: StoredChart[] } {
-  const stored = charts.map((chart) => ({ title: chart.title, definition: storable(chart.definition) }));
-  return { definition: stored[0]!.definition, charts: stored.length > 1 ? stored : [] };
+/** The columns a report's charts are stored in: one plain chart in `definition` alone, else in `charts` too. */
+function storedCharts(charts: readonly { readonly title: string; readonly definition: ReportDefinition; readonly view?: ChartView | undefined }[]): {
+  readonly definition: ReportDefinitionInput;
+  readonly charts: StoredChart[];
+} {
+  const stored = charts.map(({ title, definition, view }): StoredChart => ({ title, definition: storable(definition), ...(view ? { view } : {}) }));
+  return { definition: stored[0]!.definition, charts: stored.length > 1 || stored[0]!.view ? stored : [] };
 }
 
 /** Saved reports matching `where`, pinned first, then by name. */
@@ -252,7 +265,7 @@ export const reportActions = {
           ...(text !== undefined ? { description: text } : {}),
           ...(pinned !== undefined ? { pinned } : {}),
           ...(definition !== undefined
-            ? { definition: storable(definition), charts: row.charts.map((chart, index) => (index === 0 ? { ...chart, definition: storable(definition) } : chart)) }
+            ? { definition: storable(definition), charts: row.charts.map((chart, index) => (index === 0 ? { title: chart.title, definition: storable(definition) } : chart)) }
             : {}),
           updatedAt: platform().now(),
         })

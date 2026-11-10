@@ -142,6 +142,20 @@ describe("c2 what a snapshot is keyed by", () => {
     expect(await query(withGoal)).toMatchObject({ issues: [{ kind: "goal_deleted", goalId: goal.id, goalName: "Signup" }], totals: { visitors: 2 } });
     expect(runs).toBe(2);
   });
+
+  test("changing what completes a goal the report names is another report; renaming it is not", async () => {
+    const goal = await owner().call("createGoal", { siteId, name: "Signup", match: { kind: "event", event: "signup" } });
+    const withGoal = { report: { kind: "trend" as const, metrics: [{ goal: goal.id, measure: "conversions" as const }] } };
+    await query(withGoal);
+    expect(await owner().call("updateGoal", { siteId, goalId: goal.id, name: "Sign-up", match: { kind: "event", event: "signup" } })).toMatchObject({ name: "Sign-up" });
+    await query(withGoal);
+    expect(runs).toBe(1);
+    await owner().call("updateGoal", { siteId, goalId: goal.id, name: "Sign-up", match: { kind: "pageview", path: "/welcome" } });
+    await query(withGoal);
+    expect(runs).toBe(2);
+    await owner().call("deleteGoal", { siteId, goalId: goal.id });
+    await expect(owner().call("updateGoal", { siteId, goalId: goal.id, name: "Gone", match: { kind: "event", event: "signup" } })).rejects.toMatchObject({ code: "not_found" });
+  });
 });
 
 describe("c2 concurrent opens", () => {

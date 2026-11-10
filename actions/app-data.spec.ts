@@ -160,3 +160,25 @@ describe("saved report metadata", () => {
     expect(await admin.call("updateReport", { siteId, reportId: funnel.id, description: "  ", pinned: true })).toMatchObject({ description: null, pinned: true });
   });
 });
+
+describe("site links", () => {
+  test("a site resolves to the organization of its own that holds it, and to nothing for anyone else", async () => {
+    const second = (await app.as("olivia").call("createOrg", { name: "Second Co" })).id;
+    const elsewhere = (await app.as("olivia", second).call("createSite", { name: "Second", domain: "second.test" })).id;
+    expect(await app.as("olivia", orgId).call("siteOrg", { siteId: elsewhere })).toEqual({ orgId: second });
+    expect(await app.as("olivia", second).call("siteOrg", { siteId })).toEqual({ orgId });
+    await expect(app.as("eve").call("siteOrg", { siteId })).rejects.toMatchObject({ code: "not_found" });
+    await app.as("olivia", second).call("deleteSite", { siteId: elsewhere });
+    await expect(app.as("olivia", orgId).call("siteOrg", { siteId: elsewhere })).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("pinned goals", () => {
+  test("the overview pins any number of goals, in the order given", async () => {
+    const owner = app.as("olivia", orgId);
+    const ids: string[] = [];
+    for (const event of ["a", "b", "c", "d", "e"]) ids.push((await owner.call("createGoal", { siteId, name: `Goal ${event}`, match: { kind: "event", event } })).id);
+    const pinned = [...ids].reverse();
+    expect(await owner.call("pinGoals", { siteId, goalIds: pinned })).toMatchObject({ pinnedGoals: pinned });
+  });
+});
