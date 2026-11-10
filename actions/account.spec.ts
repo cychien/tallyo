@@ -172,7 +172,25 @@ test("a code sent to the address signs the account in, and never makes a new one
 
 test("pendingGoogleLink names the account a stopped Google sign-in was for, and nothing for a bad token", async () => {
   const [mei] = await database.db.select({ id: user.id }).from(user).where(eq(user.email, "mei@shop.test"));
-  const token = await pendingLinkToken(mei!.id, SECRET);
-  expect(await as(undefined).call("pendingGoogleLink", { token })).toEqual({ email: "mei@shop.test", name: "Mei", image: null, hasPassword: true });
+  const token = await pendingLinkToken({ userId: mei!.id, googleAccountId: "google-sub-mei", googleVerified: true }, SECRET);
+  expect(await as(undefined).call("pendingGoogleLink", { token })).toEqual({ email: "mei@shop.test", name: "Mei", image: null, hasPassword: true, joinsDirectly: true });
   await expect(as(undefined).call("pendingGoogleLink", { token: "nope" })).rejects.toMatchObject({ code: "not_found" });
+});
+
+test("once the account proves itself, the Google identity it was found by joins it without a second Google sign-in", async () => {
+  const [mei] = await database.db.select({ id: user.id }).from(user).where(eq(user.email, "mei@shop.test"));
+  const [lin] = await database.db.select({ id: user.id }).from(user).where(eq(user.email, "lin@shop.test"));
+  await database.db.update(user).set({ emailVerified: false }).where(eq(user.id, mei!.id));
+  const token = await pendingLinkToken({ userId: mei!.id, googleAccountId: "google-sub-mei", googleVerified: true }, SECRET);
+
+  await expect(as(await signIn("maple-tide-73", "lin@shop.test")).call("linkPendingGoogle", { token })).rejects.toMatchObject({ code: "forbidden" });
+  const mine = as(await signIn("fourth-pass-77"));
+  expect(await mine.call("linkPendingGoogle", { token })).toEqual({ linked: true });
+  const google = await database.db.select({ userId: account.userId }).from(account).where(and(eq(account.providerId, "google"), eq(account.accountId, "google-sub-mei")));
+  expect(google).toEqual([{ userId: mei!.id }]);
+  expect((await database.db.select({ emailVerified: user.emailVerified }).from(user).where(eq(user.id, mei!.id)))[0]?.emailVerified).toBe(true);
+  expect(await mine.call("linkPendingGoogle", { token })).toEqual({ linked: true });
+
+  const stolen = await pendingLinkToken({ userId: lin!.id, googleAccountId: "google-sub-mei", googleVerified: true }, SECRET);
+  await expect(as(await signIn("maple-tide-73", "lin@shop.test")).call("linkPendingGoogle", { token: stolen })).rejects.toMatchObject({ code: "invalid_input" });
 });

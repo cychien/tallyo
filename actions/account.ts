@@ -5,8 +5,8 @@ import { isAPIError } from "better-auth/api";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { authApi, authSecret, googleCredentials } from "../auth.js";
-import { pendingLinkUser } from "../linking.js";
+import { authApi, authSecret, googleCredentials, joinGoogleIdentity } from "../auth.js";
+import { readPendingLink } from "../linking.js";
 import { PASSWORD_ERROR_CODES, PASSWORD_MAX, PASSWORD_MIN, passwordProblem } from "../password.js";
 import { platform } from "../platform/index.js";
 import { account, user } from "../schema/index.js";
@@ -78,11 +78,29 @@ export const accountActions = {
       "`token` is the sign-in page's error_description; it lasts 10 minutes.",
     input: z.object({ token: z.string().min(1).max(4096) }),
     reads: [user],
-    run: async ({ token }, ctx): Promise<{ readonly email: string; readonly name: string; readonly image: string | null; readonly hasPassword: boolean }> => {
-      const userId = await pendingLinkUser(token, await authSecret());
-      if (!userId) throw new ActionError("not_found", "This sign-in has expired; continue with Google again.");
-      const { email, name, image, hasPassword } = await profileOf(ctx.db, userId);
-      return { email, name, image, hasPassword };
+    run: async ({ token }, ctx): Promise<{ readonly email: string; readonly name: string; readonly image: string | null; readonly hasPassword: boolean; readonly joinsDirectly: boolean }> => {
+      const link = await readPendingLink(token, await authSecret());
+      if (!link) throw new ActionError("not_found", "This sign-in has expired; continue with Google again.");
+      const { email, name, image, hasPassword } = await profileOf(ctx.db, link.userId);
+      return { email, name, image, hasPassword, joinsDirectly: link.googleAccountId !== null };
+    },
+  }),
+
+  // No `writes`: Better Auth's adapter writes through its own connection.
+  linkPendingGoogle: userAction({
+    description:
+      "After the account a stopped Google sign-in found has proved itself (signed in with its password or a mailed code), " +
+      "joins that Google identity to it, so the person need not sign in with Google again. `token` is pendingGoogleLink's. " +
+      "Only the account the token names, signed in, can do it.",
+    input: z.object({ token: z.string().min(1).max(4096) }),
+    run: async ({ token }, ctx): Promise<{ readonly linked: true }> => {
+      const link = await readPendingLink(token, await authSecret());
+      if (!link?.googleAccountId) throw new ActionError("not_found", "This sign-in has expired; continue with Google again.");
+      if (personOf(ctx) !== link.userId) throw new ActionError("forbidden", "Sign in as the account this Google sign-in found first.");
+      if (!(await joinGoogleIdentity(link.userId, link.googleAccountId, link.googleVerified))) {
+        throw new ActionError("invalid_input", "This Google account is already linked to another Tallyo account.");
+      }
+      return { linked: true };
     },
   }),
 

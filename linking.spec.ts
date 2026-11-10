@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { type LinkFacts, linksByItself, pendingLinkToken, pendingLinkUser } from "./linking.js";
+import { type LinkFacts, linksByItself, pendingLinkToken, readPendingLink } from "./linking.js";
 
 const now = new Date("2026-11-10T00:00:00Z");
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
@@ -34,10 +34,11 @@ describe("linksByItself", () => {
 });
 
 describe("pending link token", () => {
-  test("names the account only for the secret that made it", async () => {
-    const token = await pendingLinkToken("user_1", "a-secret-that-is-long-enough-for-tests");
-    expect(await pendingLinkUser(token, "a-secret-that-is-long-enough-for-tests")).toBe("user_1");
-    expect(await pendingLinkUser(token, "another-secret-that-is-long-enough")).toBeNull();
-    expect(await pendingLinkUser("not-a-token", "a-secret-that-is-long-enough-for-tests")).toBeNull();
+  test("carries the account and the Google identity, readable only with the secret that made it", async () => {
+    const link = { userId: "user_1", googleAccountId: "google-sub-1", googleVerified: true };
+    const token = await pendingLinkToken(link, "a-secret-that-is-long-enough-for-tests");
+    expect(await readPendingLink(token, "a-secret-that-is-long-enough-for-tests")).toEqual(link);
+    expect(await readPendingLink(token, "another-secret-that-is-long-enough")).toBeNull();
+    expect(await readPendingLink("not-a-token", "a-secret-that-is-long-enough-for-tests")).toBeNull();
   });
 });

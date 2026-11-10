@@ -133,7 +133,7 @@ export function InputOTP({
         maxLength={maxLength}
         containerClassName={cx("flex w-full items-center [--otp-radius:var(--radius-lg)] [direction:ltr] has-disabled:opacity-50", containerClassName)}
         spellCheck={false}
-        className={cx("disabled:cursor-not-allowed", className)}
+        className={cx("caret-transparent selection:bg-transparent selection:text-transparent disabled:cursor-not-allowed", className)}
         {...props}
         dir="ltr"
         inputMode="numeric"
@@ -239,9 +239,7 @@ export function InputOTPSlot({ index, className, style, ...props }: ComponentPro
         <span key={`${sweep.id}-${index}`} aria-hidden className={cx("pointer-events-none absolute inset-0 rounded-(--otp-radius)", sweep.tone === "success" ? "otp-trail-success" : "otp-trail")} />
       ) : null}
       <span className={cx("relative grid place-items-center [perspective:240px]", complete && !invalid && !success && !landing && "otp-processing")} style={{ "--otp-wave-index": index } as CSSProperties}>
-        <span aria-hidden className={cx("col-start-1 row-start-1 text-line-4 transition-opacity delay-(--otp-land) duration-150 ease-out motion-reduce:transition-none", char ? "opacity-0" : "opacity-100")}>
-          ·
-        </span>
+        <span aria-hidden className={cx("col-start-1 row-start-1 size-1.5 rounded-full bg-line-4 transition-opacity delay-(--otp-land) duration-150 ease-out motion-reduce:transition-none", char ? "opacity-0" : "opacity-100")} />
         <AnimatePresence initial={false} custom={delay}>
           {char ? (
             <motion.span

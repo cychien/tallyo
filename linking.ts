@@ -34,12 +34,21 @@ export function linksByItself(facts: LinkFacts): boolean {
   return facts.googleVerified && googleOwnsAddress && facts.localVerified && quiet;
 }
 
-/** An encrypted, short-lived note of which account a stopped Google sign-in was for, carried back to the sign-in page. */
-export function pendingLinkToken(userId: string, secret: string): Promise<string> {
-  return symmetricEncodeJWT({ uid: userId }, secret, PENDING_SALT, PENDING_TTL_S);
+/** A stopped Google sign-in: the account it found, and the Google identity to join to it once that account proves itself. */
+export interface PendingLink {
+  readonly userId: string;
+  /** Google's `sub`, the identity the person already signed in as; null when Google gave none. */
+  readonly googleAccountId: string | null;
+  readonly googleVerified: boolean;
 }
 
-export async function pendingLinkUser(token: string, secret: string): Promise<string | null> {
-  const payload = await symmetricDecodeJWT<{ uid?: unknown }>(token, secret, PENDING_SALT).catch(() => null);
-  return typeof payload?.uid === "string" ? payload.uid : null;
+/** Encrypted and short-lived, carried back to the sign-in page in the error redirect. */
+export function pendingLinkToken(link: PendingLink, secret: string): Promise<string> {
+  return symmetricEncodeJWT({ uid: link.userId, sub: link.googleAccountId, ev: link.googleVerified }, secret, PENDING_SALT, PENDING_TTL_S);
+}
+
+export async function readPendingLink(token: string, secret: string): Promise<PendingLink | null> {
+  const payload = await symmetricDecodeJWT<{ uid?: unknown; sub?: unknown; ev?: unknown }>(token, secret, PENDING_SALT).catch(() => null);
+  if (typeof payload?.uid !== "string") return null;
+  return { userId: payload.uid, googleAccountId: typeof payload.sub === "string" ? payload.sub : null, googleVerified: payload.ev === true };
 }

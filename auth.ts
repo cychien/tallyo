@@ -137,6 +137,7 @@ const gateGoogleLink: NonNullable<NonNullable<BetterAuthOptions["user"]>["valida
   const [local, accounts] = await Promise.all([ctx.context.internalAdapter.findUserById(user.id), ctx.context.internalAdapter.findAccounts(user.id)]);
   const credential = accounts.find((account) => account.providerId === "credential");
   const hostedDomain = source.oauth.profile?.hd;
+  const googleAccountId = source.oauth.profile?.sub;
   const allowed = linksByItself({
     email: typeof user.email === "string" ? user.email : "",
     googleVerified: user.emailVerified === true,
@@ -145,7 +146,9 @@ const gateGoogleLink: NonNullable<NonNullable<BetterAuthOptions["user"]>["valida
     passwordChangedAt: credential ? credential.updatedAt : null,
     now: new Date(),
   });
-  return allowed ? undefined : { error: LINK_NEEDS_VERIFICATION, errorDescription: await pendingLinkToken(user.id, ctx.context.secret) };
+  if (allowed) return undefined;
+  const link = { userId: user.id, googleAccountId: typeof googleAccountId === "string" ? googleAccountId : null, googleVerified: user.emailVerified === true };
+  return { error: LINK_NEEDS_VERIFICATION, errorDescription: await pendingLinkToken(link, ctx.context.secret) };
 };
 
 type AccountCreated = NonNullable<NonNullable<NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["account"]>["create"]>["after"]>;
@@ -186,6 +189,21 @@ export function codeMail(to: string, code: string): Mail {
     subject: `你的 Tallyo 驗證碼：${code}`,
     text: `你的驗證碼是 ${code}，10 分鐘內有效。\n\n如果不是你本人在登入 Tallyo，可以忽略這封信。`,
   };
+}
+
+/**
+ * Joins the Google identity a stopped sign-in already proved to the account that has now proved
+ * itself, so the person need not sign in with Google again. False when that identity belongs to
+ * another account.
+ */
+export async function joinGoogleIdentity(userId: string, googleAccountId: string, googleVerified: boolean): Promise<boolean> {
+  const context = await instance().$context;
+  const existing = await context.internalAdapter.findAccountByKey({ providerId: "google", accountId: googleAccountId });
+  if (existing && existing.userId !== userId) return false;
+  if (!existing) await context.internalAdapter.linkAccount({ userId, providerId: "google", accountId: googleAccountId });
+  // Google vouched for the address and the account proved itself, as Better Auth's own linking concludes.
+  if (googleVerified) await context.internalAdapter.updateUser(userId, { emailVerified: true });
+  return true;
 }
 
 /** The secret Better Auth signs and encrypts with, for actions that read its tokens. */

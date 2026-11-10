@@ -1,4 +1,4 @@
-import { useActionQuery } from "@parlor/client/react";
+import { useActionMutation, useActionQuery } from "@parlor/client/react";
 import { SquareLock02Icon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -12,7 +12,9 @@ import { Button, ButtonLink } from "../../components/ui/button.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { Field, PasswordInput } from "../../components/ui/field.js";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp.js";
+import { useEnterApp } from "./enter-app.js";
 import { failureMessage } from "./flow.js";
+import { noteGoogleLinked } from "./linked-notice.js";
 
 const RESEND_AFTER_S = 60;
 const CODE_LENGTH = 6;
@@ -22,6 +24,8 @@ interface PendingAccount {
   readonly name: string;
   readonly image: string | null;
   readonly hasPassword: boolean;
+  /** The Google identity is already known, so it joins without another Google sign-in. */
+  readonly joinsDirectly: boolean;
 }
 
 /**
@@ -66,7 +70,7 @@ export function LinkGoogle({ token, next }: { readonly token: string; readonly n
         <SplitHeading title="這個 Email 已有帳號">為了確認是你本人，請輸入原帳號的密碼。驗證後會把 Google 連到這個帳號，不會另外建立新帳號。</SplitHeading>
       )}
       <AccountCard account={account} />
-      {byCode ? <CodeStep account={account} next={next} /> : <PasswordStep account={account} next={next} />}
+      {byCode ? <CodeStep account={account} token={token} next={next} /> : <PasswordStep account={account} token={token} next={next} />}
       <SplitNote className="flex justify-center gap-[18px]">
         {byCode && account.hasPassword ? <SwitchMethod onClick={() => setMethod("password")}>改用密碼驗證</SwitchMethod> : null}
         {byCode ? null : <SwitchMethod onClick={() => setMethod("code")}>改用 Email 驗證碼</SwitchMethod>}
@@ -102,26 +106,43 @@ function AccountCard({ account }: { readonly account: PendingAccount }) {
   );
 }
 
-/** Proven: off to Google to link it, which comes back signed in at `next`. */
-function useLinkAfterProof(next: string) {
+const JOIN_ERRORS: Readonly<Record<string, string>> = {
+  invalid_input: "這個 Google 帳號已經連到另一個 Tallyo 帳號",
+  not_found: "這次 Google 登入逾時了",
+};
+
+/**
+ * Proven: the Google identity the person already signed in with joins the account, and they go on
+ * to `next`. Only when Google named no identity does it take a second trip through Google.
+ */
+function useLinkAfterProof(account: PendingAccount, token: string, next: string) {
+  const join = useActionMutation("linkPendingGoogle");
+  const enterApp = useEnterApp();
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState("");
   const link = async () => {
     setLinking(true);
     try {
-      await linkGoogle(next, `/sign-in?next=${encodeURIComponent(next)}`);
+      if (!account.joinsDirectly) {
+        await linkGoogle(next, `/sign-in?next=${encodeURIComponent(next)}`);
+        return;
+      }
+      await join.mutateAsync({ token });
+      noteGoogleLinked();
+      await enterApp(next);
     } catch (failure) {
-      setError(failureMessage(failure));
+      const code = (failure as { readonly code?: unknown }).code;
+      setError(typeof code === "string" && JOIN_ERRORS[code] ? JOIN_ERRORS[code] : failureMessage(failure));
       setLinking(false);
     }
   };
   return { linking, error, link };
 }
 
-function PasswordStep({ account, next }: { readonly account: PendingAccount; readonly next: string }) {
+function PasswordStep({ account, token, next }: { readonly account: PendingAccount; readonly token: string; readonly next: string }) {
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState("");
-  const proof = useLinkAfterProof(next);
+  const proof = useLinkAfterProof(account, token, next);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get("password"));
@@ -159,13 +180,13 @@ function PasswordStep({ account, next }: { readonly account: PendingAccount; rea
   );
 }
 
-function CodeStep({ account, next }: { readonly account: PendingAccount; readonly next: string }) {
+function CodeStep({ account, token, next }: { readonly account: PendingAccount; readonly token: string; readonly next: string }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [wait, setWait] = useState(RESEND_AFTER_S);
-  const proof = useLinkAfterProof(next);
+  const proof = useLinkAfterProof(account, token, next);
   const sent = useRef(false);
 
   const send = async () => {
