@@ -52,18 +52,6 @@ export const sites = pgTable(
 export const siteScopeFk = (columns: readonly [AnyPgColumn, AnyPgColumn], name: string) =>
   foreignKey({ columns: [...columns], foreignColumns: [sites.scope, sites.id], name }).onDelete("cascade");
 
-/** A site's avatar, kept out of `sites` like `org_avatars`. */
-export const siteAvatars = pgTable(
-  "site_avatars",
-  {
-    siteId: text("site_id").primaryKey(),
-    scope: text("scope").notNull(),
-    image: text("image").notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [siteScopeFk([table.scope, table.siteId], "site_avatars_site_fk")],
-);
-
 /**
  * D9: goals are created and deleted, never edited. Deleting stamps `deleted_at` and keeps the row,
  * so a saved report that used the goal can say which goal is gone (A11).

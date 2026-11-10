@@ -53,8 +53,7 @@ export function GeneralSection({ site, editable }: { readonly site: SiteDetail; 
         image={site.avatar}
         hint="PNG、JPG 或 SVG，建議 256 × 256 以上。"
         disabled={!editable}
-        busy={avatar.isPending}
-        onChange={(image) => avatar.mutate({ siteId: site.id, avatar: image })}
+        onChange={(image) => avatar.mutateAsync({ siteId: site.id, avatar: image })}
       />
       <form id={formId} onSubmit={save} className="grid gap-[18px]">
         <div className="grid gap-4 @2xl/main:grid-cols-2">

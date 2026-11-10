@@ -4,8 +4,9 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
+import { avatarUrl, userImage } from "../avatars/index.js";
 import { platform } from "../platform/index.js";
-import { invitations, memberships, orgAvatars, orgs, siteAvatars, sites, user } from "../schema/index.js";
+import { invitations, memberships, orgAvatars, orgs, siteAvatars, sites, user, userAvatars } from "../schema/index.js";
 import {
   callerOf,
   formatScope,
@@ -25,6 +26,7 @@ export interface MemberSummary {
   readonly userId: string;
   readonly email: string;
   readonly name: string;
+  /** The person's image URL, as in `getProfile`. */
   readonly image: string | null;
   readonly role: Role;
   readonly joinedAt: string;
@@ -62,8 +64,21 @@ const memberColumns = {
   joinedAt: memberships.createdAt,
   email: user.email,
   name: user.name,
-  image: user.image,
+  providerImage: user.image,
+  avatarHash: userAvatars.hash,
 };
+
+function memberRows(db: Database) {
+  return db
+    .select(memberColumns)
+    .from(memberships)
+    .innerJoin(user, eq(user.id, memberships.userId))
+    .leftJoin(userAvatars, eq(userAvatars.userId, memberships.userId));
+}
+
+function summaryOf({ providerImage, avatarHash, joinedAt, ...member }: Awaited<ReturnType<typeof memberRows>>[number]): MemberSummary {
+  return { ...member, image: userImage(member.userId, avatarHash, providerImage), joinedAt: joinedAt.toISOString() };
+}
 
 async function owners(db: Database, scope: string): Promise<number> {
   const rows = await db
@@ -74,14 +89,9 @@ async function owners(db: Database, scope: string): Promise<number> {
 }
 
 async function memberOf(db: Database, scope: string, userId: string): Promise<MemberSummary> {
-  const [row] = await db
-    .select(memberColumns)
-    .from(memberships)
-    .innerJoin(user, eq(user.id, memberships.userId))
-    .where(and(eq(memberships.scope, scope), eq(memberships.userId, userId)))
-    .limit(1);
+  const [row] = await memberRows(db).where(and(eq(memberships.scope, scope), eq(memberships.userId, userId))).limit(1);
   if (!row) throw new ActionError("not_found", "No such member in this organization.");
-  return { ...row, joinedAt: row.joinedAt.toISOString() };
+  return summaryOf(row);
 }
 
 /** The last owner can be neither demoted nor removed, so an org always has someone who can pay and delete. */
@@ -102,15 +112,10 @@ export const memberActions = {
     description: "List the members of the current organization and their roles.",
     role: "viewer",
     input: z.object({}),
-    reads: [memberships, user],
+    reads: [memberships, user, userAvatars],
     run: async (_input, { db, org }): Promise<readonly MemberSummary[]> => {
-      const rows = await db
-        .select(memberColumns)
-        .from(memberships)
-        .innerJoin(user, eq(user.id, memberships.userId))
-        .where(eq(memberships.scope, formatScope(org)))
-        .orderBy(memberships.createdAt);
-      return rows.map((row) => ({ ...row, joinedAt: row.joinedAt.toISOString() }));
+      const rows = await memberRows(db).where(eq(memberships.scope, formatScope(org))).orderBy(memberships.createdAt);
+      return rows.map(summaryOf);
     },
   }),
 
@@ -188,7 +193,7 @@ export const memberActions = {
       const [me] = caller.kind === "member" ? await ctx.db.select({ email: user.email }).from(user).where(eq(user.id, caller.userId)).limit(1) : [];
       const signedInEmail = me?.email ?? null;
       const [found] = await ctx.db
-        .select({ invitation: invitations, orgName: orgs.name, orgAvatar: orgAvatars.image, invitedByName: inviter.name })
+        .select({ invitation: invitations, orgId: orgs.id, orgName: orgs.name, orgAvatarHash: orgAvatars.hash, invitedByName: inviter.name })
         .from(invitations)
         .innerJoin(orgs, eq(orgs.scope, invitations.scope))
         .leftJoin(orgAvatars, eq(orgAvatars.scope, invitations.scope))
@@ -203,7 +208,7 @@ export const memberActions = {
       const orgSites =
         status === "valid"
           ? await ctx.db
-              .select({ name: sites.name, domain: sites.domain, avatar: siteAvatars.image })
+              .select({ id: sites.id, name: sites.name, domain: sites.domain, avatarHash: siteAvatars.hash })
               .from(sites)
               .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
               .where(and(eq(sites.scope, invitation.scope), isNull(sites.deletedAt)))
@@ -214,9 +219,9 @@ export const memberActions = {
         email: invitation.email,
         role: invitation.role,
         expiresAt: invitation.expiresAt.toISOString(),
-        org: { name: found.orgName, avatar: found.orgAvatar },
+        org: { name: found.orgName, avatar: avatarUrl("org", found.orgId, found.orgAvatarHash) },
         invitedByName: found.invitedByName,
-        sites: orgSites,
+        sites: orgSites.map((site) => ({ name: site.name, domain: site.domain, avatar: avatarUrl("site", site.id, site.avatarHash) })),
         signedInEmail,
         emailMatches: signedInEmail?.toLowerCase() === invitation.email,
       };

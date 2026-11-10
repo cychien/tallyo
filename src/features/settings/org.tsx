@@ -46,8 +46,7 @@ export function OrgProfileCard() {
         image={org.avatar}
         hint="PNG、JPG 或 SVG，建議 256 × 256 以上。"
         disabled={!editable}
-        busy={avatar.isPending}
-        onChange={(image) => avatar.mutate({ avatar: image })}
+        onChange={(image) => avatar.mutateAsync({ avatar: image })}
       />
       <form id={formId} onSubmit={save}>
         <Field label="組織名稱" hint="通常是公司或品牌名稱。" htmlFor={`${formId}-name`} className="max-w-[420px]">

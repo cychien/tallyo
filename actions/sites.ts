@@ -3,6 +3,7 @@ import type { Database } from "@parlor/data";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { avatarSchema, avatarUrl, setSiteAvatar } from "../avatars/index.js";
 import { publishOrg } from "../edge/index.js";
 import { CURRENCIES, type Currency, UNWANTED_REFERRERS } from "../ingest/index.js";
 import { platform } from "../platform/index.js";
@@ -18,7 +19,6 @@ import {
   type SiteId,
   siteIdSchema,
 } from "../tenancy/index.js";
-import { avatarSchema, setSiteAvatar } from "./avatars.js";
 import { orgAction, siteAction } from "./define.js";
 import { deleteSiteSnapshots } from "./snapshots.js";
 
@@ -29,7 +29,7 @@ export interface SiteSummary {
   readonly timezone: string;
   readonly currency: Currency;
   readonly publicKey: string;
-  /** A data URL, or null for the default mark. */
+  /** The image's URL, a path on the app's origin that changes with the image; null for the default mark. */
   readonly avatar: string | null;
   /** False when the org's plan stopped collection (over quota, trial ended, no plan). */
   readonly collecting: boolean;
@@ -85,14 +85,14 @@ function collectOrigin(): string {
 }
 
 type SiteRow = typeof sites.$inferSelect;
-type SiteWithAvatar = { readonly site: SiteRow; readonly avatar: string | null };
+type SiteWithAvatar = { readonly site: SiteRow; readonly avatarHash: string | null };
 
 async function collectingOf(db: Database, scope: string): Promise<boolean> {
   const [account] = await db.select({ collecting: billingAccounts.collecting }).from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1);
   return account?.collecting ?? false;
 }
 
-function summaryOf({ site: row, avatar }: SiteWithAvatar, collecting: boolean): SiteSummary {
+function summaryOf({ site: row, avatarHash }: SiteWithAvatar, collecting: boolean): SiteSummary {
   return {
     id: row.id as SiteId,
     name: row.name,
@@ -100,7 +100,7 @@ function summaryOf({ site: row, avatar }: SiteWithAvatar, collecting: boolean): 
     timezone: row.timezone,
     currency: row.currency,
     publicKey: row.publicKey,
-    avatar,
+    avatar: avatarUrl("site", row.id, avatarHash),
     collecting,
   };
 }
@@ -130,7 +130,7 @@ async function detailOf(db: Database, found: SiteWithAvatar): Promise<SiteDetail
   };
 }
 
-const withAvatar = { site: sites, avatar: siteAvatars.image };
+const withAvatar = { site: sites, avatarHash: siteAvatars.hash };
 
 async function siteRow(db: Database, scope: string, siteId: SiteId): Promise<SiteWithAvatar> {
   const [row] = await db
@@ -201,7 +201,7 @@ export const siteActions = {
         })
         .returning();
       await republish(db, org);
-      return detailOf(db, { site: row!, avatar: null });
+      return detailOf(db, { site: row!, avatarHash: null });
     },
   }),
 

@@ -1,0 +1,5 @@
+# Vite names every file under /assets by its content, so a browser may keep one for good.
+# The path is `:file` rather than `*` because the build adds its own `/assets/*` rule after
+# this one, and of two rules with the same path Cloudflare applies only the later.
+/assets/:file
+  Cache-Control: public, max-age=31536000, immutable

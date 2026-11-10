@@ -50,8 +50,7 @@ export function BasicsCard() {
         name={profile.name}
         image={profile.image}
         hint="PNG 或 JPG，建議 256 × 256 以上。"
-        busy={image.isPending}
-        onChange={(next) => image.mutate({ image: next })}
+        onChange={(next) => image.mutateAsync({ image: next })}
       />
       <form id={nameId} onSubmit={save}>
         <Field label="名稱" htmlFor={`${nameId}-name`} className="max-w-[420px]">

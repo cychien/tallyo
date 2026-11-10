@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
+import { Mark, Wordmark } from "./brand.js";
 import { LegalLinks } from "./legal.js";
 import { cx } from "../lib/cx.js";
 
@@ -26,8 +27,8 @@ export function SplitLayout({
     <div className={cx("min-h-dvh bg-paper", art ? "lg:grid lg:grid-cols-2" : null)}>
       <section className="flex min-h-dvh min-w-0 flex-col px-5 pt-6 pb-5 sm:px-14 sm:pt-10 sm:pb-6">
         <Link to="/" className="flex w-fit items-center gap-[9px] rounded-md">
-          <img src="/brand/mark.png" alt="" className="size-[30px]" />
-          <img src="/brand/wordmark.svg" alt="Tallyo" className="h-6" />
+          <Mark className="size-[30px]" />
+          <Wordmark className="h-6" />
         </Link>
         <main className={cx("m-auto w-full max-w-[360px] py-10", formClassName)}>{children}</main>
         <footer className="flex flex-wrap items-center gap-4 text-12 text-faint">

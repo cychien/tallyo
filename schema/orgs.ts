@@ -30,21 +30,6 @@ export const orgs = pgTable("orgs", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/**
- * Avatars live beside their org and site rows, not in them: an avatar is up to 100 KB, and the
- * rows are read on every site action and by the minute job's sweeps.
- */
-export const orgAvatars = pgTable(
-  "org_avatars",
-  {
-    scope: text("scope").primaryKey(),
-    /** A `data:image/(png|jpeg|webp);base64,` URL (actions/avatars.ts). */
-    image: text("image").notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [orgScopeFk([table.scope], "org_avatars_scope_fk")],
-);
-
 export const memberships = pgTable(
   "memberships",
   {

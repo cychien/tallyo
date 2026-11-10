@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { invitations } from "../schema/index.js";
+import { MAX_AVATAR_LENGTH } from "../avatars/index.js";
+import { invitations, user } from "../schema/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
-import { MAX_AVATAR_LENGTH } from "./avatars.js";
 
 /**
  * The app data the dashboard shows around the reports, through the real server: avatars of orgs,
@@ -20,6 +20,11 @@ const JPEG = `data:image/jpeg;base64,${bytes(0xff, 0xd8, 0xff, 0xe0)}`;
 
 const inviteToken = () => /\/invite\/(\w+)/.exec(app.mail.at(-1)!.text)![1]!;
 
+const avatarAt = (owner: string, id: string) => expect.stringMatching(new RegExp(`^/_parlor/tallyo/avatars/${owner}/${id}/[0-9a-f]{32}$`));
+const imageOf = (dataUrl: string) => Uint8Array.from(atob(dataUrl.split(",")[1]!), (char) => char.charCodeAt(0));
+/** What a browser that is not signed in gets from an avatar's URL. */
+const load = (path: string) => app.fetch(new Request(`http://app.test${path}`));
+
 beforeAll(async () => {
   app = await startApp();
   await addUsers(
@@ -35,24 +40,51 @@ beforeAll(async () => {
 afterAll(() => app?.close());
 
 describe("avatars", () => {
-  test("an org's avatar is set with updateOrg, listed by listMyOrgs, and removed with null", async () => {
+  test("an org's avatar is set with updateOrg, listed by listMyOrgs as its URL, and removed with null", async () => {
     const owner = app.as("olivia", orgId);
-    expect(await owner.call("updateOrg", { name: "Shop Company", avatar: WEBP })).toEqual({ id: orgId, name: "Shop Company", avatar: WEBP, role: "owner" });
-    expect(await owner.call("listMyOrgs", {})).toEqual([{ id: orgId, name: "Shop Company", avatar: WEBP, role: "owner" }]);
-    expect(await owner.call("renameOrg", { name: "Shop Co" })).toMatchObject({ name: "Shop Co", avatar: WEBP });
+    const updated = await owner.call("updateOrg", { name: "Shop Company", avatar: WEBP });
+    expect(updated).toEqual({ id: orgId, name: "Shop Company", avatar: avatarAt("org", orgId), role: "owner" });
+    expect(await owner.call("listMyOrgs", {})).toEqual([updated]);
+    expect(await owner.call("renameOrg", { name: "Shop Co" })).toEqual({ ...updated, name: "Shop Co" });
     expect(await owner.call("updateOrg", { avatar: null })).toMatchObject({ name: "Shop Co", avatar: null });
+    expect((await load(updated.avatar!)).status).toBe(404);
   });
 
-  test("a site's avatar is set with updateSite and returned by listSites and getSite", async () => {
+  test("a site's avatar is set with updateSite and returned by listSites and getSite as its URL, which changes with the image", async () => {
     const owner = app.as("olivia", orgId);
-    expect(await owner.call("updateSite", { siteId, avatar: PNG })).toMatchObject({ name: "Shop", avatar: PNG });
-    expect(await owner.call("listSites", {})).toMatchObject([{ id: siteId, avatar: PNG }]);
-    expect(await owner.call("updateSite", { siteId, avatar: JPEG })).toMatchObject({ avatar: JPEG });
-    expect(await owner.call("getSite", { siteId })).toMatchObject({ avatar: JPEG });
+    const first = await owner.call("updateSite", { siteId, avatar: PNG });
+    expect(first).toMatchObject({ name: "Shop", avatar: avatarAt("site", siteId) });
+    expect(await owner.call("listSites", {})).toMatchObject([{ id: siteId, avatar: first.avatar }]);
+    const second = await owner.call("updateSite", { siteId, avatar: JPEG });
+    expect(second.avatar).toEqual(avatarAt("site", siteId));
+    expect(second.avatar).not.toBe(first.avatar);
+    expect(await owner.call("getSite", { siteId })).toMatchObject({ avatar: second.avatar });
+  });
+
+  test("an avatar's URL serves the image to keep for good, signed in or not, and only while it is the avatar", async () => {
+    const owner = app.as("olivia", orgId);
+    const jpeg = (await owner.call("getSite", { siteId })).avatar!;
+    const response = await load(jpeg);
+    expect(response.status).toBe(200);
+    expect(Object.fromEntries(response.headers)).toMatchObject({
+      "content-type": "image/jpeg",
+      "cache-control": "public, max-age=31536000, immutable",
+      "x-content-type-options": "nosniff",
+    });
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(imageOf(JPEG));
+
+    await owner.call("updateSite", { siteId, avatar: PNG });
+    expect((await load(jpeg)).status).toBe(404);
+    expect((await owner.call("updateSite", { siteId, avatar: JPEG })).avatar).toBe(jpeg);
+    expect((await load(jpeg)).status).toBe(200);
+
+    const elsewhere = [jpeg.replace("/site/", "/org/"), jpeg.replace("/site/", "/team/"), jpeg.replace(siteId, "site_missing"), `${jpeg.slice(0, -1)}_`];
+    for (const path of elsewhere) expect((await load(path)).status, path).toBe(404);
   });
 
   test("anything but a PNG, JPEG or WebP data URL within 100 KB is refused", async () => {
     const owner = app.as("olivia", orgId);
+    const { avatar } = await owner.call("getSite", { siteId });
     const refused = [
       `data:image/svg+xml;base64,${btoa("<svg xmlns='http://www.w3.org/2000/svg'/>")}`,
       `data:image/png;base64,${bytes(0xff, 0xd8, 0xff, 0xe0)}`,
@@ -62,7 +94,7 @@ describe("avatars", () => {
     for (const avatar of refused) {
       await expect(owner.call("updateSite", { siteId, avatar }), avatar.slice(0, 30)).rejects.toMatchObject({ code: "invalid_input" });
     }
-    expect(await owner.call("getSite", { siteId })).toMatchObject({ avatar: JPEG });
+    expect(await owner.call("getSite", { siteId })).toMatchObject({ avatar });
   });
 });
 
@@ -71,10 +103,28 @@ describe("profiles", () => {
     const me = app.as("olivia");
     expect(await me.call("getProfile", {})).toMatchObject({ id: "olivia", name: "Olivia", email: "olivia@shop.test", image: null });
     const updated = await me.call("updateProfile", { name: "Olivia Lin", image: PNG });
-    expect(updated).toMatchObject({ name: "Olivia Lin", image: PNG });
+    expect(updated).toMatchObject({ name: "Olivia Lin", image: avatarAt("user", "olivia") });
     expect(Number.isNaN(Date.parse(updated.createdAt))).toBe(false);
-    expect(await app.as("olivia", orgId).call("listMembers", {})).toMatchObject([{ userId: "olivia", name: "Olivia Lin", image: PNG }]);
+    expect(await app.as("olivia", orgId).call("listMembers", {})).toMatchObject([{ userId: "olivia", name: "Olivia Lin", image: updated.image }]);
+    expect(new Uint8Array(await (await load(updated.image!)).arrayBuffer())).toEqual(imageOf(PNG));
     await expect(me.call("updateProfile", { image: "data:text/html;base64,PGgxPg==" })).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  test("the picture Google sign-in gave shows until an upload or a removal, and the account row never holds an upload", async () => {
+    const google = "https://lh3.googleusercontent.com/a/ken=s96-c";
+    const stored = async () => (await app.db.select({ image: user.image }).from(user).where(eq(user.id, "ken")))[0]!.image;
+    await app.db.update(user).set({ image: google }).where(eq(user.id, "ken"));
+    expect(await app.as("ken").call("getProfile", {})).toMatchObject({ image: google });
+
+    const uploaded = await app.as("ken").call("updateProfile", { image: WEBP });
+    expect(uploaded.image).toEqual(avatarAt("user", "ken"));
+    expect(await stored()).toBeNull();
+
+    await app.db.update(user).set({ image: google }).where(eq(user.id, "ken"));
+    expect(await app.as("ken").call("getProfile", {})).toMatchObject({ image: uploaded.image });
+    expect(await app.as("ken").call("updateProfile", { image: null })).toMatchObject({ image: null });
+    expect(await stored()).toBeNull();
+    expect((await load(uploaded.image!)).status).toBe(404);
   });
 
   test("an API key has no profile", async () => {
@@ -85,7 +135,8 @@ describe("profiles", () => {
 
 describe("invitation links", () => {
   test("getInvitation shows a valid invitation's org, sites and sender, and whether you are the invitee", async () => {
-    await app.as("olivia", orgId).call("updateOrg", { avatar: WEBP });
+    const org = await app.as("olivia", orgId).call("updateOrg", { avatar: WEBP });
+    const site = await app.as("olivia", orgId).call("getSite", { siteId });
     await app.as("olivia", orgId).call("inviteMember", { email: "Ken@shop.test", role: "admin" });
     const token = inviteToken();
     expect(await app.as("olivia", orgId).call("listInvitations", {})).toMatchObject([{ email: "ken@shop.test", invitedByName: "Olivia Lin" }]);
@@ -96,9 +147,9 @@ describe("invitation links", () => {
       email: "ken@shop.test",
       role: "admin",
       expiresAt: expect.any(String),
-      org: { name: "Shop Co", avatar: WEBP },
+      org: { name: "Shop Co", avatar: org.avatar },
       invitedByName: "Olivia Lin",
-      sites: [{ name: "Shop", domain: "shop.test", avatar: JPEG }],
+      sites: [{ name: "Shop", domain: "shop.test", avatar: site.avatar }],
       signedInEmail: "ken@shop.test",
       emailMatches: true,
     });
@@ -108,6 +159,8 @@ describe("invitation links", () => {
       new Request("http://app.test/_parlor/actions/getInvitation", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) }),
     );
     expect(((await signedOut.json()) as { data: unknown }).data).toEqual({ ...forKen, signedInEmail: null, emailMatches: false });
+    expect(new Uint8Array(await (await load(org.avatar!)).arrayBuffer())).toEqual(imageOf(WEBP));
+    expect(new Uint8Array(await (await load(site.avatar!)).arrayBuffer())).toEqual(imageOf(JPEG));
 
     await app.as("ken").call("acceptInvitation", { token });
     expect(await app.as("ken").call("getInvitation", { token })).toMatchObject({ status: "used", org: { name: "Shop Co" }, sites: [] });

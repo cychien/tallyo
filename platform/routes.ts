@@ -2,13 +2,16 @@ import type { Database } from "@parlor/data";
 import type { ServerPlugin } from "@parlor/server";
 
 import { pruneSnapshots } from "../actions/snapshots.js";
+import { AVATAR_ROUTE, serveAvatar } from "../avatars/index.js";
 import { handlePolarWebhook, runUsageCycle } from "../billing/index.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
 import { attachHost, platform } from "./index.js";
 
 /**
- * The app's HTTP surface that is not an action, because no person or agent calls it:
+ * The app's HTTP surface that is not an action. An `<img>` loads the first, so the browser keeps
+ * the image instead of every list resending it; no person or agent calls the other two:
  *
+ * - `GET /_parlor/tallyo/avatars/<owner>/<id>/<hash>` (public): avatars.serveAvatar.
  * - `POST /webhooks/polar` (absolute, public, signature-checked): billing.handlePolarWebhook, then
  *   edge.publishOrg for the org it changed.
  * - `POST /_parlor/tallyo/jobs/minute` (public route, `Authorization: Bearer $JOBS_SECRET`): the
@@ -26,6 +29,12 @@ export function tallyoRoutes(): ServerPlugin {
       attachHost(host);
       return {
         routes: [
+          {
+            method: "GET",
+            path: AVATAR_ROUTE,
+            access: "public",
+            handle: async (request) => (host.database ? serveAvatar(host.database.read() as Database, request) : new Response(null, { status: 500 })),
+          },
           {
             method: "POST",
             path: "/jobs/minute",

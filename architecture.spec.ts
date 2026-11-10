@@ -11,6 +11,7 @@ import { expect, test } from "vitest";
  */
 const MODULES: Readonly<Record<string, readonly string[]>> = {
   analytics: ["index.ts"],
+  avatars: ["index.ts"],
   billing: ["index.ts"],
   edge: ["index.ts"],
   tenancy: ["index.ts"],

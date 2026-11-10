@@ -3,6 +3,7 @@ import { HelpCircleIcon, Settings01Icon, SidebarLeftIcon } from "@hugeicons/core
 import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
+import { Mark, Wordmark } from "../components/brand.js";
 import { Icon, type IconData } from "../components/icon.js";
 import { SoonTag } from "../components/ui/badge.js";
 import { IconButton } from "../components/ui/button.js";
@@ -43,8 +44,8 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
       <div className={cx("mb-2.5 flex h-[52px] shrink-0 items-center gap-2 border-b border-sidebar-rule", collapsed ? "-mx-2 justify-center px-2" : "-mx-3 pr-3 pl-[21px]")}>
         {collapsed ? null : (
           <Link to="/" onClick={onNavigate} className="flex items-center gap-2" aria-label="Tallyo 首頁">
-            <img src="/brand/mark.png" alt="" className="size-[26px]" />
-            <img src="/brand/wordmark.svg" alt="Tallyo" className="h-5" />
+            <Mark className="size-[26px]" />
+            <Wordmark className="h-5" />
           </Link>
         )}
         {inDrawer ? null : collapsed ? (
@@ -55,7 +56,7 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
             onClick={() => sidebarMode.set("expanded")}
             className="group relative grid size-8 place-items-center rounded-md text-mute-2 outline-none transition-colors hover:bg-ink/[0.05] hover:text-ink focus-visible:shadow-focus"
           >
-            <img src="/brand/mark.png" alt="" className="size-[26px] transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0" />
+            <Mark className="size-[26px] transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0" />
             <Icon icon={SidebarLeftIcon} size={18} className="absolute opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
           </button>
         ) : (

@@ -6,19 +6,22 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { authApi, authSecret, googleCredentials, joinGoogleIdentity } from "../auth.js";
+import { avatarSchema, setUserAvatar, userImage } from "../avatars/index.js";
 import { readPendingLink } from "../linking.js";
 import { PASSWORD_ERROR_CODES, PASSWORD_MAX, PASSWORD_MIN, passwordProblem } from "../password.js";
 import { platform } from "../platform/index.js";
-import { account, user } from "../schema/index.js";
+import { account, user, userAvatars } from "../schema/index.js";
 import { callerOf } from "../tenancy/index.js";
-import { avatarSchema } from "./avatars.js";
 import { publicAction, userAction } from "./define.js";
 
 export interface Profile {
   readonly id: string;
   readonly name: string;
   readonly email: string;
-  /** A data URL set here, a provider's image URL from Google sign-in, or null. */
+  /**
+   * The image's URL: the upload (a path on the app's origin that changes with the image), else the
+   * picture Google sign-in gave; null without one.
+   */
   readonly image: string | null;
   readonly createdAt: string;
   /** False for an account that signs in only with Google: it sets a password rather than changing one. */
@@ -34,8 +37,9 @@ function personOf(ctx: ActionContext): string {
 
 async function profileOf(db: Database, userId: string): Promise<Profile> {
   const [row] = await db
-    .select({ id: user.id, name: user.name, email: user.email, image: user.image, createdAt: user.createdAt })
+    .select({ id: user.id, name: user.name, email: user.email, providerImage: user.image, avatarHash: userAvatars.hash, createdAt: user.createdAt })
     .from(user)
+    .leftJoin(userAvatars, eq(userAvatars.userId, user.id))
     .where(eq(user.id, userId))
     .limit(1);
   if (!row) throw new ActionError("not_found", "No such account.");
@@ -44,7 +48,14 @@ async function profileOf(db: Database, userId: string): Promise<Profile> {
     .from(account)
     .where(and(eq(account.userId, userId), eq(account.providerId, "credential")))
     .limit(1);
-  return { ...row, createdAt: row.createdAt.toISOString(), hasPassword: credential !== undefined };
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    image: userImage(row.id, row.avatarHash, row.providerImage),
+    createdAt: row.createdAt.toISOString(),
+    hasPassword: credential !== undefined,
+  };
 }
 
 function passwordFailure(error: unknown): never {
@@ -77,7 +88,7 @@ export const accountActions = {
       "avatar and whether it has a password, so the sign-in page can ask it to prove itself before linking Google. " +
       "`token` is the sign-in page's error_description; it lasts 10 minutes.",
     input: z.object({ token: z.string().min(1).max(4096) }),
-    reads: [user],
+    reads: [user, userAvatars],
     run: async ({ token }, ctx): Promise<{ readonly email: string; readonly name: string; readonly image: string | null; readonly hasPassword: boolean; readonly joinsDirectly: boolean }> => {
       const link = await readPendingLink(token, await authSecret());
       if (!link) throw new ActionError("not_found", "This sign-in has expired; continue with Google again.");
@@ -105,23 +116,25 @@ export const accountActions = {
   }),
 
   getProfile: userAction({
-    description: "Your own account: name, email, avatar image and when you joined.",
+    description: "Your own account: name, email, the avatar image's URL and when you joined.",
     input: z.object({}),
-    reads: [user],
+    reads: [user, userAvatars],
     run: (_input, ctx): Promise<Profile> => profileOf(ctx.db, personOf(ctx)),
   }),
 
   updateProfile: userAction({
     description: "Change your display name or avatar image. Other members see both in the member list.",
     input: z.object({ name: z.string().trim().min(1).max(80).optional(), image: avatarSchema.optional() }),
-    writes: [user],
+    writes: [user, userAvatars],
     notifies: "account",
     run: async ({ name, image }, ctx): Promise<Profile> => {
       const userId = personOf(ctx);
+      if (image !== undefined) await setUserAvatar(ctx.db, userId, image);
       if (name !== undefined || image !== undefined) {
+        // An upload or a removal also drops the sign-in provider's picture, so removing leaves no image.
         await ctx.db
           .update(user)
-          .set({ ...(name !== undefined ? { name } : {}), ...(image !== undefined ? { image } : {}), updatedAt: platform().now() })
+          .set({ ...(name !== undefined ? { name } : {}), ...(image !== undefined ? { image: null } : {}), updatedAt: platform().now() })
           .where(eq(user.id, userId));
       }
       return profileOf(ctx.db, userId);

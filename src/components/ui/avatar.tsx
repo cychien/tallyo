@@ -30,8 +30,8 @@ export function initialOf(name: string): string {
 export type AvatarKind = "site" | "org" | "person";
 
 /**
- * A site, organization or person: the uploaded image, else the first character on a tone.
- * Organizations are ink squares, people are circles, sites are tinted squares.
+ * A site, organization or person: the uploaded image, else (also when it cannot load) the first
+ * character on a tone. Organizations are ink squares, people are circles, sites are tinted squares.
  */
 export function Avatar({
   kind,
@@ -48,9 +48,22 @@ export function Avatar({
   readonly size?: number;
   readonly className?: string | undefined;
 }) {
+  const [broken, setBroken] = useState<string | null>(null);
   const radius = kind === "person" ? "9999px" : `${Math.round(size * 0.28)}px`;
   const style = { width: size, height: size, borderRadius: radius, fontSize: Math.max(10, Math.round(size * 0.45)) };
-  if (image) return <img src={image} alt="" style={style} className={cx("shrink-0 object-cover shadow-[inset_0_0_0_1px_rgb(28_27_25/0.06)]", className)} />;
+  if (image && image !== broken) {
+    return (
+      <img
+        src={image}
+        alt=""
+        width={size}
+        height={size}
+        style={style}
+        onError={() => setBroken(image)}
+        className={cx("shrink-0 object-cover shadow-[inset_0_0_0_1px_rgb(28_27_25/0.06)]", className)}
+      />
+    );
+  }
   return (
     <span
       aria-hidden
@@ -66,7 +79,10 @@ export function Avatar({
   );
 }
 
-/** Pick, resize to a 256px WebP, and hand back a data URL; `null` removes the image. */
+/**
+ * Pick, resize to a 256px WebP, and hand back a data URL; `null` removes the image. The choice
+ * shows at once and stays until `image` is the saved one, whose URL the browser loads only then.
+ */
 export function AvatarUploader({
   kind,
   name,
@@ -75,51 +91,50 @@ export function AvatarUploader({
   hint,
   onChange,
   disabled,
-  busy,
 }: {
   readonly kind: AvatarKind;
   readonly name: string;
   readonly seed?: string | undefined;
   readonly image: string | null | undefined;
   readonly hint: string;
-  readonly onChange: (image: string | null) => void;
+  /** Saves the choice; rejects when it could not, and the saved image shows again. */
+  readonly onChange: (image: string | null) => Promise<unknown>;
   readonly disabled?: boolean;
-  readonly busy?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [lastChange, setLastChange] = useState<"upload" | "remove">("upload");
+  const saved = image ?? null;
+  const [choice, setChoice] = useState<{ readonly image: string | null; readonly over: string | null; readonly saving: boolean } | null>(null);
+  if (choice && choice.over !== saved) setChoice(null);
+  const saving = choice?.saving ?? false;
+  const save = (next: string | null) => {
+    setChoice({ image: next, over: saved, saving: true });
+    void onChange(next).then(
+      () => setChoice((current) => current && { ...current, saving: false }),
+      () => setChoice(null),
+    );
+  };
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
     setError(null);
     try {
-      const resized = await resizeImage(file, 256);
-      setLastChange("upload");
-      onChange(resized);
+      save(await resizeImage(file, 256));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "無法讀取這張圖片");
     }
   };
   return (
     <div className="flex items-center gap-4">
-      <Avatar kind={kind} name={name} seed={seed} image={image} size={64} className={kind === "person" ? "" : "!rounded-[16px] text-26"} />
+      <Avatar kind={kind} name={name} seed={seed} image={choice ? choice.image : saved} size={64} className={kind === "person" ? "" : "!rounded-[16px] text-26"} />
       <div className="grid gap-2">
         <div className="flex flex-wrap gap-0.5">
-          <Button icon={PlusIcon} onClick={() => input.current?.click()} disabled={disabled || busy} loading={busy && lastChange === "upload"}>
+          <Button icon={PlusIcon} onClick={() => input.current?.click()} disabled={disabled || saving} loading={saving && choice?.image !== null}>
             {kind === "person" ? "上傳照片" : "上傳圖片"}
           </Button>
-          {image ? (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setLastChange("remove");
-                onChange(null);
-              }}
-              disabled={disabled || busy}
-              loading={busy && lastChange === "remove"}
-            >
+          {saved || choice?.image ? (
+            <Button variant="ghost" onClick={() => save(null)} disabled={disabled || saving} loading={saving && choice?.image === null}>
               移除
             </Button>
           ) : null}

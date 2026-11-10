@@ -2,6 +2,7 @@ import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
 import { and, eq, lt } from "drizzle-orm";
 
+import { avatarUrl } from "../avatars/index.js";
 import { billingAccounts, siteAvatars, sites } from "../schema/index.js";
 import { formatScope, type OrgId, type OrgScope, type SiteId } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
@@ -55,7 +56,7 @@ export async function billingSummary(db: Database, org: OrgScope): Promise<Billi
   const [[account], siteRows] = await Promise.all([
     db.select().from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1),
     db
-      .select({ id: sites.id, name: sites.name, domain: sites.domain, avatar: siteAvatars.image, deletedAt: sites.deletedAt })
+      .select({ id: sites.id, name: sites.name, domain: sites.domain, avatarHash: siteAvatars.hash, deletedAt: sites.deletedAt })
       .from(sites)
       .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
       .where(eq(sites.scope, scope)),
@@ -67,7 +68,7 @@ export async function billingSummary(db: Database, org: OrgScope): Promise<Billi
       siteId: site.id as SiteId,
       name: site.name,
       domain: site.domain,
-      avatar: site.avatar,
+      avatar: avatarUrl("site", site.id, site.avatarHash),
       events: account.usageBySite[site.id] ?? 0,
       deleted: site.deletedAt !== null,
     }))

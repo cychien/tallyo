@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { cx } from "../lib/cx.js";
+import { Mark, Wordmark } from "./brand.js";
 
 export const LEGAL_UPDATED = "2026 年 11 月 8 日";
 export const LEGAL_CONTACT = "support@gettallyo.com";
@@ -43,8 +44,8 @@ export function LegalPage({ title, intro, children }: { readonly title: string; 
   return (
     <div className="flex min-h-dvh flex-col bg-paper px-5 pt-6 pb-5 sm:px-14 sm:pt-10 sm:pb-6">
       <Link to="/" className="flex w-fit items-center gap-[9px] rounded-md">
-        <img src="/brand/mark.png" alt="" className="size-[30px]" />
-        <img src="/brand/wordmark.svg" alt="Tallyo" className="h-6" />
+        <Mark className="size-[30px]" />
+        <Wordmark className="h-6" />
       </Link>
       <main className="mx-auto w-full max-w-[680px] pt-14 pb-20 sm:pt-20">
         <h1 className="text-28 leading-[35px] font-semibold tracking-[-0.02em] text-ink">{title}</h1>

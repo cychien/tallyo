@@ -3,18 +3,18 @@ import type { Database } from "@parlor/data";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
+import { avatarSchema, avatarUrl, setOrgAvatar } from "../avatars/index.js";
 import { endSubscriptions, openTrial } from "../billing/index.js";
 import { retireOrg } from "../edge/index.js";
 import { platform } from "../platform/index.js";
 import { billingAccounts, memberships, orgAvatars, orgs, sites } from "../schema/index.js";
 import { callerOf, formatScope, newId, type OrgId, type OrgScope, parseScope, type Role, siteIdSchema } from "../tenancy/index.js";
-import { avatarSchema, setOrgAvatar } from "./avatars.js";
 import { orgAction, userAction } from "./define.js";
 
 export interface OrgSummary {
   readonly id: OrgId;
   readonly name: string;
-  /** A data URL, or null for the default mark. */
+  /** The image's URL, a path on the app's origin that changes with the image; null for the default mark. */
   readonly avatar: string | null;
   readonly role: Role;
 }
@@ -23,13 +23,13 @@ const orgName = z.string().trim().min(1).max(80);
 
 async function orgSummary(db: Database, org: OrgScope, role: Role): Promise<OrgSummary> {
   const [row] = await db
-    .select({ name: orgs.name, avatar: orgAvatars.image })
+    .select({ name: orgs.name, avatarHash: orgAvatars.hash })
     .from(orgs)
     .leftJoin(orgAvatars, eq(orgAvatars.scope, orgs.scope))
     .where(eq(orgs.scope, formatScope(org)))
     .limit(1);
   if (!row) throw new ActionError("not_found", "No such organization.");
-  return { id: org.orgId, name: row.name, avatar: row.avatar, role };
+  return { id: org.orgId, name: row.name, avatar: avatarUrl("org", org.orgId, row.avatarHash), role };
 }
 
 export const orgActions = {
@@ -44,13 +44,13 @@ export const orgActions = {
       if (caller.kind === "anonymous") throw new ActionError("unauthenticated", "Sign in first.");
       if (caller.kind === "key") return [await orgSummary(ctx.db, { kind: "org", orgId: caller.orgId }, caller.role)];
       const rows = await ctx.db
-        .select({ id: orgs.id, name: orgs.name, avatar: orgAvatars.image, role: memberships.role })
+        .select({ id: orgs.id, name: orgs.name, avatarHash: orgAvatars.hash, role: memberships.role })
         .from(memberships)
         .innerJoin(orgs, eq(orgs.scope, memberships.scope))
         .leftJoin(orgAvatars, eq(orgAvatars.scope, memberships.scope))
         .where(eq(memberships.userId, caller.userId))
         .orderBy(orgs.name);
-      return rows.map((row) => ({ id: row.id as OrgId, name: row.name, avatar: row.avatar, role: row.role }));
+      return rows.map((row) => ({ id: row.id as OrgId, name: row.name, avatar: avatarUrl("org", row.id, row.avatarHash), role: row.role }));
     },
   }),
 

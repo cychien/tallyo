@@ -62,5 +62,6 @@ pnpm build:script && npx wrangler dev -c workers/collect/wrangler.jsonc -c worke
 - `analytics/`: the query model, compiler and reference oracle; `runQuery` is the one entry.
 - `tenancy/`: orgs as scopes, roles, sites, API keys. `edge/`: the KV and `site_policies` projection.
 - `billing/`: plans, trial, Polar. `platform/`: adapters and the app's job routes.
+- `avatars/`: images of orgs, sites and people: stored in Postgres, listed as URLs, served to cache for good.
 - `actions/`: every action, defined with `userAction`, `orgAction` or `siteAction`.
 - `clickhouse/`: HTTP client, migrations, column spec. `schema/`, `migrations/`: Postgres.

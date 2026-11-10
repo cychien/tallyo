@@ -1,5 +1,6 @@
 import { PlusIcon } from "@hugeicons/core-free-icons";
 
+import { Mark, Wordmark } from "../../components/brand.js";
 import { Icon } from "../../components/icon.js";
 import { initialOf } from "../../components/ui/avatar.js";
 import { type TagToken, TagTokens, tagLines } from "../../components/ui/snippet.js";
@@ -66,8 +67,8 @@ export function InstallArt({ siteName, domain, snippet }: { readonly siteName: s
           </div>
           <Glass className="!rounded-dialog !p-[5px]">
             <div className="flex items-center gap-[7px] rounded-[11px] bg-white py-[7px] pr-3 pl-[7px] shadow-[0_0_0_1px_rgb(28_27_25/0.06)]">
-              <img src="/brand/mark.png" alt="" className="size-6" />
-              <img src="/brand/wordmark.svg" alt="Tallyo" className="h-[19px]" />
+              <Mark className="size-6" />
+              <Wordmark className="h-[19px]" />
             </div>
           </Glass>
         </div>
