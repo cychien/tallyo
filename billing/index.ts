@@ -10,6 +10,7 @@ export {
   endSubscriptions,
   openTrial,
   portalUrl,
+  requireUnlocked,
   type SiteUsage,
 } from "./account.js";
 export { type PaidPlanId, PAID_PLAN_IDS, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
@@ -18,6 +19,10 @@ export {
   type BillingAccount,
   type BillingStatus,
   decide,
+  GRACE_DAYS,
+  graceEndsAt,
+  isLocked,
+  type LockNotice,
   type StopReason,
   type SubscriptionSnapshot,
   type Verdict,

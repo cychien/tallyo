@@ -8,6 +8,7 @@ import { Icon, type IconData } from "../components/icon.js";
 import { SoonTag } from "../components/ui/badge.js";
 import { IconButton } from "../components/ui/button.js";
 import { Tooltip } from "../components/ui/overlay.js";
+import { useLocked } from "../features/billing/lock.js";
 import { isFunnel } from "../features/funnels/steps.js";
 import type { SavedReport } from "../features/reports/describe.js";
 import { reportPinKey } from "../features/reports/report-actions.js";
@@ -189,7 +190,8 @@ function NavLink({
 }
 
 function usePinnedReports(siteId: string | null) {
-  const reports = useActionQuery("listReports", { siteId: siteId ?? "" }, { enabled: siteId !== null });
+  const locked = useLocked();
+  const reports = useActionQuery("listReports", { siteId: siteId ?? "" }, { enabled: siteId !== null && !locked });
   const intents = useIntents();
   if (!siteId) return [];
   const pinned = (report: SavedReport) => (intents.get(reportPinKey(report.id)) as boolean | undefined) ?? report.pinned;

@@ -8,6 +8,14 @@ import { type PlanId, PLANS } from "./plans.js";
  */
 export type BillingStatus = "trialing" | "active" | "past_due" | "canceled";
 export type StopReason = "over_quota" | "trial_ended" | "no_plan";
+/** What the owners were told about an unpaid org: its reports lock soon, or they have locked. */
+export type LockNotice = "warning" | "locked";
+
+/** Days an org keeps its reports after it stops paying; then they lock until someone pays. */
+export const GRACE_DAYS = 7;
+/** How long before the lock the owners are warned. */
+export const LOCK_WARNING_DAYS = 2;
+const DAY = 86_400_000;
 
 export interface BillingAccount {
   readonly orgId: OrgId;
@@ -20,6 +28,7 @@ export interface BillingAccount {
   readonly collecting: boolean;
   readonly stopReason: StopReason | null;
   readonly stopNotifiedFor: Date | null;
+  readonly unpaidSince: Date | null;
 }
 
 export interface Verdict {
@@ -39,6 +48,37 @@ export function decide(account: BillingAccount, usage: number, now: Date): Verdi
   }
   if (usage >= PLANS[account.planId].monthlyEvents) return { collecting: false, stopReason: "over_quota" };
   return { collecting: true, stopReason: null };
+}
+
+/**
+ * When the org stopped paying: the end of a trial that is over, or when its subscription fell behind
+ * on payment or ended. Null while it pays or its trial runs. Running over the plan's limit is not
+ * unpaid: collection stops, reports stay open.
+ */
+export function unpaidSince(account: Pick<BillingAccount, "status" | "trialEndsAt" | "unpaidSince" | "periodEnd">, now: Date): Date | null {
+  if (account.status === "active") return null;
+  if (account.status === "trialing") return account.trialEndsAt !== null && now >= account.trialEndsAt ? (account.unpaidSince ?? account.trialEndsAt) : null;
+  return account.unpaidSince ?? account.periodEnd;
+}
+
+/** The end of the grace period after the org stopped paying, when its reports lock; null while it pays. */
+export function graceEndsAt(account: Pick<BillingAccount, "status" | "trialEndsAt" | "unpaidSince" | "periodEnd">, now: Date): Date | null {
+  const since = unpaidSince(account, now);
+  return since === null ? null : new Date(since.getTime() + GRACE_DAYS * DAY);
+}
+
+/** Reports, the agent's site tools and API key reads are refused once the grace period is over. */
+export function isLocked(account: Pick<BillingAccount, "status" | "trialEndsAt" | "unpaidSince" | "periodEnd">, now: Date): boolean {
+  const end = graceEndsAt(account, now);
+  return end !== null && now >= end;
+}
+
+/** What the owners should have been told by `now`: nothing yet, a warning in the last days of grace, or that it locked. */
+export function lockNoticeDue(account: Pick<BillingAccount, "status" | "trialEndsAt" | "unpaidSince" | "periodEnd">, now: Date): { readonly graceEndsAt: Date; readonly notice: LockNotice } | null {
+  const end = graceEndsAt(account, now);
+  if (end === null) return null;
+  if (now >= end) return { graceEndsAt: end, notice: "locked" };
+  return end.getTime() - now.getTime() <= LOCK_WARNING_DAYS * DAY ? { graceEndsAt: end, notice: "warning" } : null;
 }
 
 /** What Polar says about a subscription, parsed from a webhook payload into Tallyo's terms. */

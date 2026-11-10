@@ -1,5 +1,5 @@
 import { useActionQuery } from "@parlor/client/react";
-import { CheckmarkCircle02Icon, Clock01Icon, CreditCardIcon, InformationCircleIcon, PauseCircleIcon } from "@hugeicons/core-free-icons";
+import { CheckmarkCircle02Icon, Clock01Icon, CreditCardIcon, InformationCircleIcon, PauseCircleIcon, SquareLock02Icon } from "@hugeicons/core-free-icons";
 import { useRouterState } from "@tanstack/react-router";
 
 import type { BillingSummary } from "../../../billing/index.js";
@@ -13,6 +13,7 @@ import { formatNumber } from "../../lib/format.js";
 import { activeOrg } from "../../org.js";
 import { setNoticeDismissed, useNoticeDismissed } from "../../shell/preferences.js";
 import { clock, monthDay } from "../settings/dates.js";
+import { lockDeadline, lockedNow } from "./lock.js";
 import { daysUntil } from "./pace.js";
 import { scrollToPlans, usePortal } from "./redirects.js";
 
@@ -39,16 +40,7 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
   if (checkoutDone && !isSubscribed(billing)) {
     return { key: "checkout_done", tone: "ok", icon: CheckmarkCircle02Icon, title: "付款完成，正在等 Polar 確認", pinned: false };
   }
-  if (!billing.collecting && billing.stopReason === "trial_ended") {
-    return {
-      key: "trial_ended",
-      tone: "error",
-      icon: PauseCircleIcon,
-      title: "試用已結束，資料收集已暫停",
-      action: owner({ label: "選擇方案", kind: "plans", look: "primary" } as const),
-      pinned: true,
-    };
-  }
+  if (billing.graceEndsAt) return unpaidBanner(billing, billing.graceEndsAt, isOwner, now);
   if (!billing.collecting && billing.stopReason === "over_quota") {
     const subscribed = isSubscribed(billing) && billing.canManageInPortal;
     return {
@@ -59,27 +51,6 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
       action: owner({ label: subscribed ? "升級方案" : "選擇方案", kind: "plans", look: "primary" } as const),
       pinned: false,
       reminder: "已達方案上限",
-    };
-  }
-  if (!billing.collecting && billing.stopReason === "no_plan") {
-    return {
-      key: "no_plan",
-      tone: "error",
-      icon: PauseCircleIcon,
-      title: "訂閱已結束，資料收集已暫停",
-      action: owner({ label: "重新訂閱", kind: "plans", look: "primary" } as const),
-      pinned: true,
-    };
-  }
-  if (billing.status === "past_due") {
-    return {
-      key: `past_due:${billing.period.end}`,
-      tone: "warn",
-      icon: CreditCardIcon,
-      title: "上次扣款失敗，Polar 正在重試",
-      action: billing.canManageInPortal ? owner({ label: "更新付款方式", kind: "portal", look: "secondary" } as const) : undefined,
-      pinned: false,
-      reminder: "扣款失敗",
     };
   }
   if (billing.status === "active" && billing.cancelAtPeriodEnd) {
@@ -108,6 +79,30 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
   return null;
 }
 
+/**
+ * The org stopped paying (its trial ended, a renewal failed, its subscription ended): the countdown to
+ * the lock while the grace period runs, then the lock. It cannot be closed.
+ */
+function unpaidBanner(billing: BillingSummary, graceEndsAt: string, isOwner: boolean, now: number): BannerState {
+  const pastDue = billing.status === "past_due";
+  const what = billing.status === "trialing" ? "試用已結束" : pastDue ? "上次扣款失敗" : "訂閱已結束";
+  const meanwhile = pastDue ? "Polar 正在重試" : "資料收集已暫停";
+  const locked = lockedNow(billing, now);
+  const fix: BannerState["action"] = pastDue
+    ? billing.canManageInPortal
+      ? { label: "更新付款方式", kind: "portal", look: "primary" }
+      : undefined
+    : { label: billing.status === "canceled" ? "重新訂閱" : "選擇方案", kind: "plans", look: "primary" };
+  return {
+    key: `unpaid:${graceEndsAt}`,
+    tone: "error",
+    icon: locked ? SquareLock02Icon : pastDue ? CreditCardIcon : PauseCircleIcon,
+    title: locked ? `${what}，報表已暫停使用` : `${what}，${meanwhile}，${lockDeadline(graceEndsAt, now)}將無法查看報表`,
+    action: isOwner ? fix : undefined,
+    pinned: true,
+  };
+}
+
 /** The current org's billing banner and whether this browser has closed it. */
 function useBillingNotice() {
   const billing = useActionQuery("getBilling", {});
@@ -115,18 +110,19 @@ function useBillingNotice() {
   const location = useRouterState({ select: (state) => state.location });
   const org = orgs.data?.find((candidate) => candidate.id === activeOrg()) ?? orgs.data?.[0];
   const onBilling = location.pathname.startsWith("/settings/billing");
+  const onLockedPage = location.pathname === "/locked";
   const checkoutDone = onBilling && (location.search as { readonly checkout?: unknown }).checkout === "done";
   const state = billing.data && org ? bannerOf(billing.data, org.role === "owner", Date.now(), checkoutDone) : null;
   const id = `${org?.id ?? ""}|${state?.key ?? ""}`;
   const dismissed = useNoticeDismissed(id) && state !== null && !state.pinned;
-  return state ? { state, dismissed, onBilling, dismiss: () => setNoticeDismissed(id, true), restore: () => setNoticeDismissed(id, false) } : null;
+  return state ? { state, dismissed, onBilling, onLockedPage, dismiss: () => setNoticeDismissed(id, true), restore: () => setNoticeDismissed(id, false) } : null;
 }
 
 /** The full-width strip under every page's header while the org's billing needs attention. */
 export function BillingBar() {
   const notice = useBillingNotice();
   const portal = usePortal();
-  if (!notice || notice.dismissed) return null;
+  if (!notice || notice.dismissed || notice.onLockedPage) return null;
   const { state } = notice;
   const action = state.action;
   return (

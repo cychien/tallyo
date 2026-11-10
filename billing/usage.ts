@@ -6,7 +6,7 @@ import type { Mailer } from "../platform/mailer.js";
 import { billingAccounts, memberships, orgs, sites, user } from "../schema/index.js";
 import type { OrgId } from "../tenancy/index.js";
 import { accountOf } from "./account.js";
-import { decide, type StopReason } from "./state.js";
+import { type BillingAccount, decide, graceEndsAt, type LockNotice, lockNoticeDue, type StopReason } from "./state.js";
 
 export interface UsageDeps {
   readonly db: Database;
@@ -35,6 +35,8 @@ export interface UsageDeps {
  *    updated in one transaction each, with `usageEvents`/`usageAt` refreshed for all.
  * 4. An org that newly stopped and was not yet told for this period gets one email to its owners
  *    (and the billing page shows the banner from `getBilling`).
+ * 5. An org that stopped paying is warned LOCK_WARNING_DAYS before its reports lock and told when
+ *    they do, once each per grace period (`lockNoticeFor`, `lockNotice`).
  * Returns the orgs whose verdict changed; the caller republishes their edge config, and the KV
  * flag reaches every edge within about a minute (D37 accepts the overshoot).
  */
@@ -82,6 +84,9 @@ export async function runUsageCycle(
     const verdict = decide(account, usage, now);
     const changed = verdict.collecting !== row.collecting || verdict.stopReason !== row.stopReason;
     const notify = !verdict.collecting && (row.stopNotifiedFor === null || row.stopNotifiedFor.getTime() !== row.periodStart.getTime());
+    const lock = lockNoticeDue(account, now);
+    const told = lock !== null && row.lockNoticeFor?.getTime() === lock.graceEndsAt.getTime() && (row.lockNotice === lock.notice || row.lockNotice === "locked");
+    const warn = lock !== null && !told;
     await deps.db
       .update(billingAccounts)
       .set({
@@ -91,10 +96,12 @@ export async function runUsageCycle(
         ...(headClosed && recount ? { usageHeadEvents: total(headBySite), usageHeadHourEvents: headHourEvents, usageHeadBySite: headBySite } : {}),
         ...(changed ? { collecting: verdict.collecting, stopReason: verdict.stopReason, updatedAt: now } : {}),
         ...(notify ? { stopNotifiedFor: row.periodStart } : {}),
+        ...(warn ? { lockNoticeFor: lock.graceEndsAt, lockNotice: lock.notice } : {}),
       })
       .where(eq(billingAccounts.scope, row.scope));
     if (changed) changedOrgs.push(account.orgId);
-    if (notify) await notifyOwners(deps, row.scope, verdict.stopReason!);
+    if (notify) await notifyOwners(deps, row.scope, stopText(verdict.stopReason!, graceEndsAt(account, now)));
+    if (warn) await notifyOwners(deps, row.scope, lockText(account, lock.notice, lock.graceEndsAt));
   }
   return { changedOrgs };
 }
@@ -141,13 +148,42 @@ async function headEventsBySite(
   return nonZero(orgSites.map(({ id, chId }) => [id, counted.get(chId) ?? 0]));
 }
 
-const STOP_TEXT: Record<StopReason, string> = {
-  over_quota: "本期的事件數已達方案上限，Tallyo 已暫停收集新資料。升級方案後一分鐘內恢復；既有報表仍可查看。",
-  trial_ended: "14 天試用已結束，Tallyo 已暫停收集新資料。選擇方案後一分鐘內恢復；既有報表仍可查看。",
-  no_plan: "訂閱已結束，Tallyo 已暫停收集新資料。重新訂閱後一分鐘內恢復；既有報表仍可查看。",
-};
+interface Notice {
+  readonly subject: (org: string) => string;
+  readonly text: string;
+}
 
-async function notifyOwners(deps: UsageDeps, scope: string, reason: StopReason): Promise<void> {
+/** "11/24 16:20" in Taiwan, where Tallyo's customers read their mail. */
+function taipei(at: Date): string {
+  return new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+}
+
+function stopText(reason: StopReason, graceEnd: Date | null): Notice {
+  const reports = graceEnd ? `報表可以查看到 ${taipei(graceEnd)}，之後要有方案才能查看。` : "既有報表仍可查看。";
+  const text: Record<StopReason, string> = {
+    over_quota: `本期的事件數已達方案上限，Tallyo 已暫停收集新資料。升級方案後一分鐘內恢復；${reports}`,
+    trial_ended: `14 天試用已結束，Tallyo 已暫停收集新資料。選擇方案後一分鐘內恢復；${reports}`,
+    no_plan: `訂閱已結束，Tallyo 已暫停收集新資料。重新訂閱後一分鐘內恢復；${reports}`,
+  };
+  return { subject: (org) => `Tallyo：${org} 已暫停收集資料`, text: text[reason] };
+}
+
+function lockText(account: BillingAccount, notice: LockNotice, graceEnd: Date): Notice {
+  const fix = account.status === "past_due" ? "更新付款方式" : account.status === "canceled" ? "重新訂閱" : "選擇方案";
+  const why = account.status === "past_due" ? "上次扣款沒有成功" : account.status === "canceled" ? "訂閱已結束" : "14 天試用已結束";
+  if (notice === "locked") {
+    return {
+      subject: (org) => `Tallyo：${org} 的報表已暫停使用`,
+      text: `${why}，寬限期已在 ${taipei(graceEnd)} 結束，組織成員暫時無法查看報表，AI 助理和 API 也無法讀取網站資料。${fix}後立刻恢復，過去的資料都會保留。`,
+    };
+  }
+  return {
+    subject: (org) => `Tallyo：${org} 的報表將在 ${taipei(graceEnd)} 暫停使用`,
+    text: `${why}。${taipei(graceEnd)} 之後，組織成員將無法查看報表，AI 助理和 API 也無法讀取網站資料。在那之前${fix}就不會中斷，過去的資料都會保留。`,
+  };
+}
+
+async function notifyOwners(deps: UsageDeps, scope: string, notice: Notice): Promise<void> {
   const owners = await deps.db
     .select({ email: user.email, org: orgs.name })
     .from(memberships)
@@ -157,7 +193,7 @@ async function notifyOwners(deps: UsageDeps, scope: string, reason: StopReason):
   if (owners.length === 0) return;
   await deps.mailer.send({
     to: owners.map((owner) => owner.email),
-    subject: `Tallyo：${owners[0]!.org} 已暫停收集資料`,
-    text: `${STOP_TEXT[reason]}\n\n${deps.origin}/billing\n`,
+    subject: notice.subject(owners[0]!.org),
+    text: `${notice.text}\n\n${deps.origin}/billing\n`,
   });
 }

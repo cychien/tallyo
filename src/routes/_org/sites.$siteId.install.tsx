@@ -9,6 +9,7 @@ import { SplitHeading, SplitLayout } from "../../components/split-layout.js";
 import { Button } from "../../components/ui/button.js";
 import { useCopy } from "../../components/ui/feedback.js";
 import { Snippet } from "../../components/ui/snippet.js";
+import { redirectIfLocked } from "../../features/billing/lock.js";
 import { engineerEmail, installPrompt, visitSummary } from "../../features/onboarding/install.js";
 import { InstallArt } from "../../features/onboarding/install-art.js";
 import { OnboardingFooter, StepDots } from "../../features/onboarding/steps.js";
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/_org/sites/$siteId/install")({
       "Install a site's tracking snippet: copy it, copy a prompt for a coding agent, or email it to an engineer. " +
       "Checks every few seconds for the first event; once one arrives it shows where the first visit came from and opens the site's overview.",
   },
+  beforeLoad: ({ context }) => redirectIfLocked(context),
   loader: ({ context, params }) =>
     Promise.all([ensureActionQueryData(context, "getSite", { siteId: params.siteId }), ensureActionQueryData(context, "listSites", {})]).catch(routeActionErrors()),
   component: Install,

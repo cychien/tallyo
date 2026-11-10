@@ -103,8 +103,10 @@ export function PageHeader({ title, actions, status, className }: { readonly tit
         <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2.5">
           {actions}
           {status ? <span className="hidden text-12.5 text-mute-2 @2xl/main:inline">{status}</span> : null}
-          <BillingReminder />
-          <AskTallyoButton />
+          <span className="flex items-center gap-1.5">
+            <BillingReminder />
+            <AskTallyoButton />
+          </span>
         </div>
       </div>
     </header>,

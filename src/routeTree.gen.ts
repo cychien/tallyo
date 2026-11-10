@@ -21,6 +21,7 @@ import { Route as OrgShellRouteImport } from "./routes/_org/_shell";
 import { Route as InviteTokenRouteImport } from "./routes/invite.$token";
 import { Route as OrgShellIndexRouteImport } from "./routes/_org/_shell/index";
 import { Route as OrgShellBillingRouteImport } from "./routes/_org/_shell/billing";
+import { Route as OrgShellLockedRouteImport } from "./routes/_org/_shell/locked";
 import { Route as OrgShellOrgRouteImport } from "./routes/_org/_shell/org";
 import { Route as OrgShellSettingsRouteImport } from "./routes/_org/_shell/settings";
 import { Route as OrgOnboardingSiteRouteImport } from "./routes/_org/onboarding.site";
@@ -96,6 +97,11 @@ const OrgShellIndexRoute = OrgShellIndexRouteImport.update({
 const OrgShellBillingRoute = OrgShellBillingRouteImport.update({
   id: "/billing",
   path: "/billing",
+  getParentRoute: () => OrgShellRoute,
+} as any);
+const OrgShellLockedRoute = OrgShellLockedRouteImport.update({
+  id: "/locked",
+  path: "/locked",
   getParentRoute: () => OrgShellRoute,
 } as any);
 const OrgShellOrgRoute = OrgShellOrgRouteImport.update({
@@ -208,6 +214,7 @@ export interface FileRoutesByFullPath {
   "/terms": typeof TermsRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/billing": typeof OrgShellBillingRoute;
+  "/locked": typeof OrgShellLockedRoute;
   "/org": typeof OrgShellOrgRoute;
   "/settings": typeof OrgShellSettingsRouteWithChildren;
   "/onboarding/site": typeof OrgOnboardingSiteRoute;
@@ -238,6 +245,7 @@ export interface FileRoutesByTo {
   "/terms": typeof TermsRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/billing": typeof OrgShellBillingRoute;
+  "/locked": typeof OrgShellLockedRoute;
   "/org": typeof OrgShellOrgRoute;
   "/onboarding/site": typeof OrgOnboardingSiteRoute;
   "/settings/billing": typeof OrgShellSettingsBillingRoute;
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   "/_org/_shell": typeof OrgShellRouteWithChildren;
   "/invite/$token": typeof InviteTokenRoute;
   "/_org/_shell/billing": typeof OrgShellBillingRoute;
+  "/_org/_shell/locked": typeof OrgShellLockedRoute;
   "/_org/_shell/org": typeof OrgShellOrgRoute;
   "/_org/_shell/settings": typeof OrgShellSettingsRouteWithChildren;
   "/_org/onboarding/site": typeof OrgOnboardingSiteRoute;
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | "/terms"
     | "/invite/$token"
     | "/billing"
+    | "/locked"
     | "/org"
     | "/settings"
     | "/onboarding/site"
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | "/terms"
     | "/invite/$token"
     | "/billing"
+    | "/locked"
     | "/org"
     | "/onboarding/site"
     | "/settings/billing"
@@ -360,6 +371,7 @@ export interface FileRouteTypes {
     | "/_org/_shell"
     | "/invite/$token"
     | "/_org/_shell/billing"
+    | "/_org/_shell/locked"
     | "/_org/_shell/org"
     | "/_org/_shell/settings"
     | "/_org/onboarding/site"
@@ -477,6 +489,13 @@ declare module "@tanstack/react-router" {
       path: "/billing";
       fullPath: "/billing";
       preLoaderRoute: typeof OrgShellBillingRouteImport;
+      parentRoute: typeof OrgShellRoute;
+    };
+    "/_org/_shell/locked": {
+      id: "/_org/_shell/locked";
+      path: "/locked";
+      fullPath: "/locked";
+      preLoaderRoute: typeof OrgShellLockedRouteImport;
       parentRoute: typeof OrgShellRoute;
     };
     "/_org/_shell/org": {
@@ -655,6 +674,7 @@ const OrgShellSitesSiteIdRouteWithChildren =
 
 interface OrgShellRouteChildren {
   OrgShellBillingRoute: typeof OrgShellBillingRoute;
+  OrgShellLockedRoute: typeof OrgShellLockedRoute;
   OrgShellOrgRoute: typeof OrgShellOrgRoute;
   OrgShellSettingsRoute: typeof OrgShellSettingsRouteWithChildren;
   OrgShellIndexRoute: typeof OrgShellIndexRoute;
@@ -663,6 +683,7 @@ interface OrgShellRouteChildren {
 
 const OrgShellRouteChildren: OrgShellRouteChildren = {
   OrgShellBillingRoute: OrgShellBillingRoute,
+  OrgShellLockedRoute: OrgShellLockedRoute,
   OrgShellOrgRoute: OrgShellOrgRoute,
   OrgShellSettingsRoute: OrgShellSettingsRouteWithChildren,
   OrgShellIndexRoute: OrgShellIndexRoute,

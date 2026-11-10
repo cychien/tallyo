@@ -8,6 +8,8 @@ import {
 import type { Database } from "@parlor/data";
 import type { z } from "zod";
 
+import { requireUnlocked } from "../billing/index.js";
+import { platform } from "../platform/index.js";
 import {
   type OrgAccess,
   type OrgScope,
@@ -26,7 +28,8 @@ import {
  * - `userAction`: works without an org (list my orgs, create an org, accept an invitation).
  * - `orgAction`: runs in the caller's org with at least `role`.
  * - `siteAction`: an org action whose input names `siteId`; `run` gets the `SiteHandle`, the only
- *   way to obtain one, which is what the analytics engine requires.
+ *   way to obtain one, which is what the analytics engine requires. An org past its unpaid grace
+ *   period is refused here (billing `requireUnlocked`), so no site read or change slips past it.
  * - `publicAction`: callable signed out, for pages shown before sign-in. It may reveal only what
  *   its input itself authorizes, such as an invitation token's own invitation.
  *
@@ -114,7 +117,7 @@ export function siteAction<I extends z.ZodType<{ readonly siteId: SiteId }>, O>(
       run: async (input, ctx) => {
         const access = await authorize(ctx, role);
         const org = requireOrgScope(ctx);
-        const site = await resolveSite(ctx.db, org, input.siteId);
+        const [site] = await Promise.all([resolveSite(ctx.db, org, input.siteId), requireUnlocked(ctx.db, org, platform().now())]);
         return run(input, { ...ctx, db: ctx.db, org, access, site });
       },
     }),

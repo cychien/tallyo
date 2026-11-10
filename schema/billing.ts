@@ -7,7 +7,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 
-import type { BillingStatus, PlanId, StopReason } from "../billing/index.js";
+import type { BillingStatus, LockNotice, PlanId, StopReason } from "../billing/index.js";
 import { orgScopeFk } from "./orgs.js";
 
 /**
@@ -43,6 +43,11 @@ export const billingAccounts = pgTable(
     usageHeadBySite: jsonb("usage_head_by_site").$type<Record<string, number>>(),
     /** Period start for which the owners were told collection stopped; notify once per period. */
     stopNotifiedFor: timestamp("stop_notified_for", { withTimezone: true }),
+    /** When a subscription fell behind (past_due) or ended; a trial that ended counts from its end unless this is set. */
+    unpaidSince: timestamp("unpaid_since", { withTimezone: true }),
+    /** The grace end the owners were last told about, and what they were told (state.ts `LockNotice`). */
+    lockNoticeFor: timestamp("lock_notice_for", { withTimezone: true }),
+    lockNotice: text("lock_notice").$type<LockNotice>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [orgScopeFk([table.scope], "billing_accounts_scope_fk")],

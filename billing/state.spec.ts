@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { OrgId } from "../tenancy/index.js";
 import { parseSubscription, verifyWebhook } from "./polar.js";
-import { type BillingAccount, decide } from "./state.js";
+import { type BillingAccount, decide, graceEndsAt, isLocked, lockNoticeDue, unpaidSince } from "./state.js";
 
 const NOW = new Date("2026-11-10T00:00:00Z");
 const account = (overrides: Partial<BillingAccount> = {}): BillingAccount => ({
@@ -16,6 +16,7 @@ const account = (overrides: Partial<BillingAccount> = {}): BillingAccount => ({
   collecting: true,
   stopReason: null,
   stopNotifiedFor: null,
+  unpaidSince: null,
   ...overrides,
 });
 
@@ -33,6 +34,37 @@ describe("decide (D3, D4, D44)", () => {
   test("canceled stops; past_due keeps collecting while Polar retries", () => {
     expect(decide(account({ status: "canceled" }), 0, NOW)).toEqual({ collecting: false, stopReason: "no_plan" });
     expect(decide(account({ status: "past_due" }), 0, NOW)).toEqual({ collecting: true, stopReason: null });
+  });
+});
+
+const at = (iso: string) => new Date(iso);
+
+describe("the unpaid grace period", () => {
+  test("a paying org, also one over its plan's limit, never locks", () => {
+    expect(graceEndsAt(account(), NOW)).toBeNull();
+    expect(isLocked(account({ collecting: false, stopReason: "over_quota" }), NOW)).toBe(false);
+  });
+  test("a trial counts from its end, and only once it has ended", () => {
+    const trial = account({ status: "trialing", planId: "trial", trialEndsAt: at("2026-11-03T00:00:00Z") });
+    expect(unpaidSince({ ...trial, trialEndsAt: at("2026-11-12T00:00:00Z") }, NOW)).toBeNull();
+    expect(graceEndsAt(trial, NOW)).toEqual(at("2026-11-10T00:00:00Z"));
+    expect(isLocked(trial, at("2026-11-09T23:59:59Z"))).toBe(false);
+    expect(isLocked(trial, NOW)).toBe(true);
+  });
+  test("a stored date wins over a trial's end, as the rollout gave ended trials a full grace period", () => {
+    const trial = account({ status: "trialing", planId: "trial", trialEndsAt: at("2026-10-01T00:00:00Z"), unpaidSince: at("2026-11-08T00:00:00Z") });
+    expect(graceEndsAt(trial, NOW)).toEqual(at("2026-11-15T00:00:00Z"));
+  });
+  test("a failed renewal and an ended subscription count from when they happened", () => {
+    expect(graceEndsAt(account({ status: "past_due", unpaidSince: at("2026-11-02T00:00:00Z") }), NOW)).toEqual(at("2026-11-09T00:00:00Z"));
+    expect(isLocked(account({ status: "past_due", unpaidSince: at("2026-11-02T00:00:00Z") }), NOW)).toBe(true);
+    expect(graceEndsAt(account({ status: "canceled" }), NOW)).toEqual(at("2026-12-08T00:00:00Z"));
+  });
+  test("owners are warned in the last two days, then told it locked", () => {
+    const pastDue = (since: string) => account({ status: "past_due", unpaidSince: at(since) });
+    expect(lockNoticeDue(pastDue("2026-11-06T00:00:00Z"), NOW)).toBeNull();
+    expect(lockNoticeDue(pastDue("2026-11-05T00:00:00Z"), NOW)).toEqual({ graceEndsAt: at("2026-11-12T00:00:00Z"), notice: "warning" });
+    expect(lockNoticeDue(pastDue("2026-11-03T00:00:00Z"), NOW)).toEqual({ graceEndsAt: NOW, notice: "locked" });
   });
 });
 

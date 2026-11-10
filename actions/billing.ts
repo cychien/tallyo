@@ -27,11 +27,13 @@ export const billingActions = {
   getBilling: orgAction({
     description:
       "The organization's plan, trial, current period, events used against the limit and by site, and whether " +
-      "collection is stopped and why. Usage is recounted every minute. Reports stay readable when collection stops.",
+      "collection is stopped and why. Usage is recounted every minute. Over the plan's limit, reports stay readable. " +
+      "An org that stops paying (its trial ended, a renewal failed, its subscription ended) keeps its reports until " +
+      "graceEndsAt; after that `locked` is true and every site tool is refused until an owner pays.",
     role: "viewer",
     input: z.object({}),
     reads: [billingAccounts, sites, siteAvatars],
-    run: (_input, { db, org }): Promise<BillingSummary> => billingSummary(db, org),
+    run: (_input, { db, org }): Promise<BillingSummary> => billingSummary(db, org, platform().now()),
   }),
 
   listPlans: orgAction({

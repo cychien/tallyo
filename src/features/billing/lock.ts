@@ -1,0 +1,36 @@
+import { ensureActionQueryData, useActionQuery } from "@parlor/client/react";
+import { redirect } from "@tanstack/react-router";
+
+import type { BillingSummary } from "../../../billing/index.js";
+import { clock, monthDay } from "../settings/dates.js";
+import { daysUntil } from "./pace.js";
+
+type Lockable = Pick<BillingSummary, "locked" | "graceEndsAt">;
+
+/** Whether the org's reports are locked now; a summary read before the grace period ran out still counts. */
+export function lockedNow(billing: Lockable, now: number): boolean {
+  return billing.locked || (billing.graceEndsAt !== null && now >= Date.parse(billing.graceEndsAt));
+}
+
+/** The current org's lock, false until its billing is known. */
+export function useLocked(): boolean {
+  const billing = useActionQuery("getBilling", {});
+  return billing.data ? lockedNow(billing.data, Date.now()) : false;
+}
+
+/** When the grace period ends, said the way a deadline is: "5 天後（11/24 16:20）", "明天 16:20 之後", "今天 16:20 之後". */
+export function lockDeadline(graceEndsAt: string, now: number): string {
+  const end = new Date(graceEndsAt);
+  const today = new Date(now);
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  if (sameDay(end, today)) return `今天 ${clock(graceEndsAt)} 之後`;
+  if (sameDay(end, tomorrow)) return `明天 ${clock(graceEndsAt)} 之後`;
+  return `${daysUntil(graceEndsAt, now)} 天後（${monthDay(graceEndsAt)} ${clock(graceEndsAt)}）`;
+}
+
+/** A site's pages, once the org's reports lock, give way to the page that says why and how to pay. */
+export async function redirectIfLocked(context: Parameters<typeof ensureActionQueryData>[0]): Promise<void> {
+  const billing = await ensureActionQueryData(context, "getBilling", {}).catch(() => null);
+  if (billing && lockedNow(billing, Date.now())) throw redirect({ to: "/locked", replace: true });
+}

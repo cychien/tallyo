@@ -7,7 +7,7 @@ import { billingAccounts, siteAvatars, sites } from "../schema/index.js";
 import { formatScope, type OrgId, type OrgScope, type SiteId } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
 import { type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
-import { type BillingAccount, type BillingStatus, decide, type StopReason, type SubscriptionSnapshot } from "./state.js";
+import { type BillingAccount, type BillingStatus, decide, GRACE_DAYS, graceEndsAt, isLocked, type StopReason, type SubscriptionSnapshot } from "./state.js";
 
 /** What the billing page and the `getBilling` tool show. */
 export interface BillingSummary {
@@ -26,6 +26,12 @@ export interface BillingSummary {
   readonly stopReason: StopReason | null;
   readonly cancelAtPeriodEnd: boolean;
   readonly canManageInPortal: boolean;
+  /** When the org stopped paying (a trial's end, a failed renewal, an ended subscription); null while it pays. */
+  readonly unpaidSince: string | null;
+  /** When the reports lock, GRACE_DAYS after `unpaidSince`; null while it pays. */
+  readonly graceEndsAt: string | null;
+  /** Reports, the agent's site tools and API key reads are refused until someone pays. */
+  readonly locked: boolean;
 }
 
 export interface SiteUsage {
@@ -51,7 +57,7 @@ export async function openTrial(tx: Database, org: OrgScope, now: Date): Promise
   });
 }
 
-export async function billingSummary(db: Database, org: OrgScope): Promise<BillingSummary> {
+export async function billingSummary(db: Database, org: OrgScope, now: Date): Promise<BillingSummary> {
   const scope = formatScope(org);
   const [[account], siteRows] = await Promise.all([
     db.select().from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1),
@@ -63,6 +69,8 @@ export async function billingSummary(db: Database, org: OrgScope): Promise<Billi
   ]);
   if (!account) throw new ActionError("not_found", "This organization has no billing account.");
   const plan = PLANS[account.planId];
+  const terms = accountOf(account);
+  const graceEnd = graceEndsAt(terms, now);
   const bySite = siteRows
     .map((site) => ({
       siteId: site.id as SiteId,
@@ -89,7 +97,34 @@ export async function billingSummary(db: Database, org: OrgScope): Promise<Billi
     stopReason: account.stopReason,
     cancelAtPeriodEnd: account.cancelAtPeriodEnd,
     canManageInPortal: account.polarCustomerId !== null,
+    unpaidSince: graceEnd ? new Date(graceEnd.getTime() - GRACE_DAYS * 86_400_000).toISOString() : null,
+    graceEndsAt: graceEnd?.toISOString() ?? null,
+    locked: isLocked(terms, now),
   };
+}
+
+/**
+ * The gate every site action passes (actions/define.ts): an org past its grace period cannot read
+ * reports or change sites until someone pays. Worded for an agent, which gets it as the tool's error.
+ */
+export async function requireUnlocked(db: Database, org: OrgScope, now: Date): Promise<void> {
+  const [row] = await db
+    .select({
+      status: billingAccounts.status,
+      trialEndsAt: billingAccounts.trialEndsAt,
+      unpaidSince: billingAccounts.unpaidSince,
+      periodEnd: billingAccounts.periodEnd,
+    })
+    .from(billingAccounts)
+    .where(eq(billingAccounts.scope, formatScope(org)))
+    .limit(1);
+  if (!row || !isLocked(row, now)) return;
+  const reason = row.status === "trialing" ? "its trial ended" : row.status === "past_due" ? "its last payment failed" : "its subscription ended";
+  throw new ActionError(
+    "forbidden",
+    `This organization's reports are locked: ${reason} and the ${GRACE_DAYS}-day grace period is over. ` +
+      "An owner can choose a plan (startCheckout) or update the payment method (openBillingPortal); see getBilling.",
+  );
 }
 
 /** A Polar checkout for `planId`, with the org as the customer's external id (A13 upgrade). */
@@ -134,6 +169,9 @@ export async function applySubscription(
   if (!account || snapshot.version <= account.subscriptionVersion) return { changed: false };
   const newPeriod = account.periodStart.getTime() !== snapshot.periodStart.getTime();
   const usage = newPeriod ? 0 : account.usageEvents;
+  // Polar's past_due covers its whole retry schedule; the grace period counts from the first failure.
+  const stillUnpaid = (account.status === "past_due" || account.status === "canceled") && account.unpaidSince !== null;
+  const unpaidSince = snapshot.status === "active" ? null : stillUnpaid ? account.unpaidSince : new Date(snapshot.version);
   const next = {
     status: snapshot.status,
     planId: snapshot.planId,
@@ -144,6 +182,7 @@ export async function applySubscription(
     periodEnd: snapshot.periodEnd,
     cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
     subscriptionVersion: snapshot.version,
+    unpaidSince,
     usageEvents: usage,
     ...(newPeriod ? { usageBySite: {}, usageHeadEvents: null, usageHeadHourEvents: null, usageHeadBySite: null } : {}),
   };
@@ -172,5 +211,6 @@ export function accountOf(row: typeof billingAccounts.$inferSelect): BillingAcco
     collecting: row.collecting,
     stopReason: row.stopReason,
     stopNotifiedFor: row.stopNotifiedFor,
+    unpaidSince: row.unpaidSince,
   };
 }
