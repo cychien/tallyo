@@ -16,8 +16,6 @@ export function LinkedNotice() {
   }, [shown]);
   if (!shown) return null;
   return (
-    <PageBanner tone="ok" icon={Link01Icon} title="已連結你的 Google 帳號" onClose={() => setShown(false)}>
-      這個 Email 原本就有 Tallyo 帳號，之後用 Google 或 Email 和密碼都能登入同一個帳號。
-    </PageBanner>
+    <PageBanner tone="ok" icon={Link01Icon} title="已連結你的 Google 帳號，之後用 Google 或密碼都能登入" onClose={() => setShown(false)} />
   );
 }

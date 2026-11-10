@@ -13,12 +13,11 @@ export const BANNER_TONES: Record<NoticeTone, { readonly bar: string; readonly i
   error: { bar: "border-danger-line bg-danger-soft text-danger-ink", icon: "text-danger", pill: "bg-danger-soft text-danger-ink shadow-[inset_0_0_0_1px_var(--color-danger-line)]" },
 };
 
-/** A full-width strip under the page header: what is going on, one action, and a close button unless it must stay. */
+/** A full-width strip under the page header: what is going on in one line, one action, and a close button unless it must stay. */
 export function PageBanner({
   tone,
   icon,
   title,
-  children,
   action,
   onClose,
   below,
@@ -26,7 +25,6 @@ export function PageBanner({
   readonly tone: NoticeTone;
   readonly icon: IconData;
   readonly title: ReactNode;
-  readonly children?: ReactNode;
   readonly action?: ReactNode;
   readonly onClose?: (() => void) | undefined;
   readonly below?: ReactNode;
@@ -36,12 +34,9 @@ export function PageBanner({
     <div role={tone === "error" ? "alert" : "status"} className={cx("shrink-0 border-b", look.bar)}>
       <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 text-13 @3xl/main:px-8">
         <Icon icon={icon} size={16} className={cx("shrink-0", look.icon)} />
-        <p className="min-w-0 flex-1 basis-80">
-          <b className="font-medium">{title}</b>
-          {children ? <span className="ml-2 opacity-80">{children}</span> : null}
-        </p>
+        <p className="min-w-0 flex-1 basis-60 font-medium">{title}</p>
         {action}
-        {onClose ? <IconButton icon={Cancel01Icon} label="關閉提示" size="sm" onClick={onClose} className="-mr-1.5 text-current opacity-70 hover:opacity-100" /> : null}
+        {onClose ? <IconButton icon={Cancel01Icon} label="關閉提示" size="sm" iconSize={12} onClick={onClose} className="-mr-1.5 text-current opacity-70 hover:opacity-100" /> : null}
       </div>
       {below ? <div className="mx-auto w-full max-w-[1600px] px-4 pb-2 @3xl/main:px-8">{below}</div> : null}
     </div>

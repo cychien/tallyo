@@ -10,10 +10,12 @@ import { SplitHeading, SplitNote } from "../../components/split-layout.js";
 import { Avatar } from "../../components/ui/avatar.js";
 import { Button, ButtonLink } from "../../components/ui/button.js";
 import { Notice } from "../../components/ui/feedback.js";
-import { Field, Input, PasswordInput } from "../../components/ui/field.js";
+import { Field, PasswordInput } from "../../components/ui/field.js";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp.js";
 import { failureMessage } from "./flow.js";
 
 const RESEND_AFTER_S = 60;
+const CODE_LENGTH = 6;
 
 interface PendingAccount {
   readonly email: string;
@@ -54,7 +56,7 @@ export function LinkGoogle({ token, next }: { readonly token: string; readonly n
     <>
       <p className="mb-3.5 flex items-center gap-1.5 text-12 font-medium text-[#9a7448]">
         <i className="size-1.5 rounded-full bg-[#d9a256]" />
-        連結 Google 前的確認
+        連結 Google 前確認
       </p>
       {byCode ? (
         <SplitHeading title="輸入驗證碼">
@@ -161,6 +163,7 @@ function CodeStep({ account, next }: { readonly account: PendingAccount; readonl
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [wait, setWait] = useState(RESEND_AFTER_S);
   const proof = useLinkAfterProof(next);
   const sent = useRef(false);
@@ -185,37 +188,49 @@ function CodeStep({ account, next }: { readonly account: PendingAccount; readonl
     return () => clearTimeout(timer);
   }, [wait]);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const verify = async (otp: string) => {
+    if (busy || otp.length < CODE_LENGTH) return;
     setBusy(true);
     setError("");
     try {
-      await auth.emailOtp.signIn({ email: account.email, otp: code });
+      await auth.emailOtp.signIn({ email: account.email, otp });
     } catch (failure) {
       setError(failureMessage(failure));
       setBusy(false);
       return;
     }
+    setAccepted(true);
     await proof.link();
     setBusy(false);
   };
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void verify(code);
+  };
   return (
-    <form onSubmit={(event) => void submit(event)} className="mt-5">
+    <form onSubmit={submit} className="mt-5">
       <Field label="驗證碼" htmlFor="link-code" error={error || undefined}>
-        <Input
+        <InputOTP
           id="link-code"
-          name="code"
-          size="lg"
+          maxLength={CODE_LENGTH}
           value={code}
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-          inputMode="numeric"
+          onChange={(next) => {
+            setCode(next);
+            if (error) setError("");
+          }}
+          onComplete={(otp: string) => void verify(otp)}
           autoComplete="one-time-code"
-          placeholder="6 位數字"
           aria-invalid={error ? true : undefined}
+          success={accepted}
+          disabled={accepted}
           autoFocus
-          required
-          controlClassName="text-center text-20 font-semibold tracking-[0.4em]"
-        />
+        >
+          <InputOTPGroup>
+            {Array.from({ length: CODE_LENGTH }, (_, index) => (
+              <InputOTPSlot key={index} index={index} />
+            ))}
+          </InputOTPGroup>
+        </InputOTP>
       </Field>
       <p className="mt-2 text-12.5 text-mute-2">
         {wait > 0 ? (
@@ -227,7 +242,7 @@ function CodeStep({ account, next }: { readonly account: PendingAccount; readonl
         )}
       </p>
       <LinkError message={proof.error} next={next} />
-      <Button type="submit" variant="primary" size="lg" loading={busy || proof.linking} disabled={code.length < 6} className="mt-6 w-full">
+      <Button type="submit" variant="primary" size="lg" loading={busy || proof.linking} disabled={code.length < CODE_LENGTH} className="mt-6 w-full">
         驗證並連結 Google
       </Button>
     </form>
