@@ -139,7 +139,7 @@ export function RankingBars({
         <button
           type="button"
           onClick={() => setExpanded((open) => !open)}
-          className="mt-0.5 ml-3 h-7 self-start rounded-md px-1.5 text-11.5 font-medium text-mute-2 hover:bg-well hover:text-ink-2"
+          className="mt-0.5 ml-3 h-7 self-start rounded-md px-1.5 text-12 font-medium text-mute-2 hover:bg-well hover:text-ink-2"
         >
           {expanded ? "收合" : `再顯示 ${hidden}${result?.truncated ? "+" : ""} 筆`}
         </button>

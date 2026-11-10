@@ -259,7 +259,7 @@ export function SaveReportDialog({
                   <Checkbox checked={picked.includes(chart.key)} onChange={(checked) => setPicked(checked ? [...picked, chart.key] : picked.filter((key) => key !== chart.key))} />
                   {chart.label}
                   {chart.hint ? <Badge size="sm">{chart.hint}</Badge> : null}
-                  {chart.note ? <span className="text-11.5 text-mute-2">{chart.note}</span> : null}
+                  {chart.note ? <span className="text-12 text-mute-2">{chart.note}</span> : null}
                 </label>
               ))}
             </div>

@@ -7,21 +7,20 @@ import { cx } from "../../lib/cx.js";
 
 /**
  * A one-time code, one box per digit: a focus ring that slides between boxes, digits that land with a
- * spring, a sweep over pasted digits, a wave while the code is checked, and a bounce once it is accepted.
- * Pasting a whole message finds the code in it. Motion stops under prefers-reduced-motion.
+ * spring, and a sweep over pasted digits. Pasting a whole message finds the code in it. Motion stops
+ * under prefers-reduced-motion.
  */
-type Sweep = { readonly id: number; readonly from: number; readonly to: number; readonly tone: "paste" | "success" };
+type Sweep = { readonly id: number; readonly from: number; readonly to: number };
 
 interface Status {
   readonly invalid: boolean;
-  readonly success: boolean;
   readonly sweep: Sweep | null;
   readonly landing: boolean;
 }
 
-const StatusContext = createContext<Status>({ invalid: false, success: false, sweep: null, landing: false });
+const StatusContext = createContext<Status>({ invalid: false, sweep: null, landing: false });
 
-const SWEEP_TIMING = { paste: { duration: 0.4, stagger: 0.045 }, success: { duration: 0.42, stagger: 0.048 } } as const;
+const SWEEP = { duration: 0.4, stagger: 0.045 } as const;
 const RING_TRAVEL = 0.42;
 const DIGIT_SPRING = { type: "spring", duration: 0.3, bounce: 0.2 } as const;
 const DIGITS = "^[0-9\\u0660-\\u0669\\u06f0-\\u06f9]+$";
@@ -56,14 +55,12 @@ export function InputOTP({
   onChange,
   onPaste,
   onPasteCapture,
-  success = false,
   maxLength,
   children,
   ...props
 }: Omit<ComponentProps<typeof OTPInput>, "render" | "children"> & {
   readonly children?: ReactNode;
   readonly containerClassName?: string;
-  readonly success?: boolean;
 }) {
   const invalid = ariaInvalid === true || ariaInvalid === "true";
   const reduceMotion = useReducedMotion();
@@ -73,9 +70,9 @@ export function InputOTP({
   const [held, setHeld] = useState(typeof defaultValue === "string" ? defaultValue : "");
   const current = value ?? held;
 
-  const startSweep = (from: number, to: number, tone: Sweep["tone"]) => {
+  const startSweep = (from: number, to: number) => {
     sweepId.current += 1;
-    setSweep({ id: sweepId.current, from, to, tone });
+    setSweep({ id: sweepId.current, from, to });
   };
   const commit = (next: string) => {
     if (value === undefined) setHeld(next);
@@ -83,7 +80,7 @@ export function InputOTP({
   };
   const handleChange = (typed: string) => {
     const next = westernDigits(typed);
-    if (!reduceMotion && next.length - current.length > 1) startSweep(current.length, next.length, "paste");
+    if (!reduceMotion && next.length - current.length > 1) startSweep(current.length, next.length);
     commit(next);
   };
   const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
@@ -97,7 +94,7 @@ export function InputOTP({
     const pasted = pasteInto(current, event.clipboardData.getData("text/plain"), maxLength, input.selectionStart ?? current.length, input.selectionEnd ?? current.length);
     if (!pasted || pasted.next === current) return;
     flushSync(() => {
-      if (!reduceMotion) startSweep(pasted.from, pasted.to, "paste");
+      if (!reduceMotion) startSweep(pasted.from, pasted.to);
       commit(pasted.next);
     });
     const { length } = input.value;
@@ -105,14 +102,8 @@ export function InputOTP({
   };
 
   useEffect(() => {
-    if (!success || reduceMotion) return;
-    sweepId.current += 1;
-    setSweep({ id: sweepId.current, from: 0, to: maxLength, tone: "success" });
-  }, [success, maxLength, reduceMotion]);
-
-  useEffect(() => {
     if (!sweep) return;
-    const { duration, stagger } = SWEEP_TIMING[sweep.tone];
+    const { duration, stagger } = SWEEP;
     const span = duration + stagger * (sweep.to - sweep.from);
     const timers = [window.setTimeout(() => setSweep(null), span * 1000), window.setTimeout(() => setWritten(sweep.id), stagger * (sweep.to - sweep.from - 1) * 1000)];
     return () => {
@@ -120,12 +111,11 @@ export function InputOTP({
     };
   }, [sweep]);
 
-  const landing = sweep?.tone === "paste" && written !== sweep.id;
+  const landing = sweep !== null && written !== sweep.id;
 
   return (
-    <StatusContext.Provider value={{ invalid, success, sweep, landing }}>
+    <StatusContext.Provider value={{ invalid, sweep, landing }}>
       <OTPInput
-        data-success={success || undefined}
         aria-invalid={ariaInvalid}
         value={current}
         onChange={handleChange}
@@ -215,12 +205,11 @@ export function InputOTPGroup({ className, ...props }: ComponentProps<"div">) {
 
 export function InputOTPSlot({ index, className, style, ...props }: ComponentProps<"div"> & { readonly index: number }) {
   const context = useContext(OTPInputContext);
-  const { invalid, success, sweep, landing } = useContext(StatusContext);
+  const { sweep } = useContext(StatusContext);
   const { char, isActive } = context?.slots[index] ?? {};
   const swept = sweep !== null && index >= sweep.from && index < sweep.to;
-  const complete = context?.slots.every((slot) => Boolean(slot.char)) ?? false;
   const reduceMotion = useReducedMotion();
-  const delay = swept && sweep?.tone === "paste" ? (index - sweep.from) * SWEEP_TIMING.paste.stagger : 0;
+  const delay = swept ? (index - sweep.from) * SWEEP.stagger : 0;
 
   return (
     <div
@@ -229,16 +218,15 @@ export function InputOTPSlot({ index, className, style, ...props }: ComponentPro
       data-index={index}
       className={cx(
         "relative flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-(--otp-radius) bg-white text-22 font-semibold tabular-nums text-ink shadow-field outline-none data-[active=true]:z-10",
-        swept && sweep?.tone === "success" && "otp-bounce",
         className,
       )}
       style={{ ...style, "--otp-trail-index": sweep ? index - sweep.from : 0, "--otp-land": `${delay}s` } as CSSProperties}
       {...props}
     >
       {swept && sweep ? (
-        <span key={`${sweep.id}-${index}`} aria-hidden className={cx("pointer-events-none absolute inset-0 rounded-(--otp-radius)", sweep.tone === "success" ? "otp-trail-success" : "otp-trail")} />
+        <span key={`${sweep.id}-${index}`} aria-hidden className="otp-trail pointer-events-none absolute inset-0 rounded-(--otp-radius)" />
       ) : null}
-      <span className={cx("relative grid place-items-center [perspective:240px]", complete && !invalid && !success && !landing && "otp-processing")} style={{ "--otp-wave-index": index } as CSSProperties}>
+      <span className="relative grid place-items-center [perspective:240px]">
         <span aria-hidden className={cx("col-start-1 row-start-1 size-1.5 rounded-full bg-line-4 transition-opacity delay-(--otp-land) duration-150 ease-out motion-reduce:transition-none", char ? "opacity-0" : "opacity-100")} />
         <AnimatePresence initial={false} custom={delay}>
           {char ? (

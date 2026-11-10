@@ -114,7 +114,7 @@ export function SourceTrendCard({
             ))}
           </ul>
         ) : (
-          <h2 className="text-12.5 font-medium text-ink">來源趨勢比較</h2>
+          <h2 className="text-14 font-medium text-ink">來源趨勢比較</h2>
         )}
         {onSave ? <SaveChartButton chart="來源趨勢比較" onClick={onSave} className="absolute top-2.5 right-3.5" /> : null}
       </header>

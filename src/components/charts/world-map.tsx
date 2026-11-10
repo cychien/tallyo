@@ -86,7 +86,7 @@ export function WorldMap({
   const loaded = useAtlas();
   const { show, hide, tip } = useHoverTip();
   if (loaded === undefined || loaded === "error") {
-    return <div className={cx("grid h-[200px] w-full place-items-center text-11.5 text-faint", className)}>{loaded === "error" ? "地圖載入失敗" : "載入地圖…"}</div>;
+    return <div className={cx("grid h-[200px] w-full place-items-center text-12 text-faint", className)}>{loaded === "error" ? "地圖載入失敗" : "載入地圖…"}</div>;
   }
   const max = Math.max(0, ...values.values());
   const pinned = marker ? loaded.countries.find((country) => country.code === marker.code) : undefined;
@@ -139,7 +139,7 @@ export function WorldMap({
             <i className="absolute -top-[4.5px] -left-[4.5px] size-[9px] rounded-full bg-brand shadow-[0_0_0_1.5px_#ffffff]" />
             <b
               className={cx(
-                "absolute -top-[17px] text-11.5 font-medium whitespace-nowrap text-ink [text-shadow:0_0_2px_#fff,0_0_2px_#fff,0_0_3px_#fff,0_0_4px_#fff]",
+                "absolute -top-[17px] text-12 font-medium whitespace-nowrap text-ink [text-shadow:0_0_2px_#fff,0_0_2px_#fff,0_0_3px_#fff,0_0_4px_#fff]",
                 flip ? "right-[9px]" : "left-[9px]",
               )}
             >

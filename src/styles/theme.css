@@ -237,6 +237,9 @@
       [role="menuitemcheckbox"],
       [role="option"],
       [role="tab"],
+      [role="checkbox"],
+      [role="radio"],
+      [role="switch"],
       select,
       summary,
       label:has(input:not(:disabled)),
@@ -316,38 +319,16 @@
   padding-block: 0.5px;
 }
 
-/* InputOTP (components/ui/input-otp.tsx): the wave while a code is checked, the sweep over pasted digits, the bounce once accepted. */
+/* InputOTP (components/ui/input-otp.tsx): the sweep over pasted digits. */
 :root {
-  --otp-wave-duration: 1150ms;
-  --otp-wave-stagger: 70ms;
-  --otp-wave-dim: 0.28;
   --otp-trail-duration: 400ms;
   --otp-trail-stagger: 45ms;
   --otp-trail-color: rgb(47 107 85 / 45%);
   --otp-trail-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --otp-success-duration: 340ms;
-  --otp-success-stagger: 48ms;
-  --otp-success-color: var(--color-brand);
-  --otp-bounce-duration: 420ms;
-  --otp-bounce-lift: 8px;
-}
-
-.otp-processing {
-  animation: otp-processing var(--otp-wave-duration) ease-in-out calc(var(--otp-wave-index) * var(--otp-wave-stagger)) infinite both;
-  will-change: opacity;
 }
 
 .otp-trail {
   animation: otp-trail var(--otp-trail-duration) var(--otp-trail-ease) calc(var(--otp-trail-index) * var(--otp-trail-stagger)) forwards;
-}
-
-.otp-trail-success {
-  animation: otp-trail-success var(--otp-success-duration) cubic-bezier(0.33, 0, 0.67, 1) calc(var(--otp-trail-index) * var(--otp-success-stagger)) forwards;
-}
-
-.otp-bounce {
-  animation: otp-bounce var(--otp-bounce-duration) linear calc(var(--otp-trail-index) * var(--otp-success-stagger)) forwards;
-  will-change: transform;
 }
 
 @keyframes otp-trail {
@@ -359,62 +340,9 @@
   }
 }
 
-@keyframes otp-trail-success {
-  0%,
-  24% {
-    box-shadow: 0 0 0 3px var(--otp-success-color);
-  }
-  100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
-}
-
-@keyframes otp-bounce {
-  0% {
-    transform: translateY(0);
-    animation-timing-function: var(--otp-trail-ease);
-  }
-  22% {
-    transform: translateY(calc(var(--otp-bounce-lift) * -1));
-    animation-timing-function: linear;
-  }
-  38% {
-    transform: translateY(calc(var(--otp-bounce-lift) * -1));
-    animation-timing-function: cubic-bezier(0.4, 0, 0.5, 1);
-  }
-  60% {
-    transform: translateY(calc(var(--otp-bounce-lift) * 0.3));
-    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 1);
-  }
-  78% {
-    transform: translateY(calc(var(--otp-bounce-lift) * -0.15));
-    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 1);
-  }
-  92% {
-    transform: translateY(calc(var(--otp-bounce-lift) * 0.06));
-    animation-timing-function: cubic-bezier(0.33, 0, 0.67, 1);
-  }
-  100% {
-    transform: translateY(0);
-  }
-}
-
-@keyframes otp-processing {
-  0%,
-  40%,
-  100% {
-    opacity: 1;
-  }
-  16% {
-    opacity: var(--otp-wave-dim);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .otp-processing,
-  .otp-trail,
-  .otp-trail-success,
-  .otp-bounce {
+  .otp-trail {
     animation: none;
   }
 }
+

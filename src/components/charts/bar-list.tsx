@@ -55,7 +55,7 @@ export function BarList({
   return (
     <div className={cx("@container flex flex-col", className)}>
       <div className={cx("grid gap-x-2.5", withShare ? COLUMNS_WITH_SHARE : COLUMNS)}>
-        <div className={cx("grid h-[30px] grid-cols-subgrid items-center border-b border-line-2 px-[18px] text-11.5 text-faint", span)}>
+        <div className={cx("grid h-[30px] grid-cols-subgrid items-center border-b border-line-2 px-[18px] text-12 text-faint", span)}>
           <span className="flex min-w-0 items-center">
             {labelHeader}
           </span>

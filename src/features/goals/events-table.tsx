@@ -8,7 +8,6 @@ import { Delta, EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { pageOf, Pagination } from "../../components/ui/pagination.js";
 import { SortTh, Table, Td, Th, Tr } from "../../components/ui/table.js";
 import { changeOf, formatNumber, formatRelative } from "../../lib/format.js";
-import { EventIcon } from "./matcher-label.js";
 import type { EventRow, Goal } from "./queries.js";
 
 type SortKey = "events" | "visitors" | "change" | "lastSeenAt";
@@ -104,11 +103,8 @@ export function EventsTable({
                 return (
                   <Tr key={row.name}>
                     <Td align="left" className="!h-12">
-                      <span className="flex max-w-[20rem] min-w-32 items-center gap-[3px] text-13 text-ink-2">
-                        <EventIcon kind="event" size={13} />
-                        <span className="truncate" title={row.name}>
-                          {row.name}
-                        </span>
+                      <span className="block max-w-[20rem] min-w-32 truncate text-13 text-ink-2" title={row.name}>
+                        {row.name}
                       </span>
                     </Td>
                     <Td>{formatNumber(row.events)}</Td>

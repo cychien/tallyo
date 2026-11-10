@@ -47,7 +47,7 @@ export function MixBar({ parts, legendLimit = 5 }: { readonly parts: readonly Mi
           <i key={part.key} className="block h-full" title={`${part.label} ${formatPercent(part.value / total, 0)}`} style={{ width: `${(part.value / total) * 100}%`, background: part.color }} />
         ))}
       </div>
-      <div className="mt-[9px] flex flex-wrap gap-x-3.5 gap-y-1 text-11.5 text-ink-2">
+      <div className="mt-[9px] flex flex-wrap gap-x-3.5 gap-y-1 text-12 text-ink-2">
         {parts.slice(0, legendLimit).map((part) => (
           <span key={part.key} className="flex items-center gap-1.5">
             <i className="size-2 rounded-[2px]" style={{ background: part.color }} />
@@ -70,7 +70,7 @@ export function heatColor(ratio: number): string {
 /** The 少 → 多 scale under a heatmap or map. */
 export function HeatLegend({ className }: { readonly className?: string | undefined }) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5 text-10.5 text-faint", className)}>
+    <span className={cx("inline-flex items-center gap-1.5 text-12 text-faint", className)}>
       少
       <span className="flex gap-0.5">
         {HEAT.slice(1).map((color) => (

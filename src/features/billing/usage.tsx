@@ -37,7 +37,7 @@ export function UsageCard({ billing, pace }: { readonly billing: BillingSummary;
           <span className={cx("ml-auto text-13 font-medium", over ? "text-warn-mute" : "text-mute")}>{billing.usage.percent}%</span>
         </div>
         <Meter label="本期用量" value={events / limit} projected={projected !== null && !over ? projected / limit : undefined} tone={over ? "warn" : "brand"} />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-11.5 text-mute-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-12 text-mute-2">
           <span className="inline-flex items-center gap-1.5">
             <i className={cx("size-2.5 rounded-[3px]", over ? "bg-warn" : "bg-brand")} />
             已使用
@@ -54,7 +54,7 @@ export function UsageCard({ billing, pace }: { readonly billing: BillingSummary;
       </div>
       {bySite.length > 0 ? (
         <div className="-mx-5 -mb-5">
-          <div className={cx(SITE_ROW, "h-[34px] text-11.5 text-mute-2")}>
+          <div className={cx(SITE_ROW, "h-[34px] text-12 text-mute-2")}>
             <span>依網站</span>
             <span className="hidden @2xl/main:block" />
             <span className="text-right">事件</span>
@@ -68,7 +68,7 @@ export function UsageCard({ billing, pace }: { readonly billing: BillingSummary;
                   <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
                     <Avatar kind="site" name={site.name} seed={site.siteId} image={site.avatar} />
                     <span className={cx("truncate", site.deleted ? "text-mute-2" : "text-ink")}>{site.name}</span>
-                    <small className="hidden truncate text-11.5 text-mute-2 @xl/main:inline">{site.deleted ? "已刪除" : site.domain}</small>
+                    <small className="hidden truncate text-12 text-mute-2 @xl/main:inline">{site.deleted ? "已刪除" : site.domain}</small>
                   </div>
                   <ShareBar value={share} className="hidden @2xl/main:block" />
                   <span className="text-right text-ink">{formatNumber(site.events)}</span>

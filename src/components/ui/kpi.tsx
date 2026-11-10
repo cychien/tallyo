@@ -32,7 +32,7 @@ export function KpiTile({
         {label}
       </span>
       <span className="truncate text-19 font-semibold tracking-[-0.025em] text-ink @xl/main:text-21">{value}</span>
-      {foot ? <span className="mt-0.5 grid min-h-4 gap-px text-11.5 whitespace-nowrap text-faint">{foot}</span> : null}
+      {foot ? <span className="mt-0.5 grid min-h-[18px] gap-px text-12 whitespace-nowrap text-faint">{foot}</span> : null}
     </>
   );
   if (!onSelect) return <div className={cx(TILE, "bg-white", className)}>{body}</div>;

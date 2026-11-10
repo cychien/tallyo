@@ -98,7 +98,7 @@ export function SourceRankingCard({
     if (column === "share") {
       return (
         <Td key={column}>
-          <span className="inline-flex items-center gap-2">
+          <span className="flex items-center justify-end gap-2">
             <ShareBar value={row.share ?? 0} color={channelColor(parseSource(row.source).channel)} className="w-12" />
             <span className="w-11 text-right">{formatPercent(row.share)}</span>
           </span>
@@ -112,7 +112,7 @@ export function SourceRankingCard({
   return (
     <Card className="mt-4">
       <header className="flex min-h-[52px] flex-wrap items-center gap-x-2 gap-y-1 px-[18px] py-2">
-        <h2 className="text-12.5 font-medium text-ink">來源排行</h2>
+        <h2 className="text-14 font-medium text-ink">來源排行</h2>
         <span className="text-12.5 text-mute-2">勾選最多 {MAX_COMPARED_SOURCES} 個比較趨勢</span>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
           {onSave ? <SaveChartButton chart="來源排行" onClick={onSave} /> : null}

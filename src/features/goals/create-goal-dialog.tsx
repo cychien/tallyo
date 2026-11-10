@@ -201,7 +201,7 @@ function PathInput({ siteId, value, onChange, invalid }: { readonly siteId: stri
   return (
     <div className="grid gap-[7px]">
       <Autocomplete label="頁面路徑" value={value} onChange={onChange} items={items} placeholder="例如 /pricing 或 /blog/*" invalid={invalid} suffix={countHint(exact?.events)} />
-      <p className="text-11.5 leading-[18px] text-mute-2">* 代表任意字元，例如 /pricing* 或 /blog/*/comments。</p>
+      <p className="text-12 leading-[18px] text-mute-2">* 代表任意字元，例如 /pricing* 或 /blog/*/comments。</p>
     </div>
   );
 }

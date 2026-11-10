@@ -22,7 +22,7 @@ export function Th({ align = "right", className, ...props }: ThHTMLAttributes<HT
   return (
     <th
       className={cx(
-        "h-9 border-b border-line-2 px-3 text-11.5 font-medium whitespace-nowrap text-mute-2 first:pl-[18px] last:pr-[18px]",
+        "h-9 border-b border-line-2 px-3 text-12 font-medium whitespace-nowrap text-mute-2 first:pl-[18px] last:pr-[18px]",
         align === "left" ? "text-left" : align === "center" ? "text-center" : "text-right",
         className,
       )}
@@ -62,5 +62,5 @@ export function Td({ align = "right", className, ...props }: TdHTMLAttributes<HT
 
 /** The rank number in the first column. */
 export function Rank({ n }: { readonly n: number }) {
-  return <span className="inline-block w-4 text-11.5 text-faint">{n}</span>;
+  return <span className="inline-block w-4 text-12 text-faint">{n}</span>;
 }

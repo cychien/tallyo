@@ -81,7 +81,7 @@ export function InviteCard() {
                 {selected ? <Icon icon={CheckmarkCircle02Icon} size={14} className="text-brand" /> : null}
                 {ROLE_LABELS[candidate]}
               </b>
-              <p className="mt-[3px] text-11.5 leading-[18px] text-mute-2">{allowed ? ROLE_DESCRIPTIONS[candidate] : "只有擁有者可以邀請擁有者。"}</p>
+              <p className="mt-[3px] text-12 leading-[18px] text-mute-2">{allowed ? ROLE_DESCRIPTIONS[candidate] : "只有擁有者可以邀請擁有者。"}</p>
             </button>
           );
         })}
@@ -98,7 +98,7 @@ export function InviteCard() {
 }
 
 function ListHead({ children }: { readonly children: ReactNode }) {
-  return <div className={cx(ROW, "h-[34px] text-11.5 text-mute-2")}>{children}</div>;
+  return <div className={cx(ROW, "h-[34px] text-12 text-mute-2")}>{children}</div>;
 }
 
 export function MembersCard() {
@@ -146,7 +146,7 @@ export function MembersCard() {
                       {member.name}
                       {me ? <span className="font-normal text-mute-2">（你）</span> : null}
                     </b>
-                    <small className="mt-px block truncate text-11.5 text-mute-2">{member.email}</small>
+                    <small className="mt-px block truncate text-12 text-mute-2">{member.email}</small>
                   </div>
                 </div>
                 <div className="justify-self-start">
@@ -250,7 +250,7 @@ export function PendingInvitationsCard() {
                 </span>
                 <div className="min-w-0">
                   <b className="block truncate text-13.5 font-medium text-ink">{invitation.email}</b>
-                  <small className="mt-px block truncate text-11.5 text-mute-2">
+                  <small className="mt-px block truncate text-12 text-mute-2">
                     等待接受 · {invitation.invitedByName ? `邀請人 ${invitation.invitedByName}` : "由 API 金鑰邀請"}
                     <span className="@2xl/main:hidden"> · {monthDay(invitation.expiresAt)} 到期</span>
                   </small>

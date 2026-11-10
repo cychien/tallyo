@@ -122,7 +122,7 @@ function ColumnFunnel({ figures, worst, baselineLabel, firstNote, className }: L
         <div aria-hidden className="pointer-events-none absolute top-[30px] right-[22px] left-[62px]" style={{ height: BAR_HEIGHT }}>
           {[1, 0.75, 0.5, 0.25, 0].map((tick) => (
             <div key={tick} className={cx("absolute inset-x-0 border-t", tick === 0 ? "border-line-4" : "border-line-2")} style={{ top: (1 - tick) * BAR_HEIGHT }}>
-              <span className="absolute top-[-7px] right-[calc(100%+10px)] text-10.5 text-faint">{formatPercent(tick, 0)}</span>
+              <span className="absolute top-[-7px] right-[calc(100%+10px)] text-12 text-faint">{formatPercent(tick, 0)}</span>
             </div>
           ))}
         </div>
@@ -140,7 +140,7 @@ function ColumnStep({ figure, index, worst, baselineLabel, firstNote, last }: { 
   return (
     <>
       <div className="@container/step relative z-[1] grid min-w-0 content-start gap-1.5">
-        <span className="h-4 text-center text-11.5 leading-4 font-medium text-mute">{shareText(figure.share)}</span>
+        <span className="h-[18px] text-center text-12 font-medium text-mute">{shareText(figure.share)}</span>
         <div className="relative" style={{ height: BAR_HEIGHT }}>
           {hasBaseline ? <i className="absolute inset-x-0 bottom-0 rounded-[6px_6px_2px_2px]" style={{ height: barExtent(figure.baselineShare), background: BASELINE_BAR }} /> : null}
           <i className="absolute bottom-0 left-[20%] w-[60%] rounded-[6px_6px_2px_2px]" style={{ height: barExtent(figure.share), background: PRIMARY }} />
@@ -174,7 +174,7 @@ function StackedFunnel({ figures, worst, baselineLabel, firstNote, className }: 
             <div className="flex min-w-0 items-center gap-1.5 text-13 font-medium text-ink-2">
               {step.icon ? <Icon icon={step.icon} size={14} className="text-mute-2" /> : null}
               <span className="truncate">{step.label}</span>
-              <span className="ml-auto pl-2 text-11.5 font-medium text-mute">{shareText(figure.share)}</span>
+              <span className="ml-auto pl-2 text-12 font-medium text-mute">{shareText(figure.share)}</span>
             </div>
             <div className="relative h-7">
               {hasBaseline ? <i className="absolute inset-y-0 left-0 rounded-[2px_6px_6px_2px]" style={{ width: barExtent(figure.baselineShare), background: BASELINE_BAR }} /> : null}
@@ -201,14 +201,14 @@ function StepCount({ figure, index, firstNote, size }: { readonly figure: StepFi
   return (
     <div className="flex flex-wrap items-baseline gap-x-2">
       <b className={cx("font-semibold tracking-[-0.02em] text-ink", size === "lg" ? "text-20" : "text-17")}>{formatNumber(figure.step.count)}</b>
-      <span className={cx("text-11.5 text-mute", size === "lg" && "@max-[160px]/step:basis-full")}>{index === 0 ? firstNote : `上一步的 ${formatPercent(figure.fromPrevious)}`}</span>
+      <span className={cx("text-12 text-mute", size === "lg" && "@max-[160px]/step:basis-full")}>{index === 0 ? firstNote : `上一步的 ${formatPercent(figure.fromPrevious)}`}</span>
     </div>
   );
 }
 
 function BaselineNote({ figure, index, label }: { readonly figure: StepFigures; readonly index: number; readonly label: string }) {
   return (
-    <div className="text-11.5 text-faint">
+    <div className="text-12 text-faint">
       {label} {index === 0 ? formatNumber(figure.step.baseline) : formatPercent(figure.baselineFromPrevious)}
     </div>
   );
@@ -225,7 +225,7 @@ function DropPill({ drop, worst }: { readonly drop: number | null; readonly wors
 /** The two populations a FunnelChart with baselines shows, as color swatches. */
 export function FunnelLegend({ primary, baseline = "全部訪客" }: { readonly primary: string; readonly baseline?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-11.5 text-mute">
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-12 text-mute">
       {[
         { label: primary, color: PRIMARY },
         { label: baseline, color: BASELINE_SWATCH },

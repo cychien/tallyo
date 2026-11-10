@@ -26,10 +26,10 @@ export function InstallSection({ site }: { readonly site: SiteDetail }) {
       <CodeBlock title="送出事件與營收" meta="· 選用" value={EVENTS_SNIPPET}>
         <EventsSnippet />
       </CodeBlock>
-      <div className="-mb-2 text-11.5 font-medium text-mute-2">進階設定</div>
+      <div className="-mb-2 text-12 font-medium text-mute-2">進階設定</div>
       <Disclosure icon={Globe02Icon} title="用自己網域轉送" description="避開廣告阻擋，也讓 Safari 的回訪訪客超過 7 天仍被認得。">
         <p className="text-13 leading-relaxed text-mute">
-          在你的伺服器把 <code className="rounded-xs bg-well px-[5px] py-px font-mono text-11.5 text-ink-2">/tallyo/*</code> 轉送到 Tallyo 收集端，再改用下面這行。Safari 會清掉網頁程式寫的資料，經由自己網域設定的 cookie 才能讓回訪的訪客超過 7 天仍被認得。
+          在你的伺服器把 <code className="rounded-xs bg-well px-[5px] py-px font-mono text-12 text-ink-2">/tallyo/*</code> 轉送到 Tallyo 收集端，再改用下面這行。Safari 會清掉網頁程式寫的資料，經由自己網域設定的 cookie 才能讓回訪的訪客超過 7 天仍被認得。
         </p>
         <CodeBlock title="轉送版追蹤碼" value={site.install.proxySnippet} wrap>
           <Snippet html={site.install.proxySnippet} />

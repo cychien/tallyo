@@ -34,7 +34,7 @@ export function UserMenu({ collapsed }: { readonly collapsed: boolean }) {
             <>
               <span className="grid min-w-0 flex-1 gap-px">
                 <b className="truncate text-13 font-medium text-ink">{name}</b>
-                <small className="truncate text-11.5 text-mute-2">{role ? ROLE_LABELS[role] : session.user.email}</small>
+                <small className="truncate text-12 text-mute-2">{role ? ROLE_LABELS[role] : session.user.email}</small>
               </span>
               <Icon icon={UnfoldIcon} size={14} className="text-faint" />
             </>
@@ -44,7 +44,7 @@ export function UserMenu({ collapsed }: { readonly collapsed: boolean }) {
     >
       <div className="px-2 pt-1.5 pb-2">
         <p className="truncate text-13 font-medium text-ink">{name}</p>
-        <p className="truncate text-11.5 text-mute-2">{session.user.email}</p>
+        <p className="truncate text-12 text-mute-2">{session.user.email}</p>
       </div>
       <MenuSeparator />
       <MenuLink icon={UserCircleIcon} render={<Link to="/settings/profile" />}>

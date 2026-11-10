@@ -30,7 +30,7 @@ function AttributionNote({ result }: { readonly result: RankingResult | FunnelRe
   if (!attribution) return null;
   const share = result.kind === "ranking" && direct && lookbackDays !== undefined && direct.onlyDirect !== null && direct.fromEarlierSource !== null ? direct : null;
   return (
-    <p className="border-t border-line-2 px-[18px] py-[11px] text-11.5 leading-relaxed text-mute-2">
+    <p className="border-t border-line-2 px-[18px] py-[11px] text-12 leading-relaxed text-mute-2">
       轉換依 <b className="font-medium text-ink-2">{t(`attribution.${attribution}`)}</b> 歸因
       {lookbackDays !== undefined ? ` · ${t("attribution.lookback", { days: lookbackDays })}` : ""}
       {share
@@ -156,7 +156,7 @@ export function RankingResultView({ definition, result, labels }: { readonly def
                 {result.metrics.map((key) => (
                   <Td key={key} className={cx(sort.key === key ? "font-medium text-ink" : "text-ink-2")}>
                     {sort.key === key && max > 0 ? (
-                      <span className="inline-flex items-center gap-2.5">
+                      <span className="flex items-center justify-end gap-2.5">
                         <ShareBar value={(row.values[key] ?? 0) / max} className="hidden w-12 @3xl/main:block" />
                         {formatMetric(key, row.values[key], currency)}
                       </span>

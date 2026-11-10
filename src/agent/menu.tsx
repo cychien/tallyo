@@ -170,7 +170,7 @@ export function MenuRadioItem({
 }
 
 export function MenuLabel({ children }: { readonly children: ReactNode }) {
-  return <p className="px-2 pt-1.5 pb-1 text-11 font-medium text-mute-2">{children}</p>;
+  return <p className="px-2 pt-1.5 pb-1 text-12 font-medium text-mute-2">{children}</p>;
 }
 
 export function MenuSeparator() {
@@ -182,7 +182,7 @@ export function ChoiceText({ name, detail }: { readonly name: string; readonly d
   return (
     <>
       <span className="truncate leading-5">{name}</span>
-      {detail ? <span className="truncate text-11 leading-4 text-mute-2">{detail}</span> : null}
+      {detail ? <span className="truncate text-12 text-mute-2">{detail}</span> : null}
     </>
   );
 }

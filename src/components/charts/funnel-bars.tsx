@@ -73,7 +73,7 @@ export function FunnelBars({
             <span className="grid gap-px text-right leading-[14px] text-mute">
               {formatCount(step.count)}
               {index > 0 ? (
-                <small className={cx("text-11 leading-[13px] whitespace-nowrap", highlight === index ? "font-medium text-danger" : "text-faint")}>流失 {formatPercent(drops[index - 1] ?? null)}</small>
+                <small className={cx("text-12 whitespace-nowrap", highlight === index ? "font-medium text-danger" : "text-faint")}>流失 {formatPercent(drops[index - 1] ?? null)}</small>
               ) : null}
             </span>
           </div>

@@ -69,7 +69,7 @@ export function CodeBlock({ title, meta, value, children, wrap = false, classNam
   return (
     <div className={cx("min-w-0 overflow-hidden rounded-lg bg-sunk shadow-[inset_0_0_0_1px_var(--color-line-3)]", className)}>
       {title ? (
-        <div className="flex h-[38px] items-center gap-2 border-b border-line-2 pr-1.5 pl-[13px] text-11.5 text-mute-2">
+        <div className="flex h-[38px] items-center gap-2 border-b border-line-2 pr-1.5 pl-[13px] text-12 text-mute-2">
           <b className="font-medium text-ink-2">{title}</b>
           {meta ? <span>{meta}</span> : null}
           <span className="ml-auto">
@@ -94,13 +94,13 @@ export const CODE = {
 
 /** ↑ 9.1% / ↓ 4.2% / ↑ 0.04 pp. `value` is a fraction for relative changes, a difference for points. */
 export function Delta({ value, kind = "relative", invert = false, className }: { readonly value: number | null | undefined; readonly kind?: "relative" | "points"; readonly invert?: boolean; readonly className?: string | undefined }) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return <span className={cx("text-11.5 text-faint", className)}>–</span>;
+  if (value === null || value === undefined || !Number.isFinite(value)) return <span className={cx("text-12 text-faint", className)}>–</span>;
   const rounded = kind === "points" ? Math.round(value * 10000) / 100 : Math.round(value * 1000) / 10;
   const direction = rounded > 0 ? "up" : rounded < 0 ? "down" : "flat";
   const good = invert ? direction === "down" : direction === "up";
   const text = kind === "points" ? `${Math.abs(rounded).toFixed(2)} pp` : `${Math.abs(rounded).toFixed(1)}%`;
   return (
-    <span className={cx("inline-flex items-center gap-0.5 text-11.5 font-medium whitespace-nowrap", direction === "flat" ? "text-mute-2" : good ? "text-up" : "text-down", className)}>
+    <span className={cx("inline-flex items-center gap-0.5 text-12 font-medium whitespace-nowrap", direction === "flat" ? "text-mute-2" : good ? "text-up" : "text-down", className)}>
       {direction === "flat" ? null : <Icon icon={direction === "up" ? ArrowUp02Icon : ArrowDown02Icon} size={11} strokeWidth={2} />}
       {text}
     </span>
@@ -142,7 +142,7 @@ export function EmptyState({ icon, title, children, action, className }: { reado
         </span>
       ) : null}
       <p className="text-12.5 text-mute-2">{title}</p>
-      {children ? <p className="max-w-sm text-11.5 leading-relaxed text-faint">{children}</p> : null}
+      {children ? <p className="max-w-sm text-12 leading-relaxed text-faint">{children}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );

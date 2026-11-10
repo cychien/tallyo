@@ -10,7 +10,7 @@ export function PolarLink() {
         <>
           <img src="/brand/polar-og.jpg" alt="" width={640} height={360} className="aspect-video w-full object-cover" />
           <div className="grid gap-1 border-t border-line-2 px-3.5 pt-3 pb-3.5">
-            <span className="flex items-center gap-1.5 text-11.5 text-mute-2">
+            <span className="flex items-center gap-1.5 text-12 text-mute-2">
               <img src="/brand/polar.svg" alt="" className="size-3 shrink-0" />
               polar.sh
             </span>

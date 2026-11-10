@@ -32,7 +32,7 @@ export function Heatmap({
       <div role="img" aria-label={label} className="grid gap-[3px]" style={{ ...template, minWidth: 40 + columns * (minCell + 3) }}>
         {rowLabels.map((rowLabel, row) => (
           <div key={rowLabel} className="contents">
-            <span className="flex items-center text-11.5 text-mute-2">{rowLabel}</span>
+            <span className="flex items-center text-12 text-mute-2">{rowLabel}</span>
             {Array.from({ length: columns }, (_, column) => {
               const value = values[row]?.[column] ?? 0;
               const color = heatColor(max > 0 ? value / max : 0);
@@ -50,7 +50,7 @@ export function Heatmap({
         ))}
         <span />
         {columnLabels.map((columnLabel, column) => (
-          <span key={column} className="mt-[3px] text-10.5 text-faint">
+          <span key={column} className="mt-[3px] text-12 text-faint">
             {columnLabel}
           </span>
         ))}

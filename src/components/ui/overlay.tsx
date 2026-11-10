@@ -131,7 +131,7 @@ export function MenuItem({
     >
       {icon ? <Icon icon={icon} size={15} /> : null}
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      {hint ? <span className="text-11.5 text-faint">{hint}</span> : null}
+      {hint ? <span className="text-12 text-faint">{hint}</span> : null}
     </BaseMenu.Item>
   );
 }
@@ -171,7 +171,7 @@ export function MenuCheckboxItem({ checked, onChange, children, disabled }: { re
 }
 
 export function MenuLabel({ children }: { readonly children: ReactNode }) {
-  return <div className="px-2 pt-1.5 pb-1 text-11 text-faint">{children}</div>;
+  return <div className="px-2 pt-1.5 pb-1 text-12 text-faint">{children}</div>;
 }
 
 export function MenuSeparator() {
@@ -229,7 +229,7 @@ export function Tooltip({ content, children, side = "top" }: { readonly content:
       <BaseTooltip.Trigger render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner sideOffset={6} side={side} className="z-50">
-          <BaseTooltip.Popup className={cx("max-w-64 rounded-lg bg-ink px-2.5 py-1.5 text-11.5 leading-normal text-[#f7f4ee] shadow-pop", POPUP_MOTION)}>
+          <BaseTooltip.Popup className={cx("max-w-64 rounded-lg bg-ink px-2.5 py-1.5 text-12 leading-normal text-[#f7f4ee] shadow-pop", POPUP_MOTION)}>
             {content}
           </BaseTooltip.Popup>
         </BaseTooltip.Positioner>

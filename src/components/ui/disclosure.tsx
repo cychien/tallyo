@@ -12,7 +12,7 @@ export function Disclosure({ icon, title, description, children, defaultOpen = f
         {icon ? <Icon icon={icon} size={16} className="text-mute-2" /> : null}
         <span className="min-w-0 flex-1">
           <b className="block font-medium text-ink-2">{title}</b>
-          {description ? <small className="mt-0.5 block text-11.5 text-mute-2">{description}</small> : null}
+          {description ? <small className="mt-0.5 block text-12 text-mute-2">{description}</small> : null}
         </span>
         <Icon icon={ArrowDown01Icon} size={15} className="text-faint transition-transform duration-150 -rotate-90 group-data-[panel-open]:rotate-0" />
       </Collapsible.Trigger>

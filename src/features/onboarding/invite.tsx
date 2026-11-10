@@ -65,7 +65,7 @@ export function SignedInAs({ email, matches }: { readonly email: string; readonl
     <div className="mt-6 flex items-center gap-[11px] rounded-xl bg-white px-[13px] py-[11px] shadow-card">
       <Avatar kind="person" name={email} size={30} className="!text-12" />
       <div className="min-w-0">
-        <small className="block text-11.5 text-mute-2">目前登入</small>
+        <small className="block text-12 text-mute-2">目前登入</small>
         <b className="block truncate text-13.5 font-medium">{email}</b>
       </div>
       {matches === undefined ? null : matches ? (
@@ -126,7 +126,7 @@ export function InviteArt({ invitation }: { readonly invitation: InvitationView 
                 {invitation.sites.slice(0, 6).map((site) => (
                   <PreviewRow key={site.domain + site.name} lead={<Avatar kind="site" name={site.name} seed={site.domain} image={site.avatar} size={28} className="!rounded-md !text-12" />} name={site.name} sub={site.domain} />
                 ))}
-                {invitation.sites.length > 6 ? <p className="px-4 pb-[13px] text-11 text-mute-2">還有 {invitation.sites.length - 6} 個網站</p> : null}
+                {invitation.sites.length > 6 ? <p className="px-4 pb-[13px] text-12 text-mute-2">還有 {invitation.sites.length - 6} 個網站</p> : null}
               </ArtCard>
             ) : null}
           </Glass>

@@ -42,7 +42,7 @@ export function Pagination({
   readonly className?: string | undefined;
 }) {
   return (
-    <nav aria-label="分頁" className={cx("flex min-h-12 items-center gap-3 border-t border-line-2 px-[18px] py-2.5 text-11.5 text-mute-2", className)}>
+    <nav aria-label="分頁" className={cx("flex min-h-12 items-center gap-3 border-t border-line-2 px-[18px] py-2.5 text-12 text-mute-2", className)}>
       <span className="min-w-0">{summary}</span>
       {pages > 1 ? (
         <div className="ml-auto flex items-center gap-1">

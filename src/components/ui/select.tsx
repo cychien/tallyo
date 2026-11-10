@@ -94,7 +94,7 @@ export function Select<V extends string>({
       <BaseSelect.Portal>
         <BaseSelect.Positioner sideOffset={6} align={align} alignItemWithTrigger={false} className="z-50 outline-none">
           <BaseSelect.Popup className="max-h-[min(var(--available-height),360px)] min-w-[max(var(--anchor-width),180px)] origin-[var(--transform-origin)] overflow-y-auto rounded-xl bg-white p-1.5 shadow-pop outline-none transition-[opacity,scale] duration-100 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0">
-            {heading ? <div className="px-2 pt-1.5 pb-1 text-11 text-faint">{heading}</div> : null}
+            {heading ? <div className="px-2 pt-1.5 pb-1 text-12 text-faint">{heading}</div> : null}
             <BaseSelect.List>
               {options.map((option) => (
                 <BaseSelect.Item

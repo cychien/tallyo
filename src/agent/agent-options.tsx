@@ -6,7 +6,7 @@ import { ChevronDownIcon } from "./icons.js";
 import { ChoiceText, Menu, MenuLabel, MenuRadioItem, MenuSeparator } from "./menu.js";
 
 export const PILL =
-  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-md px-2 text-11.5 text-mute-2 hover:bg-well hover:text-ink aria-expanded:bg-well aria-expanded:text-ink";
+  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-md px-2 text-12 text-mute-2 hover:bg-well hover:text-ink aria-expanded:bg-well aria-expanded:text-ink";
 
 const OPTION_LABELS: Record<string, string> = { model: "模型", thought_level: "思考強度" };
 
@@ -50,7 +50,7 @@ export function AgentPicker() {
         ))}
       </Menu>
       {agent?.problem ? (
-        <span className="min-w-0 truncate text-11.5 text-warn-mute" title={agent.problem}>
+        <span className="min-w-0 truncate text-12 text-warn-mute" title={agent.problem}>
           {agent.problem}
         </span>
       ) : null}

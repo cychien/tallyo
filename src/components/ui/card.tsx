@@ -20,7 +20,7 @@ export function CardHeader({
 }) {
   return (
     <header className={cx("flex min-h-[52px] flex-wrap items-center gap-x-2.5 gap-y-1 px-[18px] py-2", className)}>
-      <h2 className="text-12.5 font-medium text-ink">{title}</h2>
+      <h2 className="text-14 font-medium text-ink">{title}</h2>
       {sub ? <span className="text-12.5 text-mute-2">{sub}</span> : null}
       {actions ? <div className="ml-auto flex items-center gap-2">{actions}</div> : null}
     </header>
@@ -30,7 +30,7 @@ export function CardHeader({
 export function CardFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cx("flex items-center gap-1.5 border-t border-line-2 px-[18px] py-[11px] text-11.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", className)}
+      className={cx("flex items-center gap-1.5 border-t border-line-2 px-[18px] py-[11px] text-12 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", className)}
       {...props}
     />
   );
@@ -72,7 +72,7 @@ export function SettingsCard({
         <div className="min-w-0">
           <h3 className="text-14.5 font-medium text-ink">{title}</h3>
           {description ? (
-            <p className="mt-1 text-13 leading-relaxed text-mute [&_code]:rounded-xs [&_code]:bg-well [&_code]:px-[5px] [&_code]:py-px [&_code]:font-mono [&_code]:text-11.5 [&_code]:text-ink-2">
+            <p className="mt-1 text-13 leading-relaxed text-mute [&_code]:rounded-xs [&_code]:bg-well [&_code]:px-[5px] [&_code]:py-px [&_code]:font-mono [&_code]:text-12 [&_code]:text-ink-2">
               {description}
             </p>
           ) : null}

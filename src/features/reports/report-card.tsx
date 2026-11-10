@@ -56,7 +56,7 @@ export function ReportCard({ siteId, report, labels, canEdit }: { readonly siteI
           </span>
           <span className="truncate">{[...(report.charts.length > 1 ? [`${report.charts.length} 張圖表`] : []), ...reportConditions(report.definition, { withShape: report.charts.length === 1 })].join(" · ")}</span>
         </div>
-        <div className="text-11.5 text-faint">
+        <div className="text-12 text-faint">
           {report.createdByName ?? "API 金鑰"} · {sinceText(report.updatedAt)}
         </div>
       </div>

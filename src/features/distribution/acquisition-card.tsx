@@ -69,7 +69,7 @@ export function AcquisitionCard({
           tab === "utm" ? (
             <Menu
               label="UTM 欄位"
-              triggerClassName="-ml-1 flex h-6 items-center gap-1 rounded-[6px] px-1 text-11.5 font-medium text-ink-2 outline-none hover:bg-well focus-visible:shadow-focus data-[popup-open]:bg-well"
+              triggerClassName="-ml-1 flex h-6 items-center gap-1 rounded-[6px] px-1 text-12 font-medium text-ink-2 outline-none hover:bg-well focus-visible:shadow-focus data-[popup-open]:bg-well"
               trigger={
                 <>
                   {utm}

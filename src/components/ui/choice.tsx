@@ -36,7 +36,7 @@ export function Segmented<V extends string>({
         const picked = next[0] as V | undefined;
         if (picked !== undefined) onChange(picked);
       }}
-      className={cx("flex w-fit max-w-full shrink-0 overflow-x-auto rounded-[9px] bg-well-2 p-0.5 text-mute", size === "sm" ? "text-11.5" : "text-12.5", className)}
+      className={cx("flex w-fit max-w-full shrink-0 overflow-x-auto rounded-[9px] bg-well-2 p-0.5 text-mute", size === "sm" ? "text-12" : "text-12.5", className)}
     >
       {options.map((option) => (
         <Toggle
@@ -111,7 +111,7 @@ export function CheckboxField({
       <Checkbox checked={checked} onChange={onChange} disabled={disabled} className="mt-[2px]" />
       <span>
         {children}
-        {description ? <span className="block text-11.5 text-mute-2">{description}</span> : null}
+        {description ? <span className="block text-12 text-mute-2">{description}</span> : null}
       </span>
     </label>
   );

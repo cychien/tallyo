@@ -32,15 +32,15 @@ export function SettingsNavGroup({ leading, label, sub, children }: { readonly l
   return (
     <div className="contents @4xl/main:grid @4xl/main:gap-px @4xl/main:[&+&]:mt-3.5">
       {sub ? (
-        <div className="hidden min-w-0 items-center gap-1.5 px-2.5 pb-1 @4xl/main:flex">
+        <div className="hidden min-w-0 items-center gap-2.5 px-2.5 pb-1 @4xl/main:flex">
           {leading}
           <span className="grid min-w-0">
             <span className="truncate text-12.5 font-medium text-ink-2">{label}</span>
-            <span className="truncate text-11 text-faint">{sub}</span>
+            <span className="truncate text-12 text-faint">{sub}</span>
           </span>
         </div>
       ) : (
-        <div className="hidden h-[30px] min-w-0 items-center gap-2 px-2.5 text-11.5 font-medium text-mute-2 @4xl/main:flex">
+        <div className="hidden h-[30px] min-w-0 items-center gap-2 px-2.5 text-12 font-medium text-mute-2 @4xl/main:flex">
           {leading}
           <span className="truncate">{label}</span>
         </div>

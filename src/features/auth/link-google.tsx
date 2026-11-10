@@ -1,4 +1,4 @@
-import { useActionMutation, useActionQuery } from "@parlor/client/react";
+import { useActionMutation, useActionQuery, useSession } from "@parlor/client/react";
 import { SquareLock02Icon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -34,11 +34,14 @@ interface PendingAccount {
  */
 export function LinkGoogle({ token, next }: { readonly token: string; readonly next: string }) {
   const pending = useActionQuery("pendingGoogleLink", { token }, { retry: false, staleTime: Infinity });
+  // Signing in resets every query; the account on screen must hold still while it does.
+  const [held, setHeld] = useState(pending.data);
+  if (pending.data && !held) setHeld(pending.data);
   const [method, setMethod] = useState<"password" | "code">("password");
   const signIn = { to: "/sign-in", search: { next } } as const;
 
-  if (pending.isPending) return <SplitHeading title="這個 Email 已有帳號" />;
-  if (!pending.data) {
+  if (!held && pending.isPending) return <SplitHeading title="這個 Email 已有帳號" />;
+  if (!held) {
     return (
       <>
         <SplitHeading title="這次 Google 登入逾時了">為了安全，確認步驟 10 分鐘內有效。請回到登入頁，再用 Google 登入一次。</SplitHeading>
@@ -48,7 +51,7 @@ export function LinkGoogle({ token, next }: { readonly token: string; readonly n
       </>
     );
   }
-  const account = pending.data;
+  const account = held;
   const byCode = method === "code" || !account.hasPassword;
   const cancel = (
     <Link {...signIn} className="!font-normal !text-mute">
@@ -111,30 +114,36 @@ const JOIN_ERRORS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Proven: the Google identity the person already signed in with joins the account, and they go on
- * to `next`. Only when Google named no identity does it take a second trip through Google.
+ * Proven: once the session has flipped to the account (which resets every query), the Google identity
+ * the person already signed in with joins it and they go on to `next`, the button busy throughout.
+ * Only when Google named no identity does it take a second trip through Google.
  */
 function useLinkAfterProof(account: PendingAccount, token: string, next: string) {
-  const join = useActionMutation("linkPendingGoogle");
+  const session = useSession();
+  const { mutateAsync: joinGoogle } = useActionMutation("linkPendingGoogle");
   const enterApp = useEnterApp();
-  const [linking, setLinking] = useState(false);
+  const [stage, setStage] = useState<"proving" | "proven" | "linking">("proving");
   const [error, setError] = useState("");
-  const link = async () => {
-    setLinking(true);
-    try {
-      if (!account.joinsDirectly) {
-        await linkGoogle(next, `/sign-in?next=${encodeURIComponent(next)}`);
-        return;
+  const ready = stage === "proven" && session.status === "signed-in";
+  useEffect(() => {
+    if (!ready) return;
+    setStage("linking");
+    void (async () => {
+      try {
+        if (!account.joinsDirectly) {
+          await linkGoogle(next, `/sign-in?next=${encodeURIComponent(next)}`);
+          return;
+        }
+        await joinGoogle({ token });
+        await enterApp(next);
+      } catch (failure) {
+        const code = (failure as { readonly code?: unknown }).code;
+        setError(typeof code === "string" && JOIN_ERRORS[code] ? JOIN_ERRORS[code] : failureMessage(failure));
+        setStage("proving");
       }
-      await join.mutateAsync({ token });
-      await enterApp(next);
-    } catch (failure) {
-      const code = (failure as { readonly code?: unknown }).code;
-      setError(typeof code === "string" && JOIN_ERRORS[code] ? JOIN_ERRORS[code] : failureMessage(failure));
-      setLinking(false);
-    }
-  };
-  return { linking, error, link };
+    })();
+  }, [ready, account.joinsDirectly, joinGoogle, token, next, enterApp]);
+  return { linking: stage !== "proving", error, proven: () => setStage("proven") };
 }
 
 function PasswordStep({ account, token, next }: { readonly account: PendingAccount; readonly token: string; readonly next: string }) {
@@ -153,7 +162,7 @@ function PasswordStep({ account, token, next }: { readonly account: PendingAccou
       setBusy(false);
       return;
     }
-    await proof.link();
+    proof.proven();
     setBusy(false);
   };
   return (
@@ -207,7 +216,7 @@ function CodeStep({ account, token, next }: { readonly account: PendingAccount; 
   }, [wait]);
 
   const verify = async (otp: string) => {
-    if (busy || otp.length < CODE_LENGTH) return;
+    if (busy || proof.linking || otp.length < CODE_LENGTH) return;
     setBusy(true);
     setError("");
     try {
@@ -217,7 +226,7 @@ function CodeStep({ account, token, next }: { readonly account: PendingAccount; 
       setBusy(false);
       return;
     }
-    await proof.link();
+    proof.proven();
     setBusy(false);
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {

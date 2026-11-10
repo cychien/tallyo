@@ -124,7 +124,7 @@ export function AvatarUploader({
             </Button>
           ) : null}
         </div>
-        <p className={cx("text-11.5 leading-[18px]", error ? "text-danger" : "text-mute-2")}>{error ?? hint}</p>
+        <p className={cx("text-12 leading-[18px]", error ? "text-danger" : "text-mute-2")}>{error ?? hint}</p>
       </div>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(event) => void pick(event)} />
     </div>

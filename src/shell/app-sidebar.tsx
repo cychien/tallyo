@@ -120,7 +120,7 @@ function Rule() {
 
 function Section({ label, collapsed, first = false }: { readonly label: string; readonly collapsed: boolean; readonly first?: boolean }) {
   if (collapsed) return <div className={cx("shrink-0", first ? "h-1" : "mx-2 my-3 h-px bg-sidebar-rule")} />;
-  return <div className={cx("shrink-0 px-2.5 pb-1.5 text-11.5 font-medium text-faint", first ? "pt-0.5" : "pt-[22px]")}>{label}</div>;
+  return <div className={cx("shrink-0 px-2.5 pb-1.5 text-12 font-medium text-faint", first ? "pt-0.5" : "pt-[22px]")}>{label}</div>;
 }
 
 function Hint({ label, collapsed, children }: { readonly label: string; readonly collapsed: boolean; readonly children: React.ReactElement }) {

@@ -51,7 +51,7 @@ export function LinkCard() {
             </button>
           ) : null}
         </div>
-        <p className="text-11.5 text-mute-2">訊息和資料都留在 Tallyo，連結只讓這個裝置能把請求送到你電腦上的 AI。</p>
+        <p className="text-12 text-mute-2">訊息和資料都留在 Tallyo，連結只讓這個裝置能把請求送到你電腦上的 AI。</p>
       </Panel>
     );
   }
@@ -72,7 +72,7 @@ export function LinkCard() {
           : `身邊沒有已連結的裝置？在 ${link.hostName} 的終端機執行：`}
       </p>
       {link.command ? <CommandBlock command={link.command} /> : null}
-      <p className="text-11.5 text-mute-2">代碼 15 分鐘內有效。</p>
+      <p className="text-12 text-mute-2">代碼 15 分鐘內有效。</p>
     </Panel>
   );
 }
@@ -141,7 +141,7 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="text-11.5 text-mute-2">新裝置上顯示的代碼</span>
+          <span className="text-12 text-mute-2">新裝置上顯示的代碼</span>
           <input
             name="link-code"
             value={code}
@@ -200,9 +200,9 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
                   <div className="min-w-0">
                     <p className="text-ink wrap-anywhere">
                       {device.name}
-                      {device.current ? <span className="ml-1.5 text-11.5 text-faint">這個裝置</span> : null}
+                      {device.current ? <span className="ml-1.5 text-12 text-faint">這個裝置</span> : null}
                     </p>
-                    <p className="text-11.5 text-mute-2">
+                    <p className="text-12 text-mute-2">
                       {from ? `由 ${from} 連結` : `${shortDate(device.createdAt)} 加入`}
                       {reporting.length > 0 && !linkedHere ? " · 未連結" : ""}
                     </p>

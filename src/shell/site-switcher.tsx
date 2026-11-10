@@ -47,7 +47,7 @@ export function SiteSwitcher({ siteId, collapsed }: { readonly siteId: string | 
           {collapsed ? null : (
             <>
               <span className="grid min-w-0 gap-px">
-                <small className="truncate text-11.5 text-mute-2">{org?.name ?? " "}</small>
+                <small className="truncate text-12 text-mute-2">{org?.name ?? " "}</small>
                 <b className="truncate text-13 leading-[17px] font-medium tracking-[-0.01em] text-ink">{site?.name ?? "選擇網站"}</b>
               </span>
               <Icon icon={UnfoldIcon} size={14} className="ml-auto text-faint" />
@@ -63,7 +63,7 @@ export function SiteSwitcher({ siteId, collapsed }: { readonly siteId: string | 
                   <Avatar kind="site" name={candidate.name} seed={candidate.id} image={candidate.avatar} size={26} />
                   <span className="grid min-w-0 flex-1 leading-tight">
                     <span className={cx("truncate", candidate.id === siteId && "font-medium text-ink")}>{candidate.name}</span>
-                    <span className="truncate text-11.5 text-mute-2">{candidate.domain}</span>
+                    <span className="truncate text-12 text-mute-2">{candidate.domain}</span>
                   </span>
                   {candidate.id === siteId ? <Icon icon={CheckIcon} size={13} className="pixel-center text-brand" /> : null}
                 </BaseMenu.Item>

@@ -24,7 +24,7 @@ export function LegalLinks() {
 export function TermsConsent({ action, className }: { readonly action: string; readonly className?: string | undefined }) {
   const link = "text-[#5e5b54] underline decoration-line-4 underline-offset-2 transition-colors hover:text-ink hover:decoration-mute-2";
   return (
-    <p className={cx("text-center text-11.5 leading-[18px] text-mute-2", className)}>
+    <p className={cx("text-center text-12 leading-[18px] text-mute-2", className)}>
       {action}即表示你同意{" "}
       <Link to="/terms" target="_blank" rel="noopener" className={link}>
         服務條款

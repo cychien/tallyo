@@ -176,7 +176,7 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
               <li key={suggestion.name}>
                 <button type="button" onClick={() => submit(suggestion.name)} className="flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2 text-left text-13 text-ink-2 hover:bg-well active:scale-none active:bg-well-2">
                   <span className="min-w-0 flex-1 truncate">{suggestion.name || "（空白）"}</span>
-                  <span className="text-11.5 text-faint">{suggestion.events.toLocaleString("zh-TW")}</span>
+                  <span className="text-12 text-faint">{suggestion.events.toLocaleString("zh-TW")}</span>
                 </button>
               </li>
             ))}

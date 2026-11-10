@@ -24,7 +24,7 @@ export function OutsideHint() {
   return (
     <>
       也可以在本機的 {outside.agents} 裡提到{" "}
-      <code className="rounded bg-well px-1 py-0.5 font-mono text-11 text-ink-2">{outside.name}</code>
+      <code className="rounded bg-well px-1 py-0.5 font-mono text-12 text-ink-2">{outside.name}</code>
       ，讓它直接操作 Tallyo。
     </>
   );
@@ -40,12 +40,12 @@ export function ComputerSummary() {
     <div className="flex flex-col gap-1.5 px-2 py-2">
       <span className="truncate text-13 font-medium text-ink">
         {agent.hostName}
-        {online ? null : <span className="ml-1.5 text-11.5 font-normal text-faint">離線</span>}
+        {online ? null : <span className="ml-1.5 text-12 font-normal text-faint">離線</span>}
       </span>
       {outside ? (
-        <span className="flex flex-col gap-1 text-11 leading-4 text-mute-2">
+        <span className="flex flex-col gap-1 text-12 text-mute-2">
           <span>在本機的 {outside.agents} 提到這個關鍵詞，就能操作 Tallyo：</span>
-          <code className="w-fit rounded bg-well px-1.5 py-0.5 font-mono text-11 text-ink-2">{outside.name}</code>
+          <code className="w-fit rounded bg-well px-1.5 py-0.5 font-mono text-12 text-ink-2">{outside.name}</code>
           <span>例：「用 {outside.name} 比較這週和上週的訪客」</span>
         </span>
       ) : null}

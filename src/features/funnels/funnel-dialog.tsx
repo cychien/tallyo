@@ -378,13 +378,13 @@ function Preview({ siteId, report, ready, steps, goals }: { readonly siteId: str
   const current = ready && result && result.total.counts.length === steps.length;
   return (
     <div className="rounded-lg bg-well px-3.5 py-3" aria-live="polite">
-      <span className="text-11.5 text-mute-2">預覽 · 近 30 天全部訪客</span>
+      <span className="text-12 text-mute-2">預覽 · 近 30 天全部訪客</span>
       {!ready ? (
         <p className="mt-1.5 text-13 text-mute">填好步驟後，這裡會顯示每一步人數。</p>
       ) : query.error ? (
         <p className="mt-1.5 text-13 text-danger">{errorMessage(query.error)}</p>
       ) : (
-        <div className={cx("mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-11.5 text-mute transition-opacity", (!current || settled !== key || query.isFetching) && "opacity-60")}>
+        <div className={cx("mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-12 text-mute transition-opacity", (!current || settled !== key || query.isFetching) && "opacity-60")}>
           {steps.map((step, index) => (
             <span key={step.id} className="contents">
               {index > 0 ? <i className="not-italic text-faint">→</i> : null}

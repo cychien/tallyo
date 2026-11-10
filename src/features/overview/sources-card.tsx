@@ -164,7 +164,7 @@ function OtherSources({ sources, metric }: { readonly sources: RankingResult; re
   if (rest.length === 0) return null;
   const total = rest.reduce((sum, row) => sum + (row.values[metric] ?? 0), 0);
   return (
-    <p className="border-t border-line-2 px-[18px] py-2.5 text-11.5 text-mute-2">
+    <p className="border-t border-line-2 px-[18px] py-2.5 text-12 text-mute-2">
       其他 {rest.length.toLocaleString("zh-TW")}
       {sources.truncated ? "+" : ""} 個來源
       {isRate(metric) ? null : ` · ${formatMetric(metric, total, sources.meta.currency)}`}

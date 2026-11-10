@@ -20,9 +20,9 @@ type ToolItem = Extract<Item, { kind: "tool" }>;
 type AskItem = Extract<Item, { kind: "ask" }>;
 
 export const PRIMARY =
-  "inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-11.5 font-medium text-white enabled:hover:bg-brand-edge disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-12 font-medium text-white enabled:hover:bg-brand-edge disabled:cursor-not-allowed disabled:opacity-40";
 export const SECONDARY =
-  "inline-flex items-center gap-1.5 rounded-md border border-line-3 bg-white px-3 py-1.5 text-11.5 font-medium text-ink enabled:hover:bg-sunk disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center gap-1.5 rounded-md border border-line-3 bg-white px-3 py-1.5 text-12 font-medium text-ink enabled:hover:bg-sunk disabled:cursor-not-allowed disabled:opacity-40";
 
 /** `latest`: the newest item of a turn still running, the only time its thinking is shown. */
 export function ChatItemView({ item, latest }: { readonly item: Item; readonly latest: boolean }) {
@@ -42,7 +42,7 @@ export function ChatItemView({ item, latest }: { readonly item: Item; readonly l
       return <Tool item={item} />;
     case "plan":
       return (
-        <ul className="flex flex-col gap-1 text-11.5 text-mute-2">
+        <ul className="flex flex-col gap-1 text-12 text-mute-2">
           {item.entries.map((entry, index) => (
             <li
               key={`${index}:${entry.content}`}
@@ -67,7 +67,7 @@ export function ChatItemView({ item, latest }: { readonly item: Item; readonly l
     case "event":
       if (item.event === "device_pending") return null;
       return (
-        <p className="text-center text-11.5 text-mute-2">
+        <p className="text-center text-12 text-mute-2">
           {EVENTS[item.event]}
           {item.detail ? `：${item.detail}` : ""}
         </p>
@@ -101,7 +101,7 @@ const EVENTS = {
 } as const;
 
 function Meta({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
-  return <p className={cx("mt-1 text-11.5 text-mute-2", className)}>{children}</p>;
+  return <p className={cx("mt-1 text-12 text-mute-2", className)}>{children}</p>;
 }
 
 const FAILURES: Record<TurnFailure, (host: string) => string> = {
@@ -172,7 +172,7 @@ function Reply({ text, streaming }: { readonly text: string; readonly streaming:
 
 function Thought({ text }: { readonly text: string }) {
   const shown = useStreamingText(text, true);
-  return <p className="line-clamp-2 text-11.5 text-mute-2 italic wrap-anywhere">{shown.slice(-160)}</p>;
+  return <p className="line-clamp-2 text-12 text-mute-2 italic wrap-anywhere">{shown.slice(-160)}</p>;
 }
 
 const TOOL_STATE: Record<ToolItem["status"], string> = {
@@ -204,7 +204,7 @@ function Tool({ item }: { readonly item: ToolItem }) {
       data-line
       data-status={item.status}
       title={item.title}
-      className={cx("flex min-w-0 items-center gap-2 text-11.5", active ? "text-ink" : "text-mute-2")}
+      className={cx("flex min-w-0 items-center gap-2 text-12", active ? "text-ink" : "text-mute-2")}
     >
       <span role="img" aria-label={TOOL_STATE[item.status]} className="grid w-3 shrink-0 place-items-center text-faint">
         <ToolMark status={item.status} />
@@ -246,7 +246,7 @@ function AskCard({ item }: { readonly item: AskItem }) {
         ? (item.choices.find((choice) => choice.id === answer.choice)?.label ?? "已回覆")
         : "已不需要回覆";
     return (
-      <div data-line title={item.question} className="flex min-w-0 items-center gap-2 text-11.5 text-mute-2">
+      <div data-line title={item.question} className="flex min-w-0 items-center gap-2 text-12 text-mute-2">
         <span className="grid w-3 shrink-0 place-items-center text-faint">
           <CheckIcon size={12} strokeWidth={2.4} />
         </span>
@@ -266,7 +266,7 @@ function AskCard({ item }: { readonly item: AskItem }) {
       </p>
       {item.approval === "computer" ? <Meta>{`請在 ${host} 上核准`}</Meta> : null}
       {item.form ? (
-        <Chat.AskForm className="mt-2 [&_fieldset]:flex [&_fieldset]:flex-col [&_fieldset]:gap-2 [&_input:not([type=checkbox])]:h-9 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-md [&_input:not([type=checkbox])]:border [&_input:not([type=checkbox])]:border-line-3 [&_input:not([type=checkbox])]:px-2.5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1 [&_label]:text-11.5 [&_label]:text-mute-2">
+        <Chat.AskForm className="mt-2 [&_fieldset]:flex [&_fieldset]:flex-col [&_fieldset]:gap-2 [&_input:not([type=checkbox])]:h-9 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-md [&_input:not([type=checkbox])]:border [&_input:not([type=checkbox])]:border-line-3 [&_input:not([type=checkbox])]:px-2.5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1 [&_label]:text-12 [&_label]:text-mute-2">
           <AskActions item={item} />
         </Chat.AskForm>
       ) : (

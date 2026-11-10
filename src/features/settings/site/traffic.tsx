@@ -67,7 +67,7 @@ export function TrafficSection({ site, editable }: { readonly site: SiteDetail; 
           <Field label="不算來源的網域" error={referrerError} htmlFor={`${formId}-referrers`}>
             <Textarea id={`${formId}-referrers`} rows={rows(draft.referrers, 1)} value={draft.referrers} onChange={(event) => setDraft({ ...draft, referrers: event.target.value })} placeholder="例如 sso.example.com" aria-invalid={referrerError !== undefined} disabled={!editable} spellCheck={false} className="disabled:bg-sunk disabled:text-mute" />
           </Field>
-          <p className="text-11.5 leading-[18px] text-mute-2">
+          <p className="text-12 leading-[18px] text-mute-2">
             訪客付款或登入時，會先跳到金流或登入頁再回到網站。如果把這些網域算成來源，訂單就會記在綠界、LINE Pay 名下，而不是真正帶來訪客的 IG、Google 等渠道。下面這些常見服務已經預先排除，你只要加上自己用到、但不在清單裡的服務：
           </p>
           <ul aria-label="已預先排除的服務" className="flex flex-wrap gap-1.5">

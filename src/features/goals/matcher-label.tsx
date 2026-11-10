@@ -14,7 +14,7 @@ export function MatcherLabel({ matcher, size = "sm", className }: { readonly mat
   return (
     <span
       title={describeMatcherText(matcher)}
-      className={cx("flex min-w-0 items-center gap-[3px]", size === "md" ? "text-13 text-ink-2" : "text-11.5 text-mute-2", className)}
+      className={cx("flex min-w-0 items-center gap-[3px]", size === "md" ? "text-13 text-ink-2" : "text-12 text-mute-2", className)}
     >
       <EventIcon kind={matcher.kind} size={size === "md" ? 13 : 12} />
       <span className="min-w-0 truncate">

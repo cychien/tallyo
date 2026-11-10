@@ -53,7 +53,7 @@ export interface TipRow {
 /** The tooltip card: a title over a rule, then label and value rows. */
 export function TipCard({ title, rows }: { readonly title: ReactNode; readonly rows: readonly TipRow[] }) {
   return (
-    <div className="min-w-[200px] rounded-lg bg-ink px-3 py-2.5 text-11.5 text-[#f7f4ee] shadow-[0_10px_28px_-10px_rgb(28_27_25/0.55)]">
+    <div className="min-w-[200px] rounded-lg bg-ink px-3 py-2.5 text-12 text-[#f7f4ee] shadow-[0_10px_28px_-10px_rgb(28_27_25/0.55)]">
       <h4 className="mb-1.5 flex items-center gap-[7px] border-b border-ink-2 pb-[7px] text-13 font-medium">{title}</h4>
       {rows.map((row, index) => (
         <div key={index}>

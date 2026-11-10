@@ -54,7 +54,7 @@ export function TrialHero({ billing }: { readonly billing: BillingSummary }) {
             <i key={day} className={cx("w-[9px] rounded-[3px]", day < today ? "bg-sand" : "bg-mist")} style={{ height: 14 + Math.round((day * 26) / Math.max(1, total - 1)) }} />
           ))}
         </div>
-        <small className="text-11.5 text-mute-2">
+        <small className="text-12 text-mute-2">
           第 {today} 天 / 共 {total} 天
         </small>
       </div>
@@ -103,7 +103,7 @@ export function CurrentPlanCard({ billing, plans, siteCount, memberCount, isOwne
     <Card>
       <div className="flex flex-wrap items-start gap-5 py-[22px] pr-[22px] pl-6">
         <div className="min-w-0 flex-1">
-          <div className="text-11.5 font-medium text-mute-2">目前方案</div>
+          <div className="text-12 font-medium text-mute-2">目前方案</div>
           <h3 className="mt-0.5 flex items-center gap-2.5 text-22 font-semibold tracking-[-0.02em] text-ink">
             {billing.plan.label}
             {statusBadge(billing)}
@@ -119,7 +119,7 @@ export function CurrentPlanCard({ billing, plans, siteCount, memberCount, isOwne
           <dl className="mt-4 flex flex-wrap gap-x-7 gap-y-3">
             {facts.map((fact) => (
               <div key={fact.label} className="grid gap-0.5">
-                <dt className="text-11.5 text-mute-2">{fact.label}</dt>
+                <dt className="text-12 text-mute-2">{fact.label}</dt>
                 <dd className="text-14 font-medium text-ink">{fact.value}</dd>
               </div>
             ))}

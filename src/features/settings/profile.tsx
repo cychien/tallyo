@@ -68,7 +68,7 @@ export function EmailCard() {
     <SettingsCard title="Email">
       <div className="min-w-0 text-13.5">
         <b className="block truncate font-medium text-ink">{profile.email}</b>
-        <small className="mt-0.5 block text-11.5 text-mute-2">{formatDate(profile.createdAt)} 註冊</small>
+        <small className="mt-0.5 block text-12 text-mute-2">{formatDate(profile.createdAt)} 註冊</small>
       </div>
     </SettingsCard>
   );
@@ -271,7 +271,7 @@ export function MyOrgsCard() {
                     ) : null}
                   </b>
                   {isCurrent ? (
-                    <small className="mt-px block text-11.5 text-mute-2">
+                    <small className="mt-px block text-12 text-mute-2">
                       {sites.length} 個網站 · {members.length} 位成員
                     </small>
                   ) : null}
@@ -280,7 +280,7 @@ export function MyOrgsCard() {
               <span className="w-20 text-mute">{ROLE_LABELS[org.role]}</span>
               <span className="flex w-[200px] justify-end">
                 {isCurrent && soleOwner ? (
-                  <span className="text-right text-11.5 text-faint">你是唯一的擁有者，無法離開</span>
+                  <span className="text-right text-12 text-faint">你是唯一的擁有者，無法離開</span>
                 ) : (
                   <Button size="xs" variant="quiet-danger" onClick={() => setLeaving(org)}>
                     離開組織

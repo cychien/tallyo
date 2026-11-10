@@ -40,11 +40,11 @@ export function Field({
       ) : null}
       {children}
       {error ? (
-        <p role="alert" className="mt-px text-11.5 leading-normal text-danger">
+        <p role="alert" className="mt-px text-12 leading-normal text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p className="mt-px text-11.5 leading-[18px] text-mute-2">{hint}</p>
+        <p className="mt-px text-12 leading-[18px] text-mute-2">{hint}</p>
       ) : null}
     </div>
   );

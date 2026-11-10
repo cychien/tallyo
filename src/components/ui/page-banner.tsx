@@ -35,8 +35,12 @@ export function PageBanner({
       <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 text-13 @3xl/main:px-8">
         <Icon icon={icon} size={16} className={cx("shrink-0", look.icon)} />
         <p className="min-w-0 flex-1 basis-60 font-medium">{title}</p>
-        {action}
-        {onClose ? <IconButton icon={Cancel01Icon} label="關閉提示" size="sm" iconSize={12} onClick={onClose} className="-mr-1.5 text-current opacity-70 hover:opacity-100" /> : null}
+        {action || onClose ? (
+          <div className="flex shrink-0 items-center gap-1">
+            {action}
+            {onClose ? <IconButton icon={Cancel01Icon} label="關閉提示" size="sm" iconSize={12} onClick={onClose} className="-mr-1.5 text-current opacity-70 hover:opacity-100" /> : null}
+          </div>
+        ) : null}
       </div>
       {below ? <div className="mx-auto w-full max-w-[1600px] px-4 pb-2 @3xl/main:px-8">{below}</div> : null}
     </div>

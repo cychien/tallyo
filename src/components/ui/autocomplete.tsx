@@ -70,7 +70,7 @@ export function Autocomplete({
           spellCheck={false}
           className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-faint"
         />
-        {suffix ? <span className="shrink-0 text-11.5 whitespace-nowrap text-faint">{suffix}</span> : null}
+        {suffix ? <span className="shrink-0 text-12 whitespace-nowrap text-faint">{suffix}</span> : null}
       </BaseAutocomplete.InputGroup>
       <BaseAutocomplete.Portal>
         <BaseAutocomplete.Positioner sideOffset={6} align="start" className="z-50 outline-none">
@@ -83,7 +83,7 @@ export function Autocomplete({
                   className="flex min-h-[30px] items-center gap-2 rounded-[7px] px-2 text-13 text-ink-2 outline-none select-none data-highlighted:bg-well"
                 >
                   <span className="min-w-0 flex-1 truncate">{item.value}</span>
-                  {item.hint !== undefined ? <span className="shrink-0 text-11.5 text-faint">{item.hint}</span> : null}
+                  {item.hint !== undefined ? <span className="shrink-0 text-12 text-faint">{item.hint}</span> : null}
                 </BaseAutocomplete.Item>
               )}
             </BaseAutocomplete.List>

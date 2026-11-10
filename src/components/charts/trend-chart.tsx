@@ -62,7 +62,7 @@ export function TrendChart({
             tickFormatter={formatX}
             tickLine={false}
             axisLine={{ stroke: "#E2DFD8" }}
-            tick={{ fontSize: 10.5, fill: "#A3A098" }}
+            tick={{ fontSize: 12, fill: "#A3A098" }}
             minTickGap={40}
             tickMargin={8}
             interval="preserveStartEnd"
@@ -72,7 +72,7 @@ export function TrendChart({
             tickFormatter={(value: number) => formatY(value)}
             tickLine={false}
             axisLine={false}
-            tick={{ fontSize: 10.5, fill: "#A3A098" }}
+            tick={{ fontSize: 12, fill: "#A3A098" }}
             tickCount={5}
             allowDecimals={allowDecimals}
           />
@@ -135,7 +135,7 @@ function TrendTooltip({
 }) {
   if (!active || !row) return null;
   return (
-    <div className="min-w-[170px] rounded-lg bg-ink px-[11px] py-[9px] text-11.5 text-[#f7f4ee] shadow-pop">
+    <div className="min-w-[170px] rounded-lg bg-ink px-[11px] py-[9px] text-12 text-[#f7f4ee] shadow-pop">
       <b className="mb-[5px] block font-medium text-[#c9c5bc]">{formatX(typeof label === "string" ? label : row.x)}</b>
       {series.map((line) => {
         const value = row[line.key];
@@ -154,7 +154,7 @@ function TrendTooltip({
 /** The legend row above a chart: a short line per series, dashed for comparisons. */
 export function ChartLegend({ series, children }: { readonly series: readonly TrendSeries[]; readonly children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-11.5 text-mute">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-12 text-mute">
       {series.map((line) => (
         <span key={line.key} className="inline-flex items-center gap-1.5">
           <svg width="16" height="4" aria-hidden>

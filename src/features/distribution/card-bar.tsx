@@ -11,5 +11,5 @@ export function CardBar({ children, end }: { readonly children: ReactNode; reado
 }
 
 export function CardTitle({ children }: { readonly children: ReactNode }) {
-  return <h2 className="h-7 px-0.5 text-13.5 leading-7 font-medium text-ink">{children}</h2>;
+  return <h2 className="h-7 px-0.5 text-14 leading-7 font-medium text-ink">{children}</h2>;
 }

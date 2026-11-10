@@ -1,7 +1,5 @@
-import { FlashIcon, Target02Icon } from "@hugeicons/core-free-icons";
 
 import type { GoalSummary } from "../../../actions/goals.js";
-import { Icon } from "../../components/icon.js";
 import { Badge } from "../../components/ui/badge.js";
 import { Card } from "../../components/ui/card.js";
 import { formatMetric, metricLabel } from "../report/metrics.js";
@@ -39,7 +37,7 @@ export function EventsCard({
   const ranking = useRanking(page, EVENTS_RANKING.dimension, metric, EVENTS_RANKING.options);
   const result = ranking.data ? { ...ranking.data, rows: ranking.data.rows.filter((row) => row.value !== PAGEVIEW_EVENT).slice(0, 50) } : undefined;
   const rows = rankingRows(page, "event", metric, result, {
-    icon: (event) => <Icon icon={goalsOf(page.goals, event).length > 0 ? Target02Icon : FlashIcon} size={14} />,
+    icon: () => null,
     tag: (event) =>
       goalsOf(page.goals, event).length > 0 ? (
         <Badge tone="green" size="sm" className="font-medium text-brand-ink">

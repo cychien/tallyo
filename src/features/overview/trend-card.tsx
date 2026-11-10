@@ -93,7 +93,7 @@ export function TrendCard({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] pt-3.5 pb-0.5">
-        <h3 className="text-13 font-medium text-ink">{overviewLabel(metric, goalNames)}</h3>
+        <h3 className="text-14 font-medium text-ink">{overviewLabel(metric, goalNames)}</h3>
         <div className="ml-auto">
           <ChartLegend series={series} />
         </div>

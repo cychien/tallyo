@@ -21,7 +21,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  xs: "h-[26px] rounded-[7px] px-[9px] text-11.5 [&_svg]:size-[13px] [&_svg]:pixel-center",
+  xs: "h-[26px] rounded-[7px] px-[9px] text-12 [&_svg]:size-[13px] [&_svg]:pixel-center",
   sm: "h-8 rounded-md px-3 text-13 [&_svg]:size-[14px]",
   md: "h-9 rounded-field px-3.5 text-13 [&_svg]:size-[15px] [&_svg]:pixel-center",
   lg: "h-10 rounded-lg px-4 text-14 [&_svg]:size-[15px] [&_svg]:pixel-center",

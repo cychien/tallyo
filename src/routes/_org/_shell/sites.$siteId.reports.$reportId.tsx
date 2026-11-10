@@ -110,7 +110,7 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
         <Chip className="h-[26px] rounded-[7px] px-[9px]">
           <Icon icon={Calendar03Icon} size={13} className="text-mute-2" />
           {range}
-          {run.data && !("from" in report.definition.range) ? <em className="text-11.5 not-italic text-faint">{rangeDates(run.data.meta.range)}</em> : null}
+          {run.data && !("from" in report.definition.range) ? <em className="text-12 not-italic text-faint">{rangeDates(run.data.meta.range)}</em> : null}
         </Chip>
         {conditions.map((condition) => (
           <Chip key={condition} className="h-[26px] max-w-full rounded-[7px] px-[9px]">
@@ -118,7 +118,7 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
           </Chip>
         ))}
         {attribution ? <Chip className="h-[26px] rounded-[7px] px-[9px]">歸因 {t(`attribution.${attribution}`)}</Chip> : null}
-        <span className="ml-1 text-11.5 text-faint">
+        <span className="ml-1 text-12 text-faint">
           {report.createdByName ?? "API 金鑰"} 儲存 · {sinceText(report.updatedAt)}更新
         </span>
       </div>

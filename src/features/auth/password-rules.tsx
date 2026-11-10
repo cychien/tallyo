@@ -9,7 +9,7 @@ import { PASSWORD_MIN, passwordChecks } from "../../../password.js";
 export function PasswordRules({ password, className }: { readonly password: string; readonly className?: string | undefined }) {
   const checks = passwordChecks(password);
   return (
-    <ul aria-label="密碼規則" className={cx("flex flex-wrap gap-x-4 gap-y-1 text-11.5 text-mute-2", className)}>
+    <ul aria-label="密碼規則" className={cx("flex flex-wrap gap-x-4 gap-y-1 text-12 text-mute-2", className)}>
       <Rule met={checks.length}>至少 {PASSWORD_MIN} 個字元</Rule>
       <Rule met={checks.mix}>包含字母，以及數字或符號</Rule>
     </ul>

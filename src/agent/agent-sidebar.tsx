@@ -254,7 +254,7 @@ function Conversation() {
           empty={<ThreadEmpty />}
           older={
             <div className="flex justify-center">
-              <Chat.LoadOlder className="rounded-md px-2 py-1 text-11.5 text-mute-2 hover:bg-well">顯示更早的訊息</Chat.LoadOlder>
+              <Chat.LoadOlder className="rounded-md px-2 py-1 text-12 text-mute-2 hover:bg-well">顯示更早的訊息</Chat.LoadOlder>
             </div>
           }
         >
@@ -291,7 +291,7 @@ function ThreadEmpty() {
   return (
     <div className="flex flex-1 flex-col justify-end px-4 pb-4">
       <p className="text-15 font-medium text-ink">需要幫忙嗎？</p>
-      <p className="mt-1.5 text-11.5 leading-relaxed text-mute-2">
+      <p className="mt-1.5 text-12 leading-relaxed text-mute-2">
         AI 助理看得到你目前的頁面，可以幫你查數據、建立目標或報表。
         <OutsideHint />
       </p>
@@ -328,7 +328,7 @@ function Composer() {
   return (
     <div className="shrink-0 px-3 pt-1 pb-3">
       {problem ? (
-        <p role="alert" className="mb-2 px-1 text-11.5 text-danger">
+        <p role="alert" className="mb-2 px-1 text-12 text-danger">
           {problem}
         </p>
       ) : null}
@@ -343,7 +343,7 @@ function Composer() {
         <div className="flex items-center gap-1 px-1.5 pb-2">
           <AgentPicker />
           <OptionPicker />
-          <Chat.Status className="flex min-w-0 flex-1 items-center justify-end gap-1.5 pr-2 text-11.5 text-mute-2">
+          <Chat.Status className="flex min-w-0 flex-1 items-center justify-end gap-1.5 pr-2 text-12 text-mute-2">
             <span className="truncate">{status}</span>
           </Chat.Status>
           <UsageMeter />
