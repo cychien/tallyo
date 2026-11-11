@@ -1,5 +1,5 @@
 import { createLink } from "@tanstack/react-router";
-import { type AnchorHTMLAttributes, forwardRef, type MouseEvent, type ReactNode } from "react";
+import { type AnchorHTMLAttributes, forwardRef, type MouseEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { cx } from "../../lib/cx.js";
 
@@ -17,14 +17,37 @@ export function SettingsSplit({ nav, children }: { readonly nav: ReactNode; read
 }
 
 export function SettingsNav({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const stuck = useStuck(ref);
   return (
     <nav
+      ref={ref}
       aria-label={label}
-      className="sticky top-0 z-10 -mx-4 flex gap-1 overflow-x-auto bg-paper px-4 py-2 @3xl/main:-mx-8 @3xl/main:px-8 [scrollbar-width:none] @4xl/main:top-[22px] @4xl/main:mr-0 @4xl/main:-ml-2.5 @4xl/main:grid @4xl/main:gap-px @4xl/main:overflow-visible @4xl/main:bg-transparent @4xl/main:p-0"
+      data-stuck={stuck || undefined}
+      className="sticky top-0 z-10 -mx-4 -mt-3 flex gap-1 overflow-x-auto bg-paper px-4 py-2 transition-shadow duration-200 data-stuck:shadow-[0_1px_0_var(--color-line-2)] @3xl/main:-mx-8 @3xl/main:px-8 [scrollbar-width:none] @4xl/main:top-[22px] @4xl/main:mt-0 @4xl/main:mr-0 @4xl/main:-ml-2.5 @4xl/main:grid @4xl/main:gap-px @4xl/main:overflow-visible @4xl/main:bg-transparent @4xl/main:p-0 @4xl/main:data-stuck:shadow-none"
     >
       {children}
     </nav>
   );
+}
+
+/** Whether the tabs have stuck to the top of the page's scroller, with the content passing under them. */
+function useStuck(ref: RefObject<HTMLElement | null>): boolean {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const nav = ref.current;
+    const scroller = nav?.closest<HTMLElement>("[data-page-scroller]");
+    if (!nav || !scroller) return;
+    const update = () => setStuck(scroller.scrollTop > 0 && nav.getBoundingClientRect().top - scroller.getBoundingClientRect().top <= 0.5);
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      scroller.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [ref]);
+  return stuck;
 }
 
 /** A heading in the nav (你的帳號, the organization) and the entries under it; `sub` is a faint second line (a site's domain). */
