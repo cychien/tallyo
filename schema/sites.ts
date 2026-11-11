@@ -38,6 +38,9 @@ export const sites = pgTable(
     /** SHA-256 hex of server ingest secrets; two while rotating. */
     ingestSecretHashes: jsonb("ingest_secret_hashes").$type<string[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Stops collection and frees the plan's seat; reports are hidden and the data kept until it is restored. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /** Soft delete: the row and its analytics data are kept, unreachable. */
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [

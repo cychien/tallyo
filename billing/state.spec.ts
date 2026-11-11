@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 
 import type { OrgId } from "../tenancy/index.js";
+import { PLANS } from "./plans.js";
 import { parseSubscription, verifyWebhook } from "./polar.js";
-import { type BillingAccount, decide, graceEndsAt, isLocked, lockNoticeDue, unpaidSince } from "./state.js";
+import { type BillingAccount, decide, deletesAt, deletionDue, graceEndsAt, isLocked, lockNoticeDue, noticeSent, unpaidSince } from "./state.js";
 
 const NOW = new Date("2026-11-10T00:00:00Z");
 const account = (overrides: Partial<BillingAccount> = {}): BillingAccount => ({
@@ -22,14 +23,14 @@ const account = (overrides: Partial<BillingAccount> = {}): BillingAccount => ({
 
 describe("decide (D3, D4, D44)", () => {
   test("an active plan under its limit collects; at the limit it stops for over_quota", () => {
-    expect(decide(account(), 99_999, NOW)).toEqual({ collecting: true, stopReason: null });
-    expect(decide(account(), 100_000, NOW)).toEqual({ collecting: false, stopReason: "over_quota" });
+    expect(decide(account(), PLANS.starter.monthlyEvents - 1, NOW)).toEqual({ collecting: true, stopReason: null });
+    expect(decide(account(), PLANS.starter.monthlyEvents, NOW)).toEqual({ collecting: false, stopReason: "over_quota" });
   });
   test("the trial stops the moment it ends, and over its own limit before that", () => {
     const trial = account({ status: "trialing", planId: "trial", trialEndsAt: new Date("2026-11-10T00:00:00Z") });
     expect(decide(trial, 10, new Date("2026-11-09T23:59:59Z"))).toEqual({ collecting: true, stopReason: null });
     expect(decide(trial, 10, NOW)).toEqual({ collecting: false, stopReason: "trial_ended" });
-    expect(decide({ ...trial, trialEndsAt: new Date("2026-12-01T00:00:00Z") }, 100_000, NOW)).toEqual({ collecting: false, stopReason: "over_quota" });
+    expect(decide({ ...trial, trialEndsAt: new Date("2026-12-01T00:00:00Z") }, PLANS.trial.monthlyEvents, NOW)).toEqual({ collecting: false, stopReason: "over_quota" });
   });
   test("canceled stops; past_due keeps collecting while Polar retries", () => {
     expect(decide(account({ status: "canceled" }), 0, NOW)).toEqual({ collecting: false, stopReason: "no_plan" });
@@ -65,6 +66,47 @@ describe("the unpaid grace period", () => {
     expect(lockNoticeDue(pastDue("2026-11-06T00:00:00Z"), NOW)).toBeNull();
     expect(lockNoticeDue(pastDue("2026-11-05T00:00:00Z"), NOW)).toEqual({ graceEndsAt: at("2026-11-12T00:00:00Z"), notice: "warning" });
     expect(lockNoticeDue(pastDue("2026-11-03T00:00:00Z"), NOW)).toEqual({ graceEndsAt: NOW, notice: "locked" });
+  });
+});
+
+describe("deleting an org unpaid for 90 days", () => {
+  const since = at("2026-08-12T00:00:00Z");
+  const canceled = account({ status: "canceled", unpaidSince: since });
+  const graceEnd = at("2026-08-19T00:00:00Z");
+  const scheduled = at("2026-11-10T00:00:00Z");
+  const untold = { lockNoticeFor: graceEnd, lockNotice: "locked" as const, lockNoticeAt: at("2026-08-19T00:01:00Z") };
+  const toldAt = (when: Date) => ({ lockNoticeFor: graceEnd, lockNotice: "deleting" as const, lockNoticeAt: when });
+
+  test("owners are told seven days before the deletion", () => {
+    expect(lockNoticeDue(canceled, at("2026-11-02T23:59:59Z"))).toEqual({ graceEndsAt: graceEnd, notice: "locked" });
+    expect(lockNoticeDue(canceled, at("2026-11-03T00:00:00Z"))).toEqual({ graceEndsAt: graceEnd, notice: "deleting" });
+  });
+
+  test("a later notice counts as sent for an earlier one, only for the same grace period", () => {
+    expect(noticeSent(toldAt(NOW), { graceEndsAt: graceEnd, notice: "locked" })).toBe(true);
+    expect(noticeSent(untold, { graceEndsAt: graceEnd, notice: "deleting" })).toBe(false);
+    expect(noticeSent(toldAt(NOW), { graceEndsAt: at("2026-12-01T00:00:00Z"), notice: "warning" })).toBe(false);
+  });
+
+  test("the deletion comes 90 days after the org stopped paying, once its owners were told", () => {
+    const told = { ...canceled, ...toldAt(at("2026-11-03T00:00:00Z")) };
+    expect(deletesAt(told, NOW)).toEqual(scheduled);
+    expect(deletionDue(told, at("2026-11-09T23:59:59Z"))).toBe(false);
+    expect(deletionDue(told, scheduled)).toBe(true);
+    expect(deletionDue({ ...canceled, ...untold }, at("2026-12-01T00:00:00Z"))).toBe(false);
+  });
+
+  test("an org past 90 days whose owners were never told gets a full week from the notice", () => {
+    const late = at("2027-01-01T00:00:00Z");
+    expect(deletesAt({ ...canceled, ...untold }, late)).toEqual(at("2027-01-08T00:00:00Z"));
+    const told = { ...canceled, ...toldAt(late) };
+    expect(deletionDue(told, at("2027-01-07T23:59:59Z"))).toBe(false);
+    expect(deletionDue(told, at("2027-01-08T00:00:00Z"))).toBe(true);
+  });
+
+  test("a paying org is never deleted", () => {
+    expect(deletesAt({ ...account(), ...toldAt(NOW) }, NOW)).toBeNull();
+    expect(deletionDue({ ...account(), ...toldAt(at("2026-01-01T00:00:00Z")) }, NOW)).toBe(false);
   });
 });
 

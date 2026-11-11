@@ -36,7 +36,7 @@ export function LockedPage({
   return (
     <div className="mx-auto grid w-full max-w-[880px] gap-5">
       <LockedHero org={org} billing={billing} siteCount={siteCount} isOwner={isOwner} />
-      {!isOwner ? <Owners owners={members.filter((member) => member.role === "owner")} fix={pastDue ? "更新付款方式" : "選擇方案"} /> : pastDue ? null : <PlanPicker plans={plans} pace={null} isOwner />}
+      {!isOwner ? <Owners owners={members.filter((member) => member.role === "owner")} fix={pastDue ? "更新付款方式" : "選擇方案"} /> : pastDue ? null : <PlanPicker plans={plans} limits={billing.limits} pace={null} isOwner />}
     </div>
   );
 }
@@ -60,6 +60,7 @@ function LockedHero({ org, billing, siteCount, isOwner }: { readonly org: { read
   const facts = [
     ...(stopped ? [{ label: billing.status === "trialing" ? "試用結束" : pastDue ? "扣款失敗" : "訂閱結束", value: formatDate(stopped) }] : []),
     ...(billing.graceEndsAt ? [{ label: "報表暫停", value: formatDate(billing.graceEndsAt) }] : []),
+    ...(billing.deletesAt ? [{ label: "資料刪除", value: formatDate(billing.deletesAt) }] : []),
     { label: "網站", value: formatNumber(siteCount) },
   ];
   return (
@@ -70,7 +71,8 @@ function LockedHero({ org, billing, siteCount, isOwner }: { readonly org: { read
         </Badge>
         <h3 className="mt-2.5 text-26 font-semibold tracking-[-0.02em] text-ink">{title}</h3>
         <p className="mt-1.5 max-w-[560px] text-13 leading-[21px] text-mute">
-          {cause}，寬限期已過，報表暫停使用。{unlock}過去收集的資料都還在。
+          {cause}，寬限期已過，報表暫停使用。{unlock}
+          {billing.deletesAt ? `資料保留到 ${formatDate(billing.deletesAt)}，之後會連同組織和網站一起刪除，無法復原。` : null}
         </p>
         <dl className="mt-4 flex flex-wrap gap-x-7 gap-y-3">
           {facts.map((fact) => (

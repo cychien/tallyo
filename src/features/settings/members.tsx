@@ -8,6 +8,7 @@ import { Avatar } from "../../components/ui/avatar.js";
 import { Button } from "../../components/ui/button.js";
 import { SettingsCard } from "../../components/ui/card.js";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog.js";
+import { toast } from "../../components/ui/toast.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { Field, FormError, Input } from "../../components/ui/field.js";
 import { Menu, MenuItem, MenuSeparator, Tooltip } from "../../components/ui/overlay.js";
@@ -16,6 +17,8 @@ import { cx } from "../../lib/cx.js";
 import { errorMessage, formatDate } from "../../lib/format.js";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "../../lib/roles.js";
 import { canAdmin, useCurrentOrg } from "../../lib/active-org.js";
+import { isFull, limitHolder } from "../billing/limits.js";
+import { UpgradeDialog } from "../billing/upgrade-dialog.js";
 import { monthDay } from "./dates.js";
 
 const ROLES = ["viewer", "admin", "owner"] as const satisfies readonly Role[];
@@ -31,13 +34,36 @@ export function InviteCard() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("viewer");
   const invite = useActionMutation("inviteMember");
+  const billing = useActionQuery("getBilling", {});
+  const seats = billing.data?.limits.members;
+  const full = seats !== undefined && isFull(seats);
+  const members = useActionQuery("listMembers", {});
+  const pending = useActionQuery("listInvitations", {});
   const formId = useId();
+  const [paywall, setPaywall] = useState(false);
+  const [duplicate, setDuplicate] = useState<string | null>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    invite.mutate({ email: email.trim(), role }, { onSuccess: () => setEmail("") });
+    const address = email.trim().toLowerCase();
+    if (members.data?.some((member) => member.email.toLowerCase() === address)) setDuplicate("這個 Email 已經是成員了");
+    else if (pending.data?.some((invitation) => invitation.email === address)) setDuplicate("已經邀請過這個 Email，要重寄請先撤回原本的邀請");
+    else if (full) setPaywall(true);
+    else
+      invite.mutate(
+        { email: email.trim(), role },
+        {
+          onSuccess: () => {
+            setEmail("");
+            toast({ title: "已寄出邀請" });
+          },
+        },
+      );
   };
   return (
-    <SettingsCard title="邀請成員" description="對方會收到一封 Email，點信裡的連結就能加入。連結 7 天後失效。">
+    <SettingsCard
+      title="邀請成員"
+      description={`對方會收到一封 Email，點信裡的連結就能加入。連結 7 天後失效。${seats?.max != null ? `${limitHolder(billing.data!.plan)}最多 ${seats.max} 位成員，待接受的邀請也算在內。` : ""}`}
+    >
       <form id={formId} onSubmit={submit} className="grid items-end gap-2 @2xl/main:grid-cols-[minmax(0,1fr)_150px_auto]">
         <Field label="Email" htmlFor={`${formId}-email`}>
           <Input
@@ -46,7 +72,7 @@ export function InviteCard() {
             value={email}
             onChange={(event) => {
               setEmail(event.target.value);
-              if (invite.isSuccess) invite.reset();
+              setDuplicate(null);
             }}
             placeholder="name@example.com"
             autoComplete="off"
@@ -86,13 +112,8 @@ export function InviteCard() {
           );
         })}
       </div>
-      {invite.isSuccess ? (
-        <Notice tone="ok">
-          已寄出邀請給 {invite.data.email}，連結 7 天內有效。
-        </Notice>
-      ) : (
-        <FormError error={invite.error} />
-      )}
+      <FormError error={duplicate ? new Error(duplicate) : invite.error} />
+      <UpgradeDialog open={paywall} onOpenChange={setPaywall} />
     </SettingsCard>
   );
 }
@@ -258,7 +279,7 @@ export function PendingInvitationsCard() {
               </div>
               <span className="text-13 text-mute">{ROLE_LABELS[invitation.role]}</span>
               <span className="hidden text-12.5 text-mute-2 @2xl/main:block">{monthDay(invitation.expiresAt)} 到期</span>
-              <Button size="xs" variant="ghost" className="justify-self-end px-1.5" loading={revoke.isPending} onClick={() => revoke.mutate({ invitationId: invitation.id })}>
+              <Button size="xs" variant="ghost" className="justify-self-end px-1.5" loading={revoke.isPending && revoke.variables?.invitationId === invitation.id} onClick={() => revoke.mutate({ invitationId: invitation.id })}>
                 撤回
               </Button>
             </li>

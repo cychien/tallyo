@@ -1,9 +1,10 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { avatarSchema, avatarUrl, setSiteAvatar } from "../avatars/index.js";
+import { liveSiteOf, requireRoom } from "../billing/index.js";
 import { publishOrg } from "../edge/index.js";
 import { CURRENCIES, type Currency, UNWANTED_REFERRERS } from "../ingest/index.js";
 import { platform } from "../platform/index.js";
@@ -33,6 +34,14 @@ export interface SiteSummary {
   readonly avatar: string | null;
   /** False when the org's plan stopped collection (over quota, trial ended, no plan). */
   readonly collecting: boolean;
+}
+
+export interface ArchivedSite {
+  readonly id: SiteId;
+  readonly name: string;
+  readonly domain: string;
+  readonly avatar: string | null;
+  readonly archivedAt: string;
 }
 
 export interface SiteDetail extends SiteSummary {
@@ -137,7 +146,7 @@ async function siteRow(db: Database, scope: string, siteId: SiteId): Promise<Sit
     .select(withAvatar)
     .from(sites)
     .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
-    .where(and(eq(sites.id, siteId), eq(sites.scope, scope), isNull(sites.deletedAt)))
+    .where(and(eq(sites.id, siteId), liveSiteOf(scope)))
     .limit(1);
   if (!row) throw new ActionError("not_found", `No site ${siteId} in this organization.`);
   return row;
@@ -149,7 +158,7 @@ async function republish(db: Database, org: OrgScope): Promise<void> {
 
 export const siteActions = {
   listSites: orgAction({
-    description: "List the sites of the current organization.",
+    description: "List the live sites of the current organization; archived ones are in listArchivedSites.",
     role: "viewer",
     input: z.object({}),
     reads: [sites, siteAvatars, billingAccounts],
@@ -160,7 +169,7 @@ export const siteActions = {
           .select(withAvatar)
           .from(sites)
           .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
-          .where(and(eq(sites.scope, scope), isNull(sites.deletedAt)))
+          .where(liveSiteOf(scope))
           .orderBy(sites.createdAt),
         collectingOf(db, scope),
       ]);
@@ -178,7 +187,8 @@ export const siteActions = {
 
   createSite: orgAction({
     description:
-      "Add a site and get its install snippet. Timezone and reporting currency default to Asia/Taipei and TWD; both can change later.",
+      "Add a site and get its install snippet. Timezone and reporting currency default to Asia/Taipei and TWD; both can change later. " +
+      "Refused at the plan's site limit (getBilling `limits.sites`).",
     role: "admin",
     input: z.object({
       name: settings.name,
@@ -188,6 +198,7 @@ export const siteActions = {
     }),
     writes: [sites],
     run: async (input, { db, org }): Promise<SiteDetail> => {
+      await requireRoom(db, formatScope(org), "site", platform().now());
       const [row] = await db
         .insert(sites)
         .values({
@@ -275,11 +286,57 @@ export const siteActions = {
     },
   }),
 
+  listArchivedSites: orgAction({
+    description:
+      "Sites archived to fit a smaller plan: they collect nothing, take no seat and their reports are hidden; their data is kept. " +
+      "An admin restores one with restoreSite when the plan has room.",
+    role: "viewer",
+    input: z.object({}),
+    reads: [sites, siteAvatars],
+    run: async (_input, { db, org }): Promise<readonly ArchivedSite[]> => {
+      const rows = await db
+        .select(withAvatar)
+        .from(sites)
+        .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
+        .where(and(eq(sites.scope, formatScope(org)), isNull(sites.deletedAt), isNotNull(sites.archivedAt)))
+        .orderBy(desc(sites.archivedAt), sites.name);
+      return rows.map(({ site, avatarHash }) => ({
+        id: site.id as SiteId,
+        name: site.name,
+        domain: site.domain,
+        avatar: avatarUrl("site", site.id, avatarHash),
+        archivedAt: site.archivedAt!.toISOString(),
+      }));
+    },
+  }),
+
+  restoreSite: orgAction({
+    description: "Restore an archived site: it takes a seat again and collects within a minute; its install snippet is unchanged. Refused when the plan has no room.",
+    role: "admin",
+    input: z.object({ siteId: siteIdSchema }),
+    writes: [sites],
+    run: async ({ siteId }, { db, org }): Promise<SiteSummary> => {
+      const scope = formatScope(org);
+      const [found] = await db
+        .select(withAvatar)
+        .from(sites)
+        .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
+        .where(and(eq(sites.id, siteId), eq(sites.scope, scope), isNull(sites.deletedAt), isNotNull(sites.archivedAt)))
+        .limit(1);
+      if (!found) throw new ActionError("not_found", `No archived site ${siteId} in this organization.`);
+      await requireRoom(db, scope, "site", platform().now());
+      await db.update(sites).set({ archivedAt: null }).where(and(eq(sites.id, siteId), eq(sites.scope, scope)));
+      await republish(db, org);
+      return summaryOf({ site: { ...found.site, archivedAt: null }, avatarHash: found.avatarHash }, await collectingOf(db, scope));
+    },
+  }),
+
   deleteSite: siteAction({
     description:
-      "Delete a site: collection stops within a minute and its reports, goals and dashboards go. " +
-      "Its analytics data is dropped by the retention job.",
+      "Delete a site, live or archived: collection stops within a minute and its reports, goals and dashboards go. " +
+      "Its analytics data is kept but no longer reachable.",
     role: "owner",
+    archived: true,
     input: z.object({ siteId: siteIdSchema }),
     writes: [sites, reportSnapshots],
     confirm: true,

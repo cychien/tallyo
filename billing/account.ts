@@ -4,15 +4,18 @@ import { and, eq, lt } from "drizzle-orm";
 
 import { avatarUrl } from "../avatars/index.js";
 import { billingAccounts, siteAvatars, sites } from "../schema/index.js";
-import { formatScope, type OrgId, type OrgScope, type SiteId } from "../tenancy/index.js";
+import { formatScope, type OrgId, type OrgScope, type Role, type SiteId } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
 import { type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
-import { type BillingAccount, type BillingStatus, decide, GRACE_DAYS, graceEndsAt, isLocked, type StopReason, type SubscriptionSnapshot } from "./state.js";
+import { FIT_DAYS, overPlan, seatsOf } from "./seats.js";
+import { type BillingAccount, type BillingStatus, decide, DELETE_AFTER_DAYS, deletesAt, GRACE_DAYS, graceEndsAt, isLocked, type StopReason, type SubscriptionSnapshot } from "./state.js";
 
 /** What the billing page and the `getBilling` tool show. */
 export interface BillingSummary {
   readonly status: BillingStatus;
   readonly plan: { readonly id: PlanId; readonly label: string; readonly monthlyEvents: number };
+  /** Live sites, and members plus pending invitations, against the plan's limits (null max is no limit). */
+  readonly limits: { readonly sites: Limit; readonly members: Limit };
   readonly trialEndsAt: string | null;
   readonly period: { readonly start: string; readonly end: string };
   readonly usage: {
@@ -32,6 +35,21 @@ export interface BillingSummary {
   readonly graceEndsAt: string | null;
   /** Reports, the agent's site tools and API key reads are refused until someone pays. */
   readonly locked: boolean;
+  /** When the org, its sites and all their data are deleted unless someone pays; null while it pays. */
+  readonly deletesAt: string | null;
+  /** Once an org stops paying: days its reports stay readable, and days until it and its data are deleted. */
+  readonly unpaidPolicy: { readonly graceDays: number; readonly deleteAfterDays: number };
+  /**
+   * More sites or members than the plan allows, as after moving to a smaller plan: until an owner
+   * chooses what to keep (getPlanFit, applyPlanFit), owners cannot use the site tools. By `decideBy`
+   * the choice is made for them.
+   */
+  readonly fit: { readonly over: boolean; readonly decideBy: string | null };
+}
+
+export interface Limit {
+  readonly used: number;
+  readonly max: number | null;
 }
 
 export interface SiteUsage {
@@ -41,6 +59,7 @@ export interface SiteUsage {
   readonly avatar: string | null;
   readonly events: number;
   readonly deleted: boolean;
+  readonly archived: boolean;
 }
 
 /** Called in `createOrg`'s transaction: every org starts on the 14-day trial (D4). */
@@ -59,13 +78,14 @@ export async function openTrial(tx: Database, org: OrgScope, now: Date): Promise
 
 export async function billingSummary(db: Database, org: OrgScope, now: Date): Promise<BillingSummary> {
   const scope = formatScope(org);
-  const [[account], siteRows] = await Promise.all([
+  const [[account], siteRows, seats] = await Promise.all([
     db.select().from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1),
     db
-      .select({ id: sites.id, name: sites.name, domain: sites.domain, avatarHash: siteAvatars.hash, deletedAt: sites.deletedAt })
+      .select({ id: sites.id, name: sites.name, domain: sites.domain, avatarHash: siteAvatars.hash, deletedAt: sites.deletedAt, archivedAt: sites.archivedAt })
       .from(sites)
       .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
       .where(eq(sites.scope, scope)),
+    seatsOf(db, scope, now),
   ]);
   if (!account) throw new ActionError("not_found", "This organization has no billing account.");
   const plan = PLANS[account.planId];
@@ -79,12 +99,17 @@ export async function billingSummary(db: Database, org: OrgScope, now: Date): Pr
       avatar: avatarUrl("site", site.id, site.avatarHash),
       events: account.usageBySite[site.id] ?? 0,
       deleted: site.deletedAt !== null,
+      archived: site.archivedAt !== null,
     }))
-    .filter((site) => !site.deleted || site.events > 0)
+    .filter((site) => (!site.deleted && !site.archived) || site.events > 0)
     .sort((a, b) => b.events - a.events || a.name.localeCompare(b.name));
   return {
     status: account.status,
     plan: { id: account.planId, label: plan.label, monthlyEvents: plan.monthlyEvents },
+    limits: {
+      sites: { used: seats.sites, max: plan.maxSites },
+      members: { used: seats.members, max: plan.maxMembers },
+    },
     trialEndsAt: account.trialEndsAt?.toISOString() ?? null,
     period: { start: account.periodStart.toISOString(), end: account.periodEnd.toISOString() },
     usage: {
@@ -100,31 +125,50 @@ export async function billingSummary(db: Database, org: OrgScope, now: Date): Pr
     unpaidSince: graceEnd ? new Date(graceEnd.getTime() - GRACE_DAYS * 86_400_000).toISOString() : null,
     graceEndsAt: graceEnd?.toISOString() ?? null,
     locked: isLocked(terms, now),
+    unpaidPolicy: { graceDays: GRACE_DAYS, deleteAfterDays: DELETE_AFTER_DAYS },
+    deletesAt: deletesAt({ ...terms, lockNoticeFor: account.lockNoticeFor, lockNotice: account.lockNotice, lockNoticeAt: account.lockNoticeAt }, now)?.toISOString() ?? null,
+    fit: {
+      over: overPlan(account.planId, seats),
+      decideBy: account.overLimitSince ? new Date(account.overLimitSince.getTime() + FIT_DAYS * 86_400_000).toISOString() : null,
+    },
   };
 }
 
 /**
  * The gate every site action passes (actions/define.ts): an org past its grace period cannot read
- * reports or change sites until someone pays. Worded for an agent, which gets it as the tool's error.
+ * reports or change sites until someone pays, and while it has more sites or members than its plan
+ * allows, its owners cannot until they choose what to keep. Worded for an agent, which gets it as
+ * the tool's error.
  */
-export async function requireUnlocked(db: Database, org: OrgScope, now: Date): Promise<void> {
+export async function requireSiteAccess(db: Database, org: OrgScope, role: Role, now: Date): Promise<void> {
+  const scope = formatScope(org);
   const [row] = await db
     .select({
       status: billingAccounts.status,
+      planId: billingAccounts.planId,
       trialEndsAt: billingAccounts.trialEndsAt,
       unpaidSince: billingAccounts.unpaidSince,
       periodEnd: billingAccounts.periodEnd,
     })
     .from(billingAccounts)
-    .where(eq(billingAccounts.scope, formatScope(org)))
+    .where(eq(billingAccounts.scope, scope))
     .limit(1);
-  if (!row || !isLocked(row, now)) return;
-  const reason = row.status === "trialing" ? "its trial ended" : row.status === "past_due" ? "its last payment failed" : "its subscription ended";
-  throw new ActionError(
-    "forbidden",
-    `This organization's reports are locked: ${reason} and the ${GRACE_DAYS}-day grace period is over. ` +
-      "An owner can choose a plan (startCheckout) or update the payment method (openBillingPortal); see getBilling.",
-  );
+  if (!row) return;
+  if (isLocked(row, now)) {
+    const reason = row.status === "trialing" ? "its trial ended" : row.status === "past_due" ? "its last payment failed" : "its subscription ended";
+    throw new ActionError(
+      "forbidden",
+      `This organization's reports are locked: ${reason} and the ${GRACE_DAYS}-day grace period is over. ` +
+        "An owner can choose a plan (startCheckout) or update the payment method (openBillingPortal); see getBilling.",
+    );
+  }
+  if (role === "owner" && overPlan(row.planId, await seatsOf(db, scope, now))) {
+    throw new ActionError(
+      "forbidden",
+      `This organization has more sites or members than its ${PLANS[row.planId].label} plan allows. ` +
+        "Choose which to keep first (getPlanFit, then applyPlanFit); until then an owner's site tools are refused.",
+    );
+  }
 }
 
 /** A Polar checkout for `planId`, with the org as the customer's external id (A13 upgrade). */

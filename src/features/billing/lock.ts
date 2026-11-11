@@ -2,6 +2,7 @@ import { ensureActionQueryData, useActionQuery } from "@parlor/client/react";
 import { redirect } from "@tanstack/react-router";
 
 import type { BillingSummary } from "../../../billing/index.js";
+import { activeOrg } from "../../org.js";
 import { clock, monthDay } from "../settings/dates.js";
 import { daysUntil } from "./pace.js";
 
@@ -29,8 +30,14 @@ export function lockDeadline(graceEndsAt: string, now: number): string {
   return `${daysUntil(graceEndsAt, now)} 天後（${monthDay(graceEndsAt)} ${clock(graceEndsAt)}）`;
 }
 
-/** A site's pages, once the org's reports lock, give way to the page that says why and how to pay. */
+/**
+ * A site's pages, once the org's reports lock, give way to the page that says why and how to pay;
+ * for an owner of an org over its plan's limits, to the page that chooses what to keep.
+ */
 export async function redirectIfLocked(context: Parameters<typeof ensureActionQueryData>[0]): Promise<void> {
-  const billing = await ensureActionQueryData(context, "getBilling", {}).catch(() => null);
-  if (billing && lockedNow(billing, Date.now())) throw redirect({ to: "/locked", replace: true });
+  const [billing, orgs] = await Promise.all([ensureActionQueryData(context, "getBilling", {}).catch(() => null), ensureActionQueryData(context, "listMyOrgs", {}).catch(() => null)]);
+  if (!billing) return;
+  if (lockedNow(billing, Date.now())) throw redirect({ to: "/locked", replace: true });
+  const org = orgs?.find((candidate) => candidate.id === activeOrg()) ?? orgs?.[0];
+  if (billing.fit.over && org?.role === "owner") throw redirect({ to: "/fit-plan", replace: true });
 }

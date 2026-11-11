@@ -30,6 +30,7 @@ export interface SiteFacts {
     readonly excludedHostnames: readonly string[];
     readonly unwantedReferrers: readonly string[];
     readonly ingestSecretHashes: readonly string[];
+    readonly archivedAt: Date | null;
     readonly deletedAt: Date | null;
   };
   readonly account: {
@@ -56,7 +57,7 @@ export function project(facts: SiteFacts): Projection {
     v: 1,
     chId: site.chId,
     currency: site.currency,
-    collecting: account.collecting && !deleted,
+    collecting: account.collecting && !deleted && site.archivedAt === null,
     excludedIps: [...site.excludedIps],
     excludedHostnames: [...site.excludedHostnames],
     unwantedReferrers: [...site.unwantedReferrers],
@@ -197,8 +198,8 @@ export async function publishChanged(db: Database, platform: Platform): Promise<
 }
 
 /**
- * Before an org is deleted (its rows cascade away, so no sweep will see its sites again): the
- * collector forgets every site at once and the retention job drops their data.
+ * When an org is deleted: the collector forgets every site at once and their policies mark them
+ * deleted, which the retention job leaves alone (deletion is soft).
  */
 export async function retireOrg(db: Database, platform: Platform, orgId: OrgId): Promise<void> {
   const facts = await factsOf(db, { scope: formatScope({ kind: "org", orgId }) });

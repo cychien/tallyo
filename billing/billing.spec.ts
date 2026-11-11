@@ -154,9 +154,9 @@ describe("billing end to end", () => {
     const shop = usage.bySite.find((site) => site.name === "Shop")!;
     expect(shop.events).toBeGreaterThan(2);
     expect(usage.bySite).toEqual([
-      { siteId: shop.siteId, name: "Shop", domain: "shop.test", avatar: null, events: shop.events, deleted: false },
-      { siteId: blog.id, name: "Blog", domain: "blog.test", avatar: null, events: 2, deleted: false },
-      { siteId: empty.id, name: "Empty", domain: "empty.test", avatar: null, events: 0, deleted: false },
+      { siteId: shop.siteId, name: "Shop", domain: "shop.test", avatar: null, events: shop.events, deleted: false, archived: false },
+      { siteId: blog.id, name: "Blog", domain: "blog.test", avatar: null, events: 2, deleted: false, archived: false },
+      { siteId: empty.id, name: "Empty", domain: "empty.test", avatar: null, events: 0, deleted: false, archived: false },
     ]);
     expect(usage.events).toBe(shop.events + 2);
 

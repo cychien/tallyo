@@ -9,7 +9,7 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 export const Route = createFileRoute("/_org/_shell/settings")({
   staticData: {
     description:
-      "Settings, with a section nav: your account (profile) and the current organization (organization settings, members, plan and billing).",
+      "Settings, with a section nav: your account (profile) and the current organization (organization settings, members, plan and billing, archived sites).",
   },
   loader: ({ context }) => ensureActionQueryData(context, "getProfile", {}),
   component: Settings,
@@ -31,6 +31,7 @@ function Settings() {
               <SettingsNavLink to="/settings/org">組織設定</SettingsNavLink>
               <SettingsNavLink to="/settings/members">成員</SettingsNavLink>
               <SettingsNavLink to="/settings/billing">方案與帳單</SettingsNavLink>
+              <SettingsNavLink to="/settings/archived">已封存的網站</SettingsNavLink>
             </SettingsNavGroup>
           </SettingsNav>
         }

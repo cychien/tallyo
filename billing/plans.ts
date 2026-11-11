@@ -5,30 +5,38 @@
 export const PLANS = {
   trial: {
     label: "試用",
-    monthlyEvents: 100_000,
-    retentionDays: 395,
+    monthlyEvents: 300_000,
+    maxSites: 20,
+    maxMembers: 10,
+    retentionDays: 760,
     priceLabel: "免費 14 天",
     polarProductEnv: undefined,
   },
   starter: {
     label: "Starter",
-    monthlyEvents: 100_000,
-    retentionDays: 395,
+    monthlyEvents: 50_000,
+    maxSites: 5,
+    maxMembers: 2,
+    retentionDays: 760,
     priceLabel: "每月 NT$299",
     polarProductEnv: "POLAR_PRODUCT_STARTER",
   },
   growth: {
     label: "Growth",
-    monthlyEvents: 1_000_000,
+    monthlyEvents: 300_000,
+    maxSites: 20,
+    maxMembers: 10,
     retentionDays: 760,
-    priceLabel: "每月 NT$999",
+    priceLabel: "每月 NT$890",
     polarProductEnv: "POLAR_PRODUCT_GROWTH",
   },
   scale: {
     label: "Scale",
-    monthlyEvents: 10_000_000,
-    retentionDays: 1_125,
-    priceLabel: "每月 NT$4,499",
+    monthlyEvents: 2_000_000,
+    maxSites: null,
+    maxMembers: null,
+    retentionDays: 760,
+    priceLabel: "每月 NT$2,490",
     polarProductEnv: "POLAR_PRODUCT_SCALE",
   },
 } as const satisfies Record<
@@ -36,6 +44,10 @@ export const PLANS = {
   {
     readonly label: string;
     readonly monthlyEvents: number;
+    /** Live sites; null is no limit. */
+    readonly maxSites: number | null;
+    /** Members plus pending invitations; null is no limit. */
+    readonly maxMembers: number | null;
     readonly retentionDays: number;
     readonly priceLabel: string;
     readonly polarProductEnv: string | undefined;

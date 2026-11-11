@@ -1,12 +1,14 @@
 import type { Database } from "@parlor/data";
-import { and, eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 
 import type { ClickHouseHttp } from "../clickhouse/http.js";
 import type { Mailer } from "../platform/mailer.js";
-import { billingAccounts, memberships, orgs, sites, user } from "../schema/index.js";
+import { type Notice, notifyOwners, ownersOf, taipei } from "./mail.js";
+import { billingAccounts, orgs, sites } from "../schema/index.js";
 import type { OrgId } from "../tenancy/index.js";
 import { accountOf } from "./account.js";
-import { type BillingAccount, decide, graceEndsAt, type LockNotice, lockNoticeDue, type StopReason } from "./state.js";
+import { trackFit } from "./seats.js";
+import { type BillingAccount, decide, DELETE_AFTER_DAYS, deletesAt, deletionDue, graceEndsAt, type LockNotice, lockNoticeDue, noticeSent, type StopReason } from "./state.js";
 
 export interface UsageDeps {
   readonly db: Database;
@@ -35,17 +37,23 @@ export interface UsageDeps {
  *    updated in one transaction each, with `usageEvents`/`usageAt` refreshed for all.
  * 4. An org that newly stopped and was not yet told for this period gets one email to its owners
  *    (and the billing page shows the banner from `getBilling`).
- * 5. An org that stopped paying is warned LOCK_WARNING_DAYS before its reports lock and told when
- *    they do, once each per grace period (`lockNoticeFor`, `lockNotice`).
- * Returns the orgs whose verdict changed; the caller republishes their edge config, and the KV
- * flag reaches every edge within about a minute (D37 accepts the overshoot).
+ * 5. An org that stopped paying is warned LOCK_WARNING_DAYS before its reports lock, told when
+ *    they do, and told DELETION_WARNING_DAYS before it is deleted, once each per grace period
+ *    (`lockNoticeFor`, `lockNotice`, `lockNoticeAt`).
+ * 6. An org with more sites or members than its plan allows is tracked (seats.ts `trackFit`).
+ * Deleted orgs are skipped. Returns the orgs whose verdict changed; the caller republishes their
+ * edge config, and the KV flag reaches every edge within about a minute (D37 accepts the
+ * overshoot). Also returns the orgs due for deletion, which the caller deletes, and those whose
+ * owners did not choose what to keep in time, for which the caller runs `autoFit`.
  */
 export async function runUsageCycle(
   deps: UsageDeps,
   now: Date,
-): Promise<{ readonly changedOrgs: readonly OrgId[] }> {
-  const accounts = await deps.db.select().from(billingAccounts);
-  if (accounts.length === 0) return { changedOrgs: [] };
+): Promise<{ readonly changedOrgs: readonly OrgId[]; readonly expiredOrgs: readonly OrgId[]; readonly overdueOrgs: readonly OrgId[] }> {
+  const accounts = (
+    await deps.db.select({ account: billingAccounts }).from(billingAccounts).innerJoin(orgs, eq(orgs.scope, billingAccounts.scope)).where(isNull(orgs.deletedAt))
+  ).map((row) => row.account);
+  if (accounts.length === 0) return { changedOrgs: [], expiredOrgs: [], overdueOrgs: [] };
   const siteRows = await deps.db.select({ scope: sites.scope, id: sites.id, chId: sites.chId }).from(sites);
   const sitesOf = new Map<string, { readonly id: string; readonly chId: number }[]>();
   for (const site of siteRows) sitesOf.set(site.scope, [...(sitesOf.get(site.scope) ?? []), site]);
@@ -72,6 +80,7 @@ export async function runUsageCycle(
   }
 
   const changedOrgs: OrgId[] = [];
+  const expiredOrgs: OrgId[] = [];
   for (const row of accounts) {
     const orgSites = sitesOf.get(row.scope) ?? [];
     const headClosed = now >= ceilHour(row.periodStart);
@@ -85,8 +94,7 @@ export async function runUsageCycle(
     const changed = verdict.collecting !== row.collecting || verdict.stopReason !== row.stopReason;
     const notify = !verdict.collecting && (row.stopNotifiedFor === null || row.stopNotifiedFor.getTime() !== row.periodStart.getTime());
     const lock = lockNoticeDue(account, now);
-    const told = lock !== null && row.lockNoticeFor?.getTime() === lock.graceEndsAt.getTime() && (row.lockNotice === lock.notice || row.lockNotice === "locked");
-    const warn = lock !== null && !told;
+    const warn = lock !== null && !noticeSent(row, lock);
     await deps.db
       .update(billingAccounts)
       .set({
@@ -96,14 +104,18 @@ export async function runUsageCycle(
         ...(headClosed && recount ? { usageHeadEvents: total(headBySite), usageHeadHourEvents: headHourEvents, usageHeadBySite: headBySite } : {}),
         ...(changed ? { collecting: verdict.collecting, stopReason: verdict.stopReason, updatedAt: now } : {}),
         ...(notify ? { stopNotifiedFor: row.periodStart } : {}),
-        ...(warn ? { lockNoticeFor: lock.graceEndsAt, lockNotice: lock.notice } : {}),
+        ...(warn ? { lockNoticeFor: lock.graceEndsAt, lockNotice: lock.notice, lockNoticeAt: now } : {}),
       })
       .where(eq(billingAccounts.scope, row.scope));
     if (changed) changedOrgs.push(account.orgId);
-    if (notify) await notifyOwners(deps, row.scope, stopText(verdict.stopReason!, graceEndsAt(account, now)));
-    if (warn) await notifyOwners(deps, row.scope, lockText(account, lock.notice, lock.graceEndsAt));
+    const told = warn ? { lockNoticeFor: lock.graceEndsAt, lockNotice: lock.notice, lockNoticeAt: now } : row;
+    const deletion = deletesAt({ ...account, ...told }, now);
+    if (notify) await notifyOwners(deps, row.scope, stopText(verdict.stopReason!, graceEndsAt(account, now), deletion));
+    if (warn) await notifyOwners(deps, row.scope, lockText(account, lock.notice, lock.graceEndsAt, deletion!));
+    if (deletionDue({ ...account, ...told }, now)) expiredOrgs.push(account.orgId);
   }
-  return { changedOrgs };
+  const { overdue } = await trackFit(deps, accounts, now);
+  return { changedOrgs, expiredOrgs, overdueOrgs: overdue.map((scope) => scope.replace(/^org:/, "") as OrgId) };
 }
 
 function floorHour(at: Date): Date {
@@ -148,18 +160,8 @@ async function headEventsBySite(
   return nonZero(orgSites.map(({ id, chId }) => [id, counted.get(chId) ?? 0]));
 }
 
-interface Notice {
-  readonly subject: (org: string) => string;
-  readonly text: string;
-}
-
-/** "11/24 16:20" in Taiwan, where Tallyo's customers read their mail. */
-function taipei(at: Date): string {
-  return new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
-}
-
-function stopText(reason: StopReason, graceEnd: Date | null): Notice {
-  const reports = graceEnd ? `報表可以查看到 ${taipei(graceEnd)}，之後要有方案才能查看。` : "既有報表仍可查看。";
+function stopText(reason: StopReason, graceEnd: Date | null, deletion: Date | null): Notice {
+  const reports = graceEnd && deletion ? `報表可以查看到 ${taipei(graceEnd)}，之後要有方案才能查看；資料保留到 ${taipei(deletion)}，之後會連同組織一起刪除。` : "既有報表仍可查看。";
   const text: Record<StopReason, string> = {
     over_quota: `本期的事件數已達方案上限，Tallyo 已暫停收集新資料。升級方案後一分鐘內恢復；${reports}`,
     trial_ended: `14 天試用已結束，Tallyo 已暫停收集新資料。選擇方案後一分鐘內恢復；${reports}`,
@@ -168,32 +170,38 @@ function stopText(reason: StopReason, graceEnd: Date | null): Notice {
   return { subject: (org) => `Tallyo：${org} 已暫停收集資料`, text: text[reason] };
 }
 
-function lockText(account: BillingAccount, notice: LockNotice, graceEnd: Date): Notice {
+function lockText(account: BillingAccount, notice: LockNotice, graceEnd: Date, deletion: Date): Notice {
   const fix = account.status === "past_due" ? "更新付款方式" : account.status === "canceled" ? "重新訂閱" : "選擇方案";
   const why = account.status === "past_due" ? "上次扣款沒有成功" : account.status === "canceled" ? "訂閱已結束" : "14 天試用已結束";
+  const kept = `資料保留到 ${taipei(deletion)}，之後會連同組織、網站和所有報表一起刪除，無法復原。`;
+  if (notice === "deleting") {
+    return {
+      subject: (org) => `Tallyo：${org} 將在 ${taipei(deletion)} 刪除`,
+      text: `${why}，報表已暫停使用。${taipei(deletion)} 之後，這個組織、它的網站和所有收集的資料都會刪除，無法復原。在那之前${fix}，資料就會完整保留。`,
+    };
+  }
   if (notice === "locked") {
     return {
       subject: (org) => `Tallyo：${org} 的報表已暫停使用`,
-      text: `${why}，寬限期已在 ${taipei(graceEnd)} 結束，組織成員暫時無法查看報表，AI 助理和 API 也無法讀取網站資料。${fix}後立刻恢復，過去的資料都會保留。`,
+      text: `${why}，寬限期已在 ${taipei(graceEnd)} 結束，組織成員暫時無法查看報表，AI 助理和 API 也無法讀取網站資料。${fix}後立刻恢復。${kept}`,
     };
   }
   return {
     subject: (org) => `Tallyo：${org} 的報表將在 ${taipei(graceEnd)} 暫停使用`,
-    text: `${why}。${taipei(graceEnd)} 之後，組織成員將無法查看報表，AI 助理和 API 也無法讀取網站資料。在那之前${fix}就不會中斷，過去的資料都會保留。`,
+    text: `${why}。${taipei(graceEnd)} 之後，組織成員將無法查看報表，AI 助理和 API 也無法讀取網站資料。在那之前${fix}就不會中斷。${kept}`,
   };
 }
 
-async function notifyOwners(deps: UsageDeps, scope: string, notice: Notice): Promise<void> {
-  const owners = await deps.db
-    .select({ email: user.email, org: orgs.name })
-    .from(memberships)
-    .innerJoin(user, eq(user.id, memberships.userId))
-    .innerJoin(orgs, eq(orgs.scope, memberships.scope))
-    .where(and(eq(memberships.scope, scope), eq(memberships.role, "owner")));
-  if (owners.length === 0) return;
-  await deps.mailer.send({
+/**
+ * The email that tells an org's owners it was deleted, read before the deletion takes its members
+ * with it; null when it has no owner left to tell.
+ */
+export async function deletedNotice(db: Database, orgId: OrgId): Promise<Parameters<Mailer["send"]>[0] | null> {
+  const owners = await ownersOf(db, `org:${orgId}`);
+  if (owners.length === 0) return null;
+  return {
     to: owners.map((owner) => owner.email),
-    subject: notice.subject(owners[0]!.org),
-    text: `${notice.text}\n\n${deps.origin}/billing\n`,
-  });
+    subject: `Tallyo：${owners[0]!.org} 已刪除`,
+    text: `${owners[0]!.org} 停止付費已超過 ${DELETE_AFTER_DAYS} 天，這個組織、它的網站和所有收集的資料都已刪除。之後想再使用 Tallyo，可以建立新的組織。\n`,
+  };
 }

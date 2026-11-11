@@ -16,7 +16,7 @@ import type { Role } from "../tenancy/index.js";
  * same value Parlor passes as `ctx.scope`. Every query filters by it; a spec fails when a table in
  * `schema/` lacks it. `scope` is also a foreign key to `orgs.scope`, and a site's children carry a
  * composite key `(scope, site_id)` to `sites (scope, id)`, so a row cannot be attached to a site
- * of another org even by an action that got the scope wrong (A12), and deleting an org cascades.
+ * of another org even by an action that got the scope wrong (A12). Orgs are soft-deleted (`deletedAt`).
  */
 
 export const orgScopeFk = (columns: readonly [AnyPgColumn], name: string) =>
@@ -28,6 +28,8 @@ export const orgs = pgTable("orgs", {
   name: text("name").notNull(),
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Soft delete: its memberships, invitations and keys are gone, its sites and data kept. */
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
 export const memberships = pgTable(

@@ -1,10 +1,11 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import { avatarUrl, userImage } from "../avatars/index.js";
+import { requireRoom } from "../billing/index.js";
 import { platform } from "../platform/index.js";
 import { invitations, memberships, orgAvatars, orgs, siteAvatars, sites, user, userAvatars } from "../schema/index.js";
 import {
@@ -107,6 +108,27 @@ async function keepAnOwner(db: Database, scope: string, userId: string): Promise
   }
 }
 
+/**
+ * One invitation per person: refused when the email is already a member's or has an invitation
+ * still pending. Runs after `requireRoom` locked the org's billing row, so two requests at once
+ * cannot both invite the same address.
+ */
+async function requireNewInvitee(db: Database, scope: string, email: string, now: Date): Promise<void> {
+  const [pending] = await db
+    .select({ id: invitations.id })
+    .from(invitations)
+    .where(and(eq(invitations.scope, scope), eq(invitations.email, email), isNull(invitations.acceptedAt), gt(invitations.expiresAt, now)))
+    .limit(1);
+  if (pending) throw new ActionError("invalid_input", `${email} already has a pending invitation; revoke it (revokeInvitation) to send a new one.`);
+  const [member] = await db
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .innerJoin(user, eq(user.id, memberships.userId))
+    .where(and(eq(memberships.scope, scope), sql`lower(${user.email}) = ${email}`))
+    .limit(1);
+  if (member) throw new ActionError("invalid_input", `${email} is already a member of this organization.`);
+}
+
 export const memberActions = {
   listMembers: orgAction({
     description: "List the members of the current organization and their roles.",
@@ -137,20 +159,25 @@ export const memberActions = {
 
   inviteMember: orgAction({
     description:
-      "Invite someone by email with a role. Only an owner can invite an owner. The link expires in 7 days.",
+      "Invite someone by email with a role. Only an owner can invite an owner. The link expires in 7 days. " +
+      "A pending invitation takes a seat; refused at the plan's member limit (getBilling `limits.members`). " +
+      "Refused for an email that is already a member or already has a pending invitation (revokeInvitation, then invite again).",
     role: "admin",
     input: z.object({ email: z.email(), role }),
     writes: [invitations],
     run: async ({ email, role: invited }, { db, org, access }): Promise<InvitationSummary> => {
       if (invited === "owner" && access.role !== "owner") throw new ActionError("forbidden", "Only an owner can invite an owner.");
+      const scope = formatScope(org);
+      const normalized = email.trim().toLowerCase();
+      await requireRoom(db, scope, "invitation", platform().now());
+      await requireNewInvitee(db, scope, normalized, platform().now());
       const [sender] = access.caller.kind === "member" ? await db.select({ name: user.name }).from(user).where(eq(user.id, access.caller.userId)).limit(1) : [];
       const token = randomBase62(40);
       const id = newId("invitation");
       const expiresAt = new Date(platform().now().getTime() + INVITATION_DAYS * 86_400_000);
-      const normalized = email.trim().toLowerCase();
       await db.insert(invitations).values({
         id,
-        scope: formatScope(org),
+        scope,
         email: normalized,
         role: invited,
         tokenHash: await sha256Hex(token),
@@ -211,7 +238,7 @@ export const memberActions = {
               .select({ id: sites.id, name: sites.name, domain: sites.domain, avatarHash: siteAvatars.hash })
               .from(sites)
               .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
-              .where(and(eq(sites.scope, invitation.scope), isNull(sites.deletedAt)))
+              .where(and(eq(sites.scope, invitation.scope), isNull(sites.deletedAt), isNull(sites.archivedAt)))
               .orderBy(sites.createdAt)
           : [];
       return {
@@ -247,6 +274,12 @@ export const memberActions = {
       if (!me || me.email.toLowerCase() !== invitation.email) {
         throw new ActionError("forbidden", `This invitation is for ${invitation.email}; sign in with that address.`);
       }
+      const [already] = await ctx.db
+        .select({ role: memberships.role })
+        .from(memberships)
+        .where(and(eq(memberships.scope, invitation.scope), eq(memberships.userId, caller.userId)))
+        .limit(1);
+      if (!already) await requireRoom(ctx.db, invitation.scope, "member", platform().now());
       await ctx.db
         .insert(memberships)
         .values({ scope: invitation.scope, userId: caller.userId, role: invitation.role })

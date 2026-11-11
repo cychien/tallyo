@@ -6,8 +6,8 @@ import { z } from "zod";
 import { avatarSchema, avatarUrl, setOrgAvatar } from "../avatars/index.js";
 import { endSubscriptions, openTrial } from "../billing/index.js";
 import { retireOrg } from "../edge/index.js";
-import { platform } from "../platform/index.js";
-import { billingAccounts, memberships, orgAvatars, orgs, sites } from "../schema/index.js";
+import { type Platform, platform } from "../platform/index.js";
+import { apiKeys, billingAccounts, invitations, memberships, orgAvatars, orgs, reportSnapshots, sites } from "../schema/index.js";
 import { callerOf, formatScope, newId, type OrgId, type OrgScope, parseScope, type Role, siteIdSchema } from "../tenancy/index.js";
 import { orgAction, userAction } from "./define.js";
 
@@ -63,7 +63,7 @@ export const orgActions = {
     run: async ({ siteId }, ctx): Promise<{ readonly orgId: OrgId }> => {
       const caller = callerOf(ctx.principal);
       if (caller.kind === "anonymous") throw new ActionError("unauthenticated", "Sign in first.");
-      const site = and(eq(sites.id, siteId), isNull(sites.deletedAt));
+      const site = and(eq(sites.id, siteId), isNull(sites.deletedAt), isNull(sites.archivedAt));
       const [row] =
         caller.kind === "key"
           ? await ctx.db.select({ scope: sites.scope }).from(sites).where(and(site, eq(sites.scope, formatScope({ kind: "org", orgId: caller.orgId })))).limit(1)
@@ -120,11 +120,11 @@ export const orgActions = {
 
   deleteOrg: orgAction({
     description:
-      "Delete the current organization, its sites, goals, reports and keys. Its analytics data " +
-      "is dropped by the retention job. Its Polar subscriptions are revoked first, so it is never charged again.",
+      "Delete the current organization: every member loses it, its keys and invitations stop working and its sites stop collecting. " +
+      "Its sites and analytics data are kept, unreachable. Its Polar subscriptions are revoked first, so it is never charged again.",
     role: "owner",
     input: z.object({ confirmName: z.string().describe("The organization's name, typed again") }),
-    writes: [orgs, memberships],
+    writes: [orgs, memberships, sites],
     confirm: true,
     run: async ({ confirmName }, { db, org }): Promise<{ readonly deleted: OrgId }> => {
       const [row] = await db.select().from(orgs).where(eq(orgs.id, org.orgId)).limit(1);
@@ -132,13 +132,30 @@ export const orgActions = {
       if (row.name !== confirmName.trim()) {
         throw new ActionError("invalid_input", "confirmName does not match the organization's name.");
       }
-      await endSubscriptions(platform().polar, org.orgId);
-      await retireOrg(db, platform(), org.orgId);
-      await db.delete(orgs).where(and(eq(orgs.id, org.orgId), eq(orgs.scope, formatScope(org))));
+      await removeOrg(db, platform(), org.orgId);
       return { deleted: org.orgId };
     },
   }),
 };
+
+/**
+ * Soft-deletes an org: an owner's `deleteOrg`, and the minute job for an org unpaid past billing's
+ * DELETE_AFTER_DAYS. Its Polar subscriptions are revoked first, so it is never charged again. Its
+ * memberships, invitations and API keys go, so nobody reaches it; its sites are marked deleted and
+ * stop collecting; their rows and analytics data are kept until hard deletion is decided.
+ */
+export async function removeOrg(db: Database, outside: Platform, orgId: OrgId): Promise<void> {
+  const scope = formatScope({ kind: "org", orgId });
+  const now = outside.now();
+  await endSubscriptions(outside.polar, orgId);
+  await retireOrg(db, outside, orgId);
+  await db.update(sites).set({ deletedAt: now }).where(and(eq(sites.scope, scope), isNull(sites.deletedAt)));
+  await db.delete(reportSnapshots).where(eq(reportSnapshots.scope, scope));
+  await db.delete(apiKeys).where(eq(apiKeys.scope, scope));
+  await db.delete(invitations).where(eq(invitations.scope, scope));
+  await db.delete(memberships).where(eq(memberships.scope, scope));
+  await db.update(orgs).set({ deletedAt: now }).where(and(eq(orgs.id, orgId), eq(orgs.scope, scope)));
+}
 
 /** The org a scope string names; for actions that already ran `orgAction`'s checks. */
 export function orgIdOf(scope: string): OrgId {

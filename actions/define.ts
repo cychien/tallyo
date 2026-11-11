@@ -8,7 +8,7 @@ import {
 import type { Database } from "@parlor/data";
 import type { z } from "zod";
 
-import { requireUnlocked } from "../billing/index.js";
+import { requireSiteAccess } from "../billing/index.js";
 import { platform } from "../platform/index.js";
 import {
   type OrgAccess,
@@ -29,7 +29,9 @@ import {
  * - `orgAction`: runs in the caller's org with at least `role`.
  * - `siteAction`: an org action whose input names `siteId`; `run` gets the `SiteHandle`, the only
  *   way to obtain one, which is what the analytics engine requires. An org past its unpaid grace
- *   period is refused here (billing `requireUnlocked`), so no site read or change slips past it.
+ *   period, and an owner of an org over its plan's limits, are refused here (billing
+ *   `requireSiteAccess`), so no site read or change slips past it. An archived site resolves only
+ *   for actions that declare `archived: true`.
  * - `publicAction`: callable signed out, for pages shown before sign-in. It may reveal only what
  *   its input itself authorizes, such as an invitation token's own invitation.
  *
@@ -107,17 +109,18 @@ export function orgAction<I extends z.ZodType, O>(
 export function siteAction<I extends z.ZodType<{ readonly siteId: SiteId }>, O>(
   config: Base<I, O> & {
     readonly role: Role;
+    readonly archived?: boolean;
     readonly run: (input: z.output<I>, ctx: SiteContext) => Promise<O> | O;
   },
 ): ActionDefinition<I, O> {
-  const { run, role, ...rest } = config;
+  const { run, role, archived = false, ...rest } = config;
   return declare(
     defineAction<I, O>({
       ...rest,
       run: async (input, ctx) => {
         const access = await authorize(ctx, role);
         const org = requireOrgScope(ctx);
-        const [site] = await Promise.all([resolveSite(ctx.db, org, input.siteId), requireUnlocked(ctx.db, org, platform().now())]);
+        const [site] = await Promise.all([resolveSite(ctx.db, org, input.siteId, { archived }), requireSiteAccess(ctx.db, org, access.role, platform().now())]);
         return run(input, { ...ctx, db: ctx.db, org, access, site });
       },
     }),

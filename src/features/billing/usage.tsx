@@ -21,13 +21,12 @@ function periodLabel(billing: BillingSummary): string {
 export function UsageCard({ billing, pace }: { readonly billing: BillingSummary; readonly pace: Pace | null }) {
   const { events, bySite, asOf } = billing.usage;
   const limit = billing.plan.monthlyEvents;
-  const liveSites = bySite.filter((site) => !site.deleted).length;
   const projected = pace ? roundEstimate(pace.atPeriodEnd) : null;
   const over = events >= limit;
   return (
     <SettingsCard
       title="本期用量"
-      description={`${periodLabel(billing)} · ${liveSites > 1 ? `${liveSites} 個網站共用額度，` : ""}頁面瀏覽、事件和營收都算。`}
+      description={periodLabel(billing)}
       actions={billing.collecting ? <StatusPill>收集中</StatusPill> : <StatusPill tone="warn">已暫停收集</StatusPill>}
     >
       <div className="grid gap-3">
@@ -67,8 +66,8 @@ export function UsageCard({ billing, pace }: { readonly billing: BillingSummary;
                 <li key={site.siteId} className={cx(SITE_ROW, "h-[46px] border-b border-line-2 text-13 last:border-b-0")}>
                   <div className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
                     <Avatar kind="site" name={site.name} seed={site.siteId} image={site.avatar} />
-                    <span className={cx("truncate", site.deleted ? "text-mute-2" : "text-ink")}>{site.name}</span>
-                    <small className="hidden truncate text-12 text-mute-2 @xl/main:inline">{site.deleted ? "已刪除" : site.domain}</small>
+                    <span className={cx("truncate", site.deleted || site.archived ? "text-mute-2" : "text-ink")}>{site.name}</span>
+                    <small className="hidden truncate text-12 text-mute-2 @xl/main:inline">{site.deleted ? "已刪除" : site.archived ? "已封存" : site.domain}</small>
                   </div>
                   <ShareBar value={share} className="hidden @2xl/main:block" />
                   <span className="text-right text-ink">{formatNumber(site.events)}</span>

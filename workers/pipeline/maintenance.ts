@@ -1,6 +1,6 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { CURRENCIES, localDate, localMidnight } from "../../ingest/index.js";
-import { EVENT_TABLES, LOCAL_CUT, REDERIVED_AT_CUT, SITE_TABLES, TIME_CUT, UNPARTITIONED_TIME_CUT } from "./derived.js";
+import { EVENT_TABLES, LOCAL_CUT, REDERIVED_AT_CUT, TIME_CUT, UNPARTITIONED_TIME_CUT } from "./derived.js";
 
 /**
  * D12 rates: once a day, the provider's latest rates for every supported currency, as units per
@@ -65,10 +65,8 @@ export async function enforceRetention(
   let sites = 0;
   for (const policy of policies) {
     const site = Number(policy.site_id);
-    if (policy.retention_days === 0) {
-      if ((await removeSite(ch, site)) === "removed") sites++;
-      continue;
-    }
+    // A deleted site: soft delete keeps its rows until hard deletion is decided.
+    if (policy.retention_days === 0) continue;
     const cut = retentionCut(now, policy.retention_days, policy.timezone || "UTC");
     const [stale] = await ch.select<{ n: string }>(
       `SELECT count() AS n FROM (${EVENT_TABLES.map((table) => `SELECT 1 FROM ${table} WHERE site_id = ${site} AND timestamp < ${instant(cut)}`).join(" UNION ALL ")})`,
@@ -138,16 +136,6 @@ async function rederiveFirstTouch(ch: ClickHouseHttp, table: string, cut: Date, 
      LIMIT 1 BY site_id, distinct_id_hash`,
   );
   await ch.command(`DELETE FROM ${table} WHERE ${ofSite}first_seen < ${instant(cut)}`);
-}
-
-async function removeSite(ch: ClickHouseHttp, site: number): Promise<"removed" | "already_gone"> {
-  const [left] = await ch.select<{ n: string }>(
-    `SELECT count() AS n FROM (${SITE_TABLES.map((entry) => `SELECT 1 FROM ${entry.table} WHERE site_id = ${site} LIMIT 1`).join(" UNION ALL ")})`,
-    new Map(),
-  );
-  if (Number(left?.n ?? 0) === 0) return "already_gone";
-  for (const entry of SITE_TABLES) await ch.command(`DELETE FROM ${entry.table} WHERE site_id = ${site}`);
-  return "removed";
 }
 
 function instant(at: Date): string {

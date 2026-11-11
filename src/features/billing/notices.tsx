@@ -97,7 +97,9 @@ function unpaidBanner(billing: BillingSummary, graceEndsAt: string, isOwner: boo
     key: `unpaid:${graceEndsAt}`,
     tone: "error",
     icon: locked ? SquareLock02Icon : pastDue ? CreditCardIcon : PauseCircleIcon,
-    title: locked ? `${what}，報表已暫停使用` : `${what}，${meanwhile}，${lockDeadline(graceEndsAt, now)}將無法查看報表`,
+    title: locked
+      ? `${what}，報表已暫停使用${billing.deletesAt ? `，資料將在 ${monthDay(billing.deletesAt)} 刪除` : ""}`
+      : `${what}，${meanwhile}，${lockDeadline(graceEndsAt, now)}將無法查看報表`,
     action: isOwner ? fix : undefined,
     pinned: true,
   };

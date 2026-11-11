@@ -4,17 +4,22 @@ import { type PlanId, PLANS } from "./plans.js";
 /**
  * - trialing: the app's own 14-day trial, no card, no Polar subscription (D4).
  * - active / past_due: a Polar subscription; past_due keeps collecting while Polar retries payment.
- * - canceled: the subscription was revoked or ended; reports stay readable (D3).
+ * - canceled: the subscription was revoked or ended; reports stay readable through the grace period (D3).
  */
 export type BillingStatus = "trialing" | "active" | "past_due" | "canceled";
 export type StopReason = "over_quota" | "trial_ended" | "no_plan";
-/** What the owners were told about an unpaid org: its reports lock soon, or they have locked. */
-export type LockNotice = "warning" | "locked";
+/** What the owners were told about an unpaid org: its reports lock soon, they have locked, or the org is about to be deleted. */
+export type LockNotice = "warning" | "locked" | "deleting";
+const NOTICE_ORDER: readonly LockNotice[] = ["warning", "locked", "deleting"];
 
 /** Days an org keeps its reports after it stops paying; then they lock until someone pays. */
 export const GRACE_DAYS = 7;
 /** How long before the lock the owners are warned. */
 export const LOCK_WARNING_DAYS = 2;
+/** Days an org keeps its data after it stops paying; then the org and all its data are deleted. */
+export const DELETE_AFTER_DAYS = 90;
+/** The owners are told this long before the deletion, and it never comes sooner after they were told. */
+export const DELETION_WARNING_DAYS = 7;
 const DAY = 86_400_000;
 
 export interface BillingAccount {
@@ -73,12 +78,52 @@ export function isLocked(account: Pick<BillingAccount, "status" | "trialEndsAt" 
   return end !== null && now >= end;
 }
 
-/** What the owners should have been told by `now`: nothing yet, a warning in the last days of grace, or that it locked. */
+/**
+ * What the owners should have been told by `now`: nothing yet, a warning in the last days of grace,
+ * that it locked, or that the org is about to be deleted.
+ */
 export function lockNoticeDue(account: Pick<BillingAccount, "status" | "trialEndsAt" | "unpaidSince" | "periodEnd">, now: Date): { readonly graceEndsAt: Date; readonly notice: LockNotice } | null {
   const end = graceEndsAt(account, now);
   if (end === null) return null;
+  const deletion = end.getTime() + (DELETE_AFTER_DAYS - GRACE_DAYS) * DAY;
+  if (now.getTime() >= deletion - DELETION_WARNING_DAYS * DAY) return { graceEndsAt: end, notice: "deleting" };
   if (now >= end) return { graceEndsAt: end, notice: "locked" };
   return end.getTime() - now.getTime() <= LOCK_WARNING_DAYS * DAY ? { graceEndsAt: end, notice: "warning" } : null;
+}
+
+/** Whether the owners were already told `notice` (or a later one) for the grace period ending at `graceEnd`. */
+export function noticeSent(told: LockTold, due: { readonly graceEndsAt: Date; readonly notice: LockNotice }): boolean {
+  return (
+    told.lockNotice !== null &&
+    told.lockNoticeFor?.getTime() === due.graceEndsAt.getTime() &&
+    NOTICE_ORDER.indexOf(told.lockNotice) >= NOTICE_ORDER.indexOf(due.notice)
+  );
+}
+
+/** The last lock notice the owners got: for which grace end, which notice, and when. */
+export interface LockTold {
+  readonly lockNoticeFor: Date | null;
+  readonly lockNotice: LockNotice | null;
+  readonly lockNoticeAt: Date | null;
+}
+
+/**
+ * When an unpaid org is deleted: DELETE_AFTER_DAYS after it stopped paying, but never sooner than
+ * DELETION_WARNING_DAYS after its owners were told, counting from `now` until they are. Null while it pays.
+ */
+export function deletesAt(account: Pick<BillingAccount, "status" | "trialEndsAt" | "unpaidSince" | "periodEnd"> & LockTold, now: Date): Date | null {
+  const end = graceEndsAt(account, now);
+  if (end === null) return null;
+  const scheduled = end.getTime() + (DELETE_AFTER_DAYS - GRACE_DAYS) * DAY;
+  const told = noticeSent(account, { graceEndsAt: end, notice: "deleting" }) && account.lockNoticeAt !== null ? account.lockNoticeAt.getTime() : now.getTime();
+  return new Date(Math.max(scheduled, told + DELETION_WARNING_DAYS * DAY));
+}
+
+/** Whether the org is due for deletion: its date has come, and its owners were told at least DELETION_WARNING_DAYS before. */
+export function deletionDue(account: Pick<BillingAccount, "status" | "trialEndsAt" | "unpaidSince" | "periodEnd"> & LockTold, now: Date): boolean {
+  const end = graceEndsAt(account, now);
+  if (end === null || !noticeSent(account, { graceEndsAt: end, notice: "deleting" })) return false;
+  return now >= deletesAt(account, now)!;
 }
 
 /** What Polar says about a subscription, parsed from a webhook payload into Tallyo's terms. */

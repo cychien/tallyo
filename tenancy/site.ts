@@ -42,13 +42,15 @@ export type RollupReadiness =
   | { readonly ready: true; readonly gen: number; readonly build: number; readonly timezone: string };
 
 /**
- * Loads the site only if it belongs to `scope`'s org and is not deleted, in one query.
- * A site of another org answers `not_found`, never `forbidden`, so ids are not probeable (A12).
+ * Loads the site only if it belongs to `scope`'s org and is not deleted, in one query; an archived
+ * one only when `archived` allows it. A site of another org answers `not_found`, never
+ * `forbidden`, so ids are not probeable (A12).
  */
 export async function resolveSite(
   db: Database,
   scope: OrgScope,
   siteId: SiteId,
+  options: { readonly archived?: boolean } = {},
 ): Promise<SiteHandle> {
   const [found] = await db
     .select({ site: sites, publication: edgePublications })
@@ -57,6 +59,9 @@ export async function resolveSite(
     .where(and(eq(sites.id, siteId), eq(sites.scope, formatScope(scope)), isNull(sites.deletedAt)))
     .limit(1);
   if (!found) throw new ActionError("not_found", `No site ${siteId} in this organization.`);
+  if (found.site.archivedAt !== null && !options.archived) {
+    throw new ActionError("not_found", `Site ${siteId} is archived: its reports are hidden until an admin restores it (restoreSite).`);
+  }
   return siteHandleOf(found.site, found.publication);
 }
 

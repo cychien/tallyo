@@ -1,11 +1,13 @@
 import type { Database } from "@parlor/data";
 import type { ServerPlugin } from "@parlor/server";
 
+import { removeOrg } from "../actions/orgs.js";
 import { pruneSnapshots } from "../actions/snapshots.js";
 import { AVATAR_ROUTE, serveAvatar } from "../avatars/index.js";
-import { handlePolarWebhook, runUsageCycle } from "../billing/index.js";
+import { autoFit, deletedNotice, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
-import { attachHost, platform } from "./index.js";
+import type { OrgId } from "../tenancy/index.js";
+import { attachHost, type Platform, platform } from "./index.js";
 
 /**
  * The app's HTTP surface that is not an action. An `<img>` loads the first, so the browser keeps
@@ -17,7 +19,9 @@ import { attachHost, platform } from "./index.js";
  * - `POST /_parlor/tallyo/jobs/minute` (public route, `Authorization: Bearer $JOBS_SECRET`): the
  *   pipeline Worker's cron calls it, because Parlor has no scheduler and its Worker's own
  *   `scheduled()` is inert. minute = billing.runUsageCycle -> edge.publishOrg for each changed
- *   org -> edge.publishChanged (D37) -> edge.syncDataPlane -> pruneSnapshots.
+ *   org -> orgs.removeOrg for each org unpaid past its deletion date -> billing.autoFit for each org
+ *   whose owners did not choose what fits its plan in time -> edge.publishChanged (D37) ->
+ *   edge.syncDataPlane -> pruneSnapshots.
  *
  * Each handler is a few lines of wiring: the policy lives in `billing/`, `edge/` and `actions/`.
  * Setup also hands the host to `platform()`, whose `announce` is the host's.
@@ -45,12 +49,14 @@ export function tallyoRoutes(): ServerPlugin {
               try {
                 const db = host.database.read() as Database;
                 const outside = platform();
-                const { changedOrgs } = await runUsageCycle({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin }, outside.now());
+                const { changedOrgs, expiredOrgs, overdueOrgs } = await runUsageCycle({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin }, outside.now());
                 for (const orgId of changedOrgs) await publishOrg(db, outside, orgId);
+                const deletedOrgs = await deleteExpired(db, outside, expiredOrgs);
+                const fittedOrgs = await fitOverdue(db, outside, overdueOrgs);
                 const { written } = await publishChanged(db, outside);
                 const { changed } = await syncDataPlane(db, outside, parseRollupGate(process.env.ALL_TIME_ROLLUPS));
                 const prunedSnapshots = await pruneSnapshots(db, outside.now());
-                return Response.json({ changedOrgs: changedOrgs.length, published: written, synced: changed, prunedSnapshots });
+                return Response.json({ changedOrgs: changedOrgs.length, deletedOrgs, fittedOrgs, published: written, synced: changed, prunedSnapshots });
               } catch (error) {
                 console.error(JSON.stringify({ event: "job_failed", job: "minute", error: String(error) }));
                 return new Response(null, { status: 500 });
@@ -78,6 +84,40 @@ export function tallyoRoutes(): ServerPlugin {
       };
     },
   };
+}
+
+/** One org's failure (Polar down, say) leaves it for the next minute and does not hold up the rest. */
+async function deleteExpired(db: Database, outside: Platform, orgIds: readonly OrgId[]): Promise<number> {
+  let deleted = 0;
+  for (const orgId of orgIds) {
+    try {
+      const notice = await deletedNotice(db, orgId);
+      await removeOrg(db, outside, orgId);
+      deleted++;
+      console.log(JSON.stringify({ event: "org_deleted_unpaid", org: orgId }));
+      if (notice) await outside.mailer.send({ ...notice, text: `${notice.text}\n${outside.origin}\n` });
+    } catch (error) {
+      console.error(JSON.stringify({ event: "org_delete_failed", org: orgId, error: String(error) }));
+    }
+  }
+  return deleted;
+}
+
+/** Keeps what billing suggests for each org whose owners did not choose in time; one failure does not hold up the rest. */
+async function fitOverdue(db: Database, outside: Platform, orgIds: readonly OrgId[]): Promise<number> {
+  let fitted = 0;
+  for (const orgId of orgIds) {
+    try {
+      const { changed } = await autoFit({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin }, `org:${orgId}`, outside.now());
+      if (!changed) continue;
+      await publishOrg(db, outside, orgId);
+      fitted++;
+      console.log(JSON.stringify({ event: "org_fitted_to_plan", org: orgId }));
+    } catch (error) {
+      console.error(JSON.stringify({ event: "org_fit_failed", org: orgId, error: String(error) }));
+    }
+  }
+  return fitted;
 }
 
 async function jobSecretMatches(request: Request): Promise<boolean> {

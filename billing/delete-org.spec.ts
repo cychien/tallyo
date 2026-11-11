@@ -1,12 +1,15 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { billingAccounts, orgs } from "../schema/index.js";
+import { billingAccounts, memberships, orgs, sites } from "../schema/index.js";
 import { formatScope, type OrgId } from "../tenancy/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
 import { type PolarApi, PolarError } from "./polar.js";
 
-/** Deleting an org revokes every subscription Polar holds for it first, so a deleted org is never charged again. */
+/**
+ * Deleting an org revokes every subscription Polar holds for it first, so a deleted org is never
+ * charged again. Deletion is soft: nobody reaches the org, its sites and data are kept.
+ */
 let app: TestApp;
 const subscriptions = new Map<string, string[]>();
 const revoked: string[] = [];
@@ -33,7 +36,7 @@ async function org(name: string): Promise<OrgId> {
   return (await app.as("owner").call("createOrg", { name })).id;
 }
 
-const exists = async (orgId: OrgId) => (await app.db.select().from(orgs).where(eq(orgs.id, orgId))).length === 1;
+const exists = async (orgId: OrgId) => (await app.db.select().from(orgs).where(and(eq(orgs.id, orgId), isNull(orgs.deletedAt)))).length === 1;
 
 test("a paid org's subscription is revoked before the org is deleted", async () => {
   const orgId = await org("Paid Co");
@@ -72,4 +75,16 @@ test("when Polar cannot revoke, the org stays, so nothing is left billing a dele
   await expect(app.as("owner", orgId).call("deleteOrg", { confirmName: "Stuck Co" })).rejects.toThrow();
   refuse = false;
   expect(await exists(orgId)).toBe(true);
+});
+
+test("deletion is soft: members lose the org, its sites are marked deleted and kept", async () => {
+  const orgId = await org("Soft Co");
+  const site = await app.as("owner", orgId).call("createSite", { name: "Soft", domain: "soft.test" });
+  await app.as("owner", orgId).call("deleteOrg", { confirmName: "Soft Co" });
+  expect(await app.as("owner").call("listMyOrgs", {})).not.toContainEqual(expect.objectContaining({ id: orgId }));
+  await expect(app.as("owner", orgId).call("listSites", {})).rejects.toMatchObject({ code: "forbidden" });
+  const [kept] = await app.db.select().from(sites).where(eq(sites.id, site.id));
+  expect(kept?.deletedAt).toBeInstanceOf(Date);
+  expect(await app.db.select().from(orgs).where(eq(orgs.id, orgId))).toHaveLength(1);
+  expect(await app.db.select().from(memberships).where(eq(memberships.scope, `org:${orgId}`))).toHaveLength(0);
 });

@@ -118,7 +118,7 @@ test("overrides younger than the grace period stay pending", async () => {
   expect(report).toMatchObject({ merges: 0, partitions: [] });
 });
 
-test("retention deletes a site's events past its policy, all of a deleted site's, and keeps sites with no policy", async () => {
+test("retention deletes a site's events past its policy, keeps a deleted site's (deletion is soft) and sites with no policy", async () => {
   const { enforceRetention } = await import("./maintenance.js");
   const signup = [{ name: "signup" }];
   const seed = new Seed(61);
@@ -134,13 +134,14 @@ test("retention deletes a site's events past its policy, all of a deleted site's
     { site_id: 62, org_id: "org_b", retention_days: 0, period_start: "2026-10-01 00:00:00", version: "1" },
   ]);
   const report = await enforceRetention(pipeline, new Date("2026-11-01T00:00:00Z"), 1125);
-  expect(report).toEqual({ sites: 2, partitions: [] });
+  expect(report).toEqual({ sites: 1, partitions: [] });
   const left = await ch.owner.select<{ site_id: number; n: string }>(
     "SELECT site_id, count() AS n FROM events_v2 WHERE site_id IN (61, 62, 63) GROUP BY site_id ORDER BY site_id",
     new Map(),
   );
   expect(left).toEqual([
     { site_id: 61, n: "1" },
+    { site_id: 62, n: "1" },
     { site_id: 63, n: "1" },
   ]);
   for (const table of EVENT_COPIES) {
@@ -209,7 +210,7 @@ test("retention cuts conversion rollups, their ledger and the order index at the
   expect(await ch.owner.select(`SELECT DISTINCT order_id, toString(toDate(timestamp, 'Asia/Taipei')) AS day FROM order_index FINAL WHERE site_id = ${site}`, new Map())).toEqual([{ order_id: "C1", day: "2026-10-31" }]);
 });
 
-test("a deleted site's rows leave every table in DERIVED_TABLES", async () => {
+test("a deleted site's rows stay in every table, as deletion is soft", async () => {
   const { enforceRetention } = await import("./maintenance.js");
   const { SITE_TABLES } = await import("./derived.js");
   const { buildConversionDay } = await import("./conversions.js");
@@ -231,7 +232,7 @@ test("a deleted site's rows leave every table in DERIVED_TABLES", async () => {
   };
   expect(await holding()).toEqual(expect.arrayContaining(["credit_rollups", "conversion_rollup_days", "order_index", "visit_rollups", "device_touches"]));
   await ch.owner.insert("site_policies", [{ site_id: site, org_id: "org_e", retention_days: 0, period_start: "2026-10-01 00:00:00", version: "1", timezone: "UTC" }]);
-  expect(await enforceRetention(pipeline, new Date("2026-11-01T00:00:00Z"), 1125)).toMatchObject({ sites: 1 });
-  expect(await holding()).toEqual([]);
+  const before = await holding();
   expect(await enforceRetention(pipeline, new Date("2026-11-01T00:00:00Z"), 1125)).toMatchObject({ sites: 0 });
+  expect(await holding()).toEqual(before);
 });

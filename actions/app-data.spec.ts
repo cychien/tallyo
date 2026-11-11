@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { MAX_AVATAR_LENGTH } from "../avatars/index.js";
-import { invitations, user } from "../schema/index.js";
+import { billingAccounts, invitations, user } from "../schema/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
 
 /**
@@ -35,6 +35,8 @@ beforeAll(async () => {
   );
   orgId = (await app.as("olivia").call("createOrg", { name: "Shop Co" })).id;
   siteId = (await app.as("olivia", orgId).call("createSite", { name: "Shop", domain: "shop.test" })).id;
+  // Room for the invitations below; the plan's member limit has its own spec.
+  await app.db.update(billingAccounts).set({ planId: "growth" }).where(eq(billingAccounts.scope, `org:${orgId}`));
 }, 60_000);
 
 afterAll(() => app?.close());
@@ -134,6 +136,23 @@ describe("profiles", () => {
 });
 
 describe("invitation links", () => {
+  test("one invitation per person: a pending address or a member's is refused", async () => {
+    await app.as("olivia", orgId).call("inviteMember", { email: "twice@shop.test", role: "viewer" });
+    await expect(app.as("olivia", orgId).call("inviteMember", { email: "Twice@Shop.test", role: "admin" })).rejects.toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("pending invitation"),
+    });
+    await expect(app.as("olivia", orgId).call("inviteMember", { email: "olivia@shop.test", role: "viewer" })).rejects.toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("already a member"),
+    });
+    const [pending] = (await app.as("olivia", orgId).call("listInvitations", {})).filter((invitation) => invitation.email === "twice@shop.test");
+    await app.as("olivia", orgId).call("revokeInvitation", { invitationId: pending!.id });
+    await app.as("olivia", orgId).call("inviteMember", { email: "twice@shop.test", role: "viewer" });
+    const [again] = (await app.as("olivia", orgId).call("listInvitations", {})).filter((invitation) => invitation.email === "twice@shop.test");
+    await app.as("olivia", orgId).call("revokeInvitation", { invitationId: again!.id });
+  });
+
   test("getInvitation shows a valid invitation's org, sites and sender, and whether you are the invitee", async () => {
     const org = await app.as("olivia", orgId).call("updateOrg", { avatar: WEBP });
     const site = await app.as("olivia", orgId).call("getSite", { siteId });

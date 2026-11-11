@@ -1,0 +1,1 @@
+ALTER TABLE "billing_accounts" ADD COLUMN "lock_notice_at" timestamp with time zone;

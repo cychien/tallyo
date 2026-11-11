@@ -18,6 +18,7 @@ import { Route as SignInRouteImport } from "./routes/sign-in";
 import { Route as SignUpRouteImport } from "./routes/sign-up";
 import { Route as TermsRouteImport } from "./routes/terms";
 import { Route as OrgShellRouteImport } from "./routes/_org/_shell";
+import { Route as OrgFitPlanRouteImport } from "./routes/_org/fit-plan";
 import { Route as InviteTokenRouteImport } from "./routes/invite.$token";
 import { Route as OrgShellIndexRouteImport } from "./routes/_org/_shell/index";
 import { Route as OrgShellBillingRouteImport } from "./routes/_org/_shell/billing";
@@ -26,6 +27,7 @@ import { Route as OrgShellOrgRouteImport } from "./routes/_org/_shell/org";
 import { Route as OrgShellSettingsRouteImport } from "./routes/_org/_shell/settings";
 import { Route as OrgOnboardingSiteRouteImport } from "./routes/_org/onboarding.site";
 import { Route as OrgShellSettingsIndexRouteImport } from "./routes/_org/_shell/settings.index";
+import { Route as OrgShellSettingsArchivedRouteImport } from "./routes/_org/_shell/settings.archived";
 import { Route as OrgShellSettingsBillingRouteImport } from "./routes/_org/_shell/settings.billing";
 import { Route as OrgShellSettingsMembersRouteImport } from "./routes/_org/_shell/settings.members";
 import { Route as OrgShellSettingsOrgRouteImport } from "./routes/_org/_shell/settings.org";
@@ -85,6 +87,11 @@ const OrgShellRoute = OrgShellRouteImport.update({
   id: "/_shell",
   getParentRoute: () => OrgRoute,
 } as any);
+const OrgFitPlanRoute = OrgFitPlanRouteImport.update({
+  id: "/fit-plan",
+  path: "/fit-plan",
+  getParentRoute: () => OrgRoute,
+} as any);
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: "/invite/$token",
   path: "/invite/$token",
@@ -125,6 +132,12 @@ const OrgShellSettingsIndexRoute = OrgShellSettingsIndexRouteImport.update({
   path: "/",
   getParentRoute: () => OrgShellSettingsRoute,
 } as any);
+const OrgShellSettingsArchivedRoute =
+  OrgShellSettingsArchivedRouteImport.update({
+    id: "/archived",
+    path: "/archived",
+    getParentRoute: () => OrgShellSettingsRoute,
+  } as any);
 const OrgShellSettingsBillingRoute = OrgShellSettingsBillingRouteImport.update({
   id: "/billing",
   path: "/billing",
@@ -218,12 +231,14 @@ export interface FileRoutesByFullPath {
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/terms": typeof TermsRoute;
+  "/fit-plan": typeof OrgFitPlanRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/billing": typeof OrgShellBillingRoute;
   "/locked": typeof OrgShellLockedRoute;
   "/org": typeof OrgShellOrgRoute;
   "/settings": typeof OrgShellSettingsRouteWithChildren;
   "/onboarding/site": typeof OrgOnboardingSiteRoute;
+  "/settings/archived": typeof OrgShellSettingsArchivedRoute;
   "/settings/billing": typeof OrgShellSettingsBillingRoute;
   "/settings/members": typeof OrgShellSettingsMembersRoute;
   "/settings/org": typeof OrgShellSettingsOrgRoute;
@@ -250,11 +265,13 @@ export interface FileRoutesByTo {
   "/sign-in": typeof SignInRoute;
   "/sign-up": typeof SignUpRoute;
   "/terms": typeof TermsRoute;
+  "/fit-plan": typeof OrgFitPlanRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/billing": typeof OrgShellBillingRoute;
   "/locked": typeof OrgShellLockedRoute;
   "/org": typeof OrgShellOrgRoute;
   "/onboarding/site": typeof OrgOnboardingSiteRoute;
+  "/settings/archived": typeof OrgShellSettingsArchivedRoute;
   "/settings/billing": typeof OrgShellSettingsBillingRoute;
   "/settings/members": typeof OrgShellSettingsMembersRoute;
   "/settings/org": typeof OrgShellSettingsOrgRoute;
@@ -282,6 +299,7 @@ export interface FileRoutesById {
   "/sign-up": typeof SignUpRoute;
   "/terms": typeof TermsRoute;
   "/_org/_shell": typeof OrgShellRouteWithChildren;
+  "/_org/fit-plan": typeof OrgFitPlanRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/_org/_shell/billing": typeof OrgShellBillingRoute;
   "/_org/_shell/locked": typeof OrgShellLockedRoute;
@@ -289,6 +307,7 @@ export interface FileRoutesById {
   "/_org/_shell/settings": typeof OrgShellSettingsRouteWithChildren;
   "/_org/onboarding/site": typeof OrgOnboardingSiteRoute;
   "/_org/_shell/": typeof OrgShellIndexRoute;
+  "/_org/_shell/settings/archived": typeof OrgShellSettingsArchivedRoute;
   "/_org/_shell/settings/billing": typeof OrgShellSettingsBillingRoute;
   "/_org/_shell/settings/members": typeof OrgShellSettingsMembersRoute;
   "/_org/_shell/settings/org": typeof OrgShellSettingsOrgRoute;
@@ -317,12 +336,14 @@ export interface FileRouteTypes {
     | "/sign-in"
     | "/sign-up"
     | "/terms"
+    | "/fit-plan"
     | "/invite/$token"
     | "/billing"
     | "/locked"
     | "/org"
     | "/settings"
     | "/onboarding/site"
+    | "/settings/archived"
     | "/settings/billing"
     | "/settings/members"
     | "/settings/org"
@@ -349,11 +370,13 @@ export interface FileRouteTypes {
     | "/sign-in"
     | "/sign-up"
     | "/terms"
+    | "/fit-plan"
     | "/invite/$token"
     | "/billing"
     | "/locked"
     | "/org"
     | "/onboarding/site"
+    | "/settings/archived"
     | "/settings/billing"
     | "/settings/members"
     | "/settings/org"
@@ -380,6 +403,7 @@ export interface FileRouteTypes {
     | "/sign-up"
     | "/terms"
     | "/_org/_shell"
+    | "/_org/fit-plan"
     | "/invite/$token"
     | "/_org/_shell/billing"
     | "/_org/_shell/locked"
@@ -387,6 +411,7 @@ export interface FileRouteTypes {
     | "/_org/_shell/settings"
     | "/_org/onboarding/site"
     | "/_org/_shell/"
+    | "/_org/_shell/settings/archived"
     | "/_org/_shell/settings/billing"
     | "/_org/_shell/settings/members"
     | "/_org/_shell/settings/org"
@@ -482,6 +507,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof OrgShellRouteImport;
       parentRoute: typeof OrgRoute;
     };
+    "/_org/fit-plan": {
+      id: "/_org/fit-plan";
+      path: "/fit-plan";
+      fullPath: "/fit-plan";
+      preLoaderRoute: typeof OrgFitPlanRouteImport;
+      parentRoute: typeof OrgRoute;
+    };
     "/invite/$token": {
       id: "/invite/$token";
       path: "/invite/$token";
@@ -536,6 +568,13 @@ declare module "@tanstack/react-router" {
       path: "/";
       fullPath: "/settings/";
       preLoaderRoute: typeof OrgShellSettingsIndexRouteImport;
+      parentRoute: typeof OrgShellSettingsRoute;
+    };
+    "/_org/_shell/settings/archived": {
+      id: "/_org/_shell/settings/archived";
+      path: "/archived";
+      fullPath: "/settings/archived";
+      preLoaderRoute: typeof OrgShellSettingsArchivedRouteImport;
       parentRoute: typeof OrgShellSettingsRoute;
     };
     "/_org/_shell/settings/billing": {
@@ -647,6 +686,7 @@ declare module "@tanstack/react-router" {
 }
 
 interface OrgShellSettingsRouteChildren {
+  OrgShellSettingsArchivedRoute: typeof OrgShellSettingsArchivedRoute;
   OrgShellSettingsBillingRoute: typeof OrgShellSettingsBillingRoute;
   OrgShellSettingsMembersRoute: typeof OrgShellSettingsMembersRoute;
   OrgShellSettingsOrgRoute: typeof OrgShellSettingsOrgRoute;
@@ -655,6 +695,7 @@ interface OrgShellSettingsRouteChildren {
 }
 
 const OrgShellSettingsRouteChildren: OrgShellSettingsRouteChildren = {
+  OrgShellSettingsArchivedRoute: OrgShellSettingsArchivedRoute,
   OrgShellSettingsBillingRoute: OrgShellSettingsBillingRoute,
   OrgShellSettingsMembersRoute: OrgShellSettingsMembersRoute,
   OrgShellSettingsOrgRoute: OrgShellSettingsOrgRoute,
@@ -717,12 +758,14 @@ const OrgShellRouteWithChildren = OrgShellRoute._addFileChildren(
 
 interface OrgRouteChildren {
   OrgShellRoute: typeof OrgShellRouteWithChildren;
+  OrgFitPlanRoute: typeof OrgFitPlanRoute;
   OrgOnboardingSiteRoute: typeof OrgOnboardingSiteRoute;
   OrgSitesSiteIdInstallRoute: typeof OrgSitesSiteIdInstallRoute;
 }
 
 const OrgRouteChildren: OrgRouteChildren = {
   OrgShellRoute: OrgShellRouteWithChildren,
+  OrgFitPlanRoute: OrgFitPlanRoute,
   OrgOnboardingSiteRoute: OrgOnboardingSiteRoute,
   OrgSitesSiteIdInstallRoute: OrgSitesSiteIdInstallRoute,
 };

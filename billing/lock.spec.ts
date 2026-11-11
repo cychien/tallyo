@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import { billingAccounts } from "../schema/index.js";
+import { billingAccounts, orgs, sites } from "../schema/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
 
 /**
@@ -121,5 +121,25 @@ describe("locking an unpaid org", () => {
     await expect(owner().call("getSite", { siteId })).rejects.toMatchObject({ code: "forbidden", message: expect.stringContaining("its last payment failed") });
     await minute();
     expect(mailed("的報表已暫停使用").at(-1)!.text).toContain("更新付款方式後立刻恢復");
+  });
+
+  test("an org whose owners were never told it would be deleted gets a week's notice first, however long it has been unpaid", async () => {
+    await setAccount({ status: "canceled", unpaidSince: ago(200), lockNoticeFor: null, lockNotice: null, lockNoticeAt: null });
+    await minute();
+    await minute();
+    expect(mailed("刪除").map((mail) => mail.subject)).toEqual([expect.stringMatching(/^Tallyo：Shop Co 將在 .+ 刪除$/)]);
+    expect(await owner().call("getBilling", {})).toMatchObject({ deletesAt: expect.any(String) });
+    expect(Date.parse((await owner().call("getBilling", {})).deletesAt!)).toBeGreaterThan(Date.now() + 6.9 * DAY);
+    expect(await app.db.select().from(orgs).where(eq(orgs.id, orgId))).toHaveLength(1);
+  });
+
+  test("90 days unpaid and a week after the notice, the org is deleted (softly: its sites and data are kept) and the owners told", async () => {
+    await setAccount({ status: "canceled", unpaidSince: ago(91), lockNoticeFor: ago(84), lockNotice: "deleting", lockNoticeAt: ago(8) });
+    const response = await minute();
+    expect(await response.json()).toMatchObject({ deletedOrgs: 1 });
+    expect((await app.db.select().from(orgs).where(eq(orgs.id, orgId)))[0]?.deletedAt).toBeInstanceOf(Date);
+    expect((await app.db.select().from(sites).where(eq(sites.id, siteId)))[0]?.deletedAt).toBeInstanceOf(Date);
+    expect(await app.as("owner").call("listMyOrgs", {})).toEqual([]);
+    expect(mailed("已刪除").map((mail) => mail.to)).toEqual([["owner@shop.test"]]);
   });
 });

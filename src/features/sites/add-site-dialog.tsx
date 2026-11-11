@@ -1,4 +1,4 @@
-import { useActionMutation } from "@parlor/client/react";
+import { useActionMutation, useActionQuery } from "@parlor/client/react";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useId } from "react";
 
@@ -7,6 +7,8 @@ import { Notice } from "../../components/ui/feedback.js";
 import { Dialog } from "../../components/ui/overlay.js";
 import { errorMessage } from "../../lib/format.js";
 import { lastSite } from "../../shell/preferences.js";
+import { isFull } from "../billing/limits.js";
+import { UpgradeDialog } from "../billing/upgrade-dialog.js";
 import { SiteFields, useSiteDraft } from "./site-fields.js";
 
 /** Adding another site from inside the app; it opens on the new site's install section. */
@@ -15,7 +17,10 @@ export function AddSiteDialog({ open, onOpenChange }: { readonly open: boolean; 
   const draft = useSiteDraft();
   const create = useActionMutation("createSite");
   const navigate = useNavigate();
+  const billing = useActionQuery("getBilling", {});
   const leaving = create.isPending || create.isSuccess;
+  const limit = billing.data?.limits.sites;
+  const full = limit !== undefined && isFull(limit) && !leaving;
 
   const { setName, setDomain, setDomainError } = draft;
   const { reset } = create;
@@ -39,6 +44,8 @@ export function AddSiteDialog({ open, onOpenChange }: { readonly open: boolean; 
       },
     });
   };
+
+  if (full) return <UpgradeDialog open={open} onOpenChange={onOpenChange} />;
 
   return (
     <Dialog

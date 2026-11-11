@@ -28,6 +28,6 @@
   // Must equal the keys of SCHEDULE in schedule.ts (schedule.spec.ts checks).
   "triggers": { "crons": ["* * * * *", "17 * * * *", "*/5 * * * *", "5 1 * * *"] },
   // MAX_RETENTION_DAYS: the longest plan's retention (billing/plans.ts; schedule.spec.ts checks).
-  "vars": { "CLICKHOUSE_URL": "https://ch.tallyo.internal:8443", "APP_ORIGIN": "https://app.gettallyo.com", "MAX_RETENTION_DAYS": "1125", "EVENTS_TABLE": "events_v2" },
+  "vars": { "CLICKHOUSE_URL": "https://ch.tallyo.internal:8443", "APP_ORIGIN": "https://app.gettallyo.com", "MAX_RETENTION_DAYS": "760", "EVENTS_TABLE": "events_v2" },
   "observability": { "enabled": true }
 }

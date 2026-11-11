@@ -9,6 +9,7 @@ import { Card } from "../../components/ui/card.js";
 import { FormError } from "../../components/ui/field.js";
 import { cx } from "../../lib/cx.js";
 import { formatDate, formatNumber } from "../../lib/format.js";
+import { allowance, usedOf } from "./limits.js";
 import { daysUntil } from "./pace.js";
 import { usePortal } from "./redirects.js";
 
@@ -45,7 +46,7 @@ export function TrialHero({ billing }: { readonly billing: BillingSummary }) {
         <p className="mt-1.5 max-w-[440px] text-13 leading-[21px] text-mute">
           {ended
             ? "資料都還在，報表仍可查看。選好方案後一分鐘內恢復收集。"
-            : `試用期間可以收 ${formatNumber(billing.plan.monthlyEvents)} 個事件，所有功能都能用。到期前選好方案，資料收集就不會中斷；不用先綁卡。`}
+            : `試用期間可以收 ${formatNumber(billing.plan.monthlyEvents)} 個事件，${allowance(billing.limits)}，所有功能都能用。到期前選好方案，資料收集就不會中斷；不用先綁卡。`}
         </p>
       </div>
       <div className="grid justify-items-start gap-2 @2xl/main:justify-items-end" aria-label={`第 ${today} 天 / 共 ${total} 天`}>
@@ -86,7 +87,7 @@ function PortalRow({ icon, label, note, onOpen, disabled, loading }: { readonly 
 }
 
 /** A subscription (or one that ended): the plan, its price and next charge, and the way into Polar. */
-export function CurrentPlanCard({ billing, plans, siteCount, memberCount, isOwner }: { readonly billing: BillingSummary; readonly plans: readonly PlanSummary[]; readonly siteCount: number; readonly memberCount: number; readonly isOwner: boolean }) {
+export function CurrentPlanCard({ billing, plans, isOwner }: { readonly billing: BillingSummary; readonly plans: readonly PlanSummary[]; readonly isOwner: boolean }) {
   const portal = usePortal();
   const plan = plans.find((candidate) => candidate.id === billing.plan.id);
   const manage = isOwner && billing.canManageInPortal;
@@ -96,8 +97,8 @@ export function CurrentPlanCard({ billing, plans, siteCount, memberCount, isOwne
   const facts = [
     { label: "每月事件", value: formatNumber(billing.plan.monthlyEvents) },
     ...(plan ? [{ label: "資料保留", value: `${retentionMonths(plan.retentionDays)} 個月` }] : []),
-    { label: "網站", value: formatNumber(siteCount) },
-    { label: "成員", value: formatNumber(memberCount) },
+    { label: "網站", value: usedOf(billing.limits.sites) },
+    { label: "成員", value: usedOf(billing.limits.members) },
   ];
   return (
     <Card>
@@ -141,7 +142,7 @@ export function CurrentPlanCard({ billing, plans, siteCount, memberCount, isOwne
           <PortalRow icon={CreditCardIcon} label="付款方式" onOpen={() => portal.open("payment")} disabled={portal.pending} loading={portal.opening("payment")} />
           <PortalRow icon={Invoice01Icon} label="發票與收據" onOpen={() => portal.open("invoices")} disabled={portal.pending} loading={portal.opening("invoices")} />
           {billing.status !== "canceled" && !billing.cancelAtPeriodEnd ? (
-            <PortalRow icon={Cancel01Icon} label="取消訂閱" note="本期結束前資料照常收集，報表之後仍可查看" onOpen={() => portal.open("cancel")} disabled={portal.pending} loading={portal.opening("cancel")} />
+            <PortalRow icon={Cancel01Icon} label="取消訂閱" note={`本期結束後報表保留 ${billing.unpaidPolicy.graceDays} 天，資料保留 ${billing.unpaidPolicy.deleteAfterDays} 天後刪除`} onOpen={() => portal.open("cancel")} disabled={portal.pending} loading={portal.opening("cancel")} />
           ) : null}
         </ul>
       ) : null}

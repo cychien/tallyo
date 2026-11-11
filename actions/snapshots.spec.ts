@@ -235,8 +235,8 @@ describe("snapshots leave with their data", () => {
   });
 
   test("the minute sweep drops snapshots idle for 7 days and windows past the plan's retention", async () => {
-    await query({ range: { from: "2025-10-01", to: "2025-10-31" } });
-    await query({ range: { from: "2025-10-20", to: "2025-10-31" } });
+    await query({ range: { from: "2024-10-01", to: "2024-10-31" } });
+    await query({ range: { from: "2024-10-20", to: "2024-10-31" } });
     await query();
     clock = later(6 * 86_400);
     await query();
@@ -244,9 +244,9 @@ describe("snapshots leave with their data", () => {
       (await app.db.select({ windowStart: reportSnapshots.windowStart }).from(reportSnapshots).where(eq(reportSnapshots.siteId, siteId)))
         .map((row) => row.windowStart.toISOString())
         .sort();
-    // Trial retention is 395 days: at 2026-11-09 04:00Z the pipeline has deleted events before 2025-10-10 04:00Z.
+    // Trial retention is 760 days: at 2026-11-09 04:00Z the pipeline has deleted events before 2024-10-10 04:00Z.
     expect(await pruneSnapshots(app.db, clock)).toBe(1);
-    expect(await windowStarts()).toEqual(["2025-10-19T16:00:00.000Z", "2026-11-02T16:00:00.000Z", "2026-11-08T16:00:00.000Z"]);
+    expect(await windowStarts()).toEqual(["2024-10-19T16:00:00.000Z", "2026-11-02T16:00:00.000Z", "2026-11-08T16:00:00.000Z"]);
     expect(await pruneSnapshots(app.db, later(7 * 86_400 + 1))).toBe(2);
     expect(await windowStarts()).toEqual(["2026-11-08T16:00:00.000Z"]);
   });

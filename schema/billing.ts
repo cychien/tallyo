@@ -45,9 +45,12 @@ export const billingAccounts = pgTable(
     stopNotifiedFor: timestamp("stop_notified_for", { withTimezone: true }),
     /** When a subscription fell behind (past_due) or ended; a trial that ended counts from its end unless this is set. */
     unpaidSince: timestamp("unpaid_since", { withTimezone: true }),
-    /** The grace end the owners were last told about, and what they were told (state.ts `LockNotice`). */
+    /** The grace end the owners were last told about, what they were told (state.ts `LockNotice`), and when. */
     lockNoticeFor: timestamp("lock_notice_for", { withTimezone: true }),
     lockNotice: text("lock_notice").$type<LockNotice>(),
+    lockNoticeAt: timestamp("lock_notice_at", { withTimezone: true }),
+    /** When the org first had more sites or members than its plan allows; null while it fits (billing/seats.ts). */
+    overLimitSince: timestamp("over_limit_since", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [orgScopeFk([table.scope], "billing_accounts_scope_fk")],

@@ -6,11 +6,12 @@ export {
   applySubscription,
   type BillingSummary,
   billingSummary,
+  type Limit,
   checkoutUrl,
   endSubscriptions,
   openTrial,
   portalUrl,
-  requireUnlocked,
+  requireSiteAccess,
   type SiteUsage,
 } from "./account.js";
 export { type PaidPlanId, PAID_PLAN_IDS, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
@@ -19,6 +20,7 @@ export {
   type BillingAccount,
   type BillingStatus,
   decide,
+  DELETE_AFTER_DAYS,
   GRACE_DAYS,
   graceEndsAt,
   isLocked,
@@ -27,5 +29,19 @@ export {
   type SubscriptionSnapshot,
   type Verdict,
 } from "./state.js";
-export { runUsageCycle, type UsageDeps } from "./usage.js";
+export {
+  applyFit,
+  autoFit,
+  FIT_DAYS,
+  type FitDeps,
+  type FitInvitation,
+  type FitMember,
+  type FitSite,
+  type Keep,
+  liveSiteOf,
+  type PlanFit,
+  planFit,
+  requireRoom,
+} from "./seats.js";
+export { deletedNotice, runUsageCycle, type UsageDeps } from "./usage.js";
 export { handlePolarWebhook } from "./webhook.js";
