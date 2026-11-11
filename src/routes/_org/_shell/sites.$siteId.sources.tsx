@@ -231,6 +231,7 @@ function Sources() {
           siteId={siteId}
           search={search}
           sources={compared.map(({ source, slot }) => ({ source, color: SERIES_COLORS[slot]! }))}
+          choosing={chosenCompared === null && ranking.data === undefined && !ranking.error}
           ambiguous={ambiguous}
           metric={metric}
           interval={trendInterval(search)}

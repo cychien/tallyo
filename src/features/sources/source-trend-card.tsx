@@ -69,6 +69,7 @@ export function SourceTrendCard({
   siteId,
   search,
   sources,
+  choosing,
   ambiguous,
   metric,
   interval,
@@ -78,6 +79,8 @@ export function SourceTrendCard({
   readonly siteId: string;
   readonly search: ReportSearch;
   readonly sources: readonly ComparedSource[];
+  /** The default sources come from the ranking, which has not answered yet. */
+  readonly choosing: boolean;
   readonly ambiguous: ReadonlySet<string>;
   readonly metric: MetricKey;
   readonly interval: Interval;
@@ -99,7 +102,9 @@ export function SourceTrendCard({
   return (
     <Card className="mt-4">
       <header className="relative flex min-h-[52px] flex-wrap items-center gap-x-2.5 gap-y-2 pt-2.5 pr-12 pb-1.5 pl-[18px]">
-        {sources.length > 0 ? (
+        {choosing ? (
+          <Skeleton className="h-[26px] w-48 rounded-[7px]" />
+        ) : sources.length > 0 ? (
           <ul aria-label="比較中的來源" className="flex min-w-0 flex-wrap gap-1.5">
             {sources.map(({ source, color }) => (
               <li key={source} className="flex h-[26px] min-w-0 items-center gap-1.5 rounded-[7px] bg-well pr-1.5 pl-[9px] text-12.5 font-medium text-ink">
@@ -122,7 +127,9 @@ export function SourceTrendCard({
         {onSave ? <SaveChartButton chart="來源趨勢比較" onClick={onSave} className="absolute top-2.5 right-3.5" /> : null}
       </header>
       <div className="px-[18px] pt-1 pb-3">
-        {sources.length === 0 ? (
+        {choosing ? (
+          <Skeleton className="h-[200px]" />
+        ) : sources.length === 0 ? (
           <EmptyState icon={ChartLineData01Icon} title="在下方排行勾選來源，比較它們的走勢" className="h-[200px] content-center py-0" />
         ) : error && !loaded ? (
           <div className="grid h-[200px] place-items-center text-13 text-danger">{errorMessage(error)}</div>
