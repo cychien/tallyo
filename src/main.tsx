@@ -7,6 +7,7 @@ import { StrictMode } from "react";
 import { auth } from "./auth/client.js";
 import { activeOrg } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
+import { RouteError } from "./shell/route-error.js";
 
 const client = createActionClient({
   headers: async () => {
@@ -16,7 +17,7 @@ const client = createActionClient({
     return headers;
   },
 });
-const router = createParlorRouter({ routeTree, client });
+const router = createParlorRouter({ routeTree, client, defaultErrorComponent: RouteError });
 
 declare module "@tanstack/react-router" {
   interface Register {
