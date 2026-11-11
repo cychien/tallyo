@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { type LiveVisitors, liveVisitors, type SiteActivity, siteActivity } from "../analytics/index.js";
+import { type LiveEvents, liveEvents, type LiveVisitors, liveVisitors, type SiteActivity, siteActivity } from "../analytics/index.js";
 import { siteIdSchema } from "../tenancy/index.js";
 import { siteAction } from "./define.js";
 import { analyticsDeps } from "./snapshots.js";
@@ -23,5 +23,19 @@ export const activityActions = {
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
     run: (_, { db, site }): Promise<LiveVisitors> => liveVisitors(analyticsDeps(db), site),
+  }),
+
+  getLiveEvents: siteAction({
+    description:
+      "The events a site recorded in the last 5 minutes, newest first (at most 100), to check that tracking and identify " +
+      "work: each event's name, distinct id (anonymous for a browser that has not called identify), page, properties and " +
+      "revenue. Pass the previous answer's `next` as `since` to get only events written after it. Never cached; cheap enough " +
+      "to poll every few seconds. An event stamped more than 30 minutes before it was written is not listed.",
+    role: "viewer",
+    input: z.object({
+      siteId: siteIdSchema,
+      since: z.iso.datetime().optional().describe("The `next` of the previous answer; omit for the last 5 minutes"),
+    }),
+    run: ({ since }, { db, site }): Promise<LiveEvents> => liveEvents(analyticsDeps(db), site, since ? new Date(since) : undefined),
   }),
 };

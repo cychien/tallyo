@@ -15,7 +15,7 @@ import { reportPinKey } from "../features/reports/report-actions.js";
 import { useIntents } from "../lib/latest-intent.js";
 import { useCanAdmin } from "../lib/active-org.js";
 import { cx } from "../lib/cx.js";
-import { COMING_SOON, HELP_URL, SITE_PAGES, SITE_SETTINGS } from "./nav.js";
+import { COMING_SOON, HELP_URL, LIVE_EVENTS, SITE_PAGES, SITE_SETTINGS } from "./nav.js";
 import { sidebarMode } from "./preferences.js";
 import { SiteSwitcher } from "./site-switcher.js";
 import { UserMenu } from "./user-menu.js";
@@ -103,12 +103,13 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
               ))}
             </div>
             <PinnedReports siteId={siteId} reports={pinned} collapsed={collapsed} onNavigate={onNavigate} />
-            {canAdmin ? (
-              <>
-                <Section label="網站" collapsed={collapsed} />
+            <Section label="網站" collapsed={collapsed} />
+            <div className="grid gap-0.5">
+              <NavLink to={LIVE_EVENTS.to} siteId={siteId} exact={false} icon={LIVE_EVENTS.icon} label={LIVE_EVENTS.label} collapsed={collapsed} onNavigate={onNavigate} />
+              {canAdmin ? (
                 <NavLink to={SITE_SETTINGS.to} siteId={siteId} exact={false} icon={SITE_SETTINGS.icon} label={SITE_SETTINGS.label} collapsed={collapsed} onNavigate={onNavigate} />
-              </>
-            ) : null}
+              ) : null}
+            </div>
           </>
         ) : null}
       </div>

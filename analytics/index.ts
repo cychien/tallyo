@@ -17,6 +17,7 @@ export {
 } from "./catalog.js";
 export { type FirstVisit, type SiteActivity, siteActivity } from "./activity.js";
 export { LIVE_WINDOW_MINUTES, type LiveVisitors, liveVisitors } from "./live.js";
+export { LIVE_EVENTS_LIMIT, LIVE_EVENTS_WINDOW_MINUTES, type LiveEvent, type LiveEvents, liveEvents } from "./live-events.js";
 export { analyticsClickHouse, type AnalyticsClickHouse } from "./clickhouse.js";
 export { describeQueryModel, type QueryModelDescription } from "./describe.js";
 export { cityCountries, type EventNameStats, listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";

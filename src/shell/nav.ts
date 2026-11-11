@@ -5,6 +5,7 @@ import {
   Home04Icon,
   Link01Icon,
   PieChartIcon,
+  Pulse01Icon,
   SlidersHorizontalIcon,
   Target02Icon,
   UserGroupIcon,
@@ -25,6 +26,8 @@ export const COMING_SOON = [
   { label: "追蹤連結", icon: Link01Icon },
   { label: "聯盟夥伴", icon: UserGroupIcon },
 ] as const;
+
+export const LIVE_EVENTS = { to: "/sites/$siteId/live", label: "即時事件", icon: Pulse01Icon } as const;
 
 export const SITE_SETTINGS = { to: "/sites/$siteId/settings", label: "網站設定", icon: SlidersHorizontalIcon } as const;
 

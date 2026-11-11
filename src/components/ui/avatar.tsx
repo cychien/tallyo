@@ -3,6 +3,7 @@ import { type ChangeEvent, useRef, useState } from "react";
 
 import { cx } from "../../lib/cx.js";
 import { resizeImage } from "../../lib/image.js";
+import { Icon, type IconData } from "../icon.js";
 import { Button } from "./button.js";
 
 const TONES = [
@@ -27,11 +28,13 @@ export function initialOf(name: string): string {
   return /[a-z]/i.test(first) ? first.toUpperCase() : first;
 }
 
-export type AvatarKind = "site" | "org" | "person";
+export type AvatarKind = "site" | "org" | "person" | "visitor";
 
 /**
  * A site, organization or person: the uploaded image, else (also when it cannot load) the first
- * character on a tone. Organizations are ink squares, people are circles, sites are tinted squares.
+ * character on a tone. Organizations are ink squares, people are circles, sites are tinted squares,
+ * and a site's visitors are circles tinted by their id, so one visitor keeps a color down a list.
+ * `icon` stands in for the initial, as for an anonymous visitor who has no name.
  */
 export function Avatar({
   kind,
@@ -39,6 +42,7 @@ export function Avatar({
   seed,
   image,
   size = 22,
+  icon,
   className,
 }: {
   readonly kind: AvatarKind;
@@ -46,10 +50,11 @@ export function Avatar({
   readonly seed?: string | undefined;
   readonly image?: string | null | undefined;
   readonly size?: number;
+  readonly icon?: IconData | undefined;
   readonly className?: string | undefined;
 }) {
   const [broken, setBroken] = useState<string | null>(null);
-  const radius = kind === "person" ? "9999px" : `${Math.round(size * 0.28)}px`;
+  const radius = kind === "person" || kind === "visitor" ? "9999px" : `${Math.round(size * 0.28)}px`;
   const style = { width: size, height: size, borderRadius: radius, fontSize: Math.max(10, Math.round(size * 0.45)) };
   if (image && image !== broken) {
     return (
@@ -70,11 +75,17 @@ export function Avatar({
       style={style}
       className={cx(
         "grid shrink-0 place-items-center font-medium select-none",
-        kind === "org" ? "bg-ink text-[#f7f4ee]" : kind === "person" ? "bg-tone-sand-bg text-tone-sand-fg" : cx(toneOf(seed ?? name), "shadow-[inset_0_0_0_1px_rgb(28_27_25/0.06)]"),
+        kind === "org"
+          ? "bg-ink text-[#f7f4ee]"
+          : kind === "person"
+            ? "bg-tone-sand-bg text-tone-sand-fg"
+            : kind === "visitor"
+              ? cx(toneOf(seed ?? name), "outline-1 -outline-offset-1 outline-ink/10")
+              : cx(toneOf(seed ?? name), "shadow-[inset_0_0_0_1px_rgb(28_27_25/0.06)]"),
         className,
       )}
     >
-      {initialOf(name)}
+      {icon ? <Icon icon={icon} size={Math.round(size * 0.6)} /> : initialOf(name)}
     </span>
   );
 }
