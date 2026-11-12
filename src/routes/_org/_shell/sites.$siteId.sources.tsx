@@ -12,7 +12,7 @@ import { Highlight } from "../../../components/ui/highlight.js";
 import { Select } from "../../../components/ui/select.js";
 import { ambiguousSources } from "../../../components/ui/source-label.js";
 import { Freshness } from "../../../features/report/freshness.js";
-import { formatMetric, isRate, metricLabel, metricRefOf } from "../../../features/report/metrics.js";
+import { formatMetric, metricLabel, metricRefOf } from "../../../features/report/metrics.js";
 import { usePreviousReport, useSiteReport } from "../../../features/report/queries.js";
 import { isSettling, settling, useSettledView } from "../../../features/report/settling.js";
 import { type SaveableChart, SaveReportButton, SaveReportDialog } from "../../../features/report/save-report-dialog.js";
@@ -197,7 +197,7 @@ function Sources() {
         <PageHeader title="來源分析" status={<Freshness results={[ranking.data, totals.data]} />} />
         <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-3">
           <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-13.5 font-medium text-ink">
-            <Highlight>{isRate(metric) ? "哪些來源的" : "哪些來源帶來最多"}</Highlight>
+            <Highlight>哪些來源帶來最多</Highlight>
             <Select
               look="toolbar"
               label="排行依據的指標"
@@ -205,7 +205,6 @@ function Sources() {
               onChange={pickMetric}
               options={options.map((option) => ({ ...option, icon: option.value.startsWith("goal:") ? Target02Icon : undefined }))}
             />
-            {isRate(metric) ? <Highlight>最高</Highlight> : null}
           </h2>
           <div className="ml-auto">
             <SaveReportButton canAdmin={canAdmin} onClick={() => setSaving("ranking")} />
