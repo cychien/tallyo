@@ -4,6 +4,7 @@ export interface Mailer {
     readonly to: readonly string[];
     readonly subject: string;
     readonly text: string;
+    readonly html: string;
   }): Promise<void>;
 }
 
@@ -14,6 +15,7 @@ export interface SendEmailBinding {
     readonly to: string[];
     readonly subject: string;
     readonly text: string;
+    readonly html: string;
   }): Promise<{ readonly messageId: string }>;
 }
 
@@ -31,6 +33,7 @@ export function cloudflareMailer(config: {
         to: [...message.to],
         subject: message.subject,
         text: message.text,
+        html: message.html,
       });
     },
   };
@@ -43,7 +46,7 @@ async function emailBinding(): Promise<SendEmailBinding> {
   return found;
 }
 
-/** Without MAIL_FROM (local development): the message goes to the server log. */
+/** Without MAIL_FROM (local development): the message goes to the server log, its text part only. */
 export function consoleMailer(): Mailer {
   return {
     async send(message) {

@@ -41,6 +41,8 @@ export const billingAccounts = pgTable(
     usageHeadHourEvents: bigint("usage_head_hour_events", { mode: "number" }),
     /** `usageHeadEvents` by site id; null until the head is counted per site. */
     usageHeadBySite: jsonb("usage_head_by_site").$type<Record<string, number>>(),
+    /** The trial end the owners were reminded of before it came; remind once per trial end. */
+    trialReminderFor: timestamp("trial_reminder_for", { withTimezone: true }),
     /** Period start for which the owners were told collection stopped; notify once per period. */
     stopNotifiedFor: timestamp("stop_notified_for", { withTimezone: true }),
     /** When a subscription fell behind (past_due) or ended; a trial that ended counts from its end unless this is set. */

@@ -1,17 +1,19 @@
 import type { Database } from "@parlor/data";
 import { and, eq } from "drizzle-orm";
 
+import { type Email, renderEmail } from "../platform/email.js";
 import type { Mailer } from "../platform/mailer.js";
 import { memberships, orgs, user } from "../schema/index.js";
 
-export interface Notice {
-  readonly subject: (org: string) => string;
-  readonly text: string;
-}
+/** An email to an org's owners, from the org's name and the link its button leads to. */
+export type Notice = (org: string, link: string) => Email;
 
-/** "11/24 16:20" in Taiwan, where Tallyo's customers read their mail. */
+const TAIPEI = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Taipei", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** "2026/11/24 16:20" in Taiwan, where Tallyo's customers read their mail. */
 export function taipei(at: Date): string {
-  return new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+  const part = Object.fromEntries(TAIPEI.formatToParts(at).map(({ type, value }) => [type, value]));
+  return `${part.year}/${part.month}/${part.day} ${part.hour}:${part.minute}`;
 }
 
 export function ownersOf(db: Database, scope: string) {
@@ -32,9 +34,9 @@ export async function notifyOwners(
 ): Promise<void> {
   const owners = await ownersOf(deps.db, scope);
   if (owners.length === 0) return;
+  const org = owners[0]!.org;
   await deps.mailer.send({
     to: owners.map((owner) => owner.email),
-    subject: notice.subject(owners[0]!.org),
-    text: `${notice.text}\n\n${deps.origin}${path}\n`,
+    ...renderEmail(notice(org, `${deps.origin}${path}`), deps.origin),
   });
 }

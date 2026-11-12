@@ -49,7 +49,7 @@ export function tallyoRoutes(): ServerPlugin {
               try {
                 const db = host.database.read() as Database;
                 const outside = platform();
-                const { changedOrgs, expiredOrgs, overdueOrgs } = await runUsageCycle({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin }, outside.now());
+                const { changedOrgs, expiredOrgs, overdueOrgs } = await runUsageCycle({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin, analytics: outside.analytics }, outside.now());
                 for (const orgId of changedOrgs) await publishOrg(db, outside, orgId);
                 const deletedOrgs = await deleteExpired(db, outside, expiredOrgs);
                 const fittedOrgs = await fitOverdue(db, outside, overdueOrgs);
@@ -91,11 +91,11 @@ async function deleteExpired(db: Database, outside: Platform, orgIds: readonly O
   let deleted = 0;
   for (const orgId of orgIds) {
     try {
-      const notice = await deletedNotice(db, orgId);
+      const notice = await deletedNotice(db, orgId, outside.origin);
       await removeOrg(db, outside, orgId);
       deleted++;
       console.log(JSON.stringify({ event: "org_deleted_unpaid", org: orgId }));
-      if (notice) await outside.mailer.send({ ...notice, text: `${notice.text}\n${outside.origin}\n` });
+      if (notice) await outside.mailer.send(notice);
     } catch (error) {
       console.error(JSON.stringify({ event: "org_delete_failed", org: orgId, error: String(error) }));
     }

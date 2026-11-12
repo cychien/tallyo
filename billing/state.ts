@@ -12,6 +12,8 @@ export type StopReason = "over_quota" | "trial_ended" | "no_plan";
 export type LockNotice = "warning" | "locked" | "deleting";
 const NOTICE_ORDER: readonly LockNotice[] = ["warning", "locked", "deleting"];
 
+/** How long before a trial ends the owners are reminded to choose a plan. */
+export const TRIAL_REMINDER_DAYS = 3;
 /** Days an org keeps its reports after it stops paying; then they lock until someone pays. */
 export const GRACE_DAYS = 7;
 /** How long before the lock the owners are warned. */
@@ -53,6 +55,13 @@ export function decide(account: BillingAccount, usage: number, now: Date): Verdi
   }
   if (usage >= PLANS[account.planId].monthlyEvents) return { collecting: false, stopReason: "over_quota" };
   return { collecting: true, stopReason: null };
+}
+
+/** The trial end the owners should be reminded of by `now`: within TRIAL_REMINDER_DAYS of it and not yet past it. */
+export function trialReminderDue(account: Pick<BillingAccount, "status" | "trialEndsAt">, now: Date): Date | null {
+  const end = account.trialEndsAt;
+  if (account.status !== "trialing" || end === null || now >= end) return null;
+  return end.getTime() - now.getTime() <= TRIAL_REMINDER_DAYS * DAY ? end : null;
 }
 
 /**

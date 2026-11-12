@@ -6,6 +6,7 @@ import { billingAccounts, sites } from "../schema/index.js";
 import { Seed } from "../test/analytics-seed.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
 import { createRoleUser, roleCredentials, type TestClickHouse, testClickHouse } from "../test/clickhouse.js";
+import { taipei } from "./mail.js";
 import { PLANS } from "./plans.js";
 
 /**
@@ -75,6 +76,21 @@ describe("billing end to end", () => {
   test("a new org is on a collecting 14-day trial", async () => {
     expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ status: "trialing", plan: { id: "trial" }, collecting: true, stopReason: null });
     expect(collecting()).toBe(true);
+  });
+
+  test("owners are reminded once, with the full date, in the trial's last three days", async () => {
+    const setTrialEnd = (at: Date) => app.db.update(billingAccounts).set({ trialEndsAt: at }).where(eq(billingAccounts.scope, `org:${orgId}`));
+    const reminders = () => app.mail.filter((mail) => mail.subject === "Tallyo：Shop 的試用即將結束");
+    await setTrialEnd(new Date(Date.now() + 4 * 86_400_000));
+    await minute();
+    expect(reminders()).toEqual([]);
+    const ends = new Date(Date.now() + 2 * 86_400_000);
+    await setTrialEnd(ends);
+    await minute();
+    await minute();
+    expect(reminders().map((mail) => mail.to)).toEqual([["owner@shop.test"]]);
+    expect(reminders()[0]!.text).toContain(`14 天試用將在 ${taipei(ends)} 結束`);
+    expect(taipei(new Date("2099-01-01T04:30:00Z"))).toBe("2099/1/1 12:30");
   });
 
   test("D44 a trial that ended without a plan stops at the next minute and tells the owners once", async () => {

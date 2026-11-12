@@ -4,10 +4,11 @@ import { and, count, eq, gt, inArray, isNull, max } from "drizzle-orm";
 
 import { avatarUrl, userImage } from "../avatars/index.js";
 import type { ClickHouseHttp } from "../clickhouse/http.js";
+import { bold, button, paragraph, renderEmail } from "../platform/email.js";
 import type { Mailer } from "../platform/mailer.js";
 import { billingAccounts, invitations, memberships, orgs, session, siteAvatars, sites, user, userAvatars } from "../schema/index.js";
 import type { InvitationId, Role, SiteId } from "../tenancy/index.js";
-import { notifyOwners, taipei } from "./mail.js";
+import { type Notice, notifyOwners, taipei } from "./mail.js";
 import { type PlanId, PLANS } from "./plans.js";
 
 /** Days an owner has to choose what to keep once the org no longer fits its plan; then it is chosen for them. */
@@ -268,10 +269,18 @@ export async function applyFit(
   if (removed.length > 0) {
     const [org] = await db.select({ name: orgs.name }).from(orgs).where(eq(orgs.scope, scope)).limit(1);
     for (const member of removed) {
+      const orgName = org?.name ?? "這個組織";
       await deps.mailer.send({
         to: [member.email],
-        subject: `Tallyo：你已不在 ${org?.name ?? "這個組織"}`,
-        text: `${org?.name ?? "這個組織"}換到人數較少的方案，你已無法再查看它的網站與報表。有問題請聯絡組織的擁有者。\n`,
+        ...renderEmail(
+          {
+            subject: `Tallyo：你已不在 ${orgName}`,
+            preview: "有問題請聯絡組織的擁有者。",
+            heading: `你已不在 ${orgName}`,
+            blocks: [paragraph(bold(orgName), " 換到人數較少的方案，你已無法再查看它的網站與報表。有問題請聯絡組織的擁有者。")],
+          },
+          deps.origin,
+        ),
       });
     }
   }
@@ -312,14 +321,23 @@ export async function trackFit(
   return { overdue };
 }
 
-function fitText(planId: PlanId, seats: Seats, by: Date) {
+function fitText(planId: PlanId, seats: Seats, by: Date): Notice {
   const plan = PLANS[planId];
-  return {
-    subject: (org: string) => `Tallyo：請選出 ${org} 要保留的網站與成員`,
-    text:
-      `${plan.label} 方案最多 ${plan.maxSites ?? "不限"} 個網站、${plan.maxMembers ?? "不限"} 位成員，目前有 ${seats.sites} 個網站、${seats.members} 位成員（含待接受的邀請）。` +
-      `請在 ${taipei(by)} 前選出要保留的；之後 Tallyo 會封存近 30 天事件最少的網站、移除最久沒使用的成員。選好之前，擁有者暫時無法查看報表。`,
-  };
+  const deadline = taipei(by);
+  return (org, link) => ({
+    subject: `Tallyo：請選出 ${org} 要保留的網站與成員`,
+    preview: `請在 ${deadline} 前選好。`,
+    heading: `請選出 ${org} 要保留的網站與成員`,
+    blocks: [
+      paragraph(
+        `${plan.label} 方案最多 `,
+        bold(`${plan.maxSites ?? "不限"} 個網站、${plan.maxMembers ?? "不限"} 位成員`),
+        `，目前有 ${seats.sites} 個網站、${seats.members} 位成員（含待接受的邀請）。`,
+      ),
+      paragraph("請在 ", bold(deadline), " 前選出要保留的。選好之前，擁有者暫時無法查看報表。"),
+      button("選擇要保留的", link),
+    ],
+  });
 }
 
 /** After FIT_DAYS without a choice: keeps the suggestion (`planFit`) and tells the owners what went. */
@@ -328,14 +346,21 @@ export async function autoFit(deps: FitDeps, scope: string, now: Date): Promise<
   if (!fit.over) return { changed: false };
   const result = await applyFit(deps, scope, fit.suggested, now, null);
   const names = (ids: readonly string[]) => fit.sites.filter((site) => ids.includes(site.id)).map((site) => site.name);
-  const lines = [
-    result.archived.length > 0 ? `封存的網站：${names(result.archived).join("、")}（停止收集，資料保留，可以在「設定 · 已封存的網站」還原）` : null,
-    result.removed.length > 0 ? `移除的成員：${result.removed.map((member) => member.name || member.email).join("、")}` : null,
-    result.revoked.length > 0 ? `撤回的邀請：${result.revoked.length} 筆` : null,
-  ].filter(Boolean);
-  await notifyOwners(deps, scope, {
-    subject: (org) => `Tallyo：已調整 ${org} 的網站與成員`,
-    text: `${FIT_DAYS} 天內沒有選出要保留的網站與成員，Tallyo 依近 30 天的事件數與最近使用時間自動調整了：\n\n${lines.join("\n")}`,
-  });
+  const facts: (readonly [string, string])[] = [
+    ...(result.archived.length > 0 ? [["封存的網站", names(result.archived).join("、")] as const] : []),
+    ...(result.removed.length > 0 ? [["移除的成員", result.removed.map((member) => member.name || member.email).join("、")] as const] : []),
+    ...(result.revoked.length > 0 ? [["撤回的邀請", `${result.revoked.length} 筆`] as const] : []),
+  ];
+  await notifyOwners(deps, scope, (org, link) => ({
+    subject: `Tallyo：已調整 ${org} 的網站與成員`,
+    preview: `${FIT_DAYS} 天內沒有選出，Tallyo 已自動調整。`,
+    heading: `已調整 ${org} 的網站與成員`,
+    blocks: [
+      paragraph(`${FIT_DAYS} 天內沒有選出要保留的網站與成員，Tallyo 依近 30 天的事件數與最近使用時間自動調整了：`),
+      { facts },
+      ...(result.archived.length > 0 ? [paragraph("封存的網站停止收集，資料保留，可以在「設定 · 已封存的網站」還原。")] : []),
+      button("查看方案", link),
+    ],
+  }));
   return { changed: true };
 }

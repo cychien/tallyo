@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { OrgId } from "../tenancy/index.js";
 import { PLANS } from "./plans.js";
 import { parseSubscription, verifyWebhook } from "./polar.js";
-import { type BillingAccount, decide, deletesAt, deletionDue, graceEndsAt, isLocked, lockNoticeDue, noticeSent, unpaidSince } from "./state.js";
+import { type BillingAccount, decide, deletesAt, deletionDue, graceEndsAt, isLocked, lockNoticeDue, noticeSent, trialReminderDue, unpaidSince } from "./state.js";
 
 const NOW = new Date("2026-11-10T00:00:00Z");
 const account = (overrides: Partial<BillingAccount> = {}): BillingAccount => ({
@@ -39,6 +39,17 @@ describe("decide (D3, D4, D44)", () => {
 });
 
 const at = (iso: string) => new Date(iso);
+
+describe("the trial reminder", () => {
+  test("is due in the trial's last three days, and not before, after or once it is paid for", () => {
+    const trial = (ends: string) => account({ status: "trialing", planId: "trial", trialEndsAt: at(ends) });
+    expect(trialReminderDue(trial("2026-11-13T00:00:01Z"), NOW)).toBeNull();
+    expect(trialReminderDue(trial("2026-11-13T00:00:00Z"), NOW)).toEqual(at("2026-11-13T00:00:00Z"));
+    expect(trialReminderDue(trial("2026-11-10T00:00:01Z"), NOW)).toEqual(at("2026-11-10T00:00:01Z"));
+    expect(trialReminderDue(trial("2026-11-10T00:00:00Z"), NOW)).toBeNull();
+    expect(trialReminderDue({ ...trial("2026-11-12T00:00:00Z"), status: "active" }, NOW)).toBeNull();
+  });
+});
 
 describe("the unpaid grace period", () => {
   test("a paying org, also one over its plan's limit, never locks", () => {

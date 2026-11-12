@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { avatarUrl, userImage } from "../avatars/index.js";
 import { requireRoom } from "../billing/index.js";
+import { bold, button, paragraph, renderEmail } from "../platform/email.js";
 import { platform } from "../platform/index.js";
 import { invitations, memberships, orgAvatars, orgs, siteAvatars, sites, user, userAvatars } from "../schema/index.js";
 import {
@@ -185,10 +186,21 @@ export const memberActions = {
         expiresAt,
       });
       const [named] = await db.select({ name: orgs.name }).from(orgs).where(eq(orgs.id, org.orgId)).limit(1);
+      const orgName = named?.name ?? "Tallyo";
       await platform().mailer.send({
         to: [normalized],
-        subject: `你受邀加入 ${named?.name ?? "Tallyo"} 的 Tallyo 組織`,
-        text: `打開這個連結加入（${INVITATION_DAYS} 天內有效）：\n${platform().origin}/invite/${token}\n`,
+        ...renderEmail(
+          {
+            subject: `你受邀加入 ${orgName} 的 Tallyo 組織`,
+            preview: `連結 ${INVITATION_DAYS} 天內有效。`,
+            heading: `你受邀加入 ${orgName}`,
+            blocks: [
+              paragraph("按下面的按鈕加入 ", bold(orgName), ` 的 Tallyo 組織，查看它的網站與報表。連結 ${INVITATION_DAYS} 天內有效。`),
+              button("接受邀請", `${platform().origin}/invite/${token}`),
+            ],
+          },
+          platform().origin,
+        ),
       });
       return { id: id as InvitationId, email: normalized, role: invited, expiresAt: expiresAt.toISOString(), invitedByName: sender?.name ?? null };
     },

@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 
 import { LINK_NEEDS_VERIFICATION, linksByItself, pendingLinkToken } from "./linking.js";
 import { PASSWORD_ERROR_CODES, type PasswordIdentity, type PasswordProblem, passwordProblem } from "./password.js";
+import { bold, button, type Email, paragraph, renderEmail } from "./platform/email.js";
 import { platform } from "./platform/index.js";
 
 import * as schema from "./schema/index.js";
@@ -147,32 +148,47 @@ const gateGoogleLink: NonNullable<NonNullable<BetterAuthOptions["user"]>["valida
 
 interface Mail {
   readonly to: string;
-  readonly subject: string;
-  readonly text: string;
+  readonly email: Email;
 }
 
 /** Sent after the response: waiting on the mailer would let response times tell which addresses have accounts. */
 function mailLater(mail: Mail): void {
   platform().background(
     platform()
-      .mailer.send({ to: [mail.to], subject: mail.subject, text: mail.text })
-      .catch((error: unknown) => console.error(JSON.stringify({ event: "mail_failed", subject: mail.subject, error: String(error) }))),
+      .mailer.send({ to: [mail.to], ...renderEmail(mail.email, platform().origin) })
+      .catch((error: unknown) => console.error(JSON.stringify({ event: "mail_failed", subject: mail.email.subject, error: String(error) }))),
   );
 }
 
 export function resetPasswordMail(to: string, url: string): Mail {
   return {
     to,
-    subject: "重設你的 Tallyo 密碼",
-    text: `有人要求重設這個 Email 在 Tallyo 的密碼。按下面的連結設定新密碼，連結 1 小時內有效：\n\n${url}\n\n如果不是你，可以忽略這封信，你的密碼不會改變。`,
+    email: {
+      subject: "重設你的 Tallyo 密碼",
+      preview: "連結 1 小時內有效。",
+      heading: "重設你的 Tallyo 密碼",
+      blocks: [
+        paragraph("有人要求重設 ", bold(to), " 在 Tallyo 的密碼。按下面的按鈕設定新密碼，連結 1 小時內有效。"),
+        button("設定新密碼", url),
+        paragraph("如果不是你，可以忽略這封信，你的密碼不會改變。"),
+      ],
+    },
   };
 }
 
 export function codeMail(to: string, code: string): Mail {
   return {
     to,
-    subject: `你的 Tallyo 驗證碼：${code}`,
-    text: `你的驗證碼是 ${code}，10 分鐘內有效。\n\n如果不是你本人在登入 Tallyo，可以忽略這封信。`,
+    email: {
+      subject: `你的 Tallyo 驗證碼：${code}`,
+      preview: "10 分鐘內有效。",
+      heading: "你的 Tallyo 驗證碼",
+      blocks: [
+        paragraph("輸入這組驗證碼，確認是你本人在登入 ", bold(to), "："),
+        { code },
+        paragraph("驗證碼 10 分鐘內有效。如果不是你本人在登入 Tallyo，可以忽略這封信。"),
+      ],
+    },
   };
 }
 

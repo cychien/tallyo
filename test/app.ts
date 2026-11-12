@@ -31,7 +31,7 @@ export interface TestApp {
   readonly kv: Map<string, string>;
   readonly policies: Record<string, unknown>[];
   readonly calendars: Record<string, unknown>[];
-  readonly mail: { to: readonly string[]; subject: string; text: string }[];
+  readonly mail: { to: readonly string[]; subject: string; text: string; html: string }[];
   /** The server itself, for routes that are not actions (webhooks, jobs). */
   fetch(request: Request): Promise<Response>;
   /** Waits for the work actions handed to `platform().background`, including work it started. */
