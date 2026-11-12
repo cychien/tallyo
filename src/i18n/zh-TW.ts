@@ -83,7 +83,7 @@ export const zhTW = {
   "op.regex": "符合正規表示式",
   "filters.add": "新增篩選",
   "filters.none": "沒有篩選",
-  "goal.conversions": "{name} 轉換",
+  "goal.conversions": "{name}",
   "goal.rate": "{name} 轉換率",
   "role.owner": "擁有者",
   "role.admin": "管理員",
