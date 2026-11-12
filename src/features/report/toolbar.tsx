@@ -220,7 +220,13 @@ export function ReportToolbar({
         <RangePicker value={search.range} onChange={(range) => onChange({ range })} resolved={resolved} />
         {compare ? <ComparePicker value={search.compare} onChange={(next) => onChange({ compare: next })} /> : null}
         <AddFilter siteId={siteId} range={search.range} onAdd={(filter) => onChange({ filters: [...search.filters, filter] })} />
-        {end ? <div className="ml-auto flex flex-wrap items-center gap-2">{end}</div> : null}
+        {end ? (
+          <>
+            {/* A spacer instead of ml-auto, so the end wraps to the start of its own line. */}
+            <div aria-hidden className="-ml-2 grow" />
+            <div className="flex flex-wrap items-center gap-2">{end}</div>
+          </>
+        ) : null}
       </div>
       {search.filters.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
