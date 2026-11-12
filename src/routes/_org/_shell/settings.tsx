@@ -9,7 +9,7 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 export const Route = createFileRoute("/_org/_shell/settings")({
   staticData: {
     description:
-      "Settings, with a section nav: your account (profile) and the current organization (organization settings, members, plan and billing, archived sites).",
+      "Settings, with a section nav: your account (profile, notifications) and the current organization (organization settings, members, plan and billing, archived sites).",
   },
   loader: ({ context }) => ensureActionQueryData(context, "getProfile", {}),
   component: Settings,
@@ -26,6 +26,7 @@ function Settings() {
           <SettingsNav label="設定">
             <SettingsNavGroup leading={<Avatar kind="person" name={profile.name} image={profile.image} size={18} className="!text-10" />} label="你的帳號">
               <SettingsNavLink to="/settings/profile">個人資料</SettingsNavLink>
+              <SettingsNavLink to="/settings/notifications">通知</SettingsNavLink>
             </SettingsNavGroup>
             <SettingsNavGroup leading={<Avatar kind="org" name={org.name} image={org.avatar} size={18} className="!rounded-[5px] !text-10" />} label={org.name}>
               <SettingsNavLink to="/settings/org">組織設定</SettingsNavLink>

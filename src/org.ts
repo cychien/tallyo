@@ -28,3 +28,16 @@ export function setActiveOrg(orgId: string | null): void {
 export function refusesStoredOrg(error: unknown, stored: string | null): boolean {
   return stored !== null && typeof error === "object" && error !== null && (error as { readonly code?: unknown }).code === "forbidden";
 }
+
+/**
+ * A link from a notification carries `?org=` so it opens in the org it is about: adopt it before
+ * the first request, and take it out of the address.
+ */
+export function adoptOrgFromUrl(): void {
+  const url = new URL(window.location.href);
+  const org = url.searchParams.get("org");
+  if (!org) return;
+  setActiveOrg(org);
+  url.searchParams.delete("org");
+  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+}

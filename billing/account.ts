@@ -1,6 +1,6 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 
 import { avatarUrl } from "../avatars/index.js";
 import { billingAccounts, siteAvatars, sites } from "../schema/index.js";
@@ -132,6 +132,25 @@ export async function billingSummary(db: Database, org: OrgScope, now: Date): Pr
       decideBy: account.overLimitSince ? new Date(account.overLimitSince.getTime() + FIT_DAYS * 86_400_000).toISOString() : null,
     },
   };
+}
+
+/**
+ * The orgs among `scopes` whose reports are locked (unpaid past the grace period): what
+ * `requireSiteAccess` refuses, for work that runs outside an action, such as notifications.
+ */
+export async function lockedOrgs(db: Database, scopes: readonly string[], now: Date): Promise<ReadonlySet<string>> {
+  if (scopes.length === 0) return new Set();
+  const rows = await db
+    .select({
+      scope: billingAccounts.scope,
+      status: billingAccounts.status,
+      trialEndsAt: billingAccounts.trialEndsAt,
+      unpaidSince: billingAccounts.unpaidSince,
+      periodEnd: billingAccounts.periodEnd,
+    })
+    .from(billingAccounts)
+    .where(inArray(billingAccounts.scope, [...new Set(scopes)]));
+  return new Set(rows.filter((row) => isLocked(row, now)).map((row) => row.scope));
 }
 
 /**

@@ -5,9 +5,11 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 
 import { auth } from "./auth/client.js";
-import { activeOrg } from "./org.js";
+import { activeOrg, adoptOrgFromUrl } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
 import { RouteError } from "./shell/route-error.js";
+
+adoptOrgFromUrl();
 
 const client = createActionClient({
   headers: async () => {

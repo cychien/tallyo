@@ -23,10 +23,10 @@ interface PipelineEnv {
 }
 
 export default {
-  async queue(batch: MessageBatch<unknown>, env: PipelineEnv): Promise<void> {
+  async queue(batch: MessageBatch<unknown>, env: PipelineEnv, ctx: ExecutionContext): Promise<void> {
     const deps = consumerDeps(env);
     if (batch.queue === PARKED_QUEUE) await forwardParked(batch, env.LIVE, deps);
-    else await consume(batch, deps, LIVE_RETRY);
+    else await consume(batch, { ...deps, written: (sites) => ctx.waitUntil(nudgeApp(env, sites)) }, LIVE_RETRY);
   },
 
   async scheduled(controller: ScheduledController, env: PipelineEnv, ctx: ExecutionContext): Promise<void> {
@@ -87,6 +87,24 @@ async function callApp(env: PipelineEnv, job: "minute"): Promise<void> {
     signal: AbortSignal.timeout(50_000),
   });
   if (!response.ok) throw new Error(`App job ${job} answered ${response.status}: ${(await response.text()).slice(0, 300)}`);
+}
+
+/**
+ * Tells the app which sites just got events, so their notifications go out within seconds
+ * (docs/notifications.md). Best effort: the app's minute job re-reads active sites anyway.
+ */
+async function nudgeApp(env: PipelineEnv, sites: readonly number[]): Promise<void> {
+  try {
+    const response = await fetch(`${env.APP_ORIGIN}/_parlor/tallyo/jobs/fresh`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.JOBS_SECRET}`, "content-type": "application/json" },
+      body: JSON.stringify({ sites }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) console.error(JSON.stringify({ event: "nudge_failed", status: response.status }));
+  } catch (error) {
+    console.error(JSON.stringify({ event: "nudge_failed", error: String(error) }));
+  }
 }
 
 function fxSource(env: PipelineEnv): FxSource {

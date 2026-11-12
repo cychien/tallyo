@@ -23,6 +23,7 @@ import {
   sha256Hex,
 } from "../tenancy/index.js";
 import { orgAction, publicAction, userAction } from "./define.js";
+import { publishInBackground } from "./notifications.js";
 
 export interface MemberSummary {
   readonly userId: string;
@@ -282,7 +283,7 @@ export const memberActions = {
       if (!invitation || invitation.acceptedAt || invitation.expiresAt <= platform().now()) {
         throw new ActionError("not_found", "This invitation is invalid, used or expired. Ask for a new one.");
       }
-      const [me] = await ctx.db.select({ email: user.email }).from(user).where(eq(user.id, caller.userId)).limit(1);
+      const [me] = await ctx.db.select({ email: user.email, name: user.name }).from(user).where(eq(user.id, caller.userId)).limit(1);
       if (!me || me.email.toLowerCase() !== invitation.email) {
         throw new ActionError("forbidden", `This invitation is for ${invitation.email}; sign in with that address.`);
       }
@@ -297,7 +298,22 @@ export const memberActions = {
         .values({ scope: invitation.scope, userId: caller.userId, role: invitation.role })
         .onConflictDoUpdate({ target: [memberships.scope, memberships.userId], set: { role: invitation.role } });
       await ctx.db.update(invitations).set({ acceptedAt: platform().now() }).where(eq(invitations.id, invitation.id));
-      return { orgId: (parseScope(invitation.scope) as OrgScope).orgId, role: invitation.role };
+      const orgId = (parseScope(invitation.scope) as OrgScope).orgId;
+      if (!already) {
+        publishInBackground([
+          {
+            kind: "memberJoined",
+            org: orgId,
+            siteId: null,
+            key: `memberJoined:${invitation.id}`,
+            group: orgId,
+            at: platform().now(),
+            facts: { names: [me.name || me.email], role: invitation.role },
+            skip: [caller.userId],
+          },
+        ]);
+      }
+      return { orgId, role: invitation.role };
     },
   }),
 

@@ -30,6 +30,7 @@ import { Route as OrgShellSettingsIndexRouteImport } from "./routes/_org/_shell/
 import { Route as OrgShellSettingsArchivedRouteImport } from "./routes/_org/_shell/settings.archived";
 import { Route as OrgShellSettingsBillingRouteImport } from "./routes/_org/_shell/settings.billing";
 import { Route as OrgShellSettingsMembersRouteImport } from "./routes/_org/_shell/settings.members";
+import { Route as OrgShellSettingsNotificationsRouteImport } from "./routes/_org/_shell/settings.notifications";
 import { Route as OrgShellSettingsOrgRouteImport } from "./routes/_org/_shell/settings.org";
 import { Route as OrgShellSettingsProfileRouteImport } from "./routes/_org/_shell/settings.profile";
 import { Route as OrgShellSitesSiteIdRouteImport } from "./routes/_org/_shell/sites.$siteId";
@@ -148,6 +149,12 @@ const OrgShellSettingsMembersRoute = OrgShellSettingsMembersRouteImport.update({
   path: "/members",
   getParentRoute: () => OrgShellSettingsRoute,
 } as any);
+const OrgShellSettingsNotificationsRoute =
+  OrgShellSettingsNotificationsRouteImport.update({
+    id: "/notifications",
+    path: "/notifications",
+    getParentRoute: () => OrgShellSettingsRoute,
+  } as any);
 const OrgShellSettingsOrgRoute = OrgShellSettingsOrgRouteImport.update({
   id: "/org",
   path: "/org",
@@ -241,6 +248,7 @@ export interface FileRoutesByFullPath {
   "/settings/archived": typeof OrgShellSettingsArchivedRoute;
   "/settings/billing": typeof OrgShellSettingsBillingRoute;
   "/settings/members": typeof OrgShellSettingsMembersRoute;
+  "/settings/notifications": typeof OrgShellSettingsNotificationsRoute;
   "/settings/org": typeof OrgShellSettingsOrgRoute;
   "/settings/profile": typeof OrgShellSettingsProfileRoute;
   "/sites/$siteId": typeof OrgShellSitesSiteIdRouteWithChildren;
@@ -274,6 +282,7 @@ export interface FileRoutesByTo {
   "/settings/archived": typeof OrgShellSettingsArchivedRoute;
   "/settings/billing": typeof OrgShellSettingsBillingRoute;
   "/settings/members": typeof OrgShellSettingsMembersRoute;
+  "/settings/notifications": typeof OrgShellSettingsNotificationsRoute;
   "/settings/org": typeof OrgShellSettingsOrgRoute;
   "/settings/profile": typeof OrgShellSettingsProfileRoute;
   "/sites/$siteId/install": typeof OrgSitesSiteIdInstallRoute;
@@ -310,6 +319,7 @@ export interface FileRoutesById {
   "/_org/_shell/settings/archived": typeof OrgShellSettingsArchivedRoute;
   "/_org/_shell/settings/billing": typeof OrgShellSettingsBillingRoute;
   "/_org/_shell/settings/members": typeof OrgShellSettingsMembersRoute;
+  "/_org/_shell/settings/notifications": typeof OrgShellSettingsNotificationsRoute;
   "/_org/_shell/settings/org": typeof OrgShellSettingsOrgRoute;
   "/_org/_shell/settings/profile": typeof OrgShellSettingsProfileRoute;
   "/_org/_shell/sites/$siteId": typeof OrgShellSitesSiteIdRouteWithChildren;
@@ -346,6 +356,7 @@ export interface FileRouteTypes {
     | "/settings/archived"
     | "/settings/billing"
     | "/settings/members"
+    | "/settings/notifications"
     | "/settings/org"
     | "/settings/profile"
     | "/sites/$siteId"
@@ -379,6 +390,7 @@ export interface FileRouteTypes {
     | "/settings/archived"
     | "/settings/billing"
     | "/settings/members"
+    | "/settings/notifications"
     | "/settings/org"
     | "/settings/profile"
     | "/sites/$siteId/install"
@@ -414,6 +426,7 @@ export interface FileRouteTypes {
     | "/_org/_shell/settings/archived"
     | "/_org/_shell/settings/billing"
     | "/_org/_shell/settings/members"
+    | "/_org/_shell/settings/notifications"
     | "/_org/_shell/settings/org"
     | "/_org/_shell/settings/profile"
     | "/_org/_shell/sites/$siteId"
@@ -591,6 +604,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof OrgShellSettingsMembersRouteImport;
       parentRoute: typeof OrgShellSettingsRoute;
     };
+    "/_org/_shell/settings/notifications": {
+      id: "/_org/_shell/settings/notifications";
+      path: "/notifications";
+      fullPath: "/settings/notifications";
+      preLoaderRoute: typeof OrgShellSettingsNotificationsRouteImport;
+      parentRoute: typeof OrgShellSettingsRoute;
+    };
     "/_org/_shell/settings/org": {
       id: "/_org/_shell/settings/org";
       path: "/org";
@@ -689,6 +709,7 @@ interface OrgShellSettingsRouteChildren {
   OrgShellSettingsArchivedRoute: typeof OrgShellSettingsArchivedRoute;
   OrgShellSettingsBillingRoute: typeof OrgShellSettingsBillingRoute;
   OrgShellSettingsMembersRoute: typeof OrgShellSettingsMembersRoute;
+  OrgShellSettingsNotificationsRoute: typeof OrgShellSettingsNotificationsRoute;
   OrgShellSettingsOrgRoute: typeof OrgShellSettingsOrgRoute;
   OrgShellSettingsProfileRoute: typeof OrgShellSettingsProfileRoute;
   OrgShellSettingsIndexRoute: typeof OrgShellSettingsIndexRoute;
@@ -698,6 +719,7 @@ const OrgShellSettingsRouteChildren: OrgShellSettingsRouteChildren = {
   OrgShellSettingsArchivedRoute: OrgShellSettingsArchivedRoute,
   OrgShellSettingsBillingRoute: OrgShellSettingsBillingRoute,
   OrgShellSettingsMembersRoute: OrgShellSettingsMembersRoute,
+  OrgShellSettingsNotificationsRoute: OrgShellSettingsNotificationsRoute,
   OrgShellSettingsOrgRoute: OrgShellSettingsOrgRoute,
   OrgShellSettingsProfileRoute: OrgShellSettingsProfileRoute,
   OrgShellSettingsIndexRoute: OrgShellSettingsIndexRoute,

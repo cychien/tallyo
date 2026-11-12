@@ -7,6 +7,8 @@ import { createPortal } from "react-dom";
 import { AgentDock, AskTallyoButton } from "../agent/agent-dock.js";
 import { IconButton } from "../components/ui/button.js";
 import { BillingBar, BillingReminder } from "../features/billing/notices.js";
+import { NotificationBell } from "../features/notifications/bell.js";
+import { EnablePushSheet } from "../features/notifications/enable-sheet.js";
 import { TooltipProvider } from "../components/ui/overlay.js";
 import { cx } from "../lib/cx.js";
 import { AppSidebar } from "./app-sidebar.js";
@@ -76,6 +78,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
             </div>
             <AgentDock />
           </div>
+          <EnablePushSheet />
         </ShellContext.Provider>
       </DrawerContext.Provider>
     </TooltipProvider>
@@ -105,6 +108,7 @@ export function PageHeader({ title, actions, status, className }: { readonly tit
           {status ? <span className="hidden text-12.5 text-mute-2 @2xl/main:inline">{status}</span> : null}
           <span className="flex items-center gap-1.5">
             <BillingReminder />
+            <NotificationBell />
             <AskTallyoButton />
           </span>
         </div>

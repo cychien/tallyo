@@ -1,6 +1,7 @@
 import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
+import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { CheckIcon } from "@hugeicons/core-free-icons";
@@ -144,5 +145,30 @@ export function RadioGroup<V extends string>({
         </label>
       ))}
     </BaseRadioGroup>
+  );
+}
+
+/** An on/off switch for a setting that applies at once, without a save button. */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+  readonly label: string;
+  readonly disabled?: boolean | undefined;
+}) {
+  return (
+    <BaseSwitch.Root
+      checked={checked}
+      onCheckedChange={(next) => onChange(next)}
+      disabled={disabled}
+      aria-label={label}
+      className="relative h-5 w-[34px] shrink-0 rounded-full bg-line-4 outline-none transition-colors focus-visible:shadow-focus data-checked:bg-brand data-disabled:opacity-45"
+    >
+      <BaseSwitch.Thumb className="absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-[0_1px_2px_rgb(28_27_25/0.2)] transition-transform duration-150 data-checked:translate-x-[14px]" />
+    </BaseSwitch.Root>
   );
 }

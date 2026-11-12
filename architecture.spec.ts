@@ -14,9 +14,10 @@ const MODULES: Readonly<Record<string, readonly string[]>> = {
   avatars: ["index.ts"],
   billing: ["index.ts"],
   edge: ["index.ts"],
+  notifications: ["index.ts"],
   tenancy: ["index.ts"],
   // The browser script imports these leaves directly so no zod reaches the bundle.
-  ingest: ["index.ts", "email.ts", "session.ts", "vocabulary.ts", "wire.ts"],
+  ingest: ["index.ts", "email.ts", "session.ts", "source-names.ts", "vocabulary.ts", "wire.ts"],
 };
 
 const ROOT = dirname(fileURLToPath(import.meta.url));

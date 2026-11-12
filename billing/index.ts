@@ -9,6 +9,7 @@ export {
   type Limit,
   checkoutUrl,
   endSubscriptions,
+  lockedOrgs,
   openTrial,
   portalUrl,
   requireSiteAccess,

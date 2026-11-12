@@ -56,6 +56,8 @@ export interface ConsumerDeps {
   readonly now: () => Date;
   readonly log: (event: string, detail: Readonly<Record<string, unknown>>) => void;
   readonly target: EventsTarget;
+  /** Told which sites got new events once the batch is written and acked (the app's notifications). */
+  readonly written?: ((sites: readonly number[]) => void) | undefined;
 }
 
 export interface RetryPolicy {
@@ -90,7 +92,9 @@ export async function consume(
   try {
     const written = await writeEnvelopes(deps.ch, envelopes, { target: deps.target, writer: "live" });
     for (const message of batch.messages) message.ack();
-    deps.log("batch_written", { messages: envelopes.length, ...written });
+    const { sites, ...counts } = written;
+    deps.log("batch_written", { messages: envelopes.length, ...counts });
+    if (sites.length > 0) deps.written?.(sites);
   } catch (error) {
     const attempts = Math.max(...batch.messages.map((message) => message.attempts));
     const delaySeconds = policy.delaySeconds(attempts);
@@ -146,7 +150,7 @@ export async function writeEnvelopes(
   ch: ClickHouseHttp,
   envelopes: readonly IngestEnvelope[],
   options: WriteOptions,
-): Promise<{ readonly events: number; readonly duplicates: number; readonly overrides: number }> {
+): Promise<{ readonly events: number; readonly duplicates: number; readonly overrides: number; readonly sites: readonly number[] }> {
   const bySite = new Map<number, IngestEnvelope[]>();
   for (const envelope of envelopes) bySite.set(envelope.site.chId, [...(bySite.get(envelope.site.chId) ?? []), envelope]);
 
@@ -203,7 +207,7 @@ export async function writeEnvelopes(
   } else {
     await writeStampedRows(ch, rows, maps, overrides, options.writer);
   }
-  return { events: rows.length, duplicates: tracks.length - rows.length, overrides: overrides.length };
+  return { events: rows.length, duplicates: tracks.length - rows.length, overrides: overrides.length, sites: [...new Set(fresh.map(({ envelope }) => envelope.site.chId))] };
 }
 
 async function writeStampedRows(

@@ -1,4 +1,5 @@
 import type { Tag } from "@parlor/core";
+import type { Database } from "@parlor/data";
 import type { PluginHost } from "@parlor/server";
 
 import { type AnalyticsClickHouse, analyticsClickHouse } from "../analytics/index.js";
@@ -47,11 +48,20 @@ export function platform(): Platform {
   });
 }
 
-let host: Pick<PluginHost, "announce"> | undefined;
+let host: Pick<PluginHost, "announce" | "database"> | undefined;
 
 /** The server's plugin host, which owns sync; the app's plugin attaches it at setup. */
-export function attachHost(attached: Pick<PluginHost, "announce">): void {
+export function attachHost(attached: Pick<PluginHost, "announce" | "database">): void {
   host = attached;
+}
+
+/**
+ * The database outside any action: a write action's `ctx.db` is its transaction, closed once it
+ * answers, so work it hands to `background` reads and writes through this instead.
+ */
+export function rootDatabase(): Database {
+  if (!host?.database) throw new Error("No server host with a database is attached; install tallyoRoutes()");
+  return host.database.read() as Database;
 }
 
 /** Specs swap adapters; returns the undo. */

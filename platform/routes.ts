@@ -1,11 +1,13 @@
 import type { Database } from "@parlor/data";
 import type { ServerPlugin } from "@parlor/server";
 
+import { notificationDeps } from "../actions/notifications.js";
 import { removeOrg } from "../actions/orgs.js";
 import { pruneSnapshots } from "../actions/snapshots.js";
 import { AVATAR_ROUTE, serveAvatar } from "../avatars/index.js";
 import { autoFit, deletedNotice, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
+import { flushClosed, minute as notificationMinute, nudge, pruneSignals } from "../notifications/index.js";
 import type { OrgId } from "../tenancy/index.js";
 import { attachHost, type Platform, platform } from "./index.js";
 
@@ -21,7 +23,11 @@ import { attachHost, type Platform, platform } from "./index.js";
  *   `scheduled()` is inert. minute = billing.runUsageCycle -> edge.publishOrg for each changed
  *   org -> orgs.removeOrg for each org unpaid past its deletion date -> billing.autoFit for each org
  *   whose owners did not choose what fits its plan in time -> edge.publishChanged (D37) ->
- *   edge.syncDataPlane -> pruneSnapshots.
+ *   edge.syncDataPlane -> pruneSnapshots; and, in the background, notifications' window checks
+ *   and summaries (notifications.minute -> flushClosed -> pruneSignals).
+ * - `POST /_parlor/tallyo/jobs/fresh` (public route, same bearer): the pipeline Worker posts
+ *   `{ sites: [<ClickHouse site id>] }` after each batch it wrote; notifications.nudge reads them
+ *   in the background and the route answers 202 at once (docs/notifications.md).
  *
  * Each handler is a few lines of wiring: the policy lives in `billing/`, `edge/` and `actions/`.
  * Setup also hands the host to `platform()`, whose `announce` is the host's.
@@ -56,11 +62,29 @@ export function tallyoRoutes(): ServerPlugin {
                 const { written } = await publishChanged(db, outside);
                 const { changed } = await syncDataPlane(db, outside, parseRollupGate(process.env.ALL_TIME_ROLLUPS));
                 const prunedSnapshots = await pruneSnapshots(db, outside.now());
+                outside.background(notificationsMinute(db));
                 return Response.json({ changedOrgs: changedOrgs.length, deletedOrgs, fittedOrgs, published: written, synced: changed, prunedSnapshots });
               } catch (error) {
                 console.error(JSON.stringify({ event: "job_failed", job: "minute", error: String(error) }));
                 return new Response(null, { status: 500 });
               }
+            },
+          },
+          {
+            method: "POST",
+            path: "/jobs/fresh",
+            access: "public",
+            handle: async (request) => {
+              if (!(await jobSecretMatches(request))) return new Response(null, { status: 401 });
+              if (!host.database) return new Response(null, { status: 500 });
+              const body = (await request.json().catch(() => null)) as { readonly sites?: unknown } | null;
+              const sites = Array.isArray(body?.sites) ? body.sites.filter((id): id is number => Number.isInteger(id) && id > 0) : null;
+              if (!sites) return new Response(null, { status: 400 });
+              const db = host.database.read() as Database;
+              platform().background(
+                nudge(notificationDeps(db), sites).catch((error: unknown) => console.error(JSON.stringify({ event: "job_failed", job: "fresh", error: String(error) }))),
+              );
+              return new Response(null, { status: 202 });
             },
           },
           {
@@ -84,6 +108,23 @@ export function tallyoRoutes(): ServerPlugin {
       };
     },
   };
+}
+
+let notifying: Promise<void> | undefined;
+
+/** Window news, merged summaries and the ledger's expired keys; a pass still running is not doubled. */
+function notificationsMinute(db: Database): Promise<void> {
+  notifying ??= (async () => {
+    const deps = notificationDeps(db);
+    await notificationMinute(deps);
+    await flushClosed(deps);
+    await pruneSignals(db, deps.now());
+  })()
+    .catch((error: unknown) => console.error(JSON.stringify({ event: "job_failed", job: "notifications", error: String(error) })))
+    .finally(() => {
+      notifying = undefined;
+    });
+  return notifying;
 }
 
 /** One org's failure (Polar down, say) leaves it for the next minute and does not hold up the rest. */
