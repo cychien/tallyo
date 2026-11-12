@@ -14,8 +14,11 @@ import { setActiveOrg } from "../../org.js";
 import { ArtCard, ArtSection, ArtStage, Glass, GridArt, PreviewRow } from "./art.js";
 import { OnboardingFooter, StepDots } from "./steps.js";
 
-/** Onboarding step 1, shown by the org gate to someone in no organization yet. */
-export function CreateOrgPage() {
+/**
+ * Onboarding step 1, shown by the org gate to someone in no organization yet. `onCreatingChange`
+ * keeps the gate on this page from the submit until the next page has opened.
+ */
+export function CreateOrgPage({ onCreatingChange }: { readonly onCreatingChange: (creating: boolean) => void }) {
   const [name, setName] = useState("");
   const create = useActionMutation("createOrg");
   const navigate = useNavigate();
@@ -28,13 +31,16 @@ export function CreateOrgPage() {
         className="mt-7"
         onSubmit={(event) => {
           event.preventDefault();
+          onCreatingChange(true);
           create.mutate(
             { name: name.trim() },
             {
-              onSuccess: (org) => {
+              onSuccess: async (org) => {
                 setActiveOrg(org.id);
-                void navigate({ to: "/onboarding/site" });
+                await navigate({ to: "/onboarding/site" });
+                onCreatingChange(false);
               },
+              onError: () => onCreatingChange(false),
             },
           );
         }}
@@ -47,7 +53,7 @@ export function CreateOrgPage() {
             {errorMessage(create.error)}
           </Notice>
         ) : null}
-        <Button type="submit" variant="primary" size="lg" iconEnd={ArrowRight02Icon} disabled={name.trim() === ""} loading={create.isPending} className="mt-6 w-full">
+        <Button type="submit" variant="primary" size="lg" iconEnd={ArrowRight02Icon} disabled={name.trim() === ""} loading={create.isPending || create.isSuccess} className="mt-6 w-full">
           建立組織
         </Button>
       </form>
