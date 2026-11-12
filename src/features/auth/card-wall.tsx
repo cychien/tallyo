@@ -224,7 +224,7 @@ function Overview({ mascot }: { readonly mascot: boolean }) {
   return (
     <div className="relative z-[3]">
       {mascot ? (
-        <img src={mascotPeek} alt="" width={360} height={360} loading="lazy" decoding="async" className="pointer-events-none absolute right-4 bottom-[calc(100%-36px)] w-[120px]" />
+        <img src={mascotPeek} alt="" width={360} height={360} decoding="async" className="pointer-events-none absolute right-4 bottom-[calc(100%-36px)] w-[120px]" />
       ) : null}
       <div className="relative rounded-card border border-line bg-white px-[13px] py-3 text-11.5 text-ink-2 shadow-[0_1px_2px_rgb(28_27_25/0.04),0_10px_24px_-18px_rgb(28_27_25/0.3)]">
         <div className="mb-4 flex items-center gap-1.5 text-12 font-medium whitespace-nowrap">

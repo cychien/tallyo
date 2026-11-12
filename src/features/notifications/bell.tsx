@@ -144,7 +144,7 @@ function Row({ item, unread, showAbout, onOpen }: { readonly item: NotificationI
 function Empty({ filtered }: { readonly filtered: boolean }) {
   return (
     <div className="grid justify-items-center gap-1.5 px-6 pt-6 pb-8 text-center">
-      <img src={mascotLookout} alt="" width={288} height={288} loading="lazy" decoding="async" className="size-24" />
+      <img src={mascotLookout} alt="" width={288} height={288} decoding="async" className="size-24" />
       <b className="text-13.5 font-semibold text-ink">{filtered ? "這一類還沒有消息" : "還沒有消息"}</b>
       <p className="text-12.5 text-mute">有新訂單、新來源或流量暴衝時，會在這裡告訴你。</p>
     </div>

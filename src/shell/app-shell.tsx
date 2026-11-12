@@ -11,7 +11,9 @@ import { NotificationBell } from "../features/notifications/bell.js";
 import { EnablePushSheet } from "../features/notifications/enable-sheet.js";
 import { TooltipProvider } from "../components/ui/overlay.js";
 import { cx } from "../lib/cx.js";
+import { warmImagesWhenIdle } from "../lib/warm-images.js";
 import { AppSidebar } from "./app-sidebar.js";
+import { ON_DEMAND_ART } from "./on-demand-art.js";
 import { lastSite, useLastSite, useSidebarCollapsed } from "./preferences.js";
 
 const DrawerContext = createContext<() => void>(() => {});
@@ -51,6 +53,8 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     if (params.siteId) lastSite.set(params.siteId);
   }, [params.siteId]);
+
+  useEffect(() => warmImagesWhenIdle(ON_DEMAND_ART), []);
 
   return (
     <TooltipProvider delay={300}>
