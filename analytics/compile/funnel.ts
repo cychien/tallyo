@@ -1,7 +1,7 @@
 import { ROWS_MAX_DAYS } from "../catalog.js";
 import { type FunnelPlan, planFunnel, windowDays } from "../plan.js";
 import type { ResolvedQuery, ResolvedReport } from "../resolve.js";
-import { and, dimensionExpr, groupPredicate, matcherPredicate } from "./predicates.js";
+import { and, dimensionExpr, groupedValue, groupPredicate, matcherPredicate } from "./predicates.js";
 import { creditAndFilter } from "./reports.js";
 import { anyPending, pendingDevices, pendingRow } from "./conversions.js";
 import { stampedValue } from "./stamp.js";
@@ -71,7 +71,7 @@ export function compileFunnel(query: FunnelQuery, plan: FunnelPlan = planFunnel(
           UNION ALL ${queryTime}`
       : queryTime;
     const passes = and([raw("s1"), ...attributedGroups.map((group, index) => groupPredicate(group, raw(`cr_f${index}`)))]);
-    const value = report.breakdown ? raw("cr_dim") : raw("''");
+    const value = report.breakdown ? groupedValue(report.breakdown.dimension, raw("cr_dim")) : raw("''");
     rows = sql`SELECT pid, t, ${passes} AS first, ${laterNames ? raw(`${laterNames}, `) : raw("")}if(first, ${value}, '') AS v FROM (${credit})`;
   } else {
     rows = sql`SELECT pid, t, s1 AS first, ${laterNames ? raw(`${laterNames}, `) : raw("")}'' AS v FROM (${candidateRows})`;

@@ -153,7 +153,7 @@ export function UsageMeter() {
   const detail = usage.windows
     .map((window) => {
       const reset = resetTime(window.resetsAt, now);
-      return `${windowLabel(window)}：剩 ${left(window)}%${reset ? `（${reset} 重置）` : ""}`;
+      return `${windowLabel(window)}：剩 ${left(window)}%${reset ? `(${reset} 重置)` : ""}`;
     })
     .join("\n");
   return (

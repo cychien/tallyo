@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { Seed } from "../test/analytics-seed.js";
 import { createRoleUser, migrationFiles, type TestClickHouse, testClickHouse } from "../test/clickhouse.js";
 import { migrate, splitStatements } from "./migrate.js";
-import { EVENTS, EVENTS_V2, FX_RATES, PERSON_OVERRIDES, SITE_CALENDARS, SITE_POLICIES } from "./tables.js";
+import { EVENTS, EVENTS_V2, FX_RATES, LINK_CLICKS, PERSON_OVERRIDES, SITE_CALENDARS, SITE_POLICIES } from "./tables.js";
 
 let ch: TestClickHouse;
 let era: TestClickHouse;
@@ -12,8 +12,10 @@ beforeAll(async () => {
   era = await testClickHouse({ through: "0008_conversion_events" });
 }, 60_000);
 
+/** Rows as the era's `events` took them, before 0019 added the link. */
 async function writeOld(seed: Seed): Promise<void> {
-  await era.owner.insert("events", seed.rows(), { settings: { date_time_input_format: "best_effort" } });
+  const rows = seed.rows().map(({ session_entry_link: _link, ...row }) => row);
+  await era.owner.insert("events", rows, { settings: { date_time_input_format: "best_effort" } });
 }
 
 interface ColumnRow {
@@ -28,7 +30,7 @@ const WRITE_OF_KIND: Record<string, string> = { "": "input", EPHEMERAL: "ephemer
 describe("ClickHouse schema", () => {
   test("tables.ts matches system.columns after applying every migration", async () => {
     const rows = await ch.owner.select<ColumnRow>(
-      "SELECT table, name, type, default_kind FROM system.columns WHERE database = currentDatabase() AND table IN ('events', 'events_v2', 'person_overrides', 'site_policies', 'site_calendars', 'fx_rates') ORDER BY table, position",
+      "SELECT table, name, type, default_kind FROM system.columns WHERE database = currentDatabase() AND table IN ('events', 'events_v2', 'person_overrides', 'site_policies', 'site_calendars', 'fx_rates', 'link_clicks') ORDER BY table, position",
       new Map(),
     );
     const actual = (table: string) =>
@@ -53,6 +55,7 @@ describe("ClickHouse schema", () => {
     expect(actual("person_overrides")).toEqual(expected(PERSON_OVERRIDES));
     expect(actual("site_policies")).toEqual(expected(SITE_POLICIES));
     expect(actual("fx_rates")).toEqual(expected(FX_RATES));
+    expect(actual("link_clicks")).toEqual(expected(LINK_CLICKS));
   });
 
   test("migrations are recorded once: a second run applies nothing", async () => {

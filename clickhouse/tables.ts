@@ -91,6 +91,7 @@ export const EVENTS = {
   session_entry_utm_term: { type: "String", write: "input" },
   session_entry_keyword: { type: "String", write: "input" },
   session_landing_page: { type: "LowCardinality(String)", write: "input" },
+  session_entry_link: { type: "LowCardinality(String)", write: "input" },
   country: { type: "LowCardinality(String)", write: "input" },
   region: { type: "LowCardinality(String)", write: "input" },
   city: { type: "LowCardinality(String)", write: "input" },
@@ -127,6 +128,7 @@ export const EVENTS_V2 = {
   session_entry_utm_term: EVENTS.session_entry_utm_term,
   session_entry_keyword: EVENTS.session_entry_keyword,
   session_landing_page: EVENTS.session_landing_page,
+  session_entry_link: EVENTS.session_entry_link,
   country: EVENTS.country,
   region: EVENTS.region,
   city: EVENTS.city,
@@ -185,6 +187,14 @@ export const SITE_POLICIES = {
   timezone: { type: "String", write: "input" },
 } as const satisfies Record<string, Column>;
 
+/** Written by the pipeline only: one row per counted click on a tracking link. */
+export const LINK_CLICKS = {
+  site_id: { type: "UInt32", write: "input" },
+  link_id: { type: "LowCardinality(String)", write: "input" },
+  timestamp: { type: "DateTime64(3, 'UTC')", write: "input" },
+  inserted_at: { type: "DateTime", write: "derived" },
+} as const satisfies Record<string, Column>;
+
 export const FX_RATES = {
   day: { type: "Date", write: "input" },
   currency: { type: "LowCardinality(String)", write: "input" },
@@ -197,6 +207,7 @@ export type SiteCalendarInsertRow = Writable<typeof SITE_CALENDARS>;
 export type PersonOverrideInsertRow = Writable<typeof PERSON_OVERRIDES>;
 export type SitePolicyInsertRow = Writable<typeof SITE_POLICIES>;
 export type FxRateInsertRow = Writable<typeof FX_RATES>;
+export type LinkClickInsertRow = Writable<typeof LINK_CLICKS>;
 
 /** A column a report query may read. Ephemeral inputs are not stored, so they are not here. */
 export type EventColumn = keyof Stored<typeof EVENTS>;

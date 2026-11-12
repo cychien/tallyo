@@ -81,7 +81,6 @@ export function SiteFields({ draft, size = "md", autoFocus = false }: { readonly
           autoCapitalize="none"
           spellCheck={false}
           aria-invalid={draft.domainError ? true : undefined}
-          className="!gap-0.5"
           required
         />
       </Field>

@@ -1,5 +1,5 @@
 import { createClickHouseHttp } from "../../clickhouse/http.js";
-import { type ConsumerDeps, consume, type EventsTarget, forwardParked, LIVE_RETRY, type LiveQueue, PARKED_QUEUE } from "./consumer.js";
+import { CLICKS_QUEUE, type ConsumerDeps, consume, consumeClicks, type EventsTarget, forwardParked, LIVE_RETRY, type LiveQueue, PARKED_QUEUE } from "./consumer.js";
 import { enforceRetention, exchangeRateApi, type FxSource, refreshFxRates } from "./maintenance.js";
 import { type JobName, jobsFor } from "./schedule.js";
 import { pruneGenerations, rebuildRollups } from "./calendar.js";
@@ -26,6 +26,7 @@ export default {
   async queue(batch: MessageBatch<unknown>, env: PipelineEnv, ctx: ExecutionContext): Promise<void> {
     const deps = consumerDeps(env);
     if (batch.queue === PARKED_QUEUE) await forwardParked(batch, env.LIVE, deps);
+    else if (batch.queue === CLICKS_QUEUE) await consumeClicks(batch, deps, LIVE_RETRY);
     else await consume(batch, { ...deps, written: (sites) => ctx.waitUntil(nudgeApp(env, sites)) }, LIVE_RETRY);
   },
 

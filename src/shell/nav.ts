@@ -22,10 +22,11 @@ export const SITE_PAGES = [
   { to: "/sites/$siteId/reports", label: "已存報表", icon: Bookmark01Icon, exact: false },
 ] as const satisfies readonly { readonly to: string; readonly label: string; readonly icon: IconData; readonly exact: boolean }[];
 
-export const COMING_SOON = [
-  { label: "追蹤連結", icon: Link01Icon },
-  { label: "聯盟夥伴", icon: UserGroupIcon },
-] as const;
+export const PROMOTION_PAGES = [
+  { to: "/sites/$siteId/links", label: "追蹤連結", icon: Link01Icon, exact: false },
+] as const satisfies readonly { readonly to: string; readonly label: string; readonly icon: IconData; readonly exact: boolean }[];
+
+export const COMING_SOON = [{ label: "聯盟夥伴", icon: UserGroupIcon }] as const;
 
 export const LIVE_EVENTS = { to: "/sites/$siteId/live", label: "即時事件", icon: Pulse01Icon } as const;
 

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { createClickHouseHttp } from "../../clickhouse/index.js";
 import type { IngestEnvelope, TrackedEvent } from "../../ingest/index.js";
 import { createRoleUser, type TestClickHouse, testClickHouse, scoped } from "../../test/clickhouse.js";
-import { consume, type ConsumerDeps, LIVE_RETRY } from "./consumer.js";
+import { consume, consumeClicks, type ConsumerDeps, LIVE_RETRY } from "./consumer.js";
 
 let ch: TestClickHouse;
 let pipeline: ConsumerDeps["ch"];
@@ -326,5 +326,27 @@ describe.each([
         { site_id: base + 108, channel: "Unassigned", n: "380" },
       ]);
     });
+  });
+});
+
+describe("tracking-link clicks", () => {
+  const click = (linkId: string, minutes: number) => ({ kind: "link_click", v: 1, chId: 901, linkId, timestamp: T(minutes) });
+
+  test("a batch from the clicks queue lands in link_clicks in one insert; a malformed message is acked and dropped", async () => {
+    const batch = batchOf([click("lnk_mia00001", 0), click("lnk_mia00001", 1), click("lnk_line0001", 2), { kind: "link_click", v: 1, chId: 901, linkId: "bad" }], 1, "tallyo-clicks");
+    await consumeClicks(batch, { ch: pipeline, log: () => {} }, LIVE_RETRY);
+    expect(batch.acked.size).toBe(4);
+    expect(await rows<{ link_id: string; n: string }>("SELECT toString(link_id) AS link_id, count() AS n FROM link_clicks WHERE site_id = 901 GROUP BY link_id ORDER BY link_id")).toEqual([
+      { link_id: "lnk_line0001", n: "1" },
+      { link_id: "lnk_mia00001", n: "2" },
+    ]);
+  });
+
+  test("ClickHouse down: the batch is retried with backoff and nothing is acked", async () => {
+    const batch = batchOf([click("lnk_mia00001", 3)], 2, "tallyo-clicks");
+    const down = scoped(createClickHouseHttp({ url: "http://127.0.0.1:1", user: "x", password: "x" }), ch.database);
+    await consumeClicks(batch, { ch: down, log: () => {} }, LIVE_RETRY);
+    expect(batch.acked.size).toBe(0);
+    expect(batch.retried).toEqual([{ delaySeconds: 60 }]);
   });
 });

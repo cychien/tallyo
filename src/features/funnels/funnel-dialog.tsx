@@ -342,7 +342,7 @@ function StepRow({
         onChange={(event) => onChange({ label: event.target.value })}
         maxLength={80}
         disabled={step.kind === "goal"}
-        placeholder={step.kind === "goal" ? "用目標名稱" : "顯示名稱（選填）"}
+        placeholder={step.kind === "goal" ? "用目標名稱" : "顯示名稱 (選填)"}
         title={step.kind === "goal" ? "目標步驟顯示目標的名稱" : undefined}
         className={cx("order-3 ml-[44px] w-0 basis-[calc(100%-44px)] sm:order-none sm:ml-0 sm:basis-[150px] sm:shrink-0", step.kind === "goal" && "max-sm:hidden")}
       />

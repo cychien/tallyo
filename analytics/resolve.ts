@@ -8,11 +8,13 @@ import {
   DEFAULT_ATTRIBUTION,
   DIMENSIONS,
   type DimensionSpec,
+  isLinkDimension,
   type GoalMeasure,
   LAST_NON_DIRECT_LOOKBACK_DAYS,
   type MetricName,
   type Operator,
 } from "./catalog.js";
+import { EMPTY_LINK_CATALOG, type LinkCatalog, linkClause, type LinkLookup, lookupOf } from "./links.js";
 import { describeMatcher, type Matcher } from "./matcher.js";
 import {
   type DimensionRef,
@@ -52,7 +54,13 @@ export interface UtcWindow {
 }
 
 export type ResolvedDimension =
-  | { readonly key: string; readonly kind: "builtin"; readonly spec: DimensionSpec }
+  | {
+      readonly key: string;
+      readonly kind: "builtin";
+      readonly spec: DimensionSpec;
+      /** A link owner or tag ranking: the link id each row credits, turned into the grouped value. */
+      readonly lookup?: LinkLookup;
+    }
   | { readonly key: string; readonly kind: "property"; readonly property: string };
 
 /** All filters on one dimension: their clauses OR together. Groups AND together. */
@@ -142,6 +150,7 @@ export function resolveQuery(
   definition: ReportDefinition,
   goals: ReadonlyMap<GoalId, GoalRecord>,
   now: Date,
+  links: LinkCatalog = EMPTY_LINK_CATALOG,
 ): ResolvedQuery {
   const window = resolveRange(definition.range, site.timezone, now, site.history);
   const issues: ResultIssue[] = [];
@@ -186,7 +195,7 @@ export function resolveQuery(
     case "ranking":
       resolved = {
         kind: "ranking",
-        dimension: resolveDimension(report.dimension),
+        dimension: groupedDimension(report.dimension, links),
         attribution,
         lookbackDays: LAST_NON_DIRECT_LOOKBACK_DAYS,
         ...resolveMetrics(report.metrics),
@@ -214,13 +223,40 @@ export function resolveQuery(
         lookbackDays: LAST_NON_DIRECT_LOOKBACK_DAYS,
         windowMs: report.window.days * DAY_MS,
         breakdown: report.breakdown
-          ? { dimension: resolveDimension(report.breakdown), attribution, limit: report.breakdownLimit }
+          ? { dimension: groupedDimension(report.breakdown, links), attribution, limit: report.breakdownLimit }
           : undefined,
       };
       break;
     }
   }
-  return { site, window, firstRetainedDay: allTimeFrom(site.timezone, now, site.history), filters: groupFilters(definition.filters), report: resolved, issues };
+  return {
+    site,
+    window,
+    firstRetainedDay: allTimeFrom(site.timezone, now, site.history),
+    filters: groupFilters(definition.filters).map((group) => linkFilterGroup(group, links)),
+    report: resolved,
+    issues,
+  };
+}
+
+/** A dimension a report groups by: a link owner or tag carries its lookup, every other one is as resolved. */
+function groupedDimension(ref: DimensionRef, links: LinkCatalog): ResolvedDimension {
+  const dimension = resolveDimension(ref);
+  if (ref === "link_owner" || ref === "link_tag") return { ...dimension, kind: "builtin", spec: DIMENSIONS.link, lookup: lookupOf(ref, links) };
+  return dimension;
+}
+
+/**
+ * A filter on a link dimension as a filter on the session's link id (`linkClause`), keeping its own
+ * key so it still ANDs with a filter on another link dimension.
+ */
+function linkFilterGroup(group: FilterGroup, links: LinkCatalog): FilterGroup {
+  const key = group.dimension.key;
+  if (group.dimension.kind !== "builtin" || !isLinkDimension(key)) return group;
+  return {
+    dimension: { key, kind: "builtin", spec: DIMENSIONS.link },
+    clauses: group.clauses.map((clause) => linkClause(key, clause, links)),
+  };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

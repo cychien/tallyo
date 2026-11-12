@@ -1,6 +1,6 @@
 import { actionQueryOptions, callAndRefresh, useActionClient, useActionMutation } from "@parlor/client/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, Target02Icon } from "@hugeicons/core-free-icons";
+import { Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PlusIcon, Target02Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
 
 import { Icon } from "../../components/icon.js";
@@ -45,6 +45,7 @@ export function GoalsTable({
   pinned: savedPins,
   canAdmin,
   onEdit,
+  onCreate,
 }: {
   readonly siteId: string;
   readonly goals: readonly Goal[];
@@ -61,6 +62,7 @@ export function GoalsTable({
   readonly pinned: readonly string[];
   readonly canAdmin: boolean;
   readonly onEdit: (goal: Goal) => void;
+  readonly onCreate: () => void;
 }) {
   const [sort, setSort] = useState<{ readonly key: SortKey; readonly order: "asc" | "desc" }>({ key: "conversions", order: "desc" });
   const [page, setPage] = useState(1);
@@ -111,7 +113,18 @@ export function GoalsTable({
     return (
       <Card>
         <CardHeader title="目標" />
-        <EmptyState icon={Target02Icon} title="還沒有目標" className="border-t border-line-2" />
+        <EmptyState
+          icon={Target02Icon}
+          title="還沒有目標"
+          className="border-t border-line-2"
+          action={
+            canAdmin ? (
+              <Button variant="primary" icon={PlusIcon} onClick={onCreate}>
+                建立目標
+              </Button>
+            ) : null
+          }
+        />
       </Card>
     );
   }

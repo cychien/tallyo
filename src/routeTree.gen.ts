@@ -39,6 +39,7 @@ import { Route as OrgShellSitesSiteIdIndexRouteImport } from "./routes/_org/_she
 import { Route as OrgShellSitesSiteIdDistributionRouteImport } from "./routes/_org/_shell/sites.$siteId.distribution";
 import { Route as OrgShellSitesSiteIdFunnelsRouteImport } from "./routes/_org/_shell/sites.$siteId.funnels";
 import { Route as OrgShellSitesSiteIdGoalsRouteImport } from "./routes/_org/_shell/sites.$siteId.goals";
+import { Route as OrgShellSitesSiteIdLinksRouteImport } from "./routes/_org/_shell/sites.$siteId.links";
 import { Route as OrgShellSitesSiteIdLiveRouteImport } from "./routes/_org/_shell/sites.$siteId.live";
 import { Route as OrgShellSitesSiteIdSettingsRouteImport } from "./routes/_org/_shell/sites.$siteId.settings";
 import { Route as OrgShellSitesSiteIdSourcesRouteImport } from "./routes/_org/_shell/sites.$siteId.sources";
@@ -199,6 +200,12 @@ const OrgShellSitesSiteIdGoalsRoute =
     path: "/goals",
     getParentRoute: () => OrgShellSitesSiteIdRoute,
   } as any);
+const OrgShellSitesSiteIdLinksRoute =
+  OrgShellSitesSiteIdLinksRouteImport.update({
+    id: "/links",
+    path: "/links",
+    getParentRoute: () => OrgShellSitesSiteIdRoute,
+  } as any);
 const OrgShellSitesSiteIdLiveRoute = OrgShellSitesSiteIdLiveRouteImport.update({
   id: "/live",
   path: "/live",
@@ -257,6 +264,7 @@ export interface FileRoutesByFullPath {
   "/sites/$siteId/distribution": typeof OrgShellSitesSiteIdDistributionRoute;
   "/sites/$siteId/funnels": typeof OrgShellSitesSiteIdFunnelsRoute;
   "/sites/$siteId/goals": typeof OrgShellSitesSiteIdGoalsRoute;
+  "/sites/$siteId/links": typeof OrgShellSitesSiteIdLinksRoute;
   "/sites/$siteId/live": typeof OrgShellSitesSiteIdLiveRoute;
   "/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsRoute;
   "/sites/$siteId/sources": typeof OrgShellSitesSiteIdSourcesRoute;
@@ -290,6 +298,7 @@ export interface FileRoutesByTo {
   "/sites/$siteId/distribution": typeof OrgShellSitesSiteIdDistributionRoute;
   "/sites/$siteId/funnels": typeof OrgShellSitesSiteIdFunnelsRoute;
   "/sites/$siteId/goals": typeof OrgShellSitesSiteIdGoalsRoute;
+  "/sites/$siteId/links": typeof OrgShellSitesSiteIdLinksRoute;
   "/sites/$siteId/live": typeof OrgShellSitesSiteIdLiveRoute;
   "/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsRoute;
   "/sites/$siteId/sources": typeof OrgShellSitesSiteIdSourcesRoute;
@@ -328,6 +337,7 @@ export interface FileRoutesById {
   "/_org/_shell/sites/$siteId/distribution": typeof OrgShellSitesSiteIdDistributionRoute;
   "/_org/_shell/sites/$siteId/funnels": typeof OrgShellSitesSiteIdFunnelsRoute;
   "/_org/_shell/sites/$siteId/goals": typeof OrgShellSitesSiteIdGoalsRoute;
+  "/_org/_shell/sites/$siteId/links": typeof OrgShellSitesSiteIdLinksRoute;
   "/_org/_shell/sites/$siteId/live": typeof OrgShellSitesSiteIdLiveRoute;
   "/_org/_shell/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsRoute;
   "/_org/_shell/sites/$siteId/sources": typeof OrgShellSitesSiteIdSourcesRoute;
@@ -365,6 +375,7 @@ export interface FileRouteTypes {
     | "/sites/$siteId/distribution"
     | "/sites/$siteId/funnels"
     | "/sites/$siteId/goals"
+    | "/sites/$siteId/links"
     | "/sites/$siteId/live"
     | "/sites/$siteId/settings"
     | "/sites/$siteId/sources"
@@ -398,6 +409,7 @@ export interface FileRouteTypes {
     | "/sites/$siteId/distribution"
     | "/sites/$siteId/funnels"
     | "/sites/$siteId/goals"
+    | "/sites/$siteId/links"
     | "/sites/$siteId/live"
     | "/sites/$siteId/settings"
     | "/sites/$siteId/sources"
@@ -435,6 +447,7 @@ export interface FileRouteTypes {
     | "/_org/_shell/sites/$siteId/distribution"
     | "/_org/_shell/sites/$siteId/funnels"
     | "/_org/_shell/sites/$siteId/goals"
+    | "/_org/_shell/sites/$siteId/links"
     | "/_org/_shell/sites/$siteId/live"
     | "/_org/_shell/sites/$siteId/settings"
     | "/_org/_shell/sites/$siteId/sources"
@@ -667,6 +680,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof OrgShellSitesSiteIdGoalsRouteImport;
       parentRoute: typeof OrgShellSitesSiteIdRoute;
     };
+    "/_org/_shell/sites/$siteId/links": {
+      id: "/_org/_shell/sites/$siteId/links";
+      path: "/links";
+      fullPath: "/sites/$siteId/links";
+      preLoaderRoute: typeof OrgShellSitesSiteIdLinksRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdRoute;
+    };
     "/_org/_shell/sites/$siteId/live": {
       id: "/_org/_shell/sites/$siteId/live";
       path: "/live";
@@ -732,6 +752,7 @@ interface OrgShellSitesSiteIdRouteChildren {
   OrgShellSitesSiteIdDistributionRoute: typeof OrgShellSitesSiteIdDistributionRoute;
   OrgShellSitesSiteIdFunnelsRoute: typeof OrgShellSitesSiteIdFunnelsRoute;
   OrgShellSitesSiteIdGoalsRoute: typeof OrgShellSitesSiteIdGoalsRoute;
+  OrgShellSitesSiteIdLinksRoute: typeof OrgShellSitesSiteIdLinksRoute;
   OrgShellSitesSiteIdLiveRoute: typeof OrgShellSitesSiteIdLiveRoute;
   OrgShellSitesSiteIdSettingsRoute: typeof OrgShellSitesSiteIdSettingsRoute;
   OrgShellSitesSiteIdSourcesRoute: typeof OrgShellSitesSiteIdSourcesRoute;
@@ -744,6 +765,7 @@ const OrgShellSitesSiteIdRouteChildren: OrgShellSitesSiteIdRouteChildren = {
   OrgShellSitesSiteIdDistributionRoute: OrgShellSitesSiteIdDistributionRoute,
   OrgShellSitesSiteIdFunnelsRoute: OrgShellSitesSiteIdFunnelsRoute,
   OrgShellSitesSiteIdGoalsRoute: OrgShellSitesSiteIdGoalsRoute,
+  OrgShellSitesSiteIdLinksRoute: OrgShellSitesSiteIdLinksRoute,
   OrgShellSitesSiteIdLiveRoute: OrgShellSitesSiteIdLiveRoute,
   OrgShellSitesSiteIdSettingsRoute: OrgShellSitesSiteIdSettingsRoute,
   OrgShellSitesSiteIdSourcesRoute: OrgShellSitesSiteIdSourcesRoute,

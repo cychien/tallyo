@@ -110,7 +110,7 @@ function LimitFeature({ max, used, allowed, unit }: { readonly max: number | nul
   return (
     <Feature warn={over}>
       {allowed(max)}
-      {over ? <span className="whitespace-nowrap">（目前 {formatNumber(used)} {unit}）</span> : null}
+      {over ? <span className="whitespace-nowrap">(目前 {formatNumber(used)} {unit})</span> : null}
     </Feature>
   );
 }
@@ -137,7 +137,7 @@ export function PlanChange({ billing, plans, isOwner }: { readonly billing: Bill
   return (
     <SettingsCard
       title="更換方案"
-      description={`換方案在 Polar 的訂閱管理頁完成，新方案從下一個計費週期（${monthDay(billing.period.end)}）開始生效。${isOwner ? "" : "只有擁有者可以變更方案。"}`}
+      description={`換方案在 Polar 的訂閱管理頁完成，新方案從下一個計費週期 (${monthDay(billing.period.end)}) 開始生效。${isOwner ? "" : "只有擁有者可以變更方案。"}`}
     >
       {portal.error ? <FormError error={portal.error} /> : null}
       <ul className="-mx-5 -mt-1 -mb-5 border-t border-line-2">

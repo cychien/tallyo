@@ -19,7 +19,7 @@ export function useLocked(): boolean {
   return billing.data ? lockedNow(billing.data, Date.now()) : false;
 }
 
-/** When the grace period ends, said the way a deadline is: "5 天後（11/24 16:20）", "明天 16:20 之後", "今天 16:20 之後". */
+/** When the grace period ends, said the way a deadline is: "5 天後 (11/24 16:20)", "明天 16:20 之後", "今天 16:20 之後". */
 export function lockDeadline(graceEndsAt: string, now: number): string {
   const end = new Date(graceEndsAt);
   const today = new Date(now);
@@ -27,7 +27,7 @@ export function lockDeadline(graceEndsAt: string, now: number): string {
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
   if (sameDay(end, today)) return `今天 ${clock(graceEndsAt)} 之後`;
   if (sameDay(end, tomorrow)) return `明天 ${clock(graceEndsAt)} 之後`;
-  return `${daysUntil(graceEndsAt, now)} 天後（${monthDay(graceEndsAt)} ${clock(graceEndsAt)}）`;
+  return `${daysUntil(graceEndsAt, now)} 天後 (${monthDay(graceEndsAt)} ${clock(graceEndsAt)})`;
 }
 
 /**

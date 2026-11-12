@@ -67,6 +67,8 @@ export interface SessionStamp {
   /** D16: utm_term, else the referrer's search parameter when an engine still passes one. */
   readonly keyword: string;
   readonly landingPage: string;
+  /** The tracking link the session entered through (`_tl` on the landing URL), '' for none. Absent in messages queued before links existed. */
+  readonly link?: string;
 }
 
 /** `identify(userId)` on a browser whose anonymous id is `anonId` (D7, ingest/identity.ts). */

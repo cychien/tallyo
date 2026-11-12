@@ -2,16 +2,18 @@ import { cx } from "../../lib/cx.js";
 import { formatPercent } from "../../lib/format.js";
 
 /** A tiny line: sidebar site rows, saved report thumbnails. Scales to its box. */
-export function Sparkline({ values, color = "var(--color-brand)", width = 52, height = 18, className, dot = false }: { readonly values: readonly number[]; readonly color?: string; readonly width?: number; readonly height?: number; readonly className?: string | undefined; readonly dot?: boolean }) {
+export function Sparkline({ values, color = "var(--color-brand)", width = 52, height = 18, className, dot = false, area = false }: { readonly values: readonly number[]; readonly color?: string; readonly width?: number; readonly height?: number; readonly className?: string | undefined; readonly dot?: boolean; readonly area?: boolean }) {
   if (values.length < 2) return <svg width={width} height={height} className={className} aria-hidden />;
   const max = Math.max(...values);
   const min = Math.min(...values);
   const span = max - min || 1;
   const points = values.map((value, index) => [1 + (index / (values.length - 1)) * (width - 2), height - 2 - ((value - min) / span) * (height - 4)] as const);
   const last = points[points.length - 1]!;
+  const line = points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={className} aria-hidden>
-      <path d={points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ")} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      {area ? <path d={`${line} L${last[0].toFixed(1)} ${height} L${points[0]![0].toFixed(1)} ${height} Z`} fill={color} fillOpacity={0.08} /> : null}
+      <path d={line} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
       {dot ? <circle cx={last[0]} cy={last[1]} r="2.5" fill={color} /> : null}
     </svg>
   );

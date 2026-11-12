@@ -21,7 +21,7 @@ function Rule({ met, children }: { readonly met: boolean; readonly children: Rea
     <li className={cx("flex items-center gap-1.5 transition-colors", met && "text-up")}>
       {met ? <Icon icon={CheckIcon} size={13} /> : <Icon icon={CircleIcon} size={11} strokeWidth={2} className="text-ghost" />}
       {children}
-      <span className="sr-only">{met ? "（已符合）" : "（未符合）"}</span>
+      <span className="sr-only">{met ? "(已符合)" : "(未符合)"}</span>
     </li>
   );
 }

@@ -14,7 +14,7 @@ import {
   type ResolvedReport,
   type UtcWindow,
 } from "../resolve.js";
-import { and, carries, dimensionExpr, groupPredicate, matcherPredicate } from "./predicates.js";
+import { and, carries, dimensionExpr, groupedValue, groupPredicate, matcherPredicate } from "./predicates.js";
 import {
   attributedFilter,
   CONVERSION_EVENTS,
@@ -111,18 +111,27 @@ export function compileRanking(query: Query<"ranking">, plan: VisitPlan = planVi
       ? rollupVisitSide(query, plan, { kind: "ranking", sort: report.sort, order: report.order, limit: report.limit })
       : report.attribution === "first_touch"
         ? firstTouchVisits(query, dimension, conversions && shared)
-        : sql`SELECT value_text AS value, ${visitAggregates(query)} FROM (${visitRows(query, { value: dimensionExpr(dimension) }, conversions && shared)}) GROUP BY value`;
+        : sql`SELECT value_text AS value, ${visitAggregates(query)} FROM (${visitRows(query, { value: groupedValue(dimension, dimensionExpr(dimension)) }, conversions && shared)}) GROUP BY value`;
   const select = finalMetrics(report.metrics);
-  const totals = conversionPlan
-    ? raw(
-        "count() OVER () AS total_values, sum(c.n_conv) OVER () AS total_conversions, sum(c.only_direct) OVER () AS total_only_direct, sum(c.from_earlier) OVER () AS total_from_earlier",
-      )
-    : raw("count() OVER () AS total_values, 0 AS total_conversions, 0 AS total_only_direct, 0 AS total_from_earlier");
+  // A tag ranking counts a conversion under every tag of its link, so the Direct share line counts the conversions once, before they spread.
+  const spread = dimension.kind === "builtin" && dimension.lookup?.kind === "tags" && conversions !== undefined;
+  const conversionRows = conversions && (spread ? sql`SELECT * FROM ${shared.share(conversions, conversions.rows)}` : conversions.rows);
+  const onceTotals = spread
+    ? sql`SELECT count() AS n_conv, countIf(NOT has_touch AND own_channel = ${p.string("Direct")}) AS only_direct, countIf(has_touch AND own_channel = ${p.string("Direct")}) AS from_earlier FROM (${conversionRows!})`
+    : undefined;
+  const totals = onceTotals
+    ? raw("count() OVER () AS total_values, d.n_conv AS total_conversions, d.only_direct AS total_only_direct, d.from_earlier AS total_from_earlier")
+    : conversionPlan
+      ? raw(
+          "count() OVER () AS total_values, sum(c.n_conv) OVER () AS total_conversions, sum(c.only_direct) OVER () AS total_only_direct, sum(c.from_earlier) OVER () AS total_from_earlier",
+        )
+      : raw("count() OVER () AS total_values, 0 AS total_conversions, 0 AS total_only_direct, 0 AS total_from_earlier");
   const conversionAggregate =
     conversionPlan?.source === "rollups"
       ? rollupConversionSide(query, conversionPlan, coverage, { kind: "ranking", bucket: (day) => day, months: true }, shared)
-      : conversions && sql`SELECT cr_dim AS value, ${conversions.aggregates} FROM (${conversions.rows}) GROUP BY value`;
-  const from = conversionAggregate ? sql`(${visitSide}) AS v FULL OUTER JOIN (${conversionAggregate}) AS c USING (value)` : sql`(${visitSide}) AS v`;
+      : conversions && sql`SELECT ${groupedValue(dimension, raw("cr_dim"))} AS value, ${conversions.aggregates} FROM (${conversionRows!}) GROUP BY value`;
+  const joined = conversionAggregate ? sql`(${visitSide}) AS v FULL OUTER JOIN (${conversionAggregate}) AS c USING (value)` : sql`(${visitSide}) AS v`;
+  const from = onceTotals ? sql`${joined} CROSS JOIN (${onceTotals}) AS d` : joined;
   const sortExpr = raw(`\`${report.sort}\``);
   return tenantQuery(
     query.site,
@@ -263,7 +272,7 @@ function firstTouchVisits(query: Query<"ranking">, dimension: ResolvedDimension,
   // A session belongs to one person (persons merge whole browsers), so per-person session counts add up.
   const events = countsEvents(query);
   const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews${raw(events ? ", count() AS events" : "")} FROM (${visits}) GROUP BY pid`;
-  return sql`SELECT ${firstTouchValue(dimension)} AS value, count() AS visitors, sum(a.sessions) AS sessions, sum(a.pageviews) AS pageviews${raw(events ? ", sum(a.events) AS events" : "")}
+  return sql`SELECT ${groupedValue(dimension, firstTouchValue(dimension))} AS value, count() AS visitors, sum(a.sessions) AS sessions, sum(a.pageviews) AS pageviews${raw(events ? ", sum(a.events) AS events" : "")}
 FROM (${perPerson}) AS a
 LEFT JOIN (${firstTouchSource(firstTouchFieldsOf(dimension))}) AS ft ON ft.pid = a.pid
 GROUP BY value`;

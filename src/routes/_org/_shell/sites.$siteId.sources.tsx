@@ -13,7 +13,7 @@ import { Select } from "../../../components/ui/select.js";
 import { ambiguousSources } from "../../../components/ui/source-label.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import { formatMetric, metricLabel, metricRefOf } from "../../../features/report/metrics.js";
-import { usePreviousReport, useSiteReport } from "../../../features/report/queries.js";
+import { MAX_QUERY_METRICS, usePreviousReport, useSiteReport } from "../../../features/report/queries.js";
 import { isSettling, settling, useSettledView } from "../../../features/report/settling.js";
 import { type SaveableChart, SaveReportButton, SaveReportDialog } from "../../../features/report/save-report-dialog.js";
 import { rangeOf, type ReportSearch } from "../../../features/report/search.js";
@@ -24,6 +24,7 @@ import {
   columnsFor,
   DEFAULT_COLUMNS,
   DEFAULT_COMPARED_SOURCES,
+  goalColumnOf,
   MAX_COMPARED_SOURCES,
   metricOptions,
   RANKING_LIMIT,
@@ -32,8 +33,9 @@ import {
   sourceRows,
   trendInterval,
 } from "../../../features/sources/model.js";
+import { useLinkLabels } from "../../../features/links/labels.js";
 import { SourceRankingCard } from "../../../features/sources/source-ranking-card.js";
-import { sourceFilters, SourceTrendCard } from "../../../features/sources/source-trend-card.js";
+import { type RankedDimension, sourceFilters, SourceTrendCard } from "../../../features/sources/source-trend-card.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { cx } from "../../../lib/cx.js";
 import { errorMessage, formatNumber, formatPercent } from "../../../lib/format.js";
@@ -43,17 +45,19 @@ const sourcesView = defineAgentView({
   name: "sources",
   description:
     "The sources page's own settings (range, comparison, filters and attribution are the URL's, shared with the other site pages). " +
+    "breakdown: what the ranking is by, source (default), link (a tracking link's id), link_owner (an owner's id) or link_tag. " +
     "metric: what sources are ranked by, one of revenue, visitors, paying_visitors, revenue_rate, or goal:<goalId>:conversions / goal:<goalId>:rate for a goal pinned to the overview. " +
-    "sort and order: the table's sort column, the metric itself, visitors, orders, revenue, paying_visitors, revenue_rate, revenue_per_visitor or change (against the previous period), desc or asc. " +
+    "sort and order: the table's sort column, the metric itself, visitors, orders, revenue, paying_visitors, revenue_rate, revenue_per_visitor, goal:<goalId>:conversions for a goal shown as a column, or change (against the previous period), desc or asc. " +
     `sources: the source values whose trends the chart compares, at most ${MAX_COMPARED_SOURCES}, written as the source dimension's values ("google.com · Organic Search", "Direct"). ` +
     "The numbers come from the query tool: a ranking by the source dimension, and one trend per compared source filtered to it.",
   schema: z.object({
+    breakdown: z.enum(["source", "link", "link_owner", "link_tag"]),
     metric: z.string(),
     sort: z.string(),
     order: z.enum(["desc", "asc"]),
     sources: z.array(z.string()),
   }),
-  writable: ["metric", "sort", "order", "sources"],
+  writable: ["breakdown", "metric", "sort", "order", "sources"],
 });
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/sources")({
@@ -61,12 +65,16 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/sources")({
     description:
       "Which sources (referrer domain and channel) bring the most of a chosen metric (revenue, visitors, paying visitors, paid conversion rate or a pinned goal) under the range, filters and attribution: " +
       "the filtered totals and their share of the site, a trend comparing up to six picked sources, and the ranking with change against the previous period, share, paid conversion rate and a flag on sources with few visitors. " +
+      "The ranking can be by tracking link, link owner or link tag instead of source (a visit counts under each tag of its link). " +
       "The ranking, the comparison or both can be saved as one report.",
     views: [sourcesView],
   },
   loader: ({ context, params }) => ensureActionQueryData(context, "listGoals", { siteId: params.siteId }),
   component: Sources,
 });
+
+const BREAKDOWN_NOUNS: Record<RankedDimension, string> = { source: "來源", link: "追蹤連結", link_owner: "對象", link_tag: "標籤" };
+const BREAKDOWN_OPTIONS = (Object.keys(BREAKDOWN_NOUNS) as RankedDimension[]).map((value) => ({ value, label: BREAKDOWN_NOUNS[value] }));
 
 interface Compared {
   readonly source: string;
@@ -86,6 +94,7 @@ function Sources() {
 
   const labels = { goalNames: new Map(goals.map((goal) => [goal.id as string, goal.name])) };
   const options = metricOptions(site.pinnedGoals, labels);
+  const [breakdown, setBreakdownState] = useState<RankedDimension>("source");
   const [chosenMetric, setChosenMetric] = useState<MetricKey>("revenue");
   const metric = options.some((option) => option.value === chosenMetric) ? chosenMetric : "revenue";
   const metricName = metricLabel(metric, labels);
@@ -98,13 +107,15 @@ function Sources() {
   const [saving, setSaving] = useState<SaveTarget | null>(null);
 
   const comparing = search.compare === "previous" && search.range !== "all_time";
-  const sortable = new Set<string>([metric, ...COLUMN_METRICS, ...(comparing ? ["change"] : [])]);
+  const goalColumns = goals.map((goal) => goalColumnOf(goal.id));
+  const pickedGoals = goalColumns.filter((column) => pickedColumns.includes(column));
+  const sortable = new Set<string>([metric, ...COLUMN_METRICS, ...pickedGoals, ...(comparing ? ["change"] : [])]);
   const sort: SortKey = sortable.has(chosenSort) ? chosenSort : metric;
 
   const rankingReport = {
     kind: "ranking",
-    dimension: "source",
-    metrics: [...new Set<MetricKey>([metric, ...COLUMN_METRICS])].map(metricRefOf),
+    dimension: breakdown,
+    metrics: [...new Set<MetricKey>([metric, ...COLUMN_METRICS, ...pickedGoals])].slice(0, MAX_QUERY_METRICS).map(metricRefOf),
     sort: metricRefOf(metric),
     order: "desc",
     limit: RANKING_LIMIT,
@@ -122,10 +133,16 @@ function Sources() {
   const rows = sourceRows(ranking.data, comparing ? previous.data : undefined, shown.metric, totalsData?.totals[shown.metric]);
   const visible = hideFew ? rows.filter((row) => !row.few) : rows;
   const sorted = sortRows(visible, shown.sort, order);
-  const columns = columnsFor(shown.metric, pickedColumns, comparing);
+  const columns = columnsFor(shown.metric, pickedColumns, comparing, goalColumns);
   const currency = ranking.data?.meta.currency ?? site.currency;
 
-  const ambiguous = ambiguousSources(rows.map((row) => row.source));
+  const ambiguous = breakdown === "source" ? ambiguousSources(rows.map((row) => row.source)) : new Set<string>();
+  const linkLabels = useLinkLabels(siteId, breakdown !== "source");
+  const labelOf = breakdown === "source" ? undefined : (value: string) => linkLabels(breakdown, value) ?? value;
+  const setBreakdown = (next: RankedDimension) => {
+    setBreakdownState(next);
+    setCompared(null);
+  };
   const defaults = rows.slice(0, DEFAULT_COMPARED_SOURCES).map((row, slot) => ({ source: row.source, slot }));
   const compared: readonly Compared[] = chosenCompared ?? defaults;
   const colors = new Map(compared.map(({ source, slot }) => [source, SERIES_COLORS[slot]!]));
@@ -147,12 +164,13 @@ function Sources() {
     setSort(next);
   };
 
-  const filtersKey = JSON.stringify([search.range, search.filters, search.attribution, metric, sort, order, hideFew]);
+  const filtersKey = JSON.stringify([search.range, search.filters, search.attribution, breakdown, metric, sort, order, hideFew]);
   useEffect(() => setPage(1), [filtersKey]);
 
   const { ref } = useAgentView(sourcesView, {
-    get: () => ({ metric, sort, order, sources: compared.map((item) => item.source) }),
+    get: () => ({ breakdown, metric, sort, order, sources: compared.map((item) => item.source) }),
     set: (next, changed) => {
+      if (changed.includes("breakdown")) setBreakdown(next.breakdown);
       if (changed.includes("metric") && options.some((option) => option.value === next.metric)) pickMetric(next.metric as MetricKey);
       if (changed.includes("sort") && (sortable.has(next.sort) || next.sort === next.metric)) setSort(next.sort as SortKey);
       if (changed.includes("order")) setOrder(next.order);
@@ -164,14 +182,14 @@ function Sources() {
     range: rangeOf(search.range),
     filters,
     attribution: search.attribution,
-    report: { kind: "ranking", dimension: "source", metrics: [...new Set<MetricKey>([metric, "visitors", "revenue_rate"])].map(metricRefOf), sort: metricRefOf(metric), order: "desc", limit },
+    report: { kind: "ranking", dimension: breakdown, metrics: [...new Set<MetricKey>([metric, "visitors", "revenue_rate"])].map(metricRefOf), sort: metricRefOf(metric), order: "desc", limit },
   });
   const charts: SaveableChart[] = [
-    { key: "ranking", label: "來源排行", definition: definition(search.filters, 50), defaultChecked: saving === "ranking" },
+    { key: "ranking", label: `${BREAKDOWN_NOUNS[breakdown]}排行`, definition: definition(search.filters, 50), defaultChecked: saving === "ranking" },
     {
       key: "trend",
-      label: "來源趨勢比較",
-      definition: definition(compared.length > 0 ? sourceFilters(search.filters, compared.map((item) => item.source)) : search.filters, MAX_COMPARED_SOURCES),
+      label: `${BREAKDOWN_NOUNS[breakdown]}趨勢比較`,
+      definition: definition(compared.length > 0 ? sourceFilters(search.filters, compared.map((item) => item.source), breakdown) : search.filters, MAX_COMPARED_SOURCES),
       defaultChecked: saving === "trend",
     },
   ];
@@ -179,7 +197,7 @@ function Sources() {
   const summary = totalsData ? (
     <>
       <b>{formatNumber(totalsData.totals.visitors)}</b> 位訪客
-      {siteVisitors ? `（佔全站 ${formatPercent((totalsData.totals.visitors ?? 0) / siteVisitors)}）` : ""}
+      {siteVisitors ? `(佔全站 ${formatPercent((totalsData.totals.visitors ?? 0) / siteVisitors)})` : ""}
       {summaryMetrics
         .filter((key) => key !== "visitors")
         .map((key, index) => (
@@ -197,7 +215,9 @@ function Sources() {
         <PageHeader title="來源分析" status={<Freshness results={[ranking.data, totals.data]} />} />
         <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-3">
           <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-13.5 font-medium text-ink">
-            <Highlight>哪些來源帶來最多</Highlight>
+            <Highlight>哪些</Highlight>
+            <Select look="toolbar" label="排行依據的維度" value={breakdown} onChange={setBreakdown} options={BREAKDOWN_OPTIONS} />
+            <Highlight>帶來最多</Highlight>
             <Select
               look="toolbar"
               label="排行依據的指標"
@@ -236,6 +256,8 @@ function Sources() {
           interval={trendInterval(search)}
           onRemove={(source) => toggle(source, false)}
           onSave={canAdmin ? () => setSaving("trend") : undefined}
+          dimension={breakdown}
+          labelOf={labelOf}
         />
         <SourceRankingCard
           rows={sorted}
@@ -261,6 +283,11 @@ function Sources() {
           page={page}
           onPage={setPage}
           onSave={canAdmin ? () => setSaving("ranking") : undefined}
+          goalColumns={goalColumns}
+          labels={labels}
+          title={`${BREAKDOWN_NOUNS[breakdown]}排行`}
+          noun={BREAKDOWN_NOUNS[breakdown]}
+          labelOf={labelOf}
         />
       </div>
       <SaveReportDialog

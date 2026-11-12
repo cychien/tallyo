@@ -67,6 +67,7 @@ const SESSION_HOURS_COLUMNS: ReadonlySet<string> = new Set<EventColumn>([
   "session_entry_utm_term",
   "session_entry_keyword",
   "session_landing_page",
+  "session_entry_link",
   "country",
   "region",
   "city",

@@ -6,7 +6,7 @@ import { errorMessage } from "../../lib/format.js";
 import { Icon } from "../icon.js";
 
 const CONTROL =
-  "flex min-w-0 items-center gap-2 rounded-field bg-white py-px text-13.5 text-ink shadow-field transition-shadow focus-within:shadow-focus has-[input:autofill]:bg-brand-tint has-[:disabled]:bg-sunk has-[:disabled]:text-mute has-[[aria-invalid=true]]:shadow-[inset_0_0_0_1px_var(--color-danger)]";
+  "flex min-w-0 items-center rounded-field bg-white py-px text-13.5 text-ink shadow-field transition-shadow focus-within:shadow-focus has-[input:autofill]:bg-brand-tint has-[:disabled]:bg-sunk has-[:disabled]:text-mute has-[[aria-invalid=true]]:shadow-[inset_0_0_0_1px_var(--color-danger)]";
 
 export function Field({
   label,
@@ -63,13 +63,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 ) {
   return (
     <div className={cx(CONTROL, size === "lg" ? "h-10 px-[13px] text-14" : "h-9 px-3", className)}>
-      {prefix ? <span className="shrink-0 text-faint">{prefix}</span> : null}
+      {prefix ? <span className="mr-0.5 shrink-0 text-faint">{prefix}</span> : null}
       <input
         ref={ref}
         className={cx("h-full min-w-0 flex-1 bg-transparent tracking-[0.02em] outline-none placeholder:text-faint autofill:shadow-[inset_0_0_0_100vmax_var(--color-brand-tint)] autofill:[-webkit-text-fill-color:var(--color-ink)]", controlClassName)}
         {...props}
       />
-      {suffix ? <span className="shrink-0 text-12.5 text-mute-2">{suffix}</span> : null}
+      {suffix ? <span className="ml-2 shrink-0 text-12.5 text-mute-2">{suffix}</span> : null}
     </div>
   );
 });

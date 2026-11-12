@@ -27,8 +27,16 @@ const SIZES: Record<ButtonSize, string> = {
   lg: "h-10 rounded-lg px-4 text-14 [&_svg]:size-[15px] [&_svg]:pixel-center",
 };
 
+/** Text only: a link sits in a line of text, so it keeps the size's type but none of its box. */
+const LINK_SIZES: Record<ButtonSize, string> = {
+  xs: "text-12 [&_svg]:size-[13px] [&_svg]:pixel-center",
+  sm: "text-13 [&_svg]:size-[14px]",
+  md: "text-13 [&_svg]:size-[15px] [&_svg]:pixel-center",
+  lg: "text-14 [&_svg]:size-[15px] [&_svg]:pixel-center",
+};
+
 export function buttonClass({ variant = "secondary", size = "sm", className }: { readonly variant?: ButtonVariant | undefined; readonly size?: ButtonSize | undefined; readonly className?: string | undefined } = {}): string {
-  return cx(BASE, VARIANTS[variant], SIZES[size], variant === "link" && "h-auto px-0", className);
+  return cx(BASE, VARIANTS[variant], variant === "link" ? LINK_SIZES[size] : SIZES[size], className);
 }
 
 interface OwnProps {

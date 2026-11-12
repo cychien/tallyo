@@ -13,6 +13,7 @@ import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
 import { formatMonthDay } from "../../lib/format.js";
 import { t } from "../../i18n/index.js";
+import { ANY_LINK_VALUE, isLinkFilterDimension, useLinkLabels } from "../links/labels.js";
 import { COMPARE_KEYS, COMPARE_LABELS, type CompareKey, type FilterSearch, RANGE_KEYS, RANGE_LABELS, type RangeKey, rangeOf, type ReportSearch } from "./search.js";
 
 const TOOLBAR_BUTTON =
@@ -82,26 +83,41 @@ export function filterValueText(dimension: FilterSearch["dimension"], value: str
   return value;
 }
 
-function valuesText(filter: FilterSearch): string {
-  return filter.op === "regex" || filter.op === "contains" ? filter.values.join("、") : filter.values.map((value) => filterValueText(filter.dimension, value)).join("、");
+type LabelOf = (dimension: FilterSearch["dimension"], value: string) => string | undefined;
+
+function valuesText(filter: FilterSearch, labelOf?: LabelOf): string {
+  return filter.op === "regex" || filter.op === "contains"
+    ? filter.values.join("、")
+    : filter.values.map((value) => labelOf?.(filter.dimension, value) ?? filterValueText(filter.dimension, value)).join("、");
 }
 
-export function filterText(filter: FilterSearch): string {
-  return `${dimensionLabel(filter.dimension)} ${t(`op.${filter.op}`)} ${valuesText(filter)}`;
+/** `is_not ['']` on a link dimension reads as what it keeps: 有對象, 有標籤, 來自追蹤連結. */
+function anyValue(filter: FilterSearch): string | undefined {
+  return isLinkFilterDimension(filter.dimension) && filter.op === "is_not" && filter.values.length === 1 && filter.values[0] === "" ? ANY_LINK_VALUE[filter.dimension] : undefined;
+}
+
+export function filterText(filter: FilterSearch, labelOf?: LabelOf): string {
+  return anyValue(filter) ?? `${dimensionLabel(filter.dimension)} ${t(`op.${filter.op}`)} ${valuesText(filter, labelOf)}`;
 }
 
 /** The active filters as removable green chips. */
-export function FilterChips({ filters, onChange }: { readonly filters: readonly FilterSearch[]; readonly onChange: (filters: FilterSearch[]) => void }) {
+export function FilterChips({ filters, onChange, labelOf }: { readonly filters: readonly FilterSearch[]; readonly onChange: (filters: FilterSearch[]) => void; readonly labelOf?: LabelOf | undefined }) {
   return (
     <>
       {filters.map((filter, index) => (
         <span key={index} className="flex h-8 items-center gap-1.5 rounded-md bg-brand-soft pr-1.5 pl-2.5 text-13 text-brand-ink shadow-[inset_0_0_0_1px_var(--color-brand-line)]">
-          <span>{dimensionLabel(filter.dimension)}</span>
-          <em className="not-italic text-[#5e7a6e]">{t(`op.${filter.op}`)}</em>
-          <span className="max-w-56 truncate">{valuesText(filter)}</span>
+          {anyValue(filter) ? (
+            <span>{anyValue(filter)}</span>
+          ) : (
+            <>
+              <span>{dimensionLabel(filter.dimension)}</span>
+              <em className="not-italic text-[#5e7a6e]">{t(`op.${filter.op}`)}</em>
+              <span className="max-w-56 truncate">{valuesText(filter, labelOf)}</span>
+            </>
+          )}
           <button
             type="button"
-            aria-label={`移除篩選 ${filterText(filter)}`}
+            aria-label={`移除篩選 ${filterText(filter, labelOf)}`}
             onClick={() => onChange(filters.filter((_, i) => i !== index))}
             className="grid size-5 place-items-center rounded-sm text-[#5e7a6e] hover:bg-white/70 hover:text-brand-ink"
           >
@@ -127,6 +143,8 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
     return () => clearTimeout(timer);
   }, [value]);
   const suggestions = useActionQuery("suggestValues", { siteId, dimension, range: rangeOf(range), prefix }, { enabled: open && op !== "regex" });
+  const linkDimension = isLinkFilterDimension(dimension) ? dimension : undefined;
+  const labelOf = useLinkLabels(siteId, open && linkDimension !== undefined);
   const submit = (picked: string) => {
     const trimmed = picked.trim();
     if (!trimmed) return;
@@ -170,12 +188,24 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
         <Field>
           <Input autoFocus value={value} onChange={(event) => setValue(event.target.value)} placeholder={op === "regex" ? "例如 ^/products/" : "輸入或選擇一個值"} />
         </Field>
+        {linkDimension && op === "is" ? (
+          <button
+            type="button"
+            onClick={() => {
+              onAdd({ dimension: linkDimension, op: "is_not", values: [""] });
+              setOpen(false);
+            }}
+            className="-mx-1 flex h-[30px] items-center gap-2 rounded-[7px] px-2 text-left text-13 font-medium text-brand-ink hover:bg-well"
+          >
+            {ANY_LINK_VALUE[linkDimension]}的流量
+          </button>
+        ) : null}
         {op !== "regex" && (suggestions.data?.length ?? 0) > 0 ? (
           <ul className="-mx-1 grid max-h-52 overflow-y-auto">
             {suggestions.data!.slice(0, 12).map((suggestion) => (
               <li key={suggestion.name}>
                 <button type="button" onClick={() => submit(suggestion.name)} className="flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2 text-left text-13 text-ink-2 hover:bg-well active:scale-none active:bg-well-2">
-                  <span className="min-w-0 flex-1 truncate">{suggestion.name || "（空白）"}</span>
+                  <span className="min-w-0 flex-1 truncate">{labelOf(dimension, suggestion.name) ?? (suggestion.name || "(空白)")}</span>
                   <span className="text-12 text-faint">{suggestion.events.toLocaleString("zh-TW")}</span>
                 </button>
               </li>
@@ -214,6 +244,7 @@ export function ReportToolbar({
   readonly end?: ReactNode;
   readonly className?: string | undefined;
 }) {
+  const labelOf = useLinkLabels(siteId, search.filters.some((filter) => isLinkFilterDimension(filter.dimension)));
   return (
     <div className={cx("grid gap-2", className)}>
       <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +261,7 @@ export function ReportToolbar({
       </div>
       {search.filters.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
-          <FilterChips filters={search.filters} onChange={(filters) => onChange({ filters })} />
+          <FilterChips filters={search.filters} onChange={(filters) => onChange({ filters })} labelOf={labelOf} />
         </div>
       ) : null}
     </div>

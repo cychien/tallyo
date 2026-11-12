@@ -33,6 +33,8 @@ export interface Visit {
   readonly utm?: Partial<{ source: string; medium: string; campaign: string; content: string; term: string }>;
   readonly keyword?: string;
   readonly landing?: string;
+  /** The tracking link the visit entered through (`_tl`). */
+  readonly link?: string;
   readonly geo?: Geo;
   readonly hostname?: string;
   readonly events?: readonly VisitEvent[];
@@ -85,6 +87,7 @@ export class Seed {
           },
           keyword: visit.keyword ?? "",
           landingPage: landing,
+          link: visit.link ?? "",
         },
         hostname: visit.hostname ?? "shop.example.com",
         path: event.path ?? landing,
@@ -168,7 +171,7 @@ export async function referenceData(
        toString(session_entry_utm_source) AS session_entry_utm_source, toString(session_entry_utm_medium) AS session_entry_utm_medium,
        toString(session_entry_utm_campaign) AS session_entry_utm_campaign, toString(session_entry_utm_content) AS session_entry_utm_content,
        session_entry_utm_term, session_entry_keyword, toString(session_landing_page) AS session_landing_page,
-       toString(country) AS country, toString(region) AS region, toString(city) AS city,
+       toString(session_entry_link) AS session_entry_link, toString(country) AS country, toString(region) AS region, toString(city) AS city,
        toFloat64(revenue) AS revenue, toString(currency) AS currency, order_id, properties
      FROM site_events(site_id = ${site.chId})`,
     new Map(),

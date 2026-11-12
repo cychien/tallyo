@@ -15,7 +15,7 @@ import { reportPinKey } from "../features/reports/report-actions.js";
 import { useIntents } from "../lib/latest-intent.js";
 import { useCanAdmin } from "../lib/active-org.js";
 import { cx } from "../lib/cx.js";
-import { COMING_SOON, HELP_URL, LIVE_EVENTS, SITE_PAGES, SITE_SETTINGS } from "./nav.js";
+import { COMING_SOON, HELP_URL, LIVE_EVENTS, PROMOTION_PAGES, SITE_PAGES, SITE_SETTINGS } from "./nav.js";
 import { sidebarMode } from "./preferences.js";
 import { SiteSwitcher } from "./site-switcher.js";
 import { UserMenu } from "./user-menu.js";
@@ -88,8 +88,11 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
             </div>
             <Section label="推廣" collapsed={collapsed} />
             <div className="grid gap-0.5">
+              {PROMOTION_PAGES.map((page) => (
+                <NavLink key={page.to} to={page.to} siteId={siteId} exact={page.exact} icon={page.icon} label={page.label} collapsed={collapsed} onNavigate={onNavigate} />
+              ))}
               {COMING_SOON.map((item) => (
-                <Hint key={item.label} label={`${item.label}（即將推出）`} collapsed={collapsed}>
+                <Hint key={item.label} label={`${item.label} (即將推出)`} collapsed={collapsed}>
                   <span aria-disabled className={cx(ITEM, "cursor-default text-mute-2 hover:bg-transparent", collapsed && "justify-center px-0")}>
                     <Icon icon={item.icon} size={18} />
                     {collapsed ? null : (

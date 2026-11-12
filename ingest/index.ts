@@ -17,6 +17,17 @@ export { IN_APP_BROWSER_RULE, inAppBrowserOf, type InAppBrowser, UNWANTED_REFERR
 export { EMAIL_KEY_PREFIX, emailKey, hashEmail, normalizeEmail } from "./email.js";
 export { type EdgeSiteConfig, parseIngestKey, siteConfigKey } from "./edge-config.js";
 export {
+  isLinkClickMessage,
+  LINK_ID,
+  LINK_PARAM,
+  type LinkClickMessage,
+  linkIdOf,
+  type LinkNamespace,
+  linkNamespaceKey,
+  type LinkRoute,
+  linkRouteKey,
+} from "./link-routes.js";
+export {
   decodeEnvelope,
   type Geo,
   type IdentifyEvent,

@@ -134,6 +134,7 @@ function GoalsPage() {
             pinned={site.pinnedGoals}
             canAdmin={canAdmin}
             onEdit={(goal) => setDialog({ open: true, editing: goal })}
+            onCreate={() => openCreate()}
           />
           <EventsTable
             rows={events.rows}

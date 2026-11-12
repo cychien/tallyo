@@ -7,6 +7,7 @@ import { canAdmin, useCurrentOrg } from "../../../lib/active-org.js";
 import { DeleteSiteSection } from "../../../features/settings/site/delete-site.js";
 import { GeneralSection } from "../../../features/settings/site/general.js";
 import { InstallSection } from "../../../features/settings/site/install.js";
+import { LinkCodeSection } from "../../../features/settings/site/link-code.js";
 import { useScrollSpy } from "../../../features/settings/site/scroll-spy.js";
 import { ServerApiSection } from "../../../features/settings/site/server-api.js";
 import { TrafficSection } from "../../../features/settings/site/traffic.js";
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/settings")({
     description:
       "A site's settings in one scrolling page with a section nav: general (avatar, name, domain, timezone, reporting currency), " +
       "the tracking snippet with when the site last received an event and the same-origin proxy variant, the server API endpoint " +
-      "and key rotation (the new key is shown once), excluded IPs, hostnames and referrers that never count as a source, and deleting the site. " +
+      "and key rotation (the new key is shown once), excluded IPs, hostnames and referrers that never count as a source, the site's code on the tracking links' short domain (earlier codes keep working), and deleting the site. " +
       "Only admins and owners see it; only owners delete.",
   },
   component: SiteSettings,
@@ -28,6 +29,7 @@ const SECTIONS = [
   { id: "install", label: "安裝追蹤碼" },
   { id: "server", label: "伺服器 API" },
   { id: "traffic", label: "排除的流量" },
+  { id: "links", label: "追蹤連結" },
   { id: "delete", label: "刪除網站" },
 ] as const;
 
@@ -60,6 +62,7 @@ function SiteSettings() {
         <InstallSection site={site} />
         <ServerApiSection key={`server-${site.id}`} site={site} editable={editable} />
         <TrafficSection key={`traffic-${site.id}`} site={site} editable={editable} />
+        <LinkCodeSection key={`links-${site.id}`} site={site} editable={editable} />
         <DeleteSiteSection site={site} isOwner={role === "owner"} />
       </SettingsSplit>
     </Page>

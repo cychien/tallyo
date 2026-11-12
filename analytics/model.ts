@@ -150,6 +150,7 @@ export type QuerySpec = z.output<typeof queryInputSchema>;
  * Rules the shapes cannot express, all derived from the catalog:
  * - `first_touch` with a dimension the first-touch tuple does not record (`supportsFirstTouch`);
  * - a ranking `sort` that is not one of its `metrics`;
+ * - a funnel broken down by `link_tag`, a multi-valued dimension;
  * - an explicit range longer than the longest plan's retention or with `from` after `to`;
  * - an hourly trend over more than MAX_HOURLY_DAYS days, or a minute trend over more than one.
  */
@@ -174,6 +175,13 @@ function checkAgainstCatalog(
         message: `first_touch cannot credit ${dimensionKey(dimension)}: only session dimensions and geo record a first touch; use last_non_direct or converting_session`,
       });
     }
+  }
+  if (report.kind === "funnel" && report.breakdown === "link_tag") {
+    context.addIssue({
+      code: "custom",
+      path: ["report", "breakdown"],
+      message: "A funnel cannot break down by link_tag, because one visit counts under every tag of its link; break down by link_owner or link, or filter by link_tag",
+    });
   }
   if (report.kind === "ranking" && report.sort !== undefined) {
     const sortKey = metricKey(report.sort);

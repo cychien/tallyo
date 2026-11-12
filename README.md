@@ -11,6 +11,7 @@ every page goes through actions, so an agent can do everything the UI does.
 | The app (dashboard, actions, MCP) | `server.ts`, `actions/`, `src/` | Parlor on Cloudflare (`cloudflare-durable`), Neon Postgres |
 | `tallyo-collect` | `workers/collect/` | Cloudflare edge: `t.js`, `POST /e`, `POST /v1/events` |
 | `tallyo-pipeline` | `workers/pipeline/` | Queue consumer and crons, the only writer of ClickHouse event data |
+| `tallyo-link` | `workers/link/` | Cloudflare edge on `tallyo.link`: tracking links' redirects, clicks onto their own queue (`tallyo-clicks`) |
 | `t.js` | `script/src/` | Customers' pages |
 
 Infrastructure that outlives a deployable (ClickHouse host, queues, KV, Neon) is Terraform in `infra/`.

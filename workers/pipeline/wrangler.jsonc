@@ -21,6 +21,13 @@
         "max_batch_timeout": 60,
         "max_retries": 100,
         "max_concurrency": 1
+      },
+      {
+        // Tracking-link clicks (consumer.ts consumeClicks): no single-consumer rule, so Queues scales consumers with the backlog.
+        "queue": "tallyo-clicks",
+        "max_batch_size": 100,
+        "max_batch_timeout": 5,
+        "max_retries": 10
       }
     ],
     "producers": [{ "queue": "tallyo-events", "binding": "LIVE" }]

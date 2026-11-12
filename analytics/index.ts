@@ -8,6 +8,9 @@ export {
   type AttributionModel,
   DIMENSIONS,
   type DimensionName,
+  isLinkDimension,
+  LINK_DIMENSIONS,
+  type LinkDimensionName,
   METRICS,
   type MetricName,
   OPERATORS,
@@ -24,6 +27,8 @@ export { describeQueryModel, type QueryModelDescription } from "./describe.js";
 export { cityCountries, type EventNameStats, listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";
 export { type Interval, INTERVALS } from "./intervals.js";
 export { type AnalyticsDeps, type PreparedQuery, prepareQuery, runQuery } from "./engine.js";
+export { type CatalogLink, EMPTY_LINK_CATALOG, type LinkCatalog } from "./links.js";
+export { type LinkClicks, linkClicks } from "./link-clicks.js";
 export {
   type Condition,
   conditionSchema,

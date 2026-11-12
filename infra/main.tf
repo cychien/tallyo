@@ -158,6 +158,12 @@ resource "cloudflare_queue" "events_parked" {
   queue_name = "tallyo-events-parked${local.suffix}"
 }
 
+# Tracking-link clicks from tallyo-link, consumed by the pipeline apart from the events.
+resource "cloudflare_queue" "clicks" {
+  account_id = var.cloudflare_account_id
+  queue_name = "tallyo-clicks${local.suffix}"
+}
+
 resource "cloudflare_workers_kv_namespace" "edge_config" {
   account_id = var.cloudflare_account_id
   title      = "tallyo-edge-config${local.suffix}"

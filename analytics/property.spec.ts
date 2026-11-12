@@ -108,7 +108,8 @@ describe("A10 property: random filters, reports and models agree with the refere
     const attribution = random.pick(ATTRIBUTION_MODELS);
     const count = 2 + random.int(3);
     const chosen = Array.from({ length: count }, () => random.pick(steps));
-    const dimensions = (Object.keys(DIMENSIONS) as DimensionName[]).filter((name) => attribution !== "first_touch" || "firstTouch" in DIMENSIONS[name]);
+    // A funnel cannot break down by a multi-valued dimension (model.ts).
+    const dimensions = (Object.keys(DIMENSIONS) as DimensionName[]).filter((name) => name !== "link_tag" && (attribution !== "first_touch" || "firstTouch" in DIMENSIONS[name]));
     const breakdown = random.chance(0.6) ? (random.chance(0.1) && attribution !== "first_touch" ? { property: "plan" } : random.pick(dimensions)) : undefined;
     cases.push({
       index,

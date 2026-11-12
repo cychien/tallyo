@@ -35,6 +35,7 @@ export type FirstTouchField =
   | "utm_term"
   | "keyword"
   | "landing_page"
+  | "link"
   | "country"
   | "region"
   | "city";
@@ -45,6 +46,12 @@ interface SessionDimension {
   readonly firstTouch: FirstTouchField;
   /** Closed value set, offered to the UI and to agents as suggestions. */
   readonly values?: readonly string[];
+  /**
+   * A value of the session's tracking link rather than the column itself: its owner, or its tags (a
+   * visit counts under each tag of its link). Read from the app's links at query time, so a link's
+   * whole history follows a change of owner or tags; filters become link filters when resolved.
+   */
+  readonly ofLink?: "owner" | "tags";
 }
 interface EventDimension {
   readonly level: "event";
@@ -88,6 +95,9 @@ export const DIMENSIONS = {
   utm_term: { level: "session", column: "session_entry_utm_term", firstTouch: "utm_term" },
   search_keyword: { level: "session", column: "session_entry_keyword", firstTouch: "keyword" },
   landing_page: { level: "session", column: "session_landing_page", firstTouch: "landing_page" },
+  link: { level: "session", column: "session_entry_link", firstTouch: "link" },
+  link_owner: { level: "session", column: "session_entry_link", firstTouch: "link", ofLink: "owner" },
+  link_tag: { level: "session", column: "session_entry_link", firstTouch: "link", ofLink: "tags" },
   country: { level: "event", column: "country", firstTouch: "country" },
   region: { level: "event", column: "region", firstTouch: "region" },
   city: { level: "event", column: "city", firstTouch: "city" },
@@ -99,8 +109,19 @@ export const DIMENSIONS = {
 export type DimensionName = keyof typeof DIMENSIONS;
 export const DIMENSION_NAMES = Object.keys(DIMENSIONS) as [DimensionName, ...DimensionName[]];
 
-/** The dimensions stored in one column: only these have visit rollup slices. */
-export type ColumnDimensionName = { [K in DimensionName]: (typeof DIMENSIONS)[K] extends { readonly column: EventColumn } ? K : never }[DimensionName];
+/** The tracking-link dimensions: a link's id, its owner's id, its tags. */
+export const LINK_DIMENSIONS = ["link", "link_owner", "link_tag"] as const satisfies readonly DimensionName[];
+export type LinkDimensionName = (typeof LINK_DIMENSIONS)[number];
+
+export function isLinkDimension(name: string): name is LinkDimensionName {
+  return (LINK_DIMENSIONS as readonly string[]).includes(name);
+}
+
+/** The dimensions stored in one column that have visit rollup slices; the link dimensions are read from rows only. */
+export type ColumnDimensionName = Exclude<
+  { [K in DimensionName]: (typeof DIMENSIONS)[K] extends { readonly column: EventColumn } ? K : never }[DimensionName],
+  LinkDimensionName
+>;
 
 /** The columns a dimension's value is read from, a qualified dimension's qualifier first, each with its first-touch field when recorded. */
 export function dimensionParts(spec: DimensionSpec): readonly { readonly column: EventColumn; readonly firstTouch?: FirstTouchField | undefined }[] {

@@ -165,7 +165,7 @@ export function MembersCard() {
                   <div className="min-w-0">
                     <b className="block truncate text-13.5 font-medium text-ink">
                       {member.name}
-                      {me ? <span className="font-normal text-mute-2">（你）</span> : null}
+                      {me ? <span className="font-normal text-mute-2">(你)</span> : null}
                     </b>
                     <small className="mt-px block truncate text-12 text-mute-2">{member.email}</small>
                   </div>

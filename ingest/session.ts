@@ -1,3 +1,4 @@
+import { linkIdOf } from "./link-routes.js";
 import { CLICK_ID_PARAMS } from "./vocabulary.js";
 
 /**
@@ -6,8 +7,8 @@ import { CLICK_ID_PARAMS } from "./vocabulary.js";
  * - there is none, or
  * - more than 30 minutes passed since the session's last event (30:00 exactly continues it), or
  * - 24 hours passed since the session started, or
- * - the page was entered through a tagged link (utm parameters or an ad click id) whose tags differ
- *   from the current session's.
+ * - the page was entered through a tagged link (utm parameters, an ad click id or a tracking link's
+ *   id) whose tags differ from the current session's.
  * A bare external referrer never starts a session mid-visit (D51): a payment gateway or login
  * provider sending the visitor back, or a second tab opened from another site, stays in the
  * visit. A session that does start after idle keeps its referrer as entered; the collector drops
@@ -27,6 +28,8 @@ export interface EntryTags {
   readonly utmTerm: string;
   /** `name=value` of the first CLICK_ID_PARAMS present, '' for none; a new ad click is a new value. */
   readonly clickId: string;
+  /** The tracking link's id (`_tl`), '' for none: a click on another link is a new entry. */
+  readonly link: string;
 }
 
 export interface SessionState {
@@ -71,11 +74,12 @@ function sameTags(a: EntryTags, b: EntryTags | undefined): boolean {
     a.utmCampaign === b.utmCampaign &&
     a.utmContent === b.utmContent &&
     a.utmTerm === b.utmTerm &&
-    a.clickId === b.clickId
+    a.clickId === b.clickId &&
+    a.link === b.link
   );
 }
 
-/** The tags of a landing URL's query string, or undefined when it carries no utm and no click id. */
+/** The tags of a landing URL's query string, or undefined when it carries no utm, click id or link id. */
 export function pageTagsOf(search: string): PageTags {
   const params = new URLSearchParams(search);
   const get = (name: string) => params.get(name)?.trim() ?? "";
@@ -87,6 +91,7 @@ export function pageTagsOf(search: string): PageTags {
     utmContent: get("utm_content"),
     utmTerm: get("utm_term"),
     clickId: clickParam ? `${clickParam}=${get(clickParam)}` : "",
+    link: linkIdOf(params),
   };
   return Object.values(tags).some((value) => value !== "") ? tags : undefined;
 }

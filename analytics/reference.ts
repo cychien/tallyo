@@ -6,6 +6,7 @@ import {
   DIMENSIONS,
   type DimensionSpec,
   type FirstTouchField,
+  isLinkDimension,
   LAST_NON_DIRECT_LOOKBACK_DAYS,
   METRICS,
   type Operator,
@@ -13,6 +14,7 @@ import {
   supportsFirstTouch,
 } from "./catalog.js";
 import { localMidnight } from "../ingest/index.js";
+import type { LinkCatalog } from "./links.js";
 import { describeMatcher, type Matcher } from "./matcher.js";
 import {
   type DimensionRef,
@@ -58,6 +60,7 @@ export interface ReferenceEvent {
   readonly session_entry_utm_term: string;
   readonly session_entry_keyword: string;
   readonly session_landing_page: string;
+  readonly session_entry_link: string;
   readonly country: string;
   readonly region: string;
   readonly city: string;
@@ -74,6 +77,8 @@ export interface ReferenceData {
   readonly identities: ReadonlyMap<string, string>;
   readonly goals: ReadonlyMap<GoalId, GoalRecord>;
   readonly fxRates: readonly { readonly day: string; readonly currency: string; readonly perUsd: number }[];
+  /** The site's tracking links, for the link owner and tag dimensions. */
+  readonly links?: LinkCatalog;
 }
 
 interface Row extends ReferenceEvent {
@@ -94,6 +99,7 @@ const FIRST_TOUCH_COLUMN: Record<FirstTouchField, keyof ReferenceEvent> = {
   utm_term: "session_entry_utm_term",
   keyword: "session_entry_keyword",
   landing_page: "session_landing_page",
+  link: "session_entry_link",
   country: "country",
   region: "region",
   city: "city",
@@ -108,6 +114,25 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
   const start = window.start.getTime();
   const end = window.end.getTime();
   const attribution = definition.attribution ?? DEFAULT_ATTRIBUTION;
+  const links = new Map((data.links?.links ?? []).map((link) => [link.id, link]));
+  // A link dimension's values for a session's link id: its id, its owner, or each of its tags; '' for none.
+  const linkValues = (dimension: DimensionRef, linkId: string, readable: boolean): readonly string[] => {
+    const link = links.get(linkId);
+    if (dimension === "link") return [readable ? (link?.name ?? "") : linkId];
+    if (dimension === "link_owner") return [(readable ? link?.ownerName : link?.ownerId) ?? ""];
+    return link && link.tags.length > 0 ? link.tags : [""];
+  };
+  const passes = (group: Group, value: string): boolean => {
+    if (typeof group.dimension !== "string" || !isLinkDimension(group.dimension)) return groupPasses(group, value);
+    return group.clauses.some((clause) => {
+      const exact = clause.op === "is" || clause.op === "is_not";
+      const any = linkValues(group.dimension, value, !exact).some((candidate) => operatorPasses(exact ? "is" : clause.op, clause.values, candidate));
+      return clause.op === "is_not" ? !any : any;
+    });
+  };
+  /** The values a row counts under in a ranking: one, or each tag of its link. */
+  const keysOf = (dimension: DimensionRef, value: string): readonly string[] =>
+    typeof dimension === "string" && (dimension === "link_owner" || dimension === "link_tag") ? linkValues(dimension, value, false) : [value];
 
   const all: Row[] = data.events
     .map((event) => ({ ...event, pid: data.identities.get(event.distinct_id) ?? event.distinct_id, ts: Date.parse(event.timestamp) }))
@@ -144,15 +169,15 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     eventGroups.every((group) =>
       (sessionRows.get(sessionId) ?? []).some((row) => {
         const value = visitValue(group.dimension, row);
-        return value !== undefined && groupPasses(group, value);
+        return value !== undefined && passes(group, value);
       }),
     );
   const sessionPassesAttributed = (sessionId: string) =>
     attributedGroups.every((group) => {
       const rows = sessionRows.get(sessionId) ?? [];
       return DIMENSIONS[group.dimension as keyof typeof DIMENSIONS].level === "session"
-        ? groupPasses(group, creditValue(group.dimension, rows[0]!))
-        : rows.some((row) => groupPasses(group, creditValue(group.dimension, row)));
+        ? passes(group, creditValue(group.dimension, rows[0]!))
+        : rows.some((row) => passes(group, creditValue(group.dimension, row)));
     });
   const firstTouchValue = (dimension: DimensionRef, pid: string): string => {
     const row = firstTouch.get(pid);
@@ -160,7 +185,7 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     return joinedValue(DIMENSIONS[dimension], (part) => String(row[FIRST_TOUCH_COLUMN[part.firstTouch!]]));
   };
   const personPassesFirstTouch = (pid: string) =>
-    attributedGroups.every((group) => groupPasses(group, firstTouchValue(group.dimension, pid)));
+    attributedGroups.every((group) => passes(group, firstTouchValue(group.dimension, pid)));
 
   const selected = (row: Row): boolean =>
     sessionHasEventMatches(row.session_id) &&
@@ -196,7 +221,7 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     return creditValue(dimension, row);
   };
   const conversionPasses = (row: Row) =>
-    sessionHasEventMatches(row.session_id) && attributedGroups.every((group) => groupPasses(group, credited(row, group.dimension)));
+    sessionHasEventMatches(row.session_id) && attributedGroups.every((group) => passes(group, credited(row, group.dimension)));
 
   const wantsOrders = metricRefs.some((ref) => typeof ref === "string" && METRICS[ref].attributed);
   const conversions = inWindow
@@ -303,13 +328,14 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     for (const row of visitRows) {
       const value = attribution === "first_touch" ? firstTouchValue(dimension, row.pid) : visitValue(dimension, row);
       if (value === undefined) continue;
-      visitGroups.set(value, [...(visitGroups.get(value) ?? []), row]);
-      personGroups.set(value, (personGroups.get(value) ?? new Set()).add(row.pid));
+      for (const key of keysOf(dimension, value)) {
+        visitGroups.set(key, [...(visitGroups.get(key) ?? []), row]);
+        personGroups.set(key, (personGroups.get(key) ?? new Set()).add(row.pid));
+      }
     }
     const conversionGroups = new Map<string, Row[]>();
     for (const row of conversions) {
-      const value = credited(row, dimension);
-      conversionGroups.set(value, [...(conversionGroups.get(value) ?? []), row]);
+      for (const key of keysOf(dimension, credited(row, dimension))) conversionGroups.set(key, [...(conversionGroups.get(key) ?? []), row]);
     }
     const values = [...new Set([...visitGroups.keys(), ...conversionGroups.keys()])];
     const sortKey = metricKey(report.sort ?? report.metrics[0]!);
@@ -397,7 +423,7 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     if (breakdown) {
       const byValue = new Map<string, { times: number[]; firstAt: number }>();
       for (const { first, times } of attempts) {
-        const value = credited(first, breakdown);
+        const value = keysOf(breakdown, credited(first, breakdown))[0]!;
         const known = byValue.get(value);
         byValue.set(value, { times: known && known.times.length >= times.length ? known.times : times, firstAt: Math.min(known?.firstAt ?? Infinity, first.ts) });
       }

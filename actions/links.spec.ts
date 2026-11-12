@@ -1,0 +1,143 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+
+import type { LinkNamespace, LinkRoute } from "../ingest/index.js";
+import { addUsers, startApp, type TestApp } from "../test/app.js";
+
+/**
+ * Tracking links through the real server: what an admin creates, what the link Worker can read
+ * from KV for it, and what is refused (destinations off the site, unsafe ones, taken codes).
+ */
+let app: TestApp;
+let orgId: string;
+let siteId: string;
+const flagged = new Set<string>();
+
+beforeAll(async () => {
+  app = await startApp({
+    analytics: { run: async () => [] },
+    linkSafety: { check: async (url) => (flagged.has(new URL(url).hostname) ? { safe: false, threats: ["SOCIAL_ENGINEERING"] } : { safe: true }) },
+  });
+  await addUsers(app.db, { id: "olivia", email: "olivia@shop.test", name: "Olivia" });
+  orgId = (await app.as("olivia").call("createOrg", { name: "Shop Co" })).id;
+  siteId = (await app.as("olivia", orgId).call("createSite", { name: "Shop", domain: "www.senshop.tw" })).id;
+}, 60_000);
+
+afterAll(() => app?.close());
+
+const route = (code: string) => JSON.parse(app.kv.get(`lnk:${siteId}/${code}`)!) as LinkRoute;
+const namespace = (code: string) => JSON.parse(app.kv.get(`lns:${code}`)!) as LinkNamespace;
+
+describe("tracking links", () => {
+  test("the first link gives the site a code from its domain and publishes its route with the UTM and its id", async () => {
+    const owner = app.as("olivia", orgId);
+    const before = await owner.call("listLinks", { siteId });
+    expect(before).toMatchObject({ shortDomain: "tallyo.link", siteCode: null, suggestedSiteCode: "senshop", links: [] });
+
+    const link = await owner.call("createLink", {
+      siteId,
+      name: "Mia 雙 11 限動",
+      destination: "/collections/double11?ref=ig",
+      owner: { name: "Mia" },
+      tags: ["網紅", " 雙 11 ", "網紅"],
+      code: "mia-1111",
+      utm: { source: "instagram", medium: "influencer", campaign: "double11" },
+    });
+    expect(link).toMatchObject({
+      name: "Mia 雙 11 限動",
+      code: "mia-1111",
+      shortUrl: "https://tallyo.link/senshop/mia-1111",
+      destination: "https://www.senshop.tw/collections/double11?ref=ig",
+      owner: { name: "Mia" },
+      tags: ["網紅", "雙 11"],
+      blocked: null,
+    });
+    expect(link.target).toBe(
+      `https://www.senshop.tw/collections/double11?ref=ig&utm_source=instagram&utm_medium=influencer&utm_campaign=double11&_tl=${link.id}`,
+    );
+    expect(namespace("senshop")).toEqual({ v: 1, siteId });
+    expect(route("mia-1111")).toMatchObject({ v: 1, linkId: link.id, target: link.target, blocked: false });
+
+    const after = await owner.call("listLinks", { siteId });
+    expect(after.siteCode).toBe("senshop");
+    expect(after.owners).toEqual([{ id: link.owner!.id, name: "Mia", links: 1 }]);
+    expect(after.tags).toEqual(["網紅", "雙 11"].sort((a, b) => a.localeCompare(b)));
+  });
+
+  test("an owner is reused by name, a code is generated when none is given, and only a campaign adds a default source", async () => {
+    const owner = app.as("olivia", orgId);
+    const link = await owner.call("createLink", { siteId, name: "Mia 個人簡介", destination: "https://shop.senshop.tw/", owner: { name: "mia" }, utm: { campaign: "bio" } });
+    expect(link.code).toMatch(/^[a-z0-9]{6}$/);
+    expect(link.owner?.name).toBe("Mia");
+    expect(new URL(link.target).searchParams.toString()).toBe(`utm_campaign=bio&utm_source=tallyo&utm_medium=link&_tl=${link.id}`);
+    const list = await owner.call("listLinks", { siteId });
+    expect(list.owners).toEqual([expect.objectContaining({ name: "Mia", links: 2 })]);
+  });
+
+  test("a destination off the site, or on a safety list, is refused; a taken code too", async () => {
+    const owner = app.as("olivia", orgId);
+    await expect(owner.call("createLink", { siteId, name: "x", destination: "https://evil.example/login" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(owner.call("createLink", { siteId, name: "x", destination: "javascript:alert(1)" })).rejects.toMatchObject({ code: "invalid_input" });
+    flagged.add("promo.senshop.tw");
+    await expect(owner.call("createLink", { siteId, name: "x", destination: "https://promo.senshop.tw/win" })).rejects.toMatchObject({
+      code: "invalid_input",
+      message: expect.stringContaining("SOCIAL_ENGINEERING"),
+    });
+    await expect(owner.call("createLink", { siteId, name: "x", destination: "/", code: "mia-1111" })).rejects.toMatchObject({ code: "invalid_input" });
+    expect(await owner.call("checkLinkCode", { siteId, code: "mia-1111" })).toEqual({ available: false, reason: "taken" });
+    expect(await owner.call("checkLinkCode", { siteId, code: "Mia 1111" })).toEqual({ available: false, reason: "invalid" });
+    expect(await owner.call("checkLinkCode", { siteId, code: "line-1111" })).toEqual({ available: true, reason: null });
+  });
+
+  test("changing a link republishes its route under the same short URL; archiving keeps it redirecting", async () => {
+    const owner = app.as("olivia", orgId);
+    const [link] = (await owner.call("listLinks", { siteId })).links.filter((item) => item.code === "mia-1111");
+    const changed = await owner.call("updateLink", { siteId, linkId: link!.id, destination: "/collections/sale", owner: null, tags: ["網紅"], utm: {} });
+    expect(changed).toMatchObject({ shortUrl: "https://tallyo.link/senshop/mia-1111", destination: "https://www.senshop.tw/collections/sale", owner: null, tags: ["網紅"] });
+    expect(route("mia-1111").target).toBe(`https://www.senshop.tw/collections/sale?_tl=${link!.id}`);
+
+    await owner.call("archiveLink", { siteId, linkId: link!.id });
+    expect((await owner.call("listLinks", { siteId })).links.map((item) => item.code)).not.toContain("mia-1111");
+    expect((await owner.call("listLinks", { siteId, archived: true })).links.map((item) => item.code)).toEqual(["mia-1111"]);
+    expect(route("mia-1111").target).toContain("/collections/sale");
+    await owner.call("restoreLink", { siteId, linkId: link!.id });
+  });
+
+  test("renaming the site's code keeps every earlier code as an alias; reserved, malformed and taken codes are refused", async () => {
+    const owner = app.as("olivia", orgId);
+    expect(await owner.call("updateSiteLinkCode", { siteId, code: "sen" })).toEqual({ code: "sen" });
+    expect(namespace("sen")).toEqual({ v: 1, siteId });
+    expect(namespace("senshop")).toEqual({ v: 1, siteId });
+    const list = await owner.call("listLinks", { siteId });
+    expect(list.siteCode).toBe("sen");
+    expect(list.links.find((item) => item.code === "mia-1111")?.shortUrl).toBe("https://tallyo.link/sen/mia-1111");
+    await expect(owner.call("updateSiteLinkCode", { siteId, code: "admin" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(owner.call("updateSiteLinkCode", { siteId, code: "-x-" })).rejects.toMatchObject({ code: "invalid_input" });
+
+    const other = (await owner.call("createSite", { name: "Other", domain: "other.test" })).id;
+    await owner.call("createLink", { siteId: other, name: "o", destination: "/" });
+    await expect(owner.call("updateSiteLinkCode", { siteId: other, code: "senshop" })).rejects.toMatchObject({ code: "invalid_input" });
+    expect(await owner.call("updateSiteLinkCode", { siteId, code: "senshop" })).toEqual({ code: "senshop" });
+    expect((await owner.call("listLinks", { siteId })).siteCode).toBe("senshop");
+  });
+
+  test("a site holds at most five codes and may always switch back to one it held, so renames cannot use the namespace up", async () => {
+    const owner = app.as("olivia", orgId);
+    const site = (await owner.call("createSite", { name: "Capped", domain: "capped.test" })).id;
+    await owner.call("createLink", { siteId: site, name: "c", destination: "/" });
+    for (const code of ["capped-b", "capped-c", "capped-d", "capped-e"]) await owner.call("updateSiteLinkCode", { siteId: site, code });
+    await expect(owner.call("updateSiteLinkCode", { siteId: site, code: "capped-f" })).rejects.toMatchObject({ code: "forbidden" });
+    expect(await owner.call("updateSiteLinkCode", { siteId: site, code: "capped" })).toEqual({ code: "capped" });
+    expect(namespace("capped-e")).toEqual({ v: 1, siteId: site });
+  });
+
+  test("renaming and deleting an owner: its links stay, without an owner", async () => {
+    const owner = app.as("olivia", orgId);
+    const list = await owner.call("listLinks", { siteId });
+    const mia = list.owners.find((item) => item.name === "Mia")!;
+    expect(await owner.call("renameLinkOwner", { siteId, ownerId: mia.id, name: "米亞" })).toMatchObject({ name: "米亞" });
+    await owner.call("deleteLinkOwner", { siteId, ownerId: mia.id });
+    const after = await owner.call("listLinks", { siteId });
+    expect(after.owners).toEqual([]);
+    expect(after.links.every((item) => item.owner === null)).toBe(true);
+  });
+});

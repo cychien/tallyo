@@ -1,5 +1,5 @@
 import { type ClickHouseHttp, ClickHouseUnavailable, type ExternalTable } from "../../clickhouse/http.js";
-import type { EventInsertRow, EventV2InsertRow, PersonOverrideInsertRow } from "../../clickhouse/tables.js";
+import type { EventInsertRow, EventV2InsertRow, LinkClickInsertRow, PersonOverrideInsertRow } from "../../clickhouse/tables.js";
 import {
   type Geo,
   type IdentityLink,
@@ -7,10 +7,12 @@ import {
   type IdentityStrength,
   type IngestEnvelope,
   type KnownIdentities,
+  type LinkClickMessage,
   type SessionStamp,
   type TrackedEvent,
   decodeEnvelope,
   identityLinks,
+  isLinkClickMessage,
   overrideVersion,
   personKeyAtIngest,
 } from "../../ingest/index.js";
@@ -104,6 +106,37 @@ export async function consume(
       delaySeconds,
       error: String(error),
     });
+    batch.retryAll({ delaySeconds });
+  }
+}
+
+/**
+ * The clicks queue (tallyo-clicks): tracking-link clicks from the link Worker, one insert per batch.
+ * Apart from the events queue so a viral link never delays event ingestion, and with no single-consumer
+ * rule: clicks need no exactly-once check, so the queue runs as many consumers as it needs. A
+ * redelivered click may be written twice; a click count is an estimate, so that is accepted.
+ */
+export const CLICKS_QUEUE = "tallyo-clicks";
+
+export async function consumeClicks(batch: MessageBatch<unknown>, deps: Pick<ConsumerDeps, "ch" | "log">, policy: RetryPolicy): Promise<void> {
+  const clicks: LinkClickMessage[] = [];
+  for (const message of batch.messages) {
+    if (isLinkClickMessage(message.body)) clicks.push(message.body);
+    else {
+      message.ack();
+      deps.log("undecodable", { id: message.id, queue: batch.queue });
+    }
+  }
+  if (clicks.length === 0) return;
+  try {
+    const rows: LinkClickInsertRow[] = clicks.map((click) => ({ site_id: click.chId, link_id: click.linkId, timestamp: click.timestamp }));
+    await deps.ch.insert("link_clicks", rows, { settings: { async_insert: 1, date_time_input_format: "best_effort" } });
+    for (const message of batch.messages) message.ack();
+    deps.log("clicks_written", { clicks: clicks.length });
+  } catch (error) {
+    const attempts = Math.max(...batch.messages.map((message) => message.attempts));
+    const delaySeconds = policy.delaySeconds(attempts);
+    deps.log(error instanceof ClickHouseUnavailable ? "clickhouse_unavailable" : "batch_failed", { queue: batch.queue, attempts, delaySeconds, error: String(error) });
     batch.retryAll({ delaySeconds });
   }
 }
@@ -491,7 +524,7 @@ async function inheritedContexts(
            SELECT tupleElement(k, 1) AS kind, tupleElement(k, 2) AS key, timestamp, session_id,
                   session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
                   session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content,
-                  session_entry_utm_term, session_entry_keyword, session_landing_page, country, region, city
+                  session_entry_utm_term, session_entry_keyword, session_landing_page, session_entry_link, country, region, city
            FROM recent_browser_events
            ARRAY JOIN [(toUInt8(${LOOKUP.session}), toUInt128(session_id)),
                        (toUInt8(${LOOKUP.person}), toUInt128(person_id)),
@@ -505,7 +538,7 @@ async function inheritedContexts(
                 b.session_entry_utm_medium AS session_entry_utm_medium, b.session_entry_utm_campaign AS session_entry_utm_campaign,
                 b.session_entry_utm_content AS session_entry_utm_content, b.session_entry_utm_term AS session_entry_utm_term,
                 b.session_entry_keyword AS session_entry_keyword, b.session_landing_page AS session_landing_page,
-                b.country AS country, b.region AS region, b.city AS city
+                b.session_entry_link AS session_entry_link, b.country AS country, b.region AS region, b.city AS city
          FROM lookups AS l
          ASOF INNER JOIN browser AS b ON l.kind = b.kind AND l.key = b.key AND l.at >= b.timestamp
          WHERE b.timestamp >= l.since
@@ -535,6 +568,7 @@ interface SessionRow {
   readonly session_entry_utm_term: string;
   readonly session_entry_keyword: string;
   readonly session_landing_page: string;
+  readonly session_entry_link: string;
   readonly country: string;
   readonly region: string;
   readonly city: string;
@@ -556,6 +590,7 @@ function contextOf(row: SessionRow): InheritedContext {
       },
       keyword: row.session_entry_keyword,
       landingPage: row.session_landing_page,
+      link: row.session_entry_link,
     },
     geo: { country: row.country, region: row.region, city: row.city },
   };
@@ -688,6 +723,7 @@ export function toRow(
           utm: NO_UTM,
           keyword: "",
           landingPage: "",
+          link: "",
         })
       : event.session;
   const geo = "inherit" in event.session ? inherited?.geo : envelope.geo;
@@ -713,6 +749,7 @@ export function toRow(
     session_entry_utm_term: stamp.utm.term,
     session_entry_keyword: stamp.keyword,
     session_landing_page: stamp.landingPage,
+    session_entry_link: stamp.link ?? "",
     country: geo?.country ?? "",
     region: geo?.region ?? "",
     city: geo?.city ?? "",

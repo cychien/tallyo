@@ -29,6 +29,7 @@ export const DERIVED_TABLES = [
   { table: "device_touches", time: { kind: "event_time", column: "timestamp" }, identity: { kind: "rewrite", columns: ["person_id"] } },
   { table: "recent_browser_events", time: { kind: "ttl" }, identity: { kind: "rewrite", columns: ["person_id"] } },
   { table: "geo_mixed_rows", time: { kind: "event_time", column: "timestamp" }, identity: { kind: "rewrite", columns: ["person_id", "visitor_no"] } },
+  { table: "link_clicks", time: { kind: "event_time", column: "timestamp" }, identity: { kind: "none" } },
   { table: "visit_rollups", time: { kind: "local_bucket", column: "bucket" }, identity: { kind: "fold" } },
   { table: "credit_rollups", time: { kind: "local_bucket", column: "bucket" }, identity: { kind: "none" } },
   { table: "conversion_rollup_days", time: { kind: "local_bucket", column: "bucket" }, identity: { kind: "none" } },

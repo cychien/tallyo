@@ -127,7 +127,7 @@ export function TrendCard({
 function LiveTile({ live }: { readonly live: LiveVisitors | undefined }) {
   return (
     <KpiTile
-      title={`近 ${live?.windowMinutes ?? 5} 分鐘內在網站上的不重複訪客（全站，不套用篩選），每 10 秒更新`}
+      title={`近 ${live?.windowMinutes ?? 5} 分鐘內在網站上的不重複訪客 (全站，不套用篩選)，每 10 秒更新`}
       label={
         <span className="flex items-center gap-[7px]">
           <i className="relative size-[7px] rounded-full bg-brand after:absolute after:-inset-1 after:animate-ping-soft after:rounded-full after:bg-brand" />

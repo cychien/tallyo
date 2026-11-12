@@ -6,6 +6,7 @@ import {
   searchKeyword,
 } from "./channel.js";
 import { inAppBrowserOf } from "./channel-rules.js";
+import { linkIdOf } from "./link-routes.js";
 import type { EdgeSiteConfig } from "./edge-config.js";
 import { emailKey, hashEmail } from "./email.js";
 import type { Geo, IngestEnvelope, IngestEvent, SessionStamp, TrackedEvent } from "./envelope.js";
@@ -20,7 +21,7 @@ import type { BrowserEvent, BrowserPayload, Revenue, ServerEvent, ServerPayload 
  * Browser events: timestamp = receivedAt - (payload.now - event.ts), clamped to [receivedAt - 24 h,
  * receivedAt] (the client clock's offset is not trusted, its elapsed time is, so a payload the
  * script resent after a 503 keeps the event's true time); the session stamp is derived from the
- * event's `entry` (channel via classifyChannel, referrer domain, utm, keyword, landing path) and
+ * event's `entry` (channel via classifyChannel, referrer domain, utm, keyword, landing path, link) and
  * the request's in-app browser, identical for every event of a session because both are. A
  * referrer on the site's own hostname, or one `isUnwantedReferrer` names (built-in gateways and
  * logins plus `config.unwantedReferrers`, D51), counts as none.
@@ -116,6 +117,7 @@ function sessionStampOf(
     utm,
     keyword: searchKeyword(utm.term, referrer),
     landingPage: landing.path,
+    link: linkIdOf(landing.params),
   };
 }
 

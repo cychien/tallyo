@@ -15,7 +15,7 @@ function Privacy() {
       title="隱私權政策"
       intro={
         <p>
-          Tallyo（以下稱「我們」）提供網站流量與營收分析服務。這份政策說明我們如何蒐集、使用與保護兩種資料：你使用 Tallyo 帳號時的資料，以及你在網站上安裝 Tallyo
+          Tallyo (以下稱「我們」) 提供網站流量與營收分析服務。這份政策說明我們如何蒐集、使用與保護兩種資料：你使用 Tallyo 帳號時的資料，以及你在網站上安裝 Tallyo
           追蹤碼後，我們代你處理的網站訪客資料。使用 Tallyo 即表示你已閱讀並同意這份政策，以及我們的<Link to="/terms" className="text-brand underline decoration-brand-line underline-offset-2">服務條款</Link>。
         </p>
       }
@@ -28,9 +28,9 @@ function Privacy() {
 
       <LegalSection title="二、我們蒐集的帳號資料">
         <LegalList>
-          <li>註冊資料：名字、Email、密碼（只保存雜湊後的值，我們看不到原始密碼）與你上傳的頭像。</li>
+          <li>註冊資料：名字、Email、密碼 (只保存雜湊後的值，我們看不到原始密碼) 與你上傳的頭像。</li>
           <li>用 Google 登入時，Google 提供的名字、Email 與頭像。</li>
-          <li>你建立的內容：組織、網站、目標、漏斗、儲存的報表、成員與邀請、API 金鑰（只保存雜湊後的值）。</li>
+          <li>你建立的內容：組織、網站、目標、漏斗、儲存的報表、成員與邀請、API 金鑰 (只保存雜湊後的值)。</li>
           <li>登入工作階段：瀏覽器的 User-Agent，用來讓你辨認並登出其他裝置。我們不在工作階段中保存你的 IP 位址。</li>
           <li>帳單：訂閱由 Polar 處理付款，我們只保存方案、訂閱狀態與用量，不保存信用卡號碼。</li>
         </LegalList>
@@ -39,7 +39,7 @@ function Privacy() {
       <LegalSection title="三、我們代你處理的網站訪客資料">
         <p>你在網站上安裝追蹤碼後，Tallyo 會處理以下資料：</p>
         <LegalList>
-          <li>匿名訪客 ID：首次造訪時隨機產生，存在訪客瀏覽器的 localStorage。若你透過同網域代理並開啟 cookie 選項，也會設定第一方 cookie（tly_id，最長 400 天）。</li>
+          <li>匿名訪客 ID：首次造訪時隨機產生，存在訪客瀏覽器的 localStorage。若你透過同網域代理並開啟 cookie 選項，也會設定第一方 cookie (tly_id，最長 400 天)。</li>
           <li>造訪內容：頁面網址、來源網站、UTM 參數、搜尋關鍵字、事件名稱與你傳送的事件屬性。</li>
           <li>營收：你傳送的訂單編號、金額與幣別。</li>
           <li>大略位置：由我們的網路服務供應商依連線推得的國家、地區與城市。</li>
@@ -48,7 +48,7 @@ function Privacy() {
         <p>為了保護訪客，我們採取以下做法：</p>
         <LegalList>
           <li>IP 位址只在收到請求的當下用來推算大略位置、過濾機器人與你設定排除的 IP，<b>不會被儲存</b>。</li>
-          <li>User-Agent 只用來辨識機器人與 App 內建瀏覽器（例如 LINE），不保存完整內容。</li>
+          <li>User-Agent 只用來辨識機器人與 App 內建瀏覽器 (例如 LINE)，不保存完整內容。</li>
           <li>事件中的 Email 會在收集端先雜湊再移除原文，我們不保存訪客的 Email。</li>
           <li>你可以開啟同意模式：在訪客同意前，追蹤碼只把資料放在記憶體中，不寫入瀏覽器。</li>
         </LegalList>
@@ -71,8 +71,8 @@ function Privacy() {
         <p>我們只把提供服務必要的資料交給以下廠商處理，並要求他們妥善保護：</p>
         <LegalList>
           <li>Cloudflare：網站代管、追蹤資料收集與寄送 Email。</li>
-          <li>Amazon Web Services：分析資料庫的主機（新加坡區域）。</li>
-          <li>Neon：帳號與設定資料庫（新加坡區域）。</li>
+          <li>Amazon Web Services：分析資料庫的主機 (新加坡區域)。</li>
+          <li>Neon：帳號與設定資料庫 (新加坡區域)。</li>
           <li>Polar：訂閱付款與發票。</li>
           <li>Google：你選擇用 Google 登入時。</li>
         </LegalList>
@@ -88,10 +88,10 @@ function Privacy() {
 
       <LegalSection title="七、資料保存">
         <LegalList>
-          <li>網站訪客資料在所有方案（含試用）都保存 25 個月，超過期限會自動刪除。</li>
+          <li>網站訪客資料在所有方案 (含試用) 都保存 25 個月，超過期限會自動刪除。</li>
           <li>試用結束、扣款失敗或訂閱取消後，組織的資料保留 90 天；期滿前沒有恢復付費，組織、網站與所有訪客資料會一併刪除，刪除前 7 天會寄信通知擁有者。</li>
           <li>刪除網站或組織後，相關的訪客資料會一併刪除。</li>
-          <li>帳號資料在你使用服務期間保存。你要求刪除帳號後，我們會刪除或去識別化，但依法必須保留的紀錄（例如交易紀錄）除外。</li>
+          <li>帳號資料在你使用服務期間保存。你要求刪除帳號後，我們會刪除或去識別化，但依法必須保留的紀錄 (例如交易紀錄) 除外。</li>
         </LegalList>
       </LegalSection>
 

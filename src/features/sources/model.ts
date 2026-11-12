@@ -13,7 +13,9 @@ export const RANKING_LIMIT = 500;
 /** Metrics every row carries, so switching columns never refetches. */
 export const COLUMN_METRICS = ["visitors", "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const satisfies readonly MetricName[];
 export type ColumnMetric = (typeof COLUMN_METRICS)[number];
-export type ColumnKey = ColumnMetric | "change" | "share";
+/** A goal's completions as a column of its own, picked like any other and sortable. */
+export type GoalColumn = Extract<MetricKey, `goal:${string}:conversions`>;
+export type ColumnKey = ColumnMetric | "change" | "share" | GoalColumn;
 export const COLUMN_ORDER: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate", "orders", "revenue", "paying_visitors", "revenue_per_visitor"];
 export const DEFAULT_COLUMNS: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate"];
 
@@ -29,14 +31,23 @@ export function isAdditive(key: MetricKey): boolean {
   return !isRate(key);
 }
 
-export function columnsFor(metric: MetricKey, picked: readonly ColumnKey[], compare: boolean): readonly ColumnKey[] {
-  return COLUMN_ORDER.filter((column) => picked.includes(column) && column !== metric && (column !== "change" || compare) && (column !== "share" || isAdditive(metric)));
+export function goalColumnOf(goalId: string): GoalColumn {
+  return `goal:${goalId}:conversions` as GoalColumn;
 }
 
-export function columnLabel(column: ColumnKey): string {
+export function isGoalColumn(column: string): column is GoalColumn {
+  return /^goal:[^:]+:conversions$/.test(column);
+}
+
+/** The columns shown: the picked ones of COLUMN_ORDER, then the picked goals in the site's order, never the ranked metric twice. */
+export function columnsFor(metric: MetricKey, picked: readonly ColumnKey[], compare: boolean, goals: readonly GoalColumn[] = []): readonly ColumnKey[] {
+  return [...COLUMN_ORDER, ...goals].filter((column) => picked.includes(column) && column !== metric && (column !== "change" || compare) && (column !== "share" || isAdditive(metric)));
+}
+
+export function columnLabel(column: ColumnKey, labels?: MetricLabelContext): string {
   if (column === "change") return "較前期";
   if (column === "share") return "佔比";
-  return metricLabel(column);
+  return metricLabel(column, labels);
 }
 
 export interface SourceRow {

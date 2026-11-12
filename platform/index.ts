@@ -5,6 +5,7 @@ import type { PluginHost } from "@parlor/server";
 import { type AnalyticsClickHouse, analyticsClickHouse } from "../analytics/index.js";
 import { type PolarApi, polarApi, polarUnconfigured } from "../billing/index.js";
 import { type ClickHouseHttp, createClickHouseHttp } from "../clickhouse/http.js";
+import { type LinkSafety, unconfiguredSafety, webRiskSafety } from "../links/index.js";
 import { cloudflareMailer, consoleMailer, type Mailer } from "./mailer.js";
 
 /**
@@ -18,6 +19,8 @@ export interface Platform {
   readonly edge: EdgeStore;
   readonly polar: PolarApi;
   readonly mailer: Mailer;
+  /** Checks a tracking link's destination against known malware and phishing (links/safety.ts). */
+  readonly linkSafety: LinkSafety;
   readonly now: () => Date;
   /** Public origin of the app, for links in emails and Polar return URLs. */
   readonly origin: string;
@@ -93,6 +96,7 @@ function build(): Platform {
       return polar;
     },
     mailer: process.env.MAIL_FROM ? cloudflareMailer({ from: process.env.MAIL_FROM }) : consoleMailer(),
+    linkSafety: process.env.WEB_RISK_API_KEY ? webRiskSafety(process.env.WEB_RISK_API_KEY) : unconfiguredSafety,
     now: () => new Date(),
     origin: env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, ""),
     background: (work) => {

@@ -1,8 +1,10 @@
 import type { SiteHandle } from "../tenancy/index.js";
+import { isLinkDimension, type LinkDimensionName } from "./catalog.js";
 import { dimensionExpr } from "./compile/predicates.js";
 import { p, SITE_PARAM, type Sql, sql, tenantQuery } from "./compile/sql.js";
 import { windowPredicate } from "./compile/source.js";
 import type { AnalyticsDeps } from "./engine.js";
+import { EMPTY_LINK_CATALOG } from "./links.js";
 import type { DimensionRef, Range } from "./model.js";
 import { resolveDimension, resolveRange } from "./resolve.js";
 
@@ -66,6 +68,7 @@ export async function suggestValues(
   range: Range,
   prefix: string,
 ): Promise<readonly NameCount[]> {
+  if (typeof dimension === "string" && isLinkDimension(dimension)) return suggestLinkValues(deps, site, dimension, range, prefix);
   const resolved = resolveDimension(dimension);
   if (resolved.kind === "builtin" && "values" in resolved.spec && resolved.spec.values) {
     const lower = prefix.toLowerCase();
@@ -79,6 +82,43 @@ export async function suggestValues(
     (window) => sql`SELECT ${value} AS name, count() AS events FROM site_events(site_id = ${SITE_PARAM}) AS e
 WHERE ${window} AND name != '' AND startsWith(lower(name), lower(${p.string(prefix)})) GROUP BY name ORDER BY events DESC, name LIMIT 50`,
   );
+}
+
+/**
+ * A link dimension's values come from the site's links, each with the events of the visits its links
+ * started: a link's id, an owner's id or a tag, matched by `prefix` on what a person reads (the link's
+ * or the owner's name, the tag), most events first. Links nobody visited yet are offered too.
+ */
+async function suggestLinkValues(deps: AnalyticsDeps, site: SiteHandle, dimension: LinkDimensionName, range: Range, prefix: string): Promise<readonly NameCount[]> {
+  const [catalog, counts] = await Promise.all([
+    deps.links ? deps.links(site) : EMPTY_LINK_CATALOG,
+    names(
+      deps,
+      site,
+      range,
+      (window) => sql`SELECT toString(e.session_entry_link) AS name, count() AS events FROM site_events(site_id = ${SITE_PARAM}) AS e
+WHERE ${window} AND e.session_entry_link != '' GROUP BY name`,
+    ),
+  ]);
+  const eventsOf = new Map(counts.map((row) => [row.name, row.events]));
+  const lower = prefix.toLowerCase();
+  const totals = new Map<string, { readonly label: string; events: number }>();
+  const add = (value: string, label: string, events: number) => {
+    if (value === "" || !label.toLowerCase().startsWith(lower)) return;
+    const entry = totals.get(value) ?? { label, events: 0 };
+    entry.events += events;
+    totals.set(value, entry);
+  };
+  for (const link of catalog.links) {
+    const events = eventsOf.get(link.id) ?? 0;
+    if (dimension === "link") add(link.id, link.name, events);
+    else if (dimension === "link_owner") add(link.ownerId, link.ownerName, events);
+    else for (const tag of link.tags) add(tag, tag, events);
+  }
+  return [...totals.entries()]
+    .sort((a, b) => b[1].events - a[1].events || a[1].label.localeCompare(b[1].label))
+    .slice(0, 50)
+    .map(([name, entry]) => ({ name, events: entry.events }));
 }
 
 /** The country each city was seen in most over a range: a city's name alone does not say where it is. */

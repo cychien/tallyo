@@ -48,6 +48,24 @@ describe("A6 session edges", () => {
     expect(result[50]).toEqual({ id: "s2", isEntry: true });
   });
 
+  test("a tracking link's id is a tag: another link starts a new session, the same one does not, a malformed id is ignored", () => {
+    expect(
+      visit([
+        { at: T0, search: "?_tl=lnk_mia00001" },
+        { at: T0 + MINUTE, search: "?_tl=lnk_mia00001" },
+        { at: T0 + 2 * MINUTE, search: "?_tl=lnk_line0001" },
+        { at: T0 + 3 * MINUTE, search: "?_tl=not-a-link" },
+      ]),
+    ).toEqual([
+      { id: "s1", isEntry: true },
+      { id: "s1", isEntry: false },
+      { id: "s2", isEntry: true },
+      { id: "s2", isEntry: false },
+    ]);
+    expect(pageTagsOf("?_tl=lnk_mia00001&utm_source=ig")).toMatchObject({ link: "lnk_mia00001", utmSource: "ig" });
+    expect(pageTagsOf("?_tl=bad")).toBeUndefined();
+  });
+
   test("a mid-visit utm or click-id change starts a new session; a reload of the same tagged URL does not", () => {
     expect(
       visit([

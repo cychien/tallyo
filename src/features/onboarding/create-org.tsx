@@ -73,7 +73,7 @@ const SAMPLE_SITES = [
 ] as const;
 
 const SAMPLE_MEMBERS = [
-  { initial: "陳", tone: "bg-[#faedd9] text-[#9a7448]", name: "陳小明（你）", email: "ming@haowu.tw", role: "擁有者", owner: true },
+  { initial: "陳", tone: "bg-[#faedd9] text-[#9a7448]", name: "陳小明 (你)", email: "ming@haowu.tw", role: "擁有者", owner: true },
   { initial: "林", tone: "bg-tone-green-bg text-tone-green-fg", name: "林佳穎", email: "jiaying@haowu.tw", role: "管理員", owner: false },
   { initial: "王", tone: "bg-tone-slate-bg text-tone-slate-fg", name: "王志豪", email: "jhihhao@haowu.tw", role: "檢視者", owner: false },
   { initial: "張", tone: "bg-tone-clay-bg text-tone-clay-fg", name: "張雅婷", email: "yating@agency.tw", role: "檢視者", owner: false },

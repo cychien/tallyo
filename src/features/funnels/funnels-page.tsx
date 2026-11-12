@@ -117,29 +117,24 @@ export function FunnelsPage({ siteId, search, onChange }: { readonly siteId: str
 
 function NoFunnels({ siteId, goals, canAdmin, onCreate }: { readonly siteId: string; readonly goals: readonly GoalRef[]; readonly canAdmin: boolean; readonly onCreate: (example: FunnelDraft) => void }) {
   const pages = useActionQuery("suggestValues", { siteId, dimension: "page", range: { last: "30d" }, prefix: "" }, { enabled: canAdmin });
+  const create = () => {
+    const example = exampleFunnel(goals, (pages.data ?? []).map((row) => row.name).filter(Boolean));
+    onCreate({ ...example, windowDays: DEFAULT_WINDOW_DAYS });
+  };
+  const button = canAdmin ? (
+    <Button variant="primary" icon={PlusIcon} onClick={create}>
+      新增漏斗
+    </Button>
+  ) : null;
   return (
     <>
       <PageHeader title="漏斗分析" />
+      <div className="mb-4 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-3">
+        <h2 className="text-13.5 font-medium text-mute">尚無漏斗</h2>
+        <div className="ml-auto flex gap-2">{button}</div>
+      </div>
       <Card>
-        <EmptyState
-          icon={FilterIcon}
-          title="還沒有漏斗"
-          className="py-14"
-          action={
-            canAdmin ? (
-              <Button
-                variant="primary"
-                icon={PlusIcon}
-                onClick={() => {
-                  const example = exampleFunnel(goals, (pages.data ?? []).map((row) => row.name).filter(Boolean));
-                  onCreate({ ...example, windowDays: DEFAULT_WINDOW_DAYS });
-                }}
-              >
-                新增漏斗
-              </Button>
-            ) : null
-          }
-        >
+        <EmptyState icon={FilterIcon} title="還沒有漏斗" className="py-14" action={button}>
           {canAdmin ? null : "請組織的管理員新增。"}
         </EmptyState>
       </Card>
@@ -303,7 +298,7 @@ function Summary({ result, comparison, stale }: { readonly result: FunnelResult;
   return (
     <span aria-busy={stale || undefined} className={cx("text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", settling(stale))}>
       <b>{formatNumber(counts[0])}</b> 人進入漏斗 · <b>{formatNumber(counts.at(-1))}</b> 人完成 · 整體轉換率 <b>{formatPercent(result.total.conversion)}</b>
-      {comparison ? `（全部訪客 ${formatPercent(comparison.total.conversion)}）` : null}
+      {comparison ? `(全部訪客 ${formatPercent(comparison.total.conversion)})` : null}
     </span>
   );
 }

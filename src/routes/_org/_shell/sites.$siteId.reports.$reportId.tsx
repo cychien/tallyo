@@ -76,7 +76,7 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
   const run = useActionQuery("runReport", { siteId, reportId: report.id });
   const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
   const goalNames = new Map(goals.map((goal) => [goal.id as string, goal.name]));
-  for (const issue of run.data?.issues ?? []) if (issue.kind === "goal_deleted") goalNames.set(issue.goalId, `${issue.goalName}（已刪除）`);
+  for (const issue of run.data?.issues ?? []) if (issue.kind === "goal_deleted") goalNames.set(issue.goalId, `${issue.goalName} (已刪除)`);
   const labels = { goalNames };
   const category = CATEGORIES[reportCategory(report.definition, report.charts)];
   const cards = report.charts.map(savedCardOf);

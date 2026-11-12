@@ -8,6 +8,7 @@ import { platform } from "../platform/index.js";
 import { billingAccounts, reportSnapshots, sites } from "../schema/index.js";
 import { formatScope, type SiteHandle, type SiteId } from "../tenancy/index.js";
 import { goalRecords } from "./goal-records.js";
+import { linkCatalog } from "./link-catalog.js";
 
 /**
  * Stale-while-revalidate reports. Every report a site's viewers or agents run is stored in
@@ -40,6 +41,7 @@ export function analyticsDeps(db: Database): AnalyticsDeps {
   return {
     clickhouse: platform().analytics,
     goals: (site, ids) => goalRecords(db, site, ids),
+    links: (site) => linkCatalog(db, site),
     now: () => platform().now(),
   };
 }

@@ -42,6 +42,9 @@ export const zhTW = {
   "dimension.utm_term": "utm_term",
   "dimension.search_keyword": "搜尋關鍵字",
   "dimension.landing_page": "到達頁",
+  "dimension.link": "追蹤連結",
+  "dimension.link_owner": "對象",
+  "dimension.link_tag": "標籤",
   "dimension.country": "國家",
   "dimension.region": "地區",
   "dimension.city": "城市",
@@ -90,5 +93,5 @@ export const zhTW = {
   "role.viewer": "檢視者",
   "settings.unwanted_referrers": "不算來源的網域",
   "settings.unwanted_referrers.help":
-    "從這些網域回到網站的造訪不會成為來源。金流與登入服務（綠界、藍新、LINE Pay、街口、PayPal、Stripe、Google 與 LINE 登入等）已內建，不必再加。",
+    "從這些網域回到網站的造訪不會成為來源。金流與登入服務 (綠界、藍新、LINE Pay、街口、PayPal、Stripe、Google 與 LINE 登入等) 已內建，不必再加。",
 } as const satisfies CatalogLabels & Record<string, string>;

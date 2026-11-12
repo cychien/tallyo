@@ -332,7 +332,7 @@ function fitText(planId: PlanId, seats: Seats, by: Date): Notice {
       paragraph(
         `${plan.label} 方案最多 `,
         bold(`${plan.maxSites ?? "不限"} 個網站、${plan.maxMembers ?? "不限"} 位成員`),
-        `，目前有 ${seats.sites} 個網站、${seats.members} 位成員（含待接受的邀請）。`,
+        `，目前有 ${seats.sites} 個網站、${seats.members} 位成員 (含待接受的邀請)。`,
       ),
       paragraph("請在 ", bold(deadline), " 前選出要保留的。選好之前，擁有者暫時無法查看報表。"),
       button("選擇要保留的", link),

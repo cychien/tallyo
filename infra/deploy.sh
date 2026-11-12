@@ -28,9 +28,11 @@ cd "$ROOT"
 
 echo "== configs: KV namespace $KV_ID, collector on $COLLECT_HOST, app on $APP_HOST"
 sed -i.bak -E "s#\"id\": \"[^\"]*\"#\"id\": \"$KV_ID\"#; s#\"pattern\": \"[^\"]*\"#\"pattern\": \"$COLLECT_HOST\"#" workers/collect/wrangler.jsonc
+sed -i.bak -E "s#\"id\": \"[^\"]*\"#\"id\": \"$KV_ID\"#; s#\"queue\": \"tallyo-clicks(-staging)?\"#\"queue\": \"tallyo-clicks$SUFFIX\"#" workers/link/wrangler.jsonc
 sed -i.bak -E "s#id: \"[^\"]*\" \}#id: \"$KV_ID\" }#" parlor.config.ts
 sed -i.bak -E "s#\"queue\": \"tallyo-events(-staging)?\"#\"queue\": \"tallyo-events$SUFFIX\"#; s#\"queue\": \"tallyo-events-parked(-staging)?\"#\"queue\": \"tallyo-events-parked$SUFFIX\"#; s#\"dead_letter_queue\": \"[^\"]*\"#\"dead_letter_queue\": \"tallyo-events-parked$SUFFIX\"#" workers/pipeline/wrangler.jsonc workers/collect/wrangler.jsonc
-rm -f workers/collect/wrangler.jsonc.bak workers/pipeline/wrangler.jsonc.bak parlor.config.ts.bak
+sed -i.bak -E "s#\"queue\": \"tallyo-clicks(-staging)?\"#\"queue\": \"tallyo-clicks$SUFFIX\"#" workers/pipeline/wrangler.jsonc
+rm -f workers/collect/wrangler.jsonc.bak workers/pipeline/wrangler.jsonc.bak workers/link/wrangler.jsonc.bak parlor.config.ts.bak
 
 echo "== waiting for ClickHouse at $CLICKHOUSE_URL (a new host installs it on first boot)"
 for _ in $(seq 1 90); do curl -sf "$CLICKHOUSE_URL/ping" >/dev/null && break; sleep 10; done
@@ -59,6 +61,9 @@ put CLICKHOUSE_PIPELINE_PASSWORD "$(out .clickhouse_role_passwords.value.pipelin
 put JOBS_SECRET "$JOBS_SECRET" workers/pipeline/wrangler.jsonc
 if [ -n "${FX_API_KEY:-}" ]; then put FX_API_KEY "$FX_API_KEY" workers/pipeline/wrangler.jsonc; fi
 npx wrangler deploy -c workers/pipeline/wrangler.jsonc --var "CLICKHOUSE_URL:$CLICKHOUSE_URL" --var "APP_ORIGIN:https://$APP_HOST"
+
+echo "== link Worker (production only: tallyo.link has no staging twin)"
+if [ "$ENVIRONMENT" = production ]; then npx wrangler deploy -c workers/link/wrangler.jsonc; fi
 
 echo "== app"
 APP_HOST="$APP_HOST" pnpm -s parlor deploy

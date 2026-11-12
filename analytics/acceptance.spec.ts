@@ -8,6 +8,7 @@ import { analyticsClickHouse } from "./clickhouse.js";
 import { type AnalyticsDeps, runQuery } from "./engine.js";
 import { type QueryResult, type ReportDefinitionInput, reportDefinitionSchema } from "./model.js";
 import { evaluateReference, type ReferenceData } from "./reference.js";
+import type { LinkCatalog } from "./links.js";
 import type { GoalRecord } from "./resolve.js";
 
 /**
@@ -38,23 +39,35 @@ const FX: FxRate[] = [
   { day: "2026-06-01", currency: "JPY", perUsd: 150 },
 ];
 
+const MIA = "own_mia00001";
+const LINE = "own_line0001";
+const LINKS: LinkCatalog = {
+  links: [
+    { id: "lnk_ad000001", name: "Mia 雙 11 開箱", ownerId: MIA, ownerName: "Mia", tags: ["網紅", "雙 11"] },
+    { id: "lnk_line0001", name: "LINE 推播", ownerId: LINE, ownerName: "LINE 官方帳號", tags: ["雙 11"] },
+    { id: "lnk_fb000001", name: "Mia 秋季貼文", ownerId: MIA, ownerName: "Mia", tags: ["網紅"] },
+    { id: "lnk_edm00001", name: "十月電子報", ownerId: "", ownerName: "", tags: [] },
+    { id: "lnk_bio00001", name: "Mia 個人簡介", ownerId: MIA, ownerName: "Mia", tags: ["常駐"] },
+  ],
+};
+
 const EMAIL_BOB = `em_${"b".repeat(64)}`;
 const KHH = { country: "TW", region: "TW-KHH", city: "Kaohsiung" };
 
 function seedSite(seed: Seed): void {
   // A5: anonymous on a phone from a Google ad, logs in, later buys on a laptop.
-  seed.visit({ who: "a-phone", at: "2026-10-03T10:00:00+08:00", channel: "Paid Search", referrer: "google.com.tw", utm: { source: "google", medium: "cpc", campaign: "brand" }, landing: "/pricing", events: [{ path: "/pricing" }, { path: "/pricing/pro", after: 2 }] });
+  seed.visit({ who: "a-phone", at: "2026-10-03T10:00:00+08:00", channel: "Paid Search", referrer: "google.com.tw", utm: { source: "google", medium: "cpc", campaign: "brand" }, link: "lnk_ad000001", landing: "/pricing", events: [{ path: "/pricing" }, { path: "/pricing/pro", after: 2 }] });
   seed.identify("a-phone", "alice", "2026-10-03T10:05:00+08:00");
   seed.visit({ who: "a-laptop", at: "2026-10-10T20:00:00+08:00", events: [{ path: "/" }, { name: "signup", after: 1 }] });
   seed.identify("a-laptop", "alice", "2026-10-10T20:02:00+08:00");
   seed.visit({ who: "alice", anon: "a-laptop", at: "2026-10-10T20:03:00+08:00", events: [{ path: "/checkout" }, { name: "purchase", after: 2, properties: { plan: "pro" }, revenue: { orderId: "O1", amount: 1990, currency: "TWD" } }] });
 
   // A23: the same email on a phone and a laptop, never identified; mixed currencies.
-  seed.visit({ who: "b-phone", at: "2026-10-05T12:00:00+08:00", channel: "Organic Social", referrer: "line.me", events: [{ path: "/blog/post" }, { name: "purchase", after: 3, emailKey: EMAIL_BOB, properties: { plan: "basic" }, revenue: { orderId: "O2", amount: 100, currency: "USD" } }] });
+  seed.visit({ who: "b-phone", at: "2026-10-05T12:00:00+08:00", channel: "Organic Social", referrer: "line.me", link: "lnk_line0001", events: [{ path: "/blog/post" }, { name: "purchase", after: 3, emailKey: EMAIL_BOB, properties: { plan: "basic" }, revenue: { orderId: "O2", amount: 100, currency: "USD" } }] });
   seed.visit({ who: "b-laptop", at: "2026-10-20T09:00:00+08:00", events: [{ path: "/" }, { name: "purchase", after: 4, emailKey: EMAIL_BOB, properties: { plan: "pro" }, revenue: { orderId: "O3", amount: 5000, currency: "JPY" } }] });
 
   // A16 and a duplicate order_id: the script and the server both report O4; a server-only O5.
-  seed.visit({ who: "c-1", at: "2026-10-12T15:00:00+08:00", channel: "Paid Social", referrer: "facebook.com", utm: { source: "facebook", medium: "paid_social", campaign: "autumn" }, landing: "/landing/autumn", events: [{ path: "/landing/autumn" }, { name: "purchase", after: 60, properties: { plan: "pro" }, revenue: { orderId: "O4", amount: 2990, currency: "TWD" } }] });
+  seed.visit({ who: "c-1", at: "2026-10-12T15:00:00+08:00", channel: "Paid Social", referrer: "facebook.com", utm: { source: "facebook", medium: "paid_social", campaign: "autumn" }, link: "lnk_fb000001", landing: "/landing/autumn", events: [{ path: "/landing/autumn" }, { name: "purchase", after: 60, properties: { plan: "pro" }, revenue: { orderId: "O4", amount: 2990, currency: "TWD" } }] });
   seed.identify("c-1", "carol", "2026-10-12T15:01:00+08:00");
   seed.serverEvent("carol", "2026-10-12T17:00:00+08:00", { name: "purchase", properties: { plan: "pro" }, revenue: { orderId: "O4", amount: 2990, currency: "TWD" } });
   seed.serverEvent("carol", "2026-10-12T18:00:00+08:00", { name: "purchase", properties: { plan: "addon" }, revenue: { orderId: "O5", amount: 500, currency: "TWD" } });
@@ -74,7 +87,7 @@ function seedSite(seed: Seed): void {
   // A8 cross-device: a later non-Direct touch on another merged device wins.
   seed.visit({ who: "h-1", at: "2026-10-02T09:00:00+08:00", channel: "Paid Search", referrer: "google.com", utm: { source: "google", medium: "cpc", campaign: "generic" }, landing: "/pricing" });
   seed.identify("h-1", "hank", "2026-10-02T09:02:00+08:00");
-  seed.visit({ who: "h-2", at: "2026-10-08T21:00:00+08:00", channel: "Email", utm: { source: "newsletter", medium: "email", campaign: "oct" }, landing: "/news/oct" });
+  seed.visit({ who: "h-2", at: "2026-10-08T21:00:00+08:00", channel: "Email", utm: { source: "newsletter", medium: "email", campaign: "oct" }, link: "lnk_edm00001", landing: "/news/oct" });
   seed.identify("h-2", "hank", "2026-10-08T21:01:00+08:00");
   seed.visit({ who: "hank", anon: "h-1", at: "2026-10-09T08:00:00+08:00", events: [{ path: "/pricing" }, { name: "purchase", after: 1, properties: { plan: "pro" }, revenue: { orderId: "O7", amount: 1000, currency: "TWD" } }] });
 
@@ -100,9 +113,10 @@ beforeAll(async () => {
   deps = {
     clickhouse: analyticsClickHouse(roleCredentials(ch, "tallyo_analytics")),
     goals: async (_, ids) => ids.flatMap((id) => (GOALS.get(id) ? [GOALS.get(id)!] : [])),
+    links: async () => LINKS,
     now: () => NOW,
   };
-  data = await referenceData(ch.owner, { chId: SITE, timezone: "Asia/Taipei", currency: "TWD" }, GOALS, FX);
+  data = { ...(await referenceData(ch.owner, { chId: SITE, timezone: "Asia/Taipei", currency: "TWD" }, GOALS, FX)), links: LINKS };
 }, 60_000);
 
 function comparable(result: QueryResult) {
@@ -244,6 +258,30 @@ describe("A8 rankings", () => {
     });
   });
 
+  test("link owners and tags credit the visit's tracking link, a tag ranking counting a link under each of its tags", async () => {
+    const revenueBy = async (dimension: "link_owner" | "link_tag") => {
+      const { actual } = await both({ range: OCTOBER, report: { kind: "ranking", dimension, metrics: ["revenue", "visitors"] } });
+      if (actual.kind !== "ranking") throw new Error("ranking expected");
+      return Object.fromEntries(actual.rows.filter((row) => row.values.revenue).map((row) => [row.value, row.values.revenue]));
+    };
+    // alice's ad link (Mia; 網紅, 雙 11) 1990, bob's LINE link (雙 11) 4200, carol's Facebook link (Mia; 網紅) 3490;
+    // gina came without a link and hank's last touch is the untagged newsletter link with no owner: 800 + 1000.
+    expect(await revenueBy("link_owner")).toEqual({ [MIA]: 5480, [LINE]: 4200, "": 1800 });
+    expect(await revenueBy("link_tag")).toEqual({ "網紅": 5480, "雙 11": 6190, "": 1800 });
+  });
+
+  test("a funnel filtered to visits from links with an owner and broken down by owner matches the reference", async () => {
+    for (const attribution of models) {
+      const { actual, expected } = await both({
+        range: OCTOBER,
+        attribution,
+        filters: [{ dimension: "link_owner", op: "is_not", values: [""] }],
+        report: { kind: "funnel", steps: [{ match: { kind: "pageview", path: "/*", where: [] } }, { match: { kind: "event", event: "purchase", where: [] } }], breakdown: "link_owner" },
+      });
+      expect(comparable(actual)).toEqual(comparable(expected));
+    }
+  });
+
   test("events count every event, not persons", async () => {
     const { actual, expected } = await both({ range: OCTOBER, report: { kind: "ranking", dimension: "event", metrics: ["events", "visitors"] } });
     expect(comparable(actual)).toEqual(comparable(expected));
@@ -311,6 +349,13 @@ describe("A10 filters read conversions through the attribution model", () => {
     [{ dimension: "landing_page", op: "contains", values: ["/pricing"] }, { dimension: "landing_page", op: "is", values: ["/news/oct"] }],
     [{ dimension: "source", op: "is", values: ["google.com.tw · Paid Search", "Email"] }],
     [{ dimension: "source", op: "contains", values: ["· organic"] }, { dimension: "country", op: "is", values: ["TW"] }],
+    [{ dimension: "link_owner", op: "is", values: [MIA] }],
+    [{ dimension: "link_owner", op: "is_not", values: [""] }],
+    [{ dimension: "link_tag", op: "is", values: ["雙 11"] }, { dimension: "link_owner", op: "contains", values: ["mi"] }],
+    [{ dimension: "link_tag", op: "is_not", values: ["雙 11"] }, { dimension: "channel", op: "is_not", values: ["Direct"] }],
+    [{ dimension: "link", op: "contains", values: ["開箱", "電子報"] }],
+    [{ dimension: "link", op: "is", values: ["lnk_line0001", ""] }],
+    [{ dimension: "link_tag", op: "regex", values: ["^常"] }],
   ];
   for (const [index, filters] of filterSets.entries()) {
     for (const attribution of ["last_non_direct", "first_touch", "converting_session"] as const) {
@@ -324,7 +369,7 @@ describe("A10 filters read conversions through the attribution model", () => {
   }
 
   test("a filtered view equals the matching ranking row under the same model", async () => {
-    for (const dimension of ["channel", "source"] as const) {
+    for (const dimension of ["channel", "source", "link", "link_owner", "link_tag"] as const) {
       for (const attribution of ["last_non_direct", "first_touch", "converting_session"] as const) {
         const ranking = await both({ range: OCTOBER, attribution, report: { kind: "ranking", dimension, metrics: [...RANKING_METRICS] } });
         if (ranking.actual.kind !== "ranking") throw new Error("ranking expected");

@@ -20,16 +20,19 @@ export interface ComparedSource {
   readonly color: string;
 }
 
-/** The filters that narrow a trend to one source: the page's own, with its source filters replaced. */
-export function sourceFilters(filters: ReportSearch["filters"], sources: readonly string[]): ReportSearch["filters"] {
-  return [...filters.filter((filter) => filter.dimension !== "source"), { dimension: "source", op: "is", values: [...sources] }];
+/** What the page ranks by: sources, or the tracking links and their owners or tags. */
+export type RankedDimension = "source" | "link" | "link_owner" | "link_tag";
+
+/** The filters that narrow a trend to one ranked value: the page's own, with its filters on that dimension replaced. */
+export function sourceFilters(filters: ReportSearch["filters"], sources: readonly string[], dimension: RankedDimension = "source"): ReportSearch["filters"] {
+  return [...filters.filter((filter) => filter.dimension !== dimension), { dimension, op: "is", values: [...sources] }];
 }
 
 /**
  * One trend query per compared source, since a trend has no breakdown: each narrows the page's
  * filters to its source, and the lines share buckets because they share the range and interval.
  */
-function useSourceTrends(siteId: string, search: ReportSearch, sources: readonly ComparedSource[], metric: MetricKey, interval: Interval) {
+function useSourceTrends(siteId: string, search: ReportSearch, sources: readonly ComparedSource[], metric: MetricKey, interval: Interval, dimension: RankedDimension) {
   const client = useActionClient();
   const queryClient = useQueryClient();
   return useQueries({
@@ -37,7 +40,7 @@ function useSourceTrends(siteId: string, search: ReportSearch, sources: readonly
       const input: QueryInput = {
         siteId,
         range: rangeOf(search.range),
-        filters: sourceFilters(search.filters, [source]),
+        filters: sourceFilters(search.filters, [source], dimension),
         attribution: search.attribution,
         report: { kind: "trend", interval, metrics: [metricRefOf(metric)] },
       };
@@ -75,6 +78,8 @@ export function SourceTrendCard({
   interval,
   onRemove,
   onSave,
+  dimension = "source",
+  labelOf,
 }: {
   readonly siteId: string;
   readonly search: ReportSearch;
@@ -86,8 +91,12 @@ export function SourceTrendCard({
   readonly interval: Interval;
   readonly onRemove: (source: string) => void;
   readonly onSave: (() => void) | undefined;
+  readonly dimension?: RankedDimension;
+  /** A ranked value's name when it is not a source (a link's, an owner's). */
+  readonly labelOf?: ((value: string) => string) | undefined;
 }) {
-  const queries = useSourceTrends(siteId, search, sources, metric, interval);
+  const textOf = (value: string) => labelOf?.(value) ?? sourceText(value, ambiguous.has(value));
+  const queries = useSourceTrends(siteId, search, sources, metric, interval, dimension);
   const stale = queries.some((query) => query.data === undefined || isSettling(query)) && queries.some((query) => query.data !== undefined);
   const shown = useSettled({ metric, sources, interval }, queries.map((query) => query.data as TrendResult | undefined), !stale);
   const results = shown.data;
@@ -97,7 +106,7 @@ export function SourceTrendCard({
   const range = results.find((result) => result !== undefined)?.meta.range;
   const multiDay = range !== undefined && range.from !== range.to;
   const drawn = shown.view;
-  const series: TrendSeries[] = drawn.sources.map(({ source, color }) => ({ key: source, label: sourceText(source, ambiguous.has(source)), color }));
+  const series: TrendSeries[] = drawn.sources.map(({ source, color }) => ({ key: source, label: textOf(source), color }));
 
   return (
     <Card className="mt-4">
@@ -109,10 +118,10 @@ export function SourceTrendCard({
             {sources.map(({ source, color }) => (
               <li key={source} className="flex h-[26px] min-w-0 items-center gap-1.5 rounded-[7px] bg-well pr-1.5 pl-[9px] text-12.5 font-medium text-ink">
                 <i className="size-2 shrink-0 rounded-[2px]" style={{ background: color }} />
-                <span className="truncate">{sourceText(source, ambiguous.has(source))}</span>
+                <span className="truncate">{textOf(source)}</span>
                 <button
                   type="button"
-                  aria-label={`不再比較 ${sourceText(source, ambiguous.has(source))}`}
+                  aria-label={`不再比較 ${textOf(source)}`}
                   onClick={() => onRemove(source)}
                   className="grid size-4 shrink-0 place-items-center rounded-[4px] text-faint hover:bg-white hover:text-ink"
                 >

@@ -116,7 +116,7 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
               return (
                 <Row key={member.userId} className={MEMBER_ROW} on={on}>
                   <Checkbox checked={on} label={`保留 ${member.name}`} disabled={self || (!on && keptMembers >= memberRoom)} onChange={(next) => toggle("userIds", member.userId, next)} />
-                  <Who avatar={<Avatar kind="person" name={member.name} seed={member.userId} image={member.image} size={28} />} name={self ? `${member.name}（你）` : member.name} detail={member.email} />
+                  <Who avatar={<Avatar kind="person" name={member.name} seed={member.userId} image={member.image} size={28} />} name={self ? `${member.name} (你)` : member.name} detail={member.email} />
                   <span className="hidden text-13 text-ink-2 @2xl/main:block">{ROLE_LABELS[member.role]}</span>
                   <span className="hidden text-right text-12.5 text-mute-2 @2xl/main:block">{lastUsed(member, self)}</span>
                   <span className="flex justify-end">{on ? <Keeps /> : <Goes icon={UserRemove01Icon}>移除</Goes>}</span>

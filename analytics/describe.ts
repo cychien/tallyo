@@ -31,6 +31,8 @@ export interface QueryModelDescription {
     readonly attribution: readonly AttributionModel[];
     /** Closed value set, when the dimension has one (channel). */
     readonly values?: readonly string[] | undefined;
+    /** What the dimension's values are, when its name does not say. */
+    readonly note?: string | undefined;
   }[];
   /** Custom event properties are dimensions too: `{ property: "plan" }`, event level. */
   readonly propertyDimension: { readonly level: "event"; readonly example: { readonly property: string } };
@@ -45,6 +47,12 @@ export interface QueryModelDescription {
   readonly funnelWindowDays: { readonly default: number; readonly max: number };
   readonly ranges: readonly string[];
 }
+
+const NOTES: Partial<Record<DimensionName, string>> = {
+  link: "The tracking link (listLinks) a visit entered through, by the link's id; '' for none. `contains` and `regex` match the link's name.",
+  link_owner: "The owner of the visit's tracking link, by the owner's id (listLinks owners); '' for none. `contains` and `regex` match the owner's name. `is_not` with [''] keeps visits from links that have an owner.",
+  link_tag: "A tag of the visit's tracking link; a visit counts under every tag of its link, so rows of a ranking can add up to more than the total; '' for none. Cannot break a funnel down.",
+};
 
 const CREDITS: Record<AttributionModel, string> = {
   last_non_direct: `the latest non-Direct visit source within ${LAST_NON_DIRECT_LOOKBACK_DAYS} days before each conversion; Direct only when there is none`,
@@ -61,6 +69,7 @@ export function describeQueryModel(): QueryModelDescription {
         level: spec.level,
         attribution: ATTRIBUTION_MODELS.filter((model) => model !== "first_touch" || supportsFirstTouch(spec)),
         values: "values" in spec ? spec.values : undefined,
+        note: NOTES[name],
       };
     }),
     propertyDimension: { level: "event", example: { property: "plan" } },

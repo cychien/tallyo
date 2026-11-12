@@ -2,6 +2,7 @@ import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import { bucketsOf } from "./intervals.js";
 import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS, ROWS_MAX_DAYS } from "./catalog.js";
 import type { AnalyticsClickHouse } from "./clickhouse.js";
+import { EMPTY_LINK_CATALOG, type LinkCatalog, referencesLinks } from "./links.js";
 import { compileFunnel, type FunnelRow } from "./compile/funnel.js";
 import { type ConversionCoverage, coverageOf } from "./compile/conversions.js";
 import { compileRanking, compileTrend, coveragePrelude, type MetricRow, type RankingRow, type TrendRow } from "./compile/reports.js";
@@ -21,13 +22,15 @@ export interface AnalyticsDeps {
   readonly clickhouse: AnalyticsClickHouse;
   /** The site's goals by id, tombstones included (they are never hard-deleted). */
   readonly goals: (site: SiteHandle, ids: readonly GoalId[]) => Promise<readonly GoalRecord[]>;
+  /** The site's tracking links, read only for a report that names a link dimension. */
+  readonly links?: ((site: SiteHandle) => Promise<LinkCatalog>) | undefined;
   readonly now: () => Date;
 }
 
 /**
- * Runs any report for one site: resolve (dates, goals, defaults), compile, execute, shape. Three
- * round trips at most: one Postgres read for the goals a report names (skipped when it names none),
- * the conversion-rollup coverage of a long window (skipped otherwise), and the report query.
+ * Runs any report for one site: resolve (dates, goals, links, defaults), compile, execute, shape. Three
+ * round trips at most: Postgres reads for the goals and links a report names (skipped when it names
+ * none), the conversion-rollup coverage of a long window (skipped otherwise), and the report query.
  */
 export async function runQuery(
   deps: AnalyticsDeps,
@@ -59,8 +62,12 @@ const RESULT_FORMAT = 1;
 /** `runQuery` up to the ClickHouse round trip: resolve and compile, without running. */
 export async function prepareQuery(deps: AnalyticsDeps, site: SiteHandle, definition: ReportDefinition): Promise<PreparedQuery> {
   const ids = referencedGoals(definition);
-  const goals = ids.length > 0 ? new Map((await deps.goals(site, ids)).map((goal) => [goal.id, goal])) : new Map<GoalId, GoalRecord>();
-  const resolved = resolveQuery(site, definition, goals, deps.now());
+  const [goalRecords, links] = await Promise.all([
+    ids.length > 0 ? deps.goals(site, ids) : [],
+    referencesLinks(definition) && deps.links ? deps.links(site) : EMPTY_LINK_CATALOG,
+  ]);
+  const goals = new Map<GoalId, GoalRecord>(goalRecords.map((goal) => [goal.id, goal]));
+  const resolved = resolveQuery(site, definition, goals, deps.now(), links);
   const cacheSeconds = cacheSecondsFor(resolved);
   const executionSeconds = executionSecondsFor(resolved);
   const meta = { siteId: site.id, range: resolved.window.dates, currency: site.currency, cacheSeconds };
