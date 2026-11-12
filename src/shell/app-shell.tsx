@@ -70,7 +70,8 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
               </BaseDialog.Portal>
             </BaseDialog.Root>
             <div className="@container/main flex h-dvh min-w-0 flex-1 flex-col">
-              <div ref={setHeaderSlot} className="relative z-20 shrink-0" />
+              {/* Sticky so iOS Safari takes its paper for the status bar instead of blurring the header under it. */}
+              <div ref={setHeaderSlot} className="sticky top-0 z-20 shrink-0 bg-paper" />
               <BillingBar />
               <div ref={setScroller} data-page-scroller="" className="min-h-0 flex-1 overflow-y-auto">
                 {children}
@@ -102,13 +103,13 @@ export function PageHeader({ title, actions, status, className }: { readonly tit
     >
       <div className={cx("mx-auto flex min-h-[51px] w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-[9px] pb-2 @3xl/main:px-8", className)}>
         <IconButton icon={Menu01Icon} label="開啟導覽" onClick={openDrawer} className="-ml-1.5 lg:hidden" />
-        <div className="flex min-w-0 items-center gap-3 pb-px text-15 font-semibold tracking-[-0.01em] text-ink [&_h1]:truncate">{typeof title === "string" ? <h1>{title}</h1> : title}</div>
-        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2.5">
+        <div className="flex min-w-0 grow items-center gap-3 pb-px text-15 font-semibold tracking-[-0.01em] text-ink [&_h1]:truncate">{typeof title === "string" ? <h1>{title}</h1> : title}</div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           {actions}
           {status ? <span className="hidden text-12.5 text-mute-2 @2xl/main:inline">{status}</span> : null}
           <span className="flex items-center gap-1.5">
-            <BillingReminder />
             <NotificationBell />
+            <BillingReminder />
             <AskTallyoButton />
           </span>
         </div>
