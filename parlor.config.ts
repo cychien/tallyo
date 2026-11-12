@@ -6,6 +6,16 @@ export default defineConfig({
     id: "app.tallyo",
     name: "Tallyo",
   },
+  // The installed app's status bar and splash take the page's paper, not Parlor's white default.
+  web: {
+    themeColor: "#FAFAF8",
+    backgroundColor: "#FAFAF8",
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  },
   deploy: {
     // D33/D36: the dashboard, actions and MCP in Parlor's Durable Object, placed beside Neon
     // ap-southeast-1 (hint derived from DATABASE_URL). Ingest runs in workers/, never here.
