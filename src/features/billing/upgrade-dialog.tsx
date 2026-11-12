@@ -60,12 +60,12 @@ export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; 
               </BaseDialog.Close>
               <div className="grid grid-cols-[minmax(0,1fr)_120px] items-end gap-2 pt-6 pr-2 pl-6 sm:grid-cols-[minmax(0,1fr)_168px]">
                 <div className="relative pb-5">
-                  <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-brand-tint px-2.5 text-12 font-semibold text-brand-ink">
+                  <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-mist px-2.5 text-12 font-semibold text-brand-ink">
                     <Icon icon={SquareLock02Icon} size={13} />
                     升級方案
                   </span>
                   <BaseDialog.Title className="mt-2.5 text-20 font-semibold tracking-[-0.02em] text-ink">解鎖更多網站與成員</BaseDialog.Title>
-                  <BaseDialog.Description className="mt-1.5 text-13.5 leading-[22px] text-mute">現在的方案已經用滿了，升級後就能繼續新增。</BaseDialog.Description>
+                  <BaseDialog.Description className="mt-1.5 text-13.5 leading-[22px] text-mute">現在的方案已經用滿了，升級以繼續新增。</BaseDialog.Description>
                 </div>
                 {/* The art's transparent margin below the feet is pulled under, so the mascot stands on the divider. */}
                 <img src={mascotUrl} alt="" aria-hidden className="relative z-[1] -mb-[15px] size-[120px] select-none sm:-mb-[21px] sm:size-[168px]" />
