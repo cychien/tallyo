@@ -1,10 +1,10 @@
-import { type AgentChoice, useChat } from "@parlor/client/react";
+import { type AgentChoice, type ConnectOption, useChat } from "@parlor/client/react";
 import { useState } from "react";
 
 import { errorMessage } from "../lib/format.js";
 import { PRIMARY, SECONDARY } from "./chat-items.js";
-import { Spinner } from "./icons.js";
-import { Panel } from "./panel.js";
+import { ComputerIcon, Spinner } from "./icons.js";
+import { CommandBlock, Panel } from "./panel.js";
 
 export const hostOf = (agent: AgentChoice) => agent.key.slice(0, agent.key.indexOf("/"));
 
@@ -53,6 +53,73 @@ export function ComputerSummary() {
   );
 }
 
+/** Starts the host on this computer, where the shell can run one. */
+export function ConnectHere({ start, label = "使用這台電腦上的 AI" }: { readonly start: () => Promise<void>; readonly label?: string }) {
+  const [pending, setPending] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => {
+        setPending(true);
+        void start().finally(() => setPending(false));
+      }}
+      className={PRIMARY}
+    >
+      {pending ? <Spinner size={14} /> : <ComputerIcon size={14} />}
+      {label}
+    </button>
+  );
+}
+
+/** The chosen agent's computer is offline: prompts only queue until it is back, so say how to bring it back. */
+export function HostOfflineCard() {
+  const { agent, agents, hosts, connect, choose } = useChat();
+  if (!agent) return null;
+  const host = hosts.find((candidate) => candidate.id === hostOf(agent));
+  if (!host || host.online) return null;
+  const elsewhere = agents.find((choice) => choice.online && hostOf(choice) !== host.id);
+  return <HostOffline hostName={host.name} connect={connect} elsewhere={elsewhere} onChoose={choose} />;
+}
+
+export function HostOffline({
+  hostName,
+  connect,
+  elsewhere,
+  onChoose,
+}: {
+  readonly hostName: string;
+  readonly connect: ConnectOption;
+  readonly elsewhere: AgentChoice | undefined;
+  readonly onChoose: (agentKey: string) => void;
+}) {
+  return (
+    <Panel title={`${hostName} 目前離線`}>
+      <p>Tallyo 在 {hostName} 上執行。它連上之前，送出的訊息會先排隊，連上後自動繼續。</p>
+      {connect.kind === "here" ? (
+        <>
+          <p>如果這台就是 {hostName}，重新啟動它的連線：</p>
+          <div className="pt-1">
+            <ConnectHere start={connect.start} label="重新連線這台電腦" />
+          </div>
+        </>
+      ) : (
+        <>
+          <p>請確認 {hostName} 已開機並連上網路。電腦開著卻還是離線的話，在它的終端機執行：</p>
+          <CommandBlock command={connect.command} />
+        </>
+      )}
+      {elsewhere ? (
+        <div className="pt-1">
+          <button type="button" onClick={() => onChoose(elsewhere.key)} className={SECONDARY}>
+            改用 {elsewhere.hostName} 上的 {elsewhere.name}
+          </button>
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
 /** Ends the chosen agent's computer's connection, after saying everything it takes away. */
 export function DisconnectPanel({ onClose }: { readonly onClose: () => void }) {
   const { agent, disconnect } = useChat();
@@ -71,7 +138,7 @@ export function DisconnectPanel({ onClose }: { readonly onClose: () => void }) {
   return (
     <Panel title={`中斷與 ${agent.hostName} 的連線？`} onClose={onClose}>
       <p>
-        中斷後，這裡的 AI 助理不能再使用這台電腦上的 AI
+        中斷後，這裡的 Tallyo 不能再使用這台電腦上的 AI
         {outside ? `，這台電腦上的 ${outside.agents} 也不能再操作 Tallyo` : ""}
         。之後想再用，在那台電腦上重新執行連接指令即可。
       </p>

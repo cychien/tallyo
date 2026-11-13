@@ -27,21 +27,6 @@ export const CloseIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const NewChatIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <path d="M12 20h9" />
-    <path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7.5 18.5 3 20l1.5-4.5Z" />
-  </Icon>
-);
-
-export const MoreIcon = (props: IconProps) => (
-  <Icon {...props}>
-    <circle cx="5" cy="12" r="1" />
-    <circle cx="12" cy="12" r="1" />
-    <circle cx="19" cy="12" r="1" />
-  </Icon>
-);
-
 export const SparkIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1-4.2A7.5 7.5 0 1 1 20 12.5Z" />

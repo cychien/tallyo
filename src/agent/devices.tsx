@@ -59,7 +59,7 @@ export function LinkCard() {
     <Panel title="連結這個裝置">
       {link.onlyComputer ? null : (
         <>
-          <p>用已經連結的手機掃描，或在已連結的裝置打開 AI 助理，選「連結其他裝置」並輸入這組代碼：</p>
+          <p>用已經連結的手機掃描，或在已連結的裝置打開問 Tallyo，選「連結其他裝置」並輸入這組代碼：</p>
           {link.qr ? <LinkQr value={link.qr} /> : null}
           <p data-testid="link-code" className="text-center text-20 font-medium tracking-widest text-ink">
             {formatCode(link.code)}

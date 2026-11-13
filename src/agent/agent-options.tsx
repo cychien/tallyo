@@ -3,10 +3,10 @@ import { type AgentChoiceOption, useChat } from "@parlor/client/react";
 
 import { cx } from "../lib/cx.js";
 import { ChevronDownIcon } from "./icons.js";
-import { ChoiceText, Menu, MenuLabel, MenuRadioItem, MenuSeparator } from "./menu.js";
+import { ChoiceText, Menu, MenuLabel, MenuRadioItem, MenuSeparator, MenuSwitchItem } from "./menu.js";
 
 export const PILL =
-  "inline-flex h-7 max-w-full min-w-0 items-center gap-1 rounded-md px-2 text-12 text-mute-2 hover:bg-well hover:text-ink aria-expanded:bg-well aria-expanded:text-ink";
+  "inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md bg-well px-1.5 text-12 text-ink-2 transition-colors hover:bg-line-2 hover:text-ink aria-expanded:bg-line-2 aria-expanded:text-ink";
 
 const OPTION_LABELS: Record<string, string> = { model: "模型", thought_level: "思考強度" };
 
@@ -62,10 +62,13 @@ export function AgentPicker() {
 export function OptionPicker() {
   const { agent, setOption } = useChat();
   const options = agent?.options ?? [];
-  const model = options.find((option) => option.category === "model") ?? options[0];
+  const menus = options.filter((option) => option.type !== "boolean");
+  const model = menus.find((option) => option.category === "model") ?? menus[0];
   if (!model) return null;
-  const thinking = options.filter((option) => option !== model && option.category === "thought_level");
+  const thinking = menus.filter((option) => option !== model && option.category === "thought_level");
+  const switches = options.filter((option) => option.type === "boolean");
   const shown = [model, ...thinking];
+  const on = switches.filter((option) => option.selected === "on").map((option) => shortName(option.name));
   return (
     <Menu
       label={shown.map((option) => `${labelOf(option)}：${valueName(option)}`).join("，")}
@@ -74,7 +77,7 @@ export function OptionPicker() {
       triggerClassName={PILL}
       trigger={
         <>
-          <span className="truncate">{shown.map((option) => shortName(valueName(option))).join(" · ")}</span>
+          <span className="truncate">{[...shown.map((option) => shortName(valueName(option))), ...on].join(" · ")}</span>
           <ChevronDownIcon size={12} strokeWidth={2} />
         </>
       }
@@ -84,6 +87,12 @@ export function OptionPicker() {
       ))}
       {thinking.length > 0 ? <MenuSeparator /> : null}
       <OptionValues option={model} onSelect={(value) => setOption(model.id, value)} />
+      {switches.length > 0 ? <MenuSeparator /> : null}
+      {switches.map((option) => (
+        <MenuSwitchItem key={option.id} checked={option.selected === "on"} onChange={(checked) => setOption(option.id, checked ? "on" : "off")}>
+          {option.name}
+        </MenuSwitchItem>
+      ))}
     </Menu>
   );
 }
@@ -102,7 +111,11 @@ function OptionValues({
         <MenuRadioItem key={value.id} checked={value.id === option.selected} onSelect={() => onSelect(value.id)}>
           <ChoiceText
             name={shortName(value.name)}
-            detail={value.description ?? (value.name !== shortName(value.name) ? value.name : undefined)}
+            detail={
+              option.category === "model"
+                ? undefined
+                : (value.description ?? (value.name !== shortName(value.name) ? value.name : undefined))
+            }
           />
         </MenuRadioItem>
       ))}
@@ -143,26 +156,57 @@ function tightest(usage: AgentUsage): AgentUsageWindow | undefined {
 
 const left = (window: AgentUsageWindow) => Math.round((1 - window.used) * 100);
 
-/** What is left of the account's allowance; every window is in its tooltip. */
+/** What is left of the account's allowance; hovering or focusing it shows every window. */
 export function UsageMeter() {
   const { agent } = useChat();
   const usage = agent?.usage;
   const shown = usage && tightest(usage);
   if (!usage || !shown) return null;
   const now = Date.now();
-  const detail = usage.windows
-    .map((window) => {
-      const reset = resetTime(window.resetsAt, now);
-      return `${windowLabel(window)}：剩 ${left(window)}%${reset ? `(${reset} 重置)` : ""}`;
-    })
-    .join("\n");
   return (
-    <span
-      role="img"
-      aria-label={`用量：剩 ${left(shown)}%`}
-      title={`用量\n${detail}`}
-      className={cx("grid size-7 shrink-0 cursor-default place-items-center text-faint", shown.used >= LOW && "text-warn-mute")}
-    >
+    <span className="group relative shrink-0">
+      <span
+        role="img"
+        tabIndex={0}
+        aria-label={`用量：剩 ${left(shown)}%`}
+        aria-describedby="agent-usage-detail"
+        className={cx("grid size-6 cursor-default place-items-center rounded-md text-faint outline-none focus-visible:shadow-focus", shown.used >= LOW && "text-warn-mute")}
+      >
+        <UsageRing used={shown.used} />
+      </span>
+      <span
+        id="agent-usage-detail"
+        role="tooltip"
+        className="pointer-events-none invisible absolute right-0 bottom-full z-20 mb-2 w-52 rounded-lg border border-line bg-white p-3 opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+      >
+        <span className="block text-12 font-medium text-ink">用量</span>
+        <span className="mt-2 flex flex-col gap-2.5">
+          {usage.windows.map((window) => {
+            const reset = resetTime(window.resetsAt, now);
+            return (
+              <span key={window.id} className="flex flex-col">
+                <span className="flex items-baseline justify-between gap-3 text-12">
+                  <span className="text-mute">{windowLabel(window)}</span>
+                  <span className={cx("text-11.5 font-semibold tabular-nums", window.used >= LOW ? "text-warn-mute" : "text-ink")}>剩 {left(window)}%</span>
+                </span>
+                <span className="mt-1 block h-1 overflow-hidden rounded-full bg-well">
+                  <span
+                    className={cx("block h-full rounded-full", window.used >= LOW ? "bg-warn" : "bg-mute")}
+                    style={{ width: `${Math.min(100, Math.max(0, Math.round(window.used * 100)))}%` }}
+                  />
+                </span>
+                {reset ? <span className="mt-1 text-11 text-mute-2">{reset} 重置</span> : null}
+              </span>
+            );
+          })}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function UsageRing({ used }: { readonly used: number }) {
+  return (
       <svg viewBox="0 0 16 16" className="size-4 -rotate-90" aria-hidden="true">
         <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity={0.25} strokeWidth={2} />
         <circle
@@ -174,9 +218,8 @@ export function UsageMeter() {
           strokeWidth={2}
           strokeLinecap="round"
           pathLength={100}
-          strokeDasharray={`${Math.max(0, 100 - Math.round(shown.used * 100))} 100`}
+          strokeDasharray={`${Math.max(0, 100 - Math.round(used * 100))} 100`}
         />
       </svg>
-    </span>
   );
 }

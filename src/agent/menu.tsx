@@ -105,7 +105,7 @@ export function Menu({
 }
 
 const ITEM =
-  "flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1.5 text-left text-13 text-ink outline-none hover:bg-well focus-visible:bg-well active:scale-none active:bg-well-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
+  "flex w-full min-w-0 items-start gap-2 rounded-md px-2 py-1 text-left text-13 text-ink outline-none hover:bg-well focus-visible:bg-well active:scale-none active:bg-well-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-40";
 
 export function MenuItem({
   onSelect,
@@ -159,12 +159,36 @@ export function MenuRadioItem({
         onSelect();
         close();
       }}
-      className={cx(ITEM, checked && "bg-sunk")}
+      className={cx(ITEM, checked && "bg-well-2 hover:bg-well-2 focus-visible:bg-well-2")}
     >
       <span aria-hidden="true" className="mt-1.5 grid w-3 shrink-0 place-items-center">
         {checked ? <span className="size-1.5 rounded-full bg-brand" /> : null}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">{children}</span>
+    </button>
+  );
+}
+
+/** An on/off choice; toggling it keeps the menu open. */
+export function MenuSwitchItem({
+  checked,
+  onChange,
+  children,
+}: {
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <button type="button" role="menuitemcheckbox" aria-checked={checked} onClick={() => onChange(!checked)} className={cx(ITEM, "items-center")}>
+      <span className="w-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate leading-5">{children}</span>
+      <span
+        aria-hidden="true"
+        className={cx("relative h-4 w-7 shrink-0 rounded-full transition-colors", checked ? "bg-brand" : "bg-line-4")}
+      >
+        <span className={cx("absolute top-0.5 size-3 rounded-full bg-white shadow-xs transition-transform", checked ? "translate-x-3.5" : "translate-x-0.5")} />
+      </span>
     </button>
   );
 }
