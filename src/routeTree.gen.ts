@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as OrgRouteImport } from "./routes/_org";
+import { Route as ConnectComputerRouteImport } from "./routes/connect-computer";
 import { Route as ForgotPasswordRouteImport } from "./routes/forgot-password";
 import { Route as LinkRouteImport } from "./routes/link";
 import { Route as PrivacyRouteImport } from "./routes/privacy";
@@ -48,6 +49,11 @@ import { Route as OrgShellSitesSiteIdReportsReportIdRouteImport } from "./routes
 
 const OrgRoute = OrgRouteImport.update({
   id: "/_org",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ConnectComputerRoute = ConnectComputerRouteImport.update({
+  id: "/connect-computer",
+  path: "/connect-computer",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -238,6 +244,7 @@ const OrgShellSitesSiteIdReportsReportIdRoute =
 
 export interface FileRoutesByFullPath {
   "/": typeof OrgShellIndexRoute;
+  "/connect-computer": typeof ConnectComputerRoute;
   "/forgot-password": typeof ForgotPasswordRoute;
   "/link": typeof LinkRoute;
   "/privacy": typeof PrivacyRoute;
@@ -274,6 +281,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof OrgShellIndexRoute;
+  "/connect-computer": typeof ConnectComputerRoute;
   "/forgot-password": typeof ForgotPasswordRoute;
   "/link": typeof LinkRoute;
   "/privacy": typeof PrivacyRoute;
@@ -309,6 +317,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/_org": typeof OrgRouteWithChildren;
+  "/connect-computer": typeof ConnectComputerRoute;
   "/forgot-password": typeof ForgotPasswordRoute;
   "/link": typeof LinkRoute;
   "/privacy": typeof PrivacyRoute;
@@ -349,6 +358,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
+    | "/connect-computer"
     | "/forgot-password"
     | "/link"
     | "/privacy"
@@ -385,6 +395,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
+    | "/connect-computer"
     | "/forgot-password"
     | "/link"
     | "/privacy"
@@ -419,6 +430,7 @@ export interface FileRouteTypes {
   id:
     | "__root__"
     | "/_org"
+    | "/connect-computer"
     | "/forgot-password"
     | "/link"
     | "/privacy"
@@ -458,6 +470,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   OrgRoute: typeof OrgRouteWithChildren;
+  ConnectComputerRoute: typeof ConnectComputerRoute;
   ForgotPasswordRoute: typeof ForgotPasswordRoute;
   LinkRoute: typeof LinkRoute;
   PrivacyRoute: typeof PrivacyRoute;
@@ -475,6 +488,13 @@ declare module "@tanstack/react-router" {
       path: "";
       fullPath: "/";
       preLoaderRoute: typeof OrgRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/connect-computer": {
+      id: "/connect-computer";
+      path: "/connect-computer";
+      fullPath: "/connect-computer";
+      preLoaderRoute: typeof ConnectComputerRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/forgot-password": {
@@ -818,6 +838,7 @@ const OrgRouteWithChildren = OrgRoute._addFileChildren(OrgRouteChildren);
 
 const rootRouteChildren: RootRouteChildren = {
   OrgRoute: OrgRouteWithChildren,
+  ConnectComputerRoute: ConnectComputerRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LinkRoute: LinkRoute,
   PrivacyRoute: PrivacyRoute,

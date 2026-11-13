@@ -1,13 +1,12 @@
 import { Alert02Icon, CheckmarkCircle02Icon, FingerPrintIcon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
 import { useLinkDevice, useSession } from "@parlor/client/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Icon, type IconData } from "../components/icon.js";
 import { SplitLayout } from "../components/split-layout.js";
+import { Step } from "../components/step.js";
 import { Button, ButtonLink } from "../components/ui/button.js";
 import { CodeBlock } from "../components/ui/feedback.js";
-import { cx } from "../lib/cx.js";
 
 export const Route = createFileRoute("/link")({
   staticData: {
@@ -102,36 +101,5 @@ function LinkDevice() {
         )}
       </section>
     </SplitLayout>
-  );
-}
-
-const TONES = {
-  neutral: "bg-well text-mute",
-  brand: "bg-mist text-brand",
-  danger: "bg-danger-soft text-danger",
-} as const;
-
-function Step({
-  icon,
-  tone = "neutral",
-  title,
-  children,
-  actions,
-}: {
-  readonly icon: IconData;
-  readonly tone?: keyof typeof TONES;
-  readonly title: string;
-  readonly children?: ReactNode;
-  readonly actions?: ReactNode;
-}) {
-  return (
-    <>
-      <span className={cx("grid size-11 place-items-center rounded-[13px]", TONES[tone])}>
-        <Icon icon={icon} size={22} />
-      </span>
-      <h1 className="mt-[22px] text-28 leading-[35px] font-semibold tracking-[-0.02em] break-words text-ink">{title}</h1>
-      {children ? <div className="mt-2 text-14.5 leading-[23px] text-mute">{children}</div> : null}
-      {actions ? <div className="mt-6 grid grid-cols-1 gap-2 min-[400px]:auto-cols-fr min-[400px]:grid-flow-col">{actions}</div> : null}
-    </>
   );
 }

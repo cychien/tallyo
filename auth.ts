@@ -32,6 +32,7 @@ export function createAuth(database: DatabaseHandle) {
     ...parlorAuth({
       appName: process.env.PARLOR_APP_NAME ?? "Tallyo",
       signInPage: "/sign-in",
+      connectComputerPage: "/connect-computer",
       emailAndPassword: {
         enabled: true,
         sendResetPassword: async ({ user, url }) => mailLater(resetPasswordMail(user.email, url)),
