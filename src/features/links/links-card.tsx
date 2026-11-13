@@ -183,7 +183,7 @@ function LinkName({ link }: { readonly link: LinkSummary }) {
         <b className="truncate text-13.5 leading-5 font-medium text-ink">{link.name}</b>
         {link.blocked ? <span className="rounded-[5px] bg-danger-soft px-1.5 py-px text-11 text-danger">已停用</span> : null}
       </span>
-      <span className="flex min-w-0 items-center gap-1.5">
+      <span className="flex items-center gap-1.5">
         {short ? (
           <button type="button" onClick={() => copyShortUrl(link.shortUrl!)} title="複製短網址" className="shrink-0 font-mono text-11 text-mute-2 hover:text-ink">
             {short}
@@ -224,7 +224,7 @@ function TagRow({ tags }: { readonly tags: readonly string[] }) {
   }, [tags]);
   const hidden = tags.slice(shown);
   return (
-    <span ref={row} className="flex min-w-6 shrink-[999] items-center gap-1 overflow-hidden">
+    <span ref={row} className="flex h-[18px] min-w-6 shrink-[999] flex-wrap items-center gap-1 overflow-hidden">
       {tags.map((tag, index) => (
         <span key={tag} data-tag className={cx(TAG, index >= shown && "invisible")} style={{ order: index < shown ? 0 : 2 }}>
           {tag}
