@@ -11,6 +11,8 @@ import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { cx } from "../lib/cx.js";
+import { chatUi } from "./chat-ui-catalog.js";
+import { CHAT_UI } from "./chat-ui.js";
 import { ConfirmationCard, focusComposer } from "./confirmation-card.js";
 import { CheckIcon, CloseIcon, MinusIcon } from "./icons.js";
 
@@ -59,6 +61,15 @@ export function ChatItemView({ item, latest }: { readonly item: Item; readonly l
             </li>
           ))}
         </ul>
+      );
+    case "ui":
+      return (
+        <Chat.Ui
+          spec={item.spec}
+          catalog={chatUi}
+          components={CHAT_UI}
+          fallback={<p className="text-12 text-mute-2">這段內容無法顯示</p>}
+        />
       );
     case "ask":
       return <AskCard item={item} />;
@@ -130,7 +141,7 @@ function Prompt({ item }: { readonly item: PromptItem }) {
           : undefined;
   return (
     <div className="flex flex-col items-end">
-      <div className="max-w-[84%] rounded-xl bg-well px-3 py-2 text-13 leading-[21px] whitespace-pre-wrap text-ink wrap-anywhere">
+      <div className="max-w-[84%] rounded-xl bg-well px-2.5 py-2 text-13 leading-[21px] whitespace-pre-wrap text-ink wrap-anywhere">
         {item.text}
       </div>
       {meta ? (
@@ -157,6 +168,11 @@ function isBehindAnotherTurn(items: readonly Item[], prompt: PromptItem) {
 const MARKDOWN_PLUGINS = [remarkGfm];
 const MARKDOWN_COMPONENTS: Components = {
   a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+  table: ({ node: _node, ...props }) => (
+    <div className="agent-md-table">
+      <table {...props} />
+    </div>
+  ),
 };
 
 function Reply({ text, streaming }: { readonly text: string; readonly streaming: boolean }) {
