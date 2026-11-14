@@ -54,8 +54,22 @@ describe("classifyChannel (D17, D52)", () => {
     expect(classifyChannel(entry(overrides)).channel).toBe(expected);
   });
 
-  test("the in-app browser rule is off until the device test: LINE with no referrer is Direct", () => {
-    expect(classifyChannel(entry({ inAppBrowser: "line" }))).toEqual({ channel: "Direct", referrerDomain: "" });
+  test.each<[string, Partial<EntryAttribution> & { referrer?: string }, { channel: string; referrerDomain: string }]>([
+    ["LINE in-app with no referrer is LINE, not Direct", { inAppBrowser: "line" }, { channel: "Organic Social", referrerDomain: "line.me" }],
+    [
+      "Facebook in-app with only fbclid names Facebook",
+      { inAppBrowser: "facebook", clickIds: new Set(["fbclid"]) },
+      { channel: "Organic Social", referrerDomain: "facebook.com" },
+    ],
+    ["in-app browser keeps a referrer it did send", { inAppBrowser: "line", referrer: "https://blog.example.org/post" }, { channel: "Referral", referrerDomain: "example.org" }],
+    ["in-app browser keeps the channel its tags give", { inAppBrowser: "instagram", ...utm("newsletter", "email") }, { channel: "Email", referrerDomain: "instagram.com" }],
+    ["a tagged visit with no referrer names its source's platform", utm("reddit", "social"), { channel: "Organic Social", referrerDomain: "reddit.com" }],
+    ["utm_source names are case-insensitive", utm(" HN ", ""), { channel: "Organic Social", referrerDomain: "ycombinator.com" }],
+    ["a utm_source that is a hostname names its domain", utm("news.example.co.uk", "referral"), { channel: "Referral", referrerDomain: "example.co.uk" }],
+    ["the referrer wins over utm_source", { referrer: "https://www.ptt.cc/bbs/x.html", ...utm("reddit", "social") }, { channel: "Organic Social", referrerDomain: "ptt.cc" }],
+    ["an unknown utm_source names no domain", utm("tallyo", "link"), { channel: "Referral", referrerDomain: "" }],
+  ])("%s", (_, overrides, expected) => {
+    expect(classifyChannel(entry(overrides))).toEqual(expected);
   });
 });
 

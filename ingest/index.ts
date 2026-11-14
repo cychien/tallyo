@@ -13,7 +13,7 @@ export {
   registrableDomain,
   searchKeyword,
 } from "./channel.js";
-export { IN_APP_BROWSER_RULE, inAppBrowserOf, type InAppBrowser, UNWANTED_REFERRERS } from "./channel-rules.js";
+export { inAppBrowserOf, type InAppBrowser, UNWANTED_REFERRERS } from "./channel-rules.js";
 export { EMAIL_KEY_PREFIX, emailKey, hashEmail, normalizeEmail } from "./email.js";
 export { type EdgeSiteConfig, parseIngestKey, siteConfigKey } from "./edge-config.js";
 export {

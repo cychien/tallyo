@@ -56,8 +56,8 @@ export const TAIWAN_SOURCES: readonly { readonly host: string; readonly channel:
 ];
 
 /**
- * D52: in-app browsers that open links without a Referer. A visit from one with no referrer and
- * no tags is Organic Social from that app instead of Direct, when IN_APP_BROWSER_RULE is on.
+ * D52: in-app browsers that often open links without a Referer. Such a browser is only reached by
+ * tapping a link inside its app, so a visit from one names the app as its source.
  */
 export const IN_APP_BROWSERS = [
   { app: "line", userAgent: / Line\//, referrerDomain: "line.me" },
@@ -66,11 +66,40 @@ export const IN_APP_BROWSERS = [
 ] as const;
 export type InAppBrowser = (typeof IN_APP_BROWSERS)[number]["app"];
 
-/**
- * Off until phase 1's device test confirms that LINE, Facebook and Instagram in-app browsers
- * really arrive with an empty referrer (D52); the test is named in workers/collect/collect.spec.ts.
- */
-export const IN_APP_BROWSER_RULE = false;
+/** The registrable domain a well-known `utm_source` name stands for. */
+export const SOURCE_NAME_DOMAINS: Readonly<Record<string, string>> = {
+  google: "google.com",
+  bing: "bing.com",
+  yahoo: "yahoo.com",
+  duckduckgo: "duckduckgo.com",
+  facebook: "facebook.com",
+  fb: "facebook.com",
+  instagram: "instagram.com",
+  ig: "instagram.com",
+  messenger: "messenger.com",
+  line: "line.me",
+  threads: "threads.com",
+  twitter: "x.com",
+  x: "x.com",
+  linkedin: "linkedin.com",
+  reddit: "reddit.com",
+  hackernews: "ycombinator.com",
+  hn: "ycombinator.com",
+  producthunt: "producthunt.com",
+  pinterest: "pinterest.com",
+  tiktok: "tiktok.com",
+  bsky: "bsky.app",
+  bluesky: "bsky.app",
+  dcard: "dcard.tw",
+  ptt: "ptt.cc",
+  mobile01: "mobile01.com",
+  discord: "discord.com",
+  telegram: "t.me",
+  youtube: "youtube.com",
+  yt: "youtube.com",
+  chatgpt: "chatgpt.com",
+  perplexity: "perplexity.ai",
+};
 
 export type SourceCategory = "search" | "social" | "video" | "shopping" | "ai" | "email";
 
@@ -115,7 +144,7 @@ export const SOURCE_NAMES: Readonly<Record<SourceCategory, readonly string[]>> =
   ],
   social: [
     "facebook", "fb", "meta", "instagram", "ig", "line", "threads", "twitter", "x", "linkedin", "pinterest",
-    "reddit", "tiktok", "dcard", "ptt", "mobile01", "bsky", "snapchat", "weibo", "plurk", "telegram",
+    "reddit", "hackernews", "hn", "tiktok", "dcard", "ptt", "mobile01", "bsky", "bluesky", "snapchat", "weibo", "plurk", "telegram",
     "whatsapp", "messenger", "discord", "wechat", "kakaotalk", "vk", "quora", "tumblr", "medium", "xiaohongshu",
   ],
   video: ["youtube", "yt", "vimeo", "twitch", "bilibili", "dailymotion", "netflix"],

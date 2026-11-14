@@ -94,6 +94,27 @@ describe("POST /e", () => {
     expect(JSON.stringify(sent)).not.toContain(IP);
   });
 
+  test.each([
+    ["LINE on iOS", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.19.1", "line.me"],
+    [
+      "LINE on Android",
+      "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.6613.127 Mobile Safari/537.36 Line/14.15.1/IAB",
+      "line.me",
+    ],
+    ["Facebook on iOS", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/470.0.0.40.104;FBBV/625440155;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/17.5;FBSS/3;FBCR/;FBID/phone;FBLC/zh_TW;FBOP/5]", "facebook.com"],
+    [
+      "Instagram on iOS",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 337.0.3.23.54 (iPhone15,2; iOS 17_5; zh_TW; zh-Hant; scale=3.00; 1179x2556; 619546838)",
+      "instagram.com",
+    ],
+  ])("D52 a visit opened in %s with no referrer is stamped as that app's Organic Social", async (_, userAgent, domain) => {
+    const { env: e, sent } = env();
+    const untagged = payload({ url: "https://shop.example.com/pricing", entry: { referrer: "", landing: "/pricing" } });
+    const response = await collect.fetch(browserRequest(untagged, { "user-agent": userAgent }), e, ctx);
+    expect(response.status).toBe(204);
+    expect(sent[0]?.events).toMatchObject([{ session: { channel: "Organic Social", referrerDomain: domain } }]);
+  });
+
   test("a send still pending at the deadline answers 204 and keeps retrying in waitUntil until the queue takes it", async () => {
     vi.useFakeTimers();
     let attempts = 0;

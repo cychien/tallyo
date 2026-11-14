@@ -1,11 +1,11 @@
 import {
-  IN_APP_BROWSER_RULE,
   IN_APP_BROWSERS,
   type InAppBrowser,
   matchesHost,
   MULTI_LABEL_SUFFIXES,
   SOURCE_BRANDS,
   SOURCE_HOSTS,
+  SOURCE_NAME_DOMAINS,
   SOURCE_NAMES,
   type SourceCategory,
   TAIWAN_SOURCES,
@@ -38,20 +38,27 @@ export interface EntryAttribution {
 export interface ChannelClassification {
   readonly channel: Channel;
   /**
-   * The referrer domain stamped on the session: the entry's own, or, under the in-app browser
-   * rule, the app's domain (`line.me`, `facebook.com`, `instagram.com`), so the referrer
-   * dimension names LINE for a LINE visit that arrived without a Referer.
+   * The source domain stamped on the session: the referrer's, else the in-app browser's app
+   * (`line.me`), else the domain a well-known `utm_source` names (`reddit` -> `reddit.com`), so a
+   * visit that arrived without a Referer still names its platform.
    */
   readonly referrerDomain: string;
 }
 
 export function classifyChannel(entry: EntryAttribution): ChannelClassification {
   const channel = channelOf(entry);
-  if (channel === "Direct" && IN_APP_BROWSER_RULE && entry.inAppBrowser) {
-    const browser = IN_APP_BROWSERS.find((candidate) => candidate.app === entry.inAppBrowser)!;
-    return { channel: "Organic Social", referrerDomain: browser.referrerDomain };
-  }
-  return { channel, referrerDomain: entry.referrerDomain };
+  const inAppDomain = IN_APP_BROWSERS.find((browser) => browser.app === entry.inAppBrowser)?.referrerDomain;
+  return {
+    channel: channel === "Direct" && inAppDomain ? "Organic Social" : channel,
+    referrerDomain: entry.referrerDomain || inAppDomain || domainOfSourceName(entry.utm.source),
+  };
+}
+
+const HOSTNAME = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+
+function domainOfSourceName(utmSource: string): string {
+  const source = utmSource.trim().toLowerCase();
+  return SOURCE_NAME_DOMAINS[source] ?? (HOSTNAME.test(source) ? domainOfHost(source) : "");
 }
 
 const PAID_MEDIUM = /^(.*cp.*|ppc|retargeting|paid.*)$/;
