@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#86B2CA"/>
+      <stop offset=".45" stop-color="#A9C9D8"/>
+      <stop offset=".62" stop-color="#D9E3DC"/>
+    </linearGradient>
+    <filter id="brush" x="-5%" y="-10%" width="110%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.0035 0.03" numOctaves="3" seed="11" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="46" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="cloud" x="-10%" y="-40%" width="120%" height="180%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.006 0.06" numOctaves="3" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="60" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="strokes" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.008 0.07" numOctaves="2" seed="21"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 .95  0 0 0 1 0"/>
+      <feComponentTransfer><feFuncA type="discrete" tableValues="0 0 0 .1 .22"/></feComponentTransfer>
+    </filter>
+    <filter id="shade" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.006 0.05" numOctaves="2" seed="33"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 .1  0 0 0 0 .2  0 0 0 0 .12  0 0 0 1 0"/>
+      <feComponentTransfer><feFuncA type="discrete" tableValues="0 0 0 .12 .2"/></feComponentTransfer>
+    </filter>
+  </defs>
+  <rect width="1200" height="760" fill="url(#sky)"/>
+  <g filter="url(#cloud)" fill="#EEF3F2">
+    <rect x="-40" y="48" width="380" height="26" rx="13" opacity=".85"/>
+    <rect x="120" y="96" width="260" height="18" rx="9" opacity=".6"/>
+    <rect x="760" y="36" width="420" height="30" rx="15" opacity=".8"/>
+    <rect x="880" y="88" width="300" height="16" rx="8" opacity=".55"/>
+    <rect x="420" y="150" width="340" height="18" rx="9" opacity=".45"/>
+    <rect x="-20" y="200" width="300" height="20" rx="10" opacity=".55"/>
+    <rect x="900" y="190" width="320" height="22" rx="11" opacity=".5"/>
+  </g>
+  <g filter="url(#cloud)" fill="#C7DCE6" opacity=".9">
+    <rect x="300" y="70" width="340" height="14" rx="7"/>
+    <rect x="620" y="118" width="300" height="12" rx="6"/>
+    <rect x="80" y="150" width="260" height="12" rx="6"/>
+  </g>
+  <g filter="url(#brush)">
+    <path d="M-60 300 C 120 262, 300 300, 470 312 S 820 300, 980 322 S 1180 316, 1260 326 L1260 800 L-60 800 Z" fill="#EAC2A6"/>
+    <path d="M-60 336 C 140 300, 300 340, 480 360 S 820 344, 980 370 S 1170 362, 1260 372 L1260 800 L-60 800 Z" fill="#D9B85E"/>
+    <path d="M-60 380 C 180 338, 360 392, 560 410 S 880 396, 1040 420 S 1190 414, 1260 420 L1260 800 L-60 800 Z" fill="#BCB150"/>
+    <path d="M-60 430 C 160 396, 360 452, 600 462 S 900 452, 1080 474 L1260 470 L1260 800 L-60 800 Z" fill="#97A646"/>
+    <path d="M-60 488 C 200 452, 400 512, 640 522 S 940 512, 1100 534 L1260 528 L1260 800 L-60 800 Z" fill="#72903F"/>
+    <path d="M-60 556 C 220 520, 460 580, 700 588 S 1000 574, 1260 596 L1260 800 L-60 800 Z" fill="#527A3A"/>
+    <path d="M-60 626 C 240 596, 500 648, 760 650 S 1040 640, 1260 662 L1260 800 L-60 800 Z" fill="#3A6535"/>
+    <path d="M700 676 C 820 664, 960 684, 1080 676 S 1220 668, 1260 674 L1260 712 C 1120 704, 960 716, 820 706 S 720 700, 700 700 Z" fill="#E6B99D" opacity=".9"/>
+    <path d="M-60 712 C 260 690, 540 726, 840 712 S 1120 700, 1260 716 L1260 800 L-60 800 Z" fill="#2E5532"/>
+  </g>
+  <rect width="1200" height="760" filter="url(#strokes)"/>
+  <rect y="300" width="1200" height="460" filter="url(#shade)"/>
+</svg>

@@ -1,6 +1,6 @@
 import { ArrowRight02Icon, Building03Icon, MoreVerticalIcon } from "@hugeicons/core-free-icons";
 import { useActionMutation } from "@parlor/client/react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Icon } from "../../components/icon.js";
@@ -22,6 +22,7 @@ export function CreateOrgPage({ onCreatingChange }: { readonly onCreatingChange:
   const [name, setName] = useState("");
   const create = useActionMutation("createOrg");
   const navigate = useNavigate();
+  const { domain } = useSearch({ strict: false }) as { readonly domain?: string };
 
   return (
     <SplitLayout art={<OrgPreview />} legal={false} footer={<OnboardingFooter />}>
@@ -37,7 +38,7 @@ export function CreateOrgPage({ onCreatingChange }: { readonly onCreatingChange:
             {
               onSuccess: async (org) => {
                 setActiveOrg(org.id);
-                await navigate({ to: "/onboarding/site" });
+                await navigate({ to: "/onboarding/site", search: domain ? { domain } : {} });
                 onCreatingChange(false);
               },
               onError: () => onCreatingChange(false),

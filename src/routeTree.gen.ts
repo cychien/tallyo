@@ -20,6 +20,7 @@ import { Route as SignUpRouteImport } from "./routes/sign-up";
 import { Route as TermsRouteImport } from "./routes/terms";
 import { Route as OrgShellRouteImport } from "./routes/_org/_shell";
 import { Route as OrgFitPlanRouteImport } from "./routes/_org/fit-plan";
+import { Route as DemoSplatRouteImport } from "./routes/demo.$";
 import { Route as InviteTokenRouteImport } from "./routes/invite.$token";
 import { Route as OrgShellIndexRouteImport } from "./routes/_org/_shell/index";
 import { Route as OrgShellBillingRouteImport } from "./routes/_org/_shell/billing";
@@ -99,6 +100,11 @@ const OrgFitPlanRoute = OrgFitPlanRouteImport.update({
   id: "/fit-plan",
   path: "/fit-plan",
   getParentRoute: () => OrgRoute,
+} as any);
+const DemoSplatRoute = DemoSplatRouteImport.update({
+  id: "/demo/$",
+  path: "/demo/$",
+  getParentRoute: () => rootRouteImport,
 } as any);
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: "/invite/$token",
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   "/sign-up": typeof SignUpRoute;
   "/terms": typeof TermsRoute;
   "/fit-plan": typeof OrgFitPlanRoute;
+  "/demo/$": typeof DemoSplatRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/billing": typeof OrgShellBillingRoute;
   "/locked": typeof OrgShellLockedRoute;
@@ -290,6 +297,7 @@ export interface FileRoutesByTo {
   "/sign-up": typeof SignUpRoute;
   "/terms": typeof TermsRoute;
   "/fit-plan": typeof OrgFitPlanRoute;
+  "/demo/$": typeof DemoSplatRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/billing": typeof OrgShellBillingRoute;
   "/locked": typeof OrgShellLockedRoute;
@@ -327,6 +335,7 @@ export interface FileRoutesById {
   "/terms": typeof TermsRoute;
   "/_org/_shell": typeof OrgShellRouteWithChildren;
   "/_org/fit-plan": typeof OrgFitPlanRoute;
+  "/demo/$": typeof DemoSplatRoute;
   "/invite/$token": typeof InviteTokenRoute;
   "/_org/_shell/billing": typeof OrgShellBillingRoute;
   "/_org/_shell/locked": typeof OrgShellLockedRoute;
@@ -367,6 +376,7 @@ export interface FileRouteTypes {
     | "/sign-up"
     | "/terms"
     | "/fit-plan"
+    | "/demo/$"
     | "/invite/$token"
     | "/billing"
     | "/locked"
@@ -404,6 +414,7 @@ export interface FileRouteTypes {
     | "/sign-up"
     | "/terms"
     | "/fit-plan"
+    | "/demo/$"
     | "/invite/$token"
     | "/billing"
     | "/locked"
@@ -440,6 +451,7 @@ export interface FileRouteTypes {
     | "/terms"
     | "/_org/_shell"
     | "/_org/fit-plan"
+    | "/demo/$"
     | "/invite/$token"
     | "/_org/_shell/billing"
     | "/_org/_shell/locked"
@@ -478,6 +490,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute;
   SignUpRoute: typeof SignUpRoute;
   TermsRoute: typeof TermsRoute;
+  DemoSplatRoute: typeof DemoSplatRoute;
   InviteTokenRoute: typeof InviteTokenRoute;
 }
 
@@ -559,6 +572,13 @@ declare module "@tanstack/react-router" {
       fullPath: "/fit-plan";
       preLoaderRoute: typeof OrgFitPlanRouteImport;
       parentRoute: typeof OrgRoute;
+    };
+    "/demo/$": {
+      id: "/demo/$";
+      path: "/demo/$";
+      fullPath: "/demo/$";
+      preLoaderRoute: typeof DemoSplatRouteImport;
+      parentRoute: typeof rootRouteImport;
     };
     "/invite/$token": {
       id: "/invite/$token";
@@ -846,6 +866,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   TermsRoute: TermsRoute,
+  DemoSplatRoute: DemoSplatRoute,
   InviteTokenRoute: InviteTokenRoute,
 };
 export const routeTree = rootRouteImport

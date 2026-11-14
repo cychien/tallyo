@@ -1,0 +1,43 @@
+---
+import { AUTHOR, DEMO, PRICING, PRIVACY, TERMS, UPCOMING } from "../lib/links";
+import wordmark from "../../../src/assets/brand/wordmark.svg";
+---
+
+<div class="rule top"></div>
+<footer class="foot">
+<div class="bd"><a href="/" aria-label="Tallyo 首頁"><img loading="lazy" decoding="async" src={wordmark.src} alt="Tallyo"></a><p>直覺好用的網站流量追蹤工具，節省你的時間，直接顯示你需要的關鍵數據。</p></div>
+<div><h5>功能</h5><ul><li><a href={UPCOMING.trends.href}>趨勢總覽</a></li><li><a href={UPCOMING.sources.href}>來源分析</a></li><li><a href={UPCOMING.funnels.href}>漏斗分析</a></li><li><a href={UPCOMING.notifications.href}>推播通知</a></li><li><a href={UPCOMING.links.href}>追蹤連結</a></li><li><a href={UPCOMING.ask.href}>問 Tallyo</a></li></ul></div>
+<div><h5>使用情境</h5><ul><li><a href={UPCOMING.ecommerce.href}>電商品牌</a></li><li><a href={UPCOMING.influencers.href}>網紅與團購</a></li><li><a href={UPCOMING.agencies.href}>代理商</a></li><li><a href={UPCOMING.content.href}>內容與部落格</a></li></ul></div>
+<div><h5>比較與資源</h5><ul><li><a href={UPCOMING.compareGa.href}>和 GA 比較</a></li><li><a href={UPCOMING.comparePlausible.href}>和 Plausible 比較</a></li><li><a href={UPCOMING.install.href}>安裝教學</a></li><li><a href={UPCOMING.docs.href}>文件</a></li><li><a href={UPCOMING.changelog.href}>更新紀錄</a></li></ul></div>
+<div><h5>公司</h5><ul><li><a href={PRICING}>價格</a></li><li><a href={DEMO}>示範數據</a></li><li><a href={UPCOMING.contact.href}>聯絡我們</a></li><li><a href={PRIVACY}>隱私權政策</a></li><li><a href={TERMS}>服務條款</a></li></ul></div>
+</footer>
+<div class="rule"></div>
+<div class="base"><span>© 2026 Tallyo</span><span>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR}>Justin</a> in Taiwan</span></div>
+
+<style>
+.foot { display: grid; gap: 32px; max-width: 1040px; margin: 72px auto 0; padding: 40px 0 28px; grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr; margin-top: 0; }
+.foot .bd img { height: 22px; }
+.foot .bd p { margin-top: 12px; max-width: 260px; font-size: 13px; line-height: 1.65; color: var(--mute2); }
+.foot h5 { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+.foot ul { display: grid; gap: 9px; margin-top: 12px; list-style: none; font-size: 13px; color: var(--mute2); }
+
+@media (max-width:900px) {
+  .foot { grid-template-columns: 1fr 1fr; margin: 0 20px; gap: 22px 20px; padding-top: 28px; }
+  .rule.top { margin-top: 32px; }
+  .foot .bd { grid-column: 1/-1; }
+}
+
+.base { display: flex; max-width: 1040px; margin: 0 auto; padding: 20px 0 40px; font-size: 12px; color: var(--faint); }
+/* Rules run the full width of the page; the footer's content keeps the column. */
+.rule { height: 1px; background: var(--line2); }
+.rule.top { margin-top: 40px; background: var(--line); }
+.base a { color: var(--mute2); }
+.base a:hover { color: var(--ink); }
+.heart { color: #C0504A; }
+.base > span:last-child { margin-left: auto; }
+
+@media (max-width:900px) {
+  .base { margin: 0 20px; }
+}
+.foot ul a:hover { color: var(--ink); }
+</style>

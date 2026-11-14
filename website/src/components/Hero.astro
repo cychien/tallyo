@@ -1,0 +1,164 @@
+---
+import { art } from "../lib/art";
+import { DEMO, SIGN_UP } from "../lib/links";
+import lookoutSrc from "../assets/illustrations/lookout.webp";
+
+const lookout = await art(lookoutSrc, 160);
+---
+
+<section class="hero gridbg">
+<svg class="deco tl" viewBox="0 0 1280 700" preserveAspectRatio="none"><path d="M0 560 L120 520 L220 540 L330 470 L450 490 L560 400 L680 420 L800 330 L920 350 L1040 250 L1160 200 L1280 150" fill="none" stroke="#2F6B55" stroke-opacity=".22" stroke-width="2" stroke-dasharray="6 7" vector-effect="non-scaling-stroke"/><g fill="#2F6B55" fill-opacity=".25"><circle cx="120" cy="520" r="4"/><circle cx="220" cy="540" r="4"/><circle cx="330" cy="470" r="4"/><circle cx="450" cy="490" r="4"/><circle cx="560" cy="400" r="4"/><circle cx="680" cy="420" r="4"/><circle cx="800" cy="330" r="4"/><circle cx="920" cy="350" r="4"/><circle cx="1040" cy="250" r="4"/><circle cx="1160" cy="200" r="4"/></g></svg>
+<img class="perch" src={lookout.src} srcset={lookout.srcset} alt="">
+<div class="hgrid">
+<div>
+<h1><mark class="hl">直覺好用</mark>的<br>網站流量追蹤工具</h1>
+<p class="sub"><span class="ln">收集你的網站流量，為你找到屬於你的網站轉化 insight。</span><br class="dk"><span class="ln">另內建推播與 AI 助理，讓你輕鬆掌握流量動向。</span></p>
+<ul class="qs"><li><b>1</b>最近的趨勢，跟過去比起來如何？</li><li><b>2</b>哪個渠道最值得發力？不同目標下各渠道表現如何？</li><li><b>3</b>關鍵流程卡在哪一步？哪些人卡住？</li></ul>
+<div class="ctas"><a class="btn pri lg" href={SIGN_UP}>免費試用 14 天<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg demo" href={DEMO} data-demo-open>看示範數據</a></div>
+<div class="fine"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>不用信用卡</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>貼一行程式碼就能裝</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>電商、課程網站、SaaS 都能用</span></div>
+</div>
+</div>
+<div class="shot" data-demo>
+<button class="scrim" type="button" tabindex="-1" aria-label="關閉放大的 Demo" data-demo-close></button>
+<div class="winwrap"><button class="zoom" type="button" aria-expanded="false" data-demo-toggle><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>放大</span></button><div class="win" role="region" aria-label="Tallyo Demo">
+<div class="screen"><div class="loading" aria-hidden="true"><i></i>正在載入 Demo</div><iframe src={DEMO} title="Tallyo Demo：一間選物店的真實介面與模擬數據" data-demo-frame></iframe><button class="tap" type="button" aria-label="放大 Demo" data-demo-open></button></div>
+</div></div>
+</div>
+
+</section>
+
+<script>
+  import { DEMO_READY_MESSAGE } from "../../../demo/identity.js";
+
+  /** The app below this width is its phone layout; framed on a phone, the hero shows that, at its own size. */
+  const PHONE_WIDTH = 390;
+  const DESKTOP_WIDTH = 1280;
+
+  const shot = document.querySelector<HTMLElement>("[data-demo]")!;
+  const screen = shot.querySelector<HTMLElement>(".screen")!;
+  const frame = shot.querySelector<HTMLIFrameElement>("[data-demo-frame]")!;
+  const toggle = shot.querySelector<HTMLButtonElement>("[data-demo-toggle]")!;
+
+  // The hero shows the desktop app shrunk to fit; open, the app lays itself out for the space it has.
+  const fit = () => {
+    const width = screen.clientWidth;
+    const height = screen.clientHeight;
+    const open = shot.classList.contains("open");
+    const logical = open ? width : Math.max(width, width < 700 ? PHONE_WIDTH : DESKTOP_WIDTH);
+    const scale = width / logical;
+    frame.style.setProperty("--s", String(scale));
+    frame.style.setProperty("--w", `${logical}px`);
+    frame.style.setProperty("--h", `${height / scale}px`);
+  };
+  new ResizeObserver(fit).observe(screen);
+
+  // The demo says when its first page is drawn; an app that never says so is shown a while after it loads.
+  const reveal = () => screen.classList.add("ready");
+  window.addEventListener("message", (event) => {
+    if (event.source === frame.contentWindow && (event.data as { type?: unknown } | null)?.type === DEMO_READY_MESSAGE) reveal();
+  });
+  frame.addEventListener("load", () => setTimeout(reveal, 8000), { once: true });
+
+  const setOpen = (open: boolean) => {
+    shot.classList.toggle("open", open);
+    document.documentElement.style.overflow = open ? "hidden" : "";
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.querySelector("span")!.textContent = open ? "收合" : "放大";
+    toggle.setAttribute("aria-label", open ? "收合 Demo" : "放大 Demo");
+    fit();
+    if (open) frame.focus();
+  };
+
+  toggle.addEventListener("click", () => setOpen(!shot.classList.contains("open")));
+  shot.querySelector("[data-demo-close]")!.addEventListener("click", () => setOpen(false));
+  for (const opener of document.querySelectorAll<HTMLElement>("[data-demo-open]")) {
+    opener.addEventListener("click", (event) => {
+      event.preventDefault();
+      setOpen(true);
+    });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && shot.classList.contains("open")) setOpen(false);
+  });
+</script>
+
+<style>
+.hero { position: relative; overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 760px; background: radial-gradient(50% 60% at 78% 20%,#E6F0E9 0%,rgba(250,250,248,0) 70%); pointer-events: none; }
+.hgrid { position: relative; display: grid; align-items: center; gap: 24px; margin: 0 auto; padding: 56px 40px 0; grid-template-columns: 1fr; max-width: 1200px; }
+.hero h1 { font-weight: 600; margin-top: 0; font-size: 54px; letter-spacing: -.035em; line-height: 1.34; }
+.hero .sub { margin-top: 18px; font-size: 16.5px; line-height: 1.75; color: var(--mute); text-wrap: pretty; max-width: none; }
+.qs { display: grid; gap: 8px; margin-top: 24px; list-style: none; }
+.qs li { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--ink2); }
+.qs b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; font-size: 11.5px; font-weight: 600; flex: none; }
+.ctas { display: flex; gap: 12px; margin-top: 32px; }
+.fine { display: flex; gap: 18px; margin-top: 14px; font-size: 12.5px; color: var(--mute2); }
+.fine span { display: inline-flex; align-items: center; gap: 6px; }
+.fine svg { width: 14px; height: 14px; color: var(--green); }
+/* A stage of mixed brand tints and grain sets the window off the paper; the window rises from its bottom edge. Its height is fixed, so the page keeps its place while the window is opened out of it. */
+/* Wider than the page column, so the app inside reads larger. */
+.shot { position: relative; width: min(1360px, calc(100% - 24px)); height: 794px; margin: 40px auto 0; padding: 44px 36px 22px; border-radius: 28px; overflow: hidden; isolation: isolate; background: #A9C9D8 url("../assets/illustrations/demo-landscape.svg") center / cover no-repeat; }
+.winwrap { position: relative; height: 100%; }
+/* No title bar: a pane of frosted glass holds the app, and the zoom control floats above it. */
+.win { position: relative; display: flex; flex-direction: column; height: 100%; padding: 10px; border-radius: 20px; background: rgba(255,255,255,.42); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,.55),0 0 0 1px rgba(28,27,25,.06),0 28px 60px -24px rgba(20,40,25,.45); text-align: left; }
+.zoom { position: absolute; top: -34px; right: 0; z-index: 1; display: flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px 0 9px; border-radius: 9px; font-size: 12.5px; font-weight: 500; color: #24402F; background: rgba(255,255,255,.62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px rgba(28,27,25,.06),0 4px 12px -6px rgba(20,40,25,.3); transition: background-color 150ms, transform 160ms cubic-bezier(.23,1,.32,1); }
+.zoom:hover { background: rgba(255,255,255,.85); }
+.zoom:active { transform: scale(.96); }
+.zoom svg { width: 13px; height: 13px; }
+.zoom .close, .shot.open .zoom .open { display: none; }
+.shot.open .zoom .close { display: block; }
+.screen { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px rgba(28,27,25,.08); }
+.screen iframe { position: absolute; top: 0; left: 0; width: var(--w, 100%); height: var(--h, 100%); border: 0; transform: scale(var(--s, 1)); transform-origin: 0 0; opacity: 0; transition: opacity 300ms ease-out; }
+.screen.ready iframe { opacity: 1; }
+.loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; color: var(--mute2); transition: opacity 200ms ease-out; }
+.loading i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #D5E5DC; border-top-color: var(--green); animation: demo-spin 800ms linear infinite; }
+.screen.ready .loading { opacity: 0; pointer-events: none; }
+@keyframes demo-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading i { animation-duration: 2400ms; } }
+.tap { display: none; position: absolute; inset: 0; }
+.scrim { position: fixed; inset: 0; z-index: 99; background: rgba(28,27,25,.42); opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; cursor: default; }
+.shot.open { z-index: 1000; }
+.shot.open .scrim { opacity: 1; pointer-events: auto; }
+.shot.open .winwrap { position: fixed; inset: 24px; z-index: 100; height: auto; animation: demo-in 220ms cubic-bezier(.23,1,.32,1); }
+/* Open, the control is a round white close button on the window's corner, over the content. */
+.shot.open .zoom { top: -12px; right: -12px; justify-content: center; width: 36px; height: 36px; padding: 0; border-radius: 50%; color: var(--ink); background: #fff; box-shadow: 0 0 0 1px rgba(28,27,25,.06),0 8px 22px -6px rgba(20,30,25,.4); }
+.shot.open .zoom:hover { background: #F4F2EE; }
+.shot.open .zoom svg { width: 16px; height: 16px; }
+.shot.open .zoom span { display: none; }
+@keyframes demo-in { from { opacity: 0; transform: scale(.98); } }
+@media (pointer: coarse) {
+  .shot:not(.open) .screen iframe { pointer-events: none; }
+  .shot:not(.open) .tap { display: block; }
+}
+.gridbg { background-color: var(--paper); background-image: linear-gradient(rgba(47,107,85,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(47,107,85,.075) 1px,transparent 1px); background-size: 32px 32px; background-position: -1px -1px; }
+.hero.gridbg::before { inset: auto 0 0; height: 440px; background: linear-gradient(180deg,rgba(250,250,248,0),var(--paper) 82%); }
+.hero .tl { position: absolute; left: 0; width: 100%; height: 640px; pointer-events: none; top: 160px; }
+.hgrid, .shot { position: relative; z-index: 1; }
+/* The trend line stretches with the viewport; the lookout stands on its 1040/1280 point, its feet 67px into the image. */
+.hero .perch { position: absolute; left: calc(81.25% - 67px); top: 147px; width: 160px; z-index: 1; pointer-events: none; }
+mark.hl { color: inherit; background: linear-gradient(transparent 58%,#CFE7D9 58%,#CFE7D9 92%,transparent 92%); padding: 0 2px; }
+.hero .sub .ln { white-space: nowrap; }
+
+@media (max-width:900px) {
+  .hgrid { grid-template-columns: 1fr; gap: 0; padding: 28px 20px 0; }
+  .hgrid>div { order: 2; margin-top: 8px; }
+  .hero h1 { margin-top: 16px; font-size: 32px; line-height: 1.42; }
+  .hero .sub { margin-top: 14px; font-size: 15px; text-wrap: pretty; }
+  .qs li { align-items: flex-start; font-size: 13.5px; }
+  .ctas { flex-direction: column; gap: 10px; margin-top: 24px; }
+  .ctas .btn { width: 100%; height: 48px; }
+  .fine { flex-wrap: wrap; gap: 6px 14px; }
+  .hero .tl { display: none; }
+  .shot { width: auto; height: 512px; margin: 32px 12px 0; padding: 46px 12px 12px; border-radius: 20px; }
+  .win { padding: 6px; border-radius: 14px; }
+  .screen { border-radius: 9px; }
+  .zoom { top: -38px; padding: 0 8px; }
+  .zoom span { display: none; }
+  .shot.open .winwrap { inset: 16px 14px 14px; }
+  .shot.open .zoom { top: -10px; right: -10px; }
+  .hero .perch { display: none; }
+  .hero .sub .ln { white-space: normal; }
+  .hero .sub br.dk { display: none; }
+}
+
+</style>

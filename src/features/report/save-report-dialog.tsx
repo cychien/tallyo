@@ -18,6 +18,7 @@ import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
 import { dimensionLabel } from "./toolbar.js";
 import { type FilterSearch, RANGE_LABELS, type ReportSearch } from "./search.js";
+import { DEMO_LOCKED_HINT, IN_DEMO } from "../../demo.js";
 
 /** One chart a page offers to save; the picked ones are saved together as one report. */
 export interface SaveableChart {
@@ -72,7 +73,7 @@ export function SaveReportButton({ canAdmin, onClick }: { readonly canAdmin: boo
   );
   if (canAdmin) return button;
   return (
-    <Tooltip content="只有管理員可以存成報表">
+    <Tooltip content={IN_DEMO ? DEMO_LOCKED_HINT : "只有管理員可以存成報表"}>
       <span tabIndex={0}>{button}</span>
     </Tooltip>
   );

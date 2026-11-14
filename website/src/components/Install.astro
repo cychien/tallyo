@@ -1,0 +1,51 @@
+---
+import { art } from "../lib/art";
+import peekSrc from "../../../src/assets/brand/mascot-peek.webp";
+
+const peek = await art(peekSrc, 140);
+---
+
+<section class="blk">
+<div class="sh c"><div class="kick">安裝</div><h2>貼一行程式碼就能開始</h2><p>在網站 &lt;head&gt; 加上追蹤碼即可，也可以請 AI agent 直接幫你安裝。</p></div>
+<div class="inst">
+<div class="step"><span class="no">1</span><b>新增你的網站</b><p>輸入網址，Tallyo 幫你準備好專屬的追蹤碼。</p><div class="inp2">shop.senmori.tw<span class="cur"></span><small>網址</small></div></div>
+<div class="step"><span class="no">2</span><b>貼上一行程式碼</b><p>放進網站的 &lt;head&gt; 裡，每一頁都會載入。</p>
+<div class="code"><div class="cbh">HTML<span class="btn sec"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>複製</span></div>
+<pre><span class="p">&lt;</span><span class="t">script</span> <span class="a">defer</span>
+  <span class="a">src</span><span class="p">=</span>"https://t.gettallyo.com/t.js"
+  <span class="a">data-site</span><span class="p">=</span>"ts_8fK2mQ"<span class="p">&gt;&lt;/</span><span class="t">script</span><span class="p">&gt;</span></pre></div></div>
+<div class="step"><span class="no">3</span><b>看到第一位訪客</b><p>打開自己的網站，幾秒內就會出現在 Tallyo。</p><div class="live"><i></i>第一位訪客來了<span>剛剛</span></div><img loading="lazy" decoding="async" class="peek" src={peek.src} srcset={peek.srcset} alt=""></div>
+</div>
+
+</section>
+
+<style>
+.inst { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 40px; }
+.step { position: relative; padding: 22px 22px 0; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); overflow: hidden; min-height: 250px; }
+.step .no { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #1C1B19; color: #fff; font-size: 12px; font-weight: 600; }
+.step b { display: block; margin-top: 14px; font-size: 15px; font-weight: 600; }
+.step p { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--mute); }
+.inp2 { display: flex; align-items: center; height: 36px; margin-top: 18px; padding: 0 12px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--green),0 0 0 3px #E3EFE8; font-size: 13px; }
+.inp2 .cur { width: 1.5px; height: 16px; margin-left: 1px; background: var(--green); }
+.inp2 small { margin-left: auto; font-size: 11.5px; color: var(--faint); }
+.code { margin-top: 18px; border-radius: 10px; background: #FCFBF9; box-shadow: inset 0 0 0 1px #E2DFD8; overflow: hidden; }
+.code .cbh { display: flex; align-items: center; height: 32px; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line2); font-size: 11px; color: var(--mute2); }
+.code .cbh .btn { margin-left: auto; height: 22px; padding: 0 8px; font-size: 11px; border-radius: 6px; }
+.code .cbh .btn svg { width: 12px; height: 12px; }
+.code pre { padding: 10px 12px 11px; font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: #3A3833; white-space: pre; }
+.code .p { color: #A3A098; }
+.code .t { color: #2F6B55; }
+.code .a { color: #9A7448; }
+/* The art's bottom quarter is empty; shifting by a share of its own height puts its paws on the card's edge at any size. */
+.step .peek { position: absolute; left: 50%; bottom: 0; width: 140px; margin-left: -70px; transform: translateY(26%); }
+.step .live { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 8px 11px; border-radius: 10px; background: #EEF5F1; box-shadow: inset 0 0 0 1px #D3E6DB; font-size: 12px; color: #1F4D3C; z-index: 1; }
+.step .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px #DCEBE3; }
+.step .live span { margin-left: auto; color: var(--mute2); }
+
+@media (max-width:900px) {
+  .inst { grid-template-columns: 1fr; margin-top: 28px; gap: 10px; }
+  .step { min-height: 0; padding-bottom: 22px; }
+  .step:last-child { padding-bottom: 96px; }
+  .step .peek { width: 112px; margin-left: -56px; }
+}
+</style>

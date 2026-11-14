@@ -2,6 +2,7 @@ import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
 import { ensureActionQueryData, useActionMutation, useActionQuery, useActionSuspenseQuery } from "@parlor/client/react";
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef } from "react";
+import * as z from "zod/mini";
 
 import { SplitHeading, SplitLayout } from "../../components/split-layout.js";
 import { Button } from "../../components/ui/button.js";
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/_org/onboarding/site")({
       "Onboarding step 2 of 3, for a new organization without sites: add its first site (name, domain, timezone default Asia/Taipei, " +
       "reporting currency default TWD), then its install page. An organization that has sites goes home; more sites are added from the site switcher. Admins only.",
   },
+  validateSearch: z.object({ domain: z.optional(z.string()) }),
   loader: ({ context }) => ensureActionQueryData(context, "listSites", {}),
   component: AddFirstSite,
 });
@@ -34,7 +36,8 @@ function AddFirstSite() {
   if (!leaving) shownSites.current = liveSites;
   const sites = shownSites.current;
   const viewer = org?.role === "viewer";
-  const draft = useSiteDraft();
+  const { domain } = Route.useSearch();
+  const draft = useSiteDraft({ domain });
   const navigate = useNavigate();
 
   if (sites.length > 0) return <Navigate to="/" replace />;

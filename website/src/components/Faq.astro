@@ -1,0 +1,69 @@
+---
+import { CONTACT_EMAIL, THREADS } from "../lib/links";
+import { PLAN_CARDS } from "../lib/plans";
+
+const RETENTION_MONTHS = Math.min(...PLAN_CARDS.map((plan) => plan.retentionMonths));
+---
+
+<section class="blk" id="faq">
+<div class="sh c"><h2>常見問題</h2></div>
+<div class="faq">
+<div class="qa"><b>已經在用 GA 了，還需要 Tallyo 嗎？</b><p>GA 適合有耐心深入研究、花時間設置的人；Tallyo 適合想快速知道最近表現、最佳渠道和漏斗卡在哪的人。你可以按你的需求選擇。</p></div>
+<div class="qa"><b>會拖慢我的網站嗎？</b><p>不會。追蹤碼有特別設計過，不會影響你的網站效能。</p></div>
+<div class="qa"><b>資料會保存多久？</b><p>每個方案都保存 {RETENTION_MONTHS} 個月，可以拿今年和去年同期比較。</p></div>
+<div class="qa"><b>試用結束後會怎樣？</b><p>試用不用綁卡，不會自動扣款。結束時資料收集會暫停，選好方案後一分鐘內恢復，試用期間的資料都會保留。</p></div>
+<div class="qa"><b>多個網站要分開付費嗎？</b><p>不用。方案以組織計算，所有網站共用每月的事件額度；可以有幾個網站、幾位成員，依方案而定。</p></div>
+<div class="qa"><b>遇到問題可以聯絡誰？</b><p>直接寫信到 <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>，或在 Threads 私訊 <a href={THREADS} target="_blank" rel="noreferrer">@justin.build</a>，我會親自回覆。</p></div>
+</div>
+</section>
+
+<script>
+  const small = window.matchMedia("(max-width: 900px)");
+  for (const qa of document.querySelectorAll<HTMLElement>(".faq .qa")) {
+    const question = qa.querySelector<HTMLElement>("b")!;
+    const sync = () => {
+      if (small.matches) {
+        question.setAttribute("role", "button");
+        question.tabIndex = 0;
+        question.setAttribute("aria-expanded", String(qa.classList.contains("open")));
+      } else {
+        question.removeAttribute("role");
+        question.removeAttribute("tabindex");
+        question.removeAttribute("aria-expanded");
+      }
+    };
+    const toggle = () => {
+      if (!small.matches) return;
+      qa.classList.toggle("open");
+      sync();
+    };
+    question.addEventListener("click", toggle);
+    question.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggle();
+      }
+    });
+    small.addEventListener("change", sync);
+    sync();
+  }
+</script>
+
+<style>
+.faq { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; margin-top: 36px; }
+.qa { padding: 20px 0; border-top: 1px solid var(--line); }
+.qa b { display: block; font-size: 15px; font-weight: 600; }
+.qa p { margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--mute); }
+.qa p a { color: var(--green); font-weight: 500; }
+.qa p a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width:900px) {
+  .faq { grid-template-columns: 1fr; margin-top: 24px; }
+  .faq .qa { position: relative; padding: 16px 28px 16px 0; }
+  .faq .qa p { display: none; }
+  .faq .qa::after { content: ""; position: absolute; right: 4px; top: 22px; width: 8px; height: 8px; border-right: 1.6px solid var(--mute2); border-bottom: 1.6px solid var(--mute2); transform: rotate(45deg); }
+  .faq .qa b { font-size: 14.5px; cursor: pointer; }
+  .faq .qa.open p { display: block; }
+  .faq .qa.open::after { top: 26px; transform: rotate(-135deg); }
+}
+</style>

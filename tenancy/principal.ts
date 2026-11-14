@@ -23,6 +23,8 @@ export type Caller =
       readonly name: string;
       /** The owner allowed this key to run confirm-gated actions without a person approving. */
       readonly unattended: boolean;
+      /** The public demo's token (demo/identity.ts), which may call only `DEMO_ACTIONS`. */
+      readonly demo: boolean;
     }
   | { readonly kind: "anonymous" };
 
@@ -47,6 +49,7 @@ export function callerOf(principal: Principal): Caller {
         role: principal.claims.role as KeyRole,
         name: principal.name,
         unattended: principal.claims.unattended === true,
+        demo: principal.claims.demo === true,
       };
     }
   }

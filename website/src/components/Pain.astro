@@ -1,0 +1,45 @@
+---
+import { art } from "../lib/art";
+import painDashboardSrc from "../assets/illustrations/pain-dashboard.webp";
+import painReportsSrc from "../assets/illustrations/pain-reports.webp";
+import painChannelsSrc from "../assets/illustrations/pain-channels.webp";
+
+const painDashboard = await art(painDashboardSrc, 220);
+const painReports = await art(painReportsSrc, 220);
+const painChannels = await art(painChannelsSrc, 220);
+---
+
+<section class="blk">
+<div class="sh c"><div class="kick">你是不是也這樣</div><h2>網站分析不該這麼累</h2></div>
+<div class="pain">
+<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painReports.src} srcset={painReports.srcset} alt=""></div><b>每週都在拼報表</b><p>要給老闆或客戶看成效，只能從好幾個後台抓數字，再自己貼成一份簡報。</p></div>
+<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painDashboard.src} srcset={painDashboard.srcset} alt=""></div><b>GA 打開就想關掉</b><p>報表、維度、探索一大堆，想知道上週賣得好不好，卻要先學習 GA。</p></div>
+<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painChannels.src} srcset={painChannels.srcset} alt=""></div><b>錢花出去，不知道哪裡回來</b><p>IG 廣告、網紅業配、LINE 推播都有做，但到底是哪一個帶來訂單，說不清楚。</p></div>
+</div>
+<div class="bridge">Tallyo 節省你的時間，直接顯示你需要的<b>關鍵數據</b></div>
+</section>
+
+<style>
+.pain { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-top: 40px; }
+.pc { position: relative; padding: 0 0 24px; border-radius: 20px; background: #fff; box-shadow: var(--shadow-card); overflow: hidden; }
+/* Each card's art sits on its own soft tint with a light glow behind the mascot, set apart from the page's paper. */
+.pc .pa { display: flex; align-items: flex-end; justify-content: center; height: 200px; background: radial-gradient(55% 65% at 50% 72%, rgba(255,255,255,.75) 0%, rgba(255,255,255,0) 70%), var(--tint); }
+.pc:nth-child(1) { --tint: #E1EEE6; }
+.pc:nth-child(2) { --tint: #F3E6D2; }
+.pc:nth-child(3) { --tint: #E3ECF3; }
+.pc .pa img { max-height: 180px; max-width: 80%; margin-bottom: 6px; }
+.pc b { display: block; padding: 20px 24px 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.pc p { padding: 6px 24px 0; font-size: 14px; line-height: 1.7; color: var(--mute); }
+.bridge { margin-top: 28px; text-align: center; font-size: 15px; color: var(--ink2); }
+.bridge b { font-weight: 600; color: var(--green); }
+
+@media (max-width:900px) {
+  .pain { grid-template-columns: 1fr; gap: 12px; margin-top: 28px; }
+  .bridge { flex-wrap: wrap; text-align: center; font-size: 14px; }
+  .pc b { padding: 8px 0 0; font-size: 15px; }
+  .pc { padding-bottom: 18px; display: grid; grid-template-columns: 96px 1fr; grid-template-rows: auto 1fr; column-gap: 14px; padding: 8px 14px 8px 8px; align-items: start; }
+  .pc .pa { grid-row: span 2; height: 104px; border-radius: 12px; align-items: center; }
+  .pc .pa img { max-height: 92px; margin: 0; }
+  .pc p { padding: 4px 0 0; font-size: 13px; line-height: 1.6; }
+}
+</style>

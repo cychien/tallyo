@@ -1,0 +1,81 @@
+---
+import { art } from "../lib/art";
+import { SIGN_UP } from "../lib/links";
+import trendSrc from "../assets/illustrations/trend.webp";
+import channelSrc from "../assets/illustrations/channel.webp";
+import funnelSrc from "../assets/illustrations/funnel.webp";
+import FunnelCard from "./app-ui/FunnelCard.astro";
+import SourcesCard from "./app-ui/SourcesCard.astro";
+import TrendCard from "./app-ui/TrendCard.astro";
+
+const trend = await art(trendSrc, 170);
+const channel = await art(channelSrc, 170);
+const funnel = await art(funnelSrc, 170);
+---
+
+<section class="blk" id="features">
+<div class="feat">
+<div class="txt"><img loading="lazy" decoding="async" class="qart" src={trend.src} srcset={trend.srcset} alt=""><div class="qn"><b>1</b>趨勢</div>
+<h3>最近的趨勢，<br>跟過去比起來如何？</h3>
+<p>顯示當期和前期的趨勢，並可以選擇營收、訪客、轉換率和你自訂的目標，關注不同指標的變化。</p>
+<div class="tags"><span>今天、近 7 天到全部時間</span><span>每分鐘到每月的時間細度</span><span>最近 30 分鐘即時訪客</span><span>常看的目標釘選到總覽</span></div>
+<a class="more" href={SIGN_UP}>用你的網站看看<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="stage"><TrendCard /></div>
+</div>
+
+<div class="feat r">
+<div class="txt"><img loading="lazy" decoding="async" class="qart" src={channel.src} srcset={channel.srcset} alt=""><div class="qn"><b>2</b>渠道</div>
+<h3>哪個渠道最值得發力？<br>不同目標下，又是哪個渠道最好？</h3>
+<p>來源可以依營收、付費轉換率或你設定的任何目標排行。切換目標，查看不同目標下最有價值的渠道。</p>
+<div class="tags"><span>每個來源附較前期變化與佔比</span><span>最多 6 個來源並排比較走勢</span><span>3 種歸因模型可切換</span><span>用 UTM、活動、進站頁篩選</span></div>
+<a class="more" href={SIGN_UP}>用你的網站看看<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="stage"><SourcesCard /></div>
+</div>
+
+<div class="feat">
+<div class="txt"><img loading="lazy" decoding="async" class="qart" src={funnel.src} srcset={funnel.srcset} alt=""><div class="qn"><b>3</b>漏斗</div>
+<h3>關鍵流程卡在哪一步？<br>哪些人最容易流失？</h3>
+<p>把結帳、註冊這類關鍵流程設成漏斗，看每一步留下多少人。透過渠道、來源、活動與地區的篩選，找出不同客群下的關鍵卡點。</p>
+<div class="tags"><span>頁面瀏覽或自訂事件都能當步驟</span><span>可設定轉換期限</span><span>每一步之間隔多久</span><span>存成報表，下次一鍵打開</span></div>
+<a class="more" href={SIGN_UP}>用你的網站看看<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="stage"><FunnelCard /></div>
+</div>
+
+</section>
+
+<style>
+.feat { display: grid; grid-template-columns: 400px 1fr; gap: 64px; align-items: center; margin-top: 120px; }
+.feat.r { grid-template-columns: 1fr 400px; }
+.feat.r .txt { order: 2; }
+.qn { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--green); }
+.qn b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--green); color: #fff; font-size: 12px; }
+.txt h3 { margin-top: 14px; font-weight: 600; letter-spacing: -.025em; line-height: 1.35; font-size: 26px; }
+.txt>p { margin-top: 12px; font-size: 15px; line-height: 1.8; color: var(--mute); }
+.stage { position: relative; }
+.qart { display: block; margin: 0 0 20px -6px; width: 170px; filter: none; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+.tags span { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; color: var(--ink2); }
+.tags span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green2); }
+.more { display: inline-flex; align-items: center; gap: 6px; margin-top: 22px; font-size: 14px; font-weight: 600; color: var(--green); }
+.more svg { width: 15px; height: 15px; }
+
+@media (max-width:1139px) {
+  .feat { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 40px; }
+  .feat.r { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+}
+
+@media (max-width:900px) {
+  .feat, .feat.r { grid-template-columns: 1fr; margin-top: 52px; gap: 20px; }
+  .blk>.feat:first-child { margin-top: 0; }
+  .feat.r .txt { order: 0; }
+  /* The art sits on the step label's row, its bottom on the label's baseline. */
+  .txt { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; }
+  .txt > * { grid-column: 1 / -1; }
+  .txt .qn, .txt .qart { grid-row: 1; align-self: baseline; }
+  .txt .qn { grid-column: 1; }
+  .qart { grid-column: 2; width: 104px; margin: 0; }
+  .tags { margin-top: 14px; }
+  .more { margin-top: 16px; }
+  .txt h3 { font-size: 21px; }
+}
+</style>

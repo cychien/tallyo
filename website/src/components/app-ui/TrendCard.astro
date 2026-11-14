@@ -1,0 +1,88 @@
+---
+/**
+ * The app's overview trend card (src/features/overview/trend-card.tsx), drawn in plain HTML with
+ * the demo store's numbers for 10/16 to 11/14: the same layout, type and colors as the app.
+ */
+const tiles = [
+  { label: "不重複訪客", value: "51,697", delta: "9.4%" },
+  { label: "營收", value: "NT$1,218,603", delta: "44.5%", on: true },
+  { label: "付費數", value: "851", delta: "40.9%" },
+  { label: "付費轉換率", value: "1.65%", delta: "0.37 pp" },
+  { label: "每位訪客營收", value: "NT$24", delta: "32.1%" },
+  { label: "註冊會員", value: "1,701", delta: "27.2%", goal: true },
+];
+const current = [25682, 24480, 40250, 27790, 42040, 32100, 51610, 35910, 26840, 36830, 54380, 30100, 42300, 47980, 30470, 23290, 31370, 30370, 50100, 26920, 44210, 37600, 35290, 43590, 56130, 66079, 126632, 52760, 33780, 39200];
+const previous = [20630, 40530, 22760, 28500, 42410, 16770, 36040, 16380, 38730, 26760, 22010, 35560, 15130, 27440, 38310, 24510, 24460, 26100, 22420, 32000, 22250, 30350, 33920, 30640, 29950, 12950, 25540, 33500, 27000, 39863];
+const W = 520;
+const H = 160;
+const MAX = 140000;
+const point = (value: number, index: number) => `${((index / (current.length - 1)) * W).toFixed(1)} ${(H - (value / MAX) * H).toFixed(1)}`;
+const line = (values: number[]) => values.map((value, index) => `${index === 0 ? "M" : "L"}${point(value, index)}`).join(" ");
+const area = `${line(current)} L${W} ${H} L0 ${H} Z`;
+const ticks = ["NT$14 萬", "NT$10.5 萬", "NT$7 萬", "NT$3.5 萬", "NT$0"];
+const days = ["10/16", "10/21", "10/26", "10/31", "11/5", "11/10", "11/14"];
+---
+
+<section class="card" aria-label="Tallyo 總覽的趨勢卡：營收和前一期間比較">
+  <div class="tiles">
+    {tiles.map((tile) => (
+      <div class:list={["tile", { on: tile.on }]}>
+        <span class="label">{tile.goal ? <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".8" /></svg> : null}{tile.label}</span>
+        <span class="value">{tile.value}</span>
+        <span class="delta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>{tile.delta}</span>
+      </div>
+    ))}
+  </div>
+  <div class="head">
+    <h3>營收</h3>
+    <span class="legend"><span><i></i>近 30 天</span><span><i class="prev"></i>前一期間</span></span>
+  </div>
+  <div class="chart">
+    <div class="y">{ticks.map((tick) => <span>{tick}</span>)}</div>
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F6B55" stop-opacity=".12" /><stop offset="1" stop-color="#2F6B55" stop-opacity="0" /></linearGradient></defs>
+      {[0, 0.25, 0.5, 0.75, 1].map((at) => <path class="grid" d={`M0 ${(at * H).toFixed(1)} H${W}`} />)}
+      <path d={area} fill="url(#trend-fill)" />
+      <path class="prev" d={line(previous)} />
+      <path class="now" d={line(current)} />
+    </svg>
+    <div class="x">{days.map((day) => <span>{day}</span>)}</div>
+  </div>
+</section>
+
+<style>
+.card { min-width: 0; border-radius: 14px; background: #fff; box-shadow: var(--shadow-card); text-align: left; }
+.tiles { display: grid; grid-template-columns: repeat(3,1fr); gap: 1px; overflow: hidden; border-radius: 14px 14px 0 0; border-bottom: 1px solid #F1EEE8; background: #F1EEE8; }
+.tile { position: relative; display: grid; align-content: start; gap: 3px; min-width: 0; padding: 15px 16px 14px; background: #fff; }
+.tile.on { background: #FCFBF9; }
+.tile.on::after { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: #2F6B55; }
+.label { display: flex; align-items: center; gap: 5px; font-size: 13px; white-space: nowrap; color: #8A877F; }
+.tile.on .label { font-weight: 500; color: #1C1B19; }
+.label svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.value { overflow: hidden; font-size: 21px; font-weight: 600; letter-spacing: -.025em; line-height: 31px; text-overflow: ellipsis; white-space: nowrap; color: #1C1B19; font-variant-numeric: tabular-nums; }
+.delta { display: inline-flex; align-items: center; gap: 2px; margin-top: 2px; font-size: 12px; font-weight: 500; color: #24704F; }
+.delta svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.head { display: flex; align-items: center; gap: 12px; padding: 14px 18px 2px; }
+.head h3 { font-size: 14px; font-weight: 500; }
+.legend { display: flex; gap: 16px; margin-left: auto; font-size: 12px; color: #6B6860; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 2px; border-radius: 1px; background: #2F6B55; }
+.legend i.prev { background: repeating-linear-gradient(90deg,#D19235 0 3px,transparent 3px 5px); }
+.chart { position: relative; padding: 10px 18px 0 86px; }
+.chart svg { display: block; width: 100%; height: 170px; overflow: visible; }
+.chart path { fill: none; vector-effect: non-scaling-stroke; }
+.chart .grid { stroke: #F1EEE8; stroke-width: 1; }
+.chart .now { stroke: #2F6B55; stroke-width: 2; stroke-linejoin: round; }
+.chart .prev { stroke: #D19235; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.y { position: absolute; left: 18px; top: 3px; height: 184px; display: flex; flex-direction: column; justify-content: space-between; width: 60px; text-align: right; font-size: 11px; line-height: 14px; white-space: nowrap; color: #A3A098; font-variant-numeric: tabular-nums; }
+.x { display: flex; justify-content: space-between; padding: 8px 0 16px; font-size: 11px; color: #A3A098; font-variant-numeric: tabular-nums; }
+
+@media (max-width:900px) {
+  .tiles { grid-template-columns: repeat(2,1fr); }
+  .value { font-size: 18px; line-height: 26px; }
+  .chart { padding-left: 76px; }
+  .chart svg { height: 130px; }
+  .y { height: 144px; width: 52px; font-size: 10px; }
+  .x span:nth-child(2n) { display: none; }
+}
+</style>

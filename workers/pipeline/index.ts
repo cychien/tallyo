@@ -4,6 +4,7 @@ import { enforceRetention, exchangeRateApi, type FxSource, refreshFxRates } from
 import { type JobName, jobsFor } from "./schedule.js";
 import { pruneGenerations, rebuildRollups } from "./calendar.js";
 import { BUILD_BUDGET_MS, buildConversionRollups } from "./conversions.js";
+import { runDemoTraffic } from "./demo.js";
 import { squash } from "./squash.js";
 
 /**
@@ -64,6 +65,12 @@ async function run(job: JobName, env: PipelineEnv): Promise<void> {
     case "squash":
       await squash(ch, new Date());
       return;
+    case "demoTraffic": {
+      if (env.EVENTS_TABLE !== "events_v2") return;
+      const { written } = await runDemoTraffic(ch, new Date());
+      console.log(JSON.stringify({ event: "demo_traffic", written }));
+      return;
+    }
     case "fxRates":
       return refreshFxRates(ch, fxSource(env));
     case "rollupBuilds": {

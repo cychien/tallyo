@@ -1,0 +1,77 @@
+---
+import { AUTHOR } from "../lib/links";
+import mark from "../../../src/assets/brand/mark.webp";
+import avatarSrc from "../assets/avatar-justin.jpg";
+import { art } from "../lib/art";
+
+const avatar = await art(avatarSrc, 28);
+---
+
+<section class="lband"><div class="letter" data-letter><div class="sheet">
+<div class="stamp" aria-hidden="true"><div class="perf"><div><img loading="lazy" decoding="async" src={mark.src} alt="">TALLYO</div></div></div>
+<h2>我為什麼做 Tallyo</h2>
+<div class="ruled" id="letter-body">
+<p>嗨，我是 <img class="face" src={avatar.src} srcset={avatar.srcset} width="28" height="28" alt=""><a href={AUTHOR}>Justin</a>，喜歡做對人們有用的工具。</p>
+<p>每次做了新網站、新 SaaS 工具，總是在想怎麼才能完整的查看流量數據，並且不需要花時間學習、設置 GA 這種複雜的工具。</p>
+<p>之後，讀了 Million Dollar Weekend 這本書，書中說要盡可能嘗試各種行銷渠道，然後找到表現最好的，投入資源，並優化它。</p>
+<p>我深受這個概念啟發，因此開始想做這麼一種工具，不需要懂任何知識也能用，並且直接能顯示給你看你表現最好的渠道，讓你不需要為了應用書中精神，花時間與 GA 奮鬥。</p>
+<p>我相信透過這個工具，大家都能花最少的時間，得到最多的 insight。我自己也會持續使用，並親自拿來做 marketing，找到那些對大家最有用的關鍵數據，讓你簡單地得到。</p>
+</div>
+<button class="lmore" type="button" aria-expanded="false" aria-controls="letter-body" data-more="繼續閱讀" data-less="收起來"><span>繼續閱讀</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+</div></div></section>
+
+<script>
+  for (const letter of document.querySelectorAll<HTMLElement>("[data-letter]")) {
+    const body = letter.querySelector<HTMLElement>(".ruled")!;
+    const button = letter.querySelector<HTMLButtonElement>(".lmore")!;
+    const collapsed = () => parseFloat(getComputedStyle(body).maxHeight);
+    button.addEventListener("click", () => {
+      const open = !letter.classList.contains("open");
+      const from = open ? collapsed() : body.scrollHeight;
+      body.style.maxHeight = `${from}px`;
+      void body.offsetHeight;
+      letter.classList.toggle("open", open);
+      body.style.maxHeight = open ? `${body.scrollHeight}px` : "";
+      button.setAttribute("aria-expanded", String(open));
+      button.querySelector("span")!.textContent = (open ? button.dataset.less : button.dataset.more)!;
+    });
+    body.addEventListener("transitionend", () => {
+      if (letter.classList.contains("open")) body.style.maxHeight = "none";
+    });
+  }
+</script>
+
+<style>
+.lband { position: relative; isolation: isolate; margin: 120px 0 0; padding: 72px 0 32px; }
+.lband::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(-45deg,rgba(47,107,85,.11) 12.5%,transparent 0 25%,rgba(217,162,86,.13) 0 37.5%,transparent 0 50%,rgba(47,107,85,.11) 0 62.5%,transparent 0 75%,rgba(217,162,86,.13) 0 87.5%,transparent 0) 50% 0/56px 56px; -webkit-mask: radial-gradient(ellipse 62% 56% at 50% 50%,#000 30%,transparent 100%),linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent); -webkit-mask-composite: source-in; mask: radial-gradient(ellipse 62% 56% at 50% 50%,#000 30%,transparent 100%),linear-gradient(180deg,transparent,#000 24%,#000 76%,transparent); mask-composite: intersect; }
+.letter { width: min(820px,100vw - 32px); margin: 0 auto; }
+.sheet { --row: 32px; position: relative; padding: 76px 80px 72px; border-radius: 3px; background: #FFFEFA; box-shadow: 0 0 0 1px rgba(28,40,30,.06),0 1px 2px rgba(28,40,30,.06),0 24px 48px -24px rgba(31,60,45,.28); }
+.sheet::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 3px; background: #F1F4EF; box-shadow: 0 0 0 1px rgba(28,40,30,.07),0 16px 32px -20px rgba(31,60,45,.25); transform: rotate(-1.6deg) translate(-6px,8px); }
+.stamp { position: absolute; top: 36px; right: 40px; filter: drop-shadow(0 0 .6px rgba(28,40,30,.4)) drop-shadow(0 3px 4px rgba(28,40,30,.14)); transform: rotate(4deg); }
+.perf { width: 80px; height: 100px; padding: 5px; background: #fff; -webkit-mask: radial-gradient(circle 3px,transparent 96%,#000) -5px -5px/10px 10px,linear-gradient(#000,#000) content-box; mask: radial-gradient(circle 3px,transparent 96%,#000) -5px -5px/10px 10px,linear-gradient(#000,#000) content-box; }
+.perf>div { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; height: 100%; background: #E3EFE8; box-shadow: inset 0 0 0 1px rgba(47,107,85,.25); font-family: var(--mono); font-weight: 600; font-size: 8.5px; letter-spacing: .08em; color: #2F6B55; }
+.perf img { width: 34px; height: 34px; }
+.sheet h2 { margin: 0; font-size: 30px; font-weight: 600; line-height: 1.2; letter-spacing: -.04em; }
+.ruled { margin-top: 32px; overflow: hidden; max-height: calc(var(--row)*8); background: repeating-linear-gradient(180deg,transparent 0 calc(var(--row) - 1px),#E3E8E1 calc(var(--row) - 1px) var(--row)) 0 -3px/100% var(--row); -webkit-mask: linear-gradient(180deg,#000 45%,transparent); mask: linear-gradient(180deg,#000 45%,transparent); }
+.ruled p { margin: var(--row) 0 0; font-size: 16px; line-height: var(--row); color: #3A3833; }
+.ruled p:first-child { margin-top: 0; }
+.ruled b { font-weight: 600; color: var(--ink); }
+.ruled a { font-weight: 500; color: var(--ink); box-shadow: inset 0 -2px 0 var(--line); }
+.face { display: inline-block; width: 28px; height: 28px; margin: 0 6px 0 2px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px rgba(28,27,25,.08); vertical-align: -8px; }
+.lmore { display: inline-flex; align-items: center; gap: 8px; height: 38px; margin-top: 20px; padding: 0 14px 0 16px; border: 0; border-radius: 999px; background: #fff; box-shadow: 0 0 2px 0 rgb(16 12 12/.32); color: var(--ink); font-size: 14.5px; font-weight: 500; cursor: pointer; }
+
+@media (max-width:900px) {
+  .lband { padding-top: 40px; margin-top: 56px; padding: 32px 0 20px; }
+  .letter { width: 100%; }
+  .sheet { padding: 56px 24px 44px; border-radius: 0; }
+  .sheet::before { display: none; }
+  .stamp { top: 18px; right: 16px; scale: .7; transform-origin: top right; }
+  .sheet h2 { max-width: 75%; font-size: 24px; }
+  .ruled p { font-size: 15px; }
+  .ruled { max-height: calc(var(--row)*6); }
+}
+.ruled { transition: max-height .45s cubic-bezier(.2,.7,.2,1); }
+.letter.open .ruled { -webkit-mask: none; mask: none; }
+.lmore svg { transition: transform .25s; }
+.letter.open .lmore svg { transform: rotate(180deg); }
+</style>

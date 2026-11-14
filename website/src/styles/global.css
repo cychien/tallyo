@@ -1,0 +1,37 @@
+:root { --sans: "Geist Variable", "Noto Sans TC Variable", system-ui, sans-serif; --mono: "Geist Mono Variable", ui-monospace, monospace; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --paper: #FAFAF8; --ink: #1C1B19; --ink2: #3A3833; --mute: #6B6860; --mute2: #8A877F; --faint: #A3A098; --line: #ECEAE5; --line2: #F1EEE8; --well: #F4F1EA; --stage: #F3F1EC; --green: #2F6B55; --green2: #6FBF98; --mist: #E3EFE8; --sand: #D9A256; --red: #B3392D;
+  /* Key, edge and contact: every card on the page lifts off the paper the same way. */
+  --shadow-card: 0 8px 12px -4px rgb(16 12 12 / .08),0 0 2px 0 rgb(16 12 12 / .10),0 1px 2px 0 rgb(16 12 12 / .10); }
+html { scroll-behavior: smooth; }
+/* Jumps from the header land below it, not under it. */
+[id] { scroll-margin-top: 80px; }
+body { font-family: var(--sans); background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 14px; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+svg.i { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; transition: transform 160ms cubic-bezier(.23,1,.32,1); }
+.btn:active { transform: scale(.97); }
+.btn.pri { background: linear-gradient(180deg,#377A61 0%,#2F6B55 100%); color: #fff; box-shadow: inset 0 0 0 1px #29604C,inset 0 1px 0 rgba(255,255,255,.12),0 1px 2px rgba(31,77,60,.2); }
+.btn.sec { background: linear-gradient(180deg,#fff,#F7F6F3); box-shadow: inset 0 0 0 1px #E2DFD8,0 1px 2px rgba(28,27,25,.04); }
+.btn.lg { height: 44px; padding: 0 20px; border-radius: 11px; font-size: 15px; }
+.btn.lg svg { width: 16px; height: 16px; }
+.blk { max-width: 1120px; margin: 120px auto 0; padding: 0 40px; }
+.sh { max-width: 760px; }
+.sh.c { margin: 0 auto; text-align: center; }
+.kick { font-size: 14px; font-weight: 600; color: var(--green); }
+.sh h2 { margin-top: 10px; font-size: 36px; font-weight: 600; letter-spacing: -.03em; line-height: 1.25; }
+.sh p { margin-top: 14px; font-size: 16px; line-height: 1.75; color: var(--mute); }
+.n { color: var(--faint); }
+.blk .sh p { text-wrap: pretty; }
+
+@media (max-width:900px) {
+  .blk { padding: 0 20px; margin-top: 52px; }
+  .sh h2 { font-size: 24px; }
+  .sh p { font-size: 15px; margin-top: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

@@ -25,9 +25,9 @@ export interface SiteInput {
 }
 
 /** A new site's fields: name, domain, timezone (Asia/Taipei) and reporting currency (TWD). */
-export function useSiteDraft() {
+export function useSiteDraft(initial: { readonly domain?: string | undefined } = {}) {
   const [name, setName] = useState("");
-  const [domain, setDomain] = useState("");
+  const [domain, setDomain] = useState(() => (initial.domain ? hostnameOf(initial.domain) : ""));
   const [timezone, setTimezone] = useState("Asia/Taipei");
   const [currency, setCurrency] = useState<Currency>("TWD");
   const [domainError, setDomainError] = useState<string | null>(null);

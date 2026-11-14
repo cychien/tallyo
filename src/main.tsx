@@ -5,21 +5,31 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 
 import { auth } from "./auth/client.js";
+import { announceDemoReady, DEMO_BASEPATH, demoApiUrl, IN_DEMO } from "./demo.js";
 import { activeOrg, adoptOrgFromUrl } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
 import { RouteError } from "./shell/route-error.js";
 
-adoptOrgFromUrl();
+if (!IN_DEMO) adoptOrgFromUrl();
 
-const client = createActionClient({
-  headers: async () => {
-    const headers = new Headers(await auth.headers());
-    const org = activeOrg();
-    if (org) headers.set("x-tallyo-org", org);
-    return headers;
-  },
-});
-const router = createParlorRouter({ routeTree, client, defaultErrorComponent: RouteError });
+const client = IN_DEMO
+  ? createActionClient({ baseUrl: demoApiUrl(), basePath: "" })
+  : createActionClient({
+      headers: async () => {
+        const headers = new Headers(await auth.headers());
+        const org = activeOrg();
+        if (org) headers.set("x-tallyo-org", org);
+        return headers;
+      },
+    });
+const router = createParlorRouter({ routeTree, client, defaultErrorComponent: RouteError, ...(IN_DEMO ? { basepath: DEMO_BASEPATH } : {}) });
+
+if (IN_DEMO) {
+  const stop = router.subscribe("onResolved", () => {
+    stop();
+    announceDemoReady();
+  });
+}
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -31,9 +41,16 @@ mount(document.getElementById("root")!, {
   router,
   element: (
     <StrictMode>
-      <FrameworkProvider client={client} router={router} auth={auth}>
-        <RouterProvider router={router} />
-      </FrameworkProvider>
+      {IN_DEMO ? (
+        // No session and no sync connection: the demo reads through the website's cache and never holds the server open.
+        <FrameworkProvider client={client} router={router} sync={false}>
+          <RouterProvider router={router} />
+        </FrameworkProvider>
+      ) : (
+        <FrameworkProvider client={client} router={router} auth={auth}>
+          <RouterProvider router={router} />
+        </FrameworkProvider>
+      )}
     </StrictMode>
   ),
 });

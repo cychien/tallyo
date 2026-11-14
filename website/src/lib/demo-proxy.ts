@@ -1,0 +1,97 @@
+import { DEMO_ACTIONS, DEMO_API_PATH } from "../../../demo/identity.js";
+
+/**
+ * The public demo's only way into the app (demo/identity.ts). Every visitor's demo sends the same
+ * few reads, so answers are kept at the edge and shared: the app sees about one call per distinct
+ * read per few minutes however many people open the demo, and a visitor's own exploring that
+ * misses the cache is rate limited. The app only knows the demo by `DEMO_TOKEN`, which this adds;
+ * the browser never holds it.
+ */
+export interface DemoProxyEnv {
+  /** The app, e.g. https://app.gettallyo.com; the demo runs there, so it is also the only origin allowed to call. */
+  readonly APP_ORIGIN: string;
+  readonly DEMO_TOKEN: string;
+}
+
+export interface DemoProxyDeps {
+  /** The edge cache; absent in development, where every call goes through. */
+  readonly cache?: EdgeCache | undefined;
+  /** False once this caller has made too many uncached calls. */
+  readonly allow?: ((key: string) => Promise<boolean>) | undefined;
+  readonly waitUntil?: ((work: Promise<unknown>) => void) | undefined;
+}
+
+export interface EdgeCache {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+}
+
+const ACTIONS_PREFIX = `${DEMO_API_PATH}/actions/`;
+const MAX_BODY_BYTES = 16_384;
+/** Seconds an answer is shared. The demo's data changes hourly; the live count is the only quick one. */
+const TTL: Readonly<Record<string, number>> = { getLiveVisitors: 120, query: 900, suggestValues: 900 };
+const DEFAULT_TTL = 3_600;
+
+export function isDemoApi(url: URL): boolean {
+  return url.pathname.startsWith(ACTIONS_PREFIX);
+}
+
+export async function handleDemoApi(request: Request, env: DemoProxyEnv, deps: DemoProxyDeps = {}): Promise<Response> {
+  const cors = corsHeaders(request, env);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (request.method !== "POST") return failure(405, "invalid_input", "Use POST.", cors);
+  const name = new URL(request.url).pathname.slice(ACTIONS_PREFIX.length);
+  if (!DEMO_ACTIONS.has(name)) return failure(404, "not_found", "The demo cannot call this.", cors);
+  const body = await request.text();
+  if (body.length > MAX_BODY_BYTES) return failure(413, "invalid_input", "The request is too large.", cors);
+
+  const key = new Request(`https://demo-cache.internal/${name}/${await sha256(body)}`);
+  const cached = await deps.cache?.match(key);
+  if (cached) return withHeaders(cached, cors);
+
+  const caller = request.headers.get("cf-connecting-ip") ?? "local";
+  if (deps.allow && !(await deps.allow(caller))) return failure(429, "rate_limited", "Too many requests to the demo. Try again in a minute.", cors);
+
+  const upstream = await fetch(`${env.APP_ORIGIN}/_parlor/actions/${name}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env.DEMO_TOKEN}` },
+    body,
+  });
+  const response = new Response(upstream.body, { status: upstream.status, headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" } });
+  if (upstream.ok && deps.cache) {
+    const shared = response.clone();
+    shared.headers.set("cache-control", `public, max-age=${TTL[name] ?? DEFAULT_TTL}`);
+    const stored = deps.cache.put(key, shared);
+    if (deps.waitUntil) deps.waitUntil(stored);
+    else await stored;
+  }
+  return withHeaders(response, cors);
+}
+
+function corsHeaders(request: Request, env: DemoProxyEnv): Headers {
+  const headers = new Headers({ vary: "Origin" });
+  if (request.headers.get("origin") !== env.APP_ORIGIN) return headers;
+  headers.set("access-control-allow-origin", env.APP_ORIGIN);
+  headers.set("access-control-allow-methods", "POST");
+  headers.set("access-control-allow-headers", request.headers.get("access-control-request-headers") ?? "content-type");
+  headers.set("access-control-max-age", "86400");
+  return headers;
+}
+
+function withHeaders(response: Response, extra: Headers): Response {
+  const headers = new Headers(response.headers);
+  headers.delete("cache-control");
+  for (const [name, value] of extra) headers.set(name, value);
+  return new Response(response.body, { status: response.status, headers });
+}
+
+function failure(status: number, code: string, message: string, cors: Headers): Response {
+  const headers = new Headers(cors);
+  headers.set("content-type", "application/json");
+  return new Response(JSON.stringify({ error: { code, message } }), { status, headers });
+}
+
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}

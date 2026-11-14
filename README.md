@@ -13,8 +13,38 @@ every page goes through actions, so an agent can do everything the UI does.
 | `tallyo-pipeline` | `workers/pipeline/` | Queue consumer and crons, the only writer of ClickHouse event data |
 | `tallyo-link` | `workers/link/` | Cloudflare edge on `tallyo.link`: tracking links' redirects, clicks onto their own queue (`tallyo-clicks`) |
 | `t.js` | `script/src/` | Customers' pages |
+| `tallyo-website` | `website/` | Cloudflare static assets on `gettallyo.com`: the landing page, placeholders for pages not yet written |
 
 Infrastructure that outlives a deployable (ClickHouse host, queues, KV, Neon) is Terraform in `infra/`.
+
+## Website
+
+`website/` is an Astro site, static and separate from the app. Its plan cards read `billing/plans.ts`, so
+prices follow the app. `pnpm website:dev` serves it on :4321, `pnpm website:build` writes `website/dist`,
+and `pnpm website:deploy` builds and deploys the Worker that serves it on `gettallyo.com`. Every button
+that starts something links into the app (`website/src/lib/links.ts`); pages linked before they exist are
+listed in `UPCOMING` there and render a noindex placeholder.
+
+## Public demo
+
+The landing page frames the real app at `app.gettallyo.com/demo` (`demo/`): one org and site, read-only,
+showing the overview, distribution, sources, funnels and goals pages; the rest is locked. It is built not to
+cost the app's own people anything:
+
+- The demo never calls the app directly. Its actions go to the website Worker (`website/worker.ts`,
+  `/demo/api/actions/*`), which keeps answers at the edge for 2 to 60 minutes, shares them between
+  visitors, rate limits what misses, and adds `DEMO_TOKEN`, the secret the app knows the demo by.
+- `/demo/*` documents are served by the app Worker like every page; the demo opens no session and no sync
+  connection, so it does not wake the Durable Object beyond those cached reads.
+- Its data is simulated (`demo/traffic.ts`, deterministic per minute). The pipeline's hourly cron writes it
+  through the same path as real events, and on a fresh environment fills 400 days of history a week per run.
+  The app's minute job creates the org, site, goals and funnels (`demo/setup.ts`) once `DEMO_TOKEN` is set.
+
+Turning it on: the same `DEMO_TOKEN` (`tly_live_demo_<random>`) as a secret on the app and on the website
+Worker (`wrangler secret put DEMO_TOKEN` in `website/`), then deploy the app, the pipeline and the website.
+Locally: `DEMO_TOKEN` in `.dev.vars` and in `website/.env.development` (with `PUBLIC_APP_ORIGIN` naming the
+local app), restart `pnpm dev` and `pnpm website:dev`, call the minute job once, then
+`CLICKHOUSE_URL=... pnpm demo:traffic` fills the local ClickHouse at once.
 
 ## Develop
 

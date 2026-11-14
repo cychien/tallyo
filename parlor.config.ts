@@ -1,6 +1,9 @@
 import { defineConfig } from "@parlor/config";
 import tailwindcss from "@tailwindcss/vite";
 
+/** The website, which frames the public demo and serves the caching proxy it reads through (demo/identity.ts). */
+const WEBSITE_ORIGIN = process.env.WEBSITE_ORIGIN ?? "https://gettallyo.com";
+
 export default defineConfig({
   app: {
     id: "app.tallyo",
@@ -15,6 +18,7 @@ export default defineConfig({
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    csp: { "frame-ancestors": ["'self'", WEBSITE_ORIGIN], "connect-src": [WEBSITE_ORIGIN] },
   },
   deploy: {
     // D33/D36: the dashboard, actions and MCP in Parlor's Durable Object, placed beside Neon
@@ -33,6 +37,7 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
+    define: { "import.meta.env.VITE_WEBSITE_ORIGIN": JSON.stringify(WEBSITE_ORIGIN) },
     // The CSP's font-src is 'self', which refuses a font Vite would inline as a data: URL.
     build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
   },

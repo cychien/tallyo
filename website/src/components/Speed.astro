@@ -1,0 +1,25 @@
+<section class="blk">
+<div class="sh c"><div class="kick">良好使用者體驗</div><h2>數據收集穩，資料呈現快又即時</h2><p>Tallyo 的架構是為了「查得快」特別設計的：事件在邊緣節點收下，存進專為分析打造的欄式資料庫，常用指標再預先彙總，打開報表不必每次重算所有原始事件。</p></div>
+<div class="trust">
+<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/></svg></span><b>收得穩，不漏資料</b><p>從離訪客最近的地方接收，流量突然暴增也會先存好再處理；裝了擋廣告的訪客也收得到。</p></div>
+<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span><b>資料再多也很快</b><p>用專門為數據分析打造的資料庫，就算累積幾百萬筆造訪紀錄，查起來一樣快。</p></div>
+<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l9-11.5h-6z"/></svg></span><b>打開報表不用等</b><p>常看的數字事先算好，打開報表就直接看到結果。</p></div>
+<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><b>即時看得到</b><p>訪客一進站，幾秒內就看得到；現在有多少人在線上，每分鐘更新。</p></div>
+</div>
+</section>
+
+<style>
+.trust { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-top: 36px; }
+.tc { padding: 22px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); }
+.tc .fi { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #EEF5F1; color: var(--green); }
+.tc .fi svg { width: 18px; height: 18px; }
+.tc b { display: block; margin-top: 14px; font-size: 15px; font-weight: 600; }
+.tc p { margin-top: 6px; font-size: 13.5px; line-height: 1.65; color: var(--mute); }
+
+@media (max-width:900px) {
+  .trust { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 28px; }
+  .tc { padding: 16px; }
+  .tc b { font-size: 14px; }
+  .tc p { font-size: 12.5px; }
+}
+</style>

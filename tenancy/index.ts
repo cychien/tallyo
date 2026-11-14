@@ -4,7 +4,7 @@
  */
 export { type OrgAccess, authorize, roleOf } from "./access.js";
 export { API_KEY_PREFIX, type IssuedKey, issueApiKey, sha256Hex, verifyApiKey } from "./api-keys.js";
-export { apiKeyVerifier } from "./key-verifier.js";
+export { apiKeyVerifier, demoToken } from "./key-verifier.js";
 export {
   type ApiKeyId,
   apiKeyIdSchema,

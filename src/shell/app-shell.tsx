@@ -10,9 +10,11 @@ import { BillingBar, BillingReminder } from "../features/billing/notices.js";
 import { NotificationBell } from "../features/notifications/bell.js";
 import { EnablePushSheet } from "../features/notifications/enable-sheet.js";
 import { TooltipProvider } from "../components/ui/overlay.js";
+import { IN_DEMO } from "../demo.js";
 import { cx } from "../lib/cx.js";
 import { warmImagesWhenIdle } from "../lib/warm-images.js";
 import { AppSidebar } from "./app-sidebar.js";
+import { DemoAskTallyo } from "./demo-parts.js";
 import { ON_DEMAND_ART } from "./on-demand-art.js";
 import { lastSite, useLastSite, useSidebarCollapsed } from "./preferences.js";
 
@@ -76,14 +78,14 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
             <div className="@container/main flex h-dvh min-w-0 flex-1 flex-col">
               {/* Sticky so iOS Safari takes its paper for the status bar instead of blurring the header under it. */}
               <div ref={setHeaderSlot} className="sticky top-0 z-20 shrink-0 bg-paper" />
-              <BillingBar />
+              {IN_DEMO ? null : <BillingBar />}
               <div ref={setScroller} data-page-scroller="" className="min-h-0 flex-1 overflow-y-auto">
                 {children}
               </div>
             </div>
-            <AgentDock />
+            {IN_DEMO ? null : <AgentDock />}
           </div>
-          <EnablePushSheet />
+          {IN_DEMO ? null : <EnablePushSheet />}
         </ShellContext.Provider>
       </DrawerContext.Provider>
     </TooltipProvider>
@@ -112,9 +114,15 @@ export function PageHeader({ title, actions, status, className }: { readonly tit
           {actions}
           {status ? <span className="hidden text-12.5 text-mute-2 @2xl/main:inline">{status}</span> : null}
           <span className="flex items-center gap-1.5">
-            <NotificationBell />
-            <BillingReminder />
-            <AskTallyoButton />
+            {IN_DEMO ? (
+              <DemoAskTallyo />
+            ) : (
+              <>
+                <NotificationBell />
+                <BillingReminder />
+                <AskTallyoButton />
+              </>
+            )}
           </span>
         </div>
       </div>

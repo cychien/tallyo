@@ -1,3 +1,5 @@
+import { DEMO_ORG_ID, IN_DEMO } from "./demo.js";
+
 /**
  * The org the UI acts in, remembered per browser. Every action call carries it as the
  * `x-tallyo-org` header (main.tsx); the server checks membership on each request.
@@ -5,6 +7,7 @@
 const KEY = "tallyo:org";
 
 export function activeOrg(): string | null {
+  if (IN_DEMO) return DEMO_ORG_ID;
   try {
     return localStorage.getItem(KEY);
   } catch {
@@ -13,6 +16,7 @@ export function activeOrg(): string | null {
 }
 
 export function setActiveOrg(orgId: string | null): void {
+  if (IN_DEMO) return;
   try {
     if (orgId) localStorage.setItem(KEY, orgId);
     else localStorage.removeItem(KEY);

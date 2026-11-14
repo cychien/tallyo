@@ -6,10 +6,11 @@ import { removeOrg } from "../actions/orgs.js";
 import { pruneSnapshots } from "../actions/snapshots.js";
 import { AVATAR_ROUTE, serveAvatar } from "../avatars/index.js";
 import { autoFit, deletedNotice, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
+import { ensureDemo } from "../demo/setup.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
 import { publishPendingLinks } from "../links/index.js";
 import { flushClosed, minute as notificationMinute, nudge, pruneSignals } from "../notifications/index.js";
-import type { OrgId } from "../tenancy/index.js";
+import { demoToken, type OrgId } from "../tenancy/index.js";
 import { attachHost, type Platform, platform } from "./index.js";
 
 /**
@@ -23,7 +24,7 @@ import { attachHost, type Platform, platform } from "./index.js";
  *   pipeline Worker's cron calls it, because Parlor has no scheduler and its Worker's own
  *   `scheduled()` is inert. minute = billing.runUsageCycle -> edge.publishOrg for each changed
  *   org -> orgs.removeOrg for each org unpaid past its deletion date -> billing.autoFit for each org
- *   whose owners did not choose what fits its plan in time -> edge.publishChanged (D37) ->
+ *   whose owners did not choose what fits its plan in time -> demo.ensureDemo (when DEMO_TOKEN is set) -> edge.publishChanged (D37) ->
  *   links.publishPendingLinks -> edge.syncDataPlane -> pruneSnapshots; and, in the background, notifications' window checks
  *   and summaries (notifications.minute -> flushClosed -> pruneSignals).
  * - `POST /_parlor/tallyo/jobs/fresh` (public route, same bearer): the pipeline Worker posts
@@ -60,12 +61,13 @@ export function tallyoRoutes(): ServerPlugin {
                 for (const orgId of changedOrgs) await publishOrg(db, outside, orgId);
                 const deletedOrgs = await deleteExpired(db, outside, expiredOrgs);
                 const fittedOrgs = await fitOverdue(db, outside, overdueOrgs);
+                const demoCreated = demoToken(process.env) ? await ensureDemo(db, outside) : false;
                 const { written } = await publishChanged(db, outside);
                 const { written: linksPublished } = await publishPendingLinks(db, outside);
                 const { changed } = await syncDataPlane(db, outside, parseRollupGate(process.env.ALL_TIME_ROLLUPS));
                 const prunedSnapshots = await pruneSnapshots(db, outside.now());
                 outside.background(notificationsMinute(db));
-                return Response.json({ changedOrgs: changedOrgs.length, deletedOrgs, fittedOrgs, published: written, linksPublished, synced: changed, prunedSnapshots });
+                return Response.json({ changedOrgs: changedOrgs.length, deletedOrgs, fittedOrgs, demoCreated, published: written, linksPublished, synced: changed, prunedSnapshots });
               } catch (error) {
                 console.error(JSON.stringify({ event: "job_failed", job: "minute", error: String(error) }));
                 return new Response(null, { status: 500 });

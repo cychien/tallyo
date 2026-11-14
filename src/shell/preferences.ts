@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from "react";
 
+import { IN_DEMO } from "../demo.js";
+
 /**
  * Small per-browser UI memories: the last site opened (where / lands) and whether the left
- * sidebar is collapsed. Each is a tiny store so every reader re-renders together.
+ * sidebar is collapsed. Each is a tiny store so every reader re-renders together. The demo keeps
+ * them for the page only, so it never changes what the app remembers in this browser.
  */
 function stored<T extends string>(key: string, fallback: T | null) {
   const listeners = new Set<() => void>();
   const read = (): T | null => {
+    if (IN_DEMO) return fallback;
     try {
       return (localStorage.getItem(key) as T | null) ?? fallback;
     } catch {
@@ -18,12 +22,7 @@ function stored<T extends string>(key: string, fallback: T | null) {
     get: () => value,
     set(next: T | null) {
       value = next;
-      try {
-        if (next === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, next);
-      } catch {
-        // storage blocked: the memory lasts for this page only
-      }
+      if (!IN_DEMO) persist(key, next);
       for (const listener of listeners) listener();
     },
     subscribe(listener: () => void) {
@@ -31,6 +30,15 @@ function stored<T extends string>(key: string, fallback: T | null) {
       return () => listeners.delete(listener);
     },
   };
+}
+
+function persist(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // storage blocked: the memory lasts for this page only
+  }
 }
 
 export const lastSite = stored<string>("tallyo:site", null);

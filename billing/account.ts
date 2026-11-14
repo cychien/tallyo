@@ -76,6 +76,16 @@ export async function openTrial(tx: Database, org: OrgScope, now: Date): Promise
   });
 }
 
+/** The public demo's account: the largest plan, paid through a period that never ends, so nothing locks or stops it. */
+export async function openDemoAccount(tx: Database, org: OrgScope, now: Date): Promise<void> {
+  await tx
+    .insert(billingAccounts)
+    .values({ scope: formatScope(org), status: "active", planId: "scale", periodStart: now, periodEnd: DEMO_PERIOD_END, collecting: true })
+    .onConflictDoNothing();
+}
+
+const DEMO_PERIOD_END = new Date("2100-01-01T00:00:00Z");
+
 export async function billingSummary(db: Database, org: OrgScope, now: Date): Promise<BillingSummary> {
   const scope = formatScope(org);
   const [[account], siteRows, seats] = await Promise.all([

@@ -87,4 +87,5 @@ fi
 export PARLOR_GENERATED_DIR="${PARLOR_GENERATED_DIR:-.parlor/prod-data}"
 
 echo "== on Neon branch $BRANCH and the local ClickHouse on port 18124"
+export WEBSITE_ORIGIN="${WEBSITE_ORIGIN:-http://localhost:4321}"
 exec pnpm -s parlor dev ${PARLOR_ARGS[@]+"${PARLOR_ARGS[@]}"}

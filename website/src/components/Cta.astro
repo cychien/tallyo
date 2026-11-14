@@ -1,0 +1,40 @@
+---
+import { art } from "../lib/art";
+import { SIGN_UP } from "../lib/links";
+import appIconSrc from "../assets/app-icon.png";
+
+const appIcon = await art(appIconSrc, 64);
+---
+
+<section class="c-input"><img loading="lazy" decoding="async" class="c-icon" src={appIcon.src} srcset={appIcon.srcset} alt=""><h2>馬上開始追蹤你的網站流量</h2><form class="c-form" action={SIGN_UP} method="get"><label class="c-field"><span class="c-pre">https://</span><input class="c-ph" name="site" type="text" inputmode="url" autocomplete="url" placeholder="yourshop.com" aria-label="你的網站" /></label><button class="btn pri" type="submit">開始免費試用<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form><div class="cf"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>不用信用卡</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>貼一行程式碼就能裝</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>電商、課程網站、SaaS 都能用</span></div></section>
+
+<style>
+.c-input { text-align: center; max-width: none; margin: 120px 0 0; border-radius: 0; padding: 80px 40px; background: linear-gradient(180deg,#FAFAF8 0%,#EEF5F1 22%,#EEF5F1 78%,#FAFAF8 100%); }
+.c-icon { width: 64px; height: 64px; border-radius: 15px; outline: 1px solid rgba(28,27,25,.1); outline-offset: -1px; box-shadow: 0 12px 24px -12px rgba(60,40,10,.4); }
+.c-input h2 { margin-top: 20px; font-size: 36px; font-weight: 600; letter-spacing: -.03em; }
+.c-form { display: flex; align-items: center; max-width: 520px; height: 56px; margin: 28px auto 0; padding: 0 7px 0 18px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px #E2DFD8,0 10px 24px -14px rgba(28,27,25,.25); font-size: 15.5px; }
+.c-field { display: flex; flex: 1; align-items: center; min-width: 0; height: 100%; cursor: text; }
+.c-pre { color: var(--mute2); }
+.c-ph { color: var(--faint); margin-left: 2px; }
+.c-form .btn { margin-left: auto; height: 42px; padding: 0 16px; border-radius: 10px; font-size: 14.5px; }
+.c-form .btn svg { width: 15px; height: 15px; }
+.cf { display: flex; justify-content: center; gap: 18px; margin-top: 16px; font-size: 12.5px; color: var(--mute2); }
+.cf span { display: inline-flex; align-items: center; gap: 6px; }
+.cf svg { width: 14px; height: 14px; color: var(--green); stroke-width: 2.4; }
+
+.c-ph { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; font: inherit; color: var(--ink); }
+.c-ph::placeholder { color: var(--faint); }
+.c-form:focus-within { box-shadow: 0 0 0 1px var(--green), 0 0 0 4px #DCEBE3, 0 10px 24px -14px rgba(28,27,25,.25); }
+
+@media (max-width:900px) {
+  .c-input h2 { font-size: 24px; }
+  /* On phones the address and the button are two pieces: the field on its own, the button below it. */
+  .c-form { flex-direction: column; align-items: stretch; height: auto; gap: 10px; padding: 0; background: none; box-shadow: none; font-size: 15px; }
+  .c-form:focus-within { box-shadow: none; }
+  .c-field { flex: none; height: 52px; padding: 0 16px; border-radius: 13px; background: #fff; box-shadow: 0 0 0 1px #E2DFD8,0 10px 24px -14px rgba(28,27,25,.25); }
+  .c-field:focus-within { box-shadow: 0 0 0 1px var(--green), 0 0 0 4px #DCEBE3, 0 10px 24px -14px rgba(28,27,25,.25); }
+  .c-form .btn { width: 100%; margin-left: 0; justify-content: center; height: 48px; border-radius: 12px; }
+  .cf { flex-wrap: wrap; gap: 6px 14px; }
+  .c-input { margin: 52px 0 0; border-radius: 0; padding: 52px 20px; }
+}
+</style>

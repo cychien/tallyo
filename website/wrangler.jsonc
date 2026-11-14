@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tallyo-website",
+  "account_id": "1d9f8227c30be47cffd33b6222ff11fc",
+  "compatibility_date": "2026-11-01",
+  "main": "./worker.ts",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Only the demo's proxy runs the script; every page and file is served as a static asset, free of Worker requests.
+    "run_worker_first": ["/demo/api/*"],
+  },
+  // DEMO_TOKEN is a secret (`wrangler secret put DEMO_TOKEN`), the same value as the app's.
+  "vars": { "APP_ORIGIN": "https://app.gettallyo.com" },
+  "ratelimits": [
+    { "name": "DEMO_VISITOR_LIMIT", "namespace_id": "4101", "simple": { "limit": 60, "period": 60 } },
+    { "name": "DEMO_TOTAL_LIMIT", "namespace_id": "4102", "simple": { "limit": 600, "period": 60 } },
+  ],
+  "routes": [{ "pattern": "gettallyo.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+}

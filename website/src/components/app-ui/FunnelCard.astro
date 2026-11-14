@@ -1,0 +1,76 @@
+---
+/**
+ * The app's funnel chart (src/features/funnels), drawn in plain HTML with the demo store's
+ * checkout funnel for 10/16 to 11/14.
+ */
+type Kind = "page" | "goal" | "event";
+const steps: readonly { name: string; kind: Kind; count: string; share: number; label: string; sub: string; drop?: string; worst?: boolean }[] = [
+  { name: "瀏覽商品", kind: "page", count: "40,754", share: 100, label: "100%", sub: "進入漏斗" },
+  { name: "加入購物車", kind: "goal", count: "2,175", share: 5.3, label: "5%", sub: "上一步的 5.3%", drop: "94.7%", worst: true },
+  { name: "開始結帳", kind: "goal", count: "1,317", share: 3.2, label: "3%", sub: "上一步的 60.6%", drop: "39.4%" },
+  { name: "完成付款", kind: "event", count: "850", share: 2.1, label: "2%", sub: "上一步的 64.5%", drop: "35.5%" },
+];
+const ICON: Record<Kind, string> = {
+  page: "M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5zM9 12h6M9 15.5h4",
+  goal: "M12 3.5a8.5 8.5 0 1 0 8.5 8.5M12 7.5a4.5 4.5 0 1 0 4.5 4.5M12 12l6-6M15.5 5.5 18 6l.5 2.5",
+  event: "M13 3 5 13.5h6L10 21l9-11.5h-6z",
+};
+---
+
+<section class="card" aria-label="Tallyo 的下單流程漏斗">
+  <header><h3>下單流程</h3><span>7 天內依序完成 · 4 個步驟</span></header>
+  <div class="plot">
+    <div class="y"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
+    <div class="cols">
+      {steps.map((step) => (
+        <div class="col">
+          <span class="pct">{step.label}</span>
+          <div class="well">
+            <i style={`height:${Math.max(step.share, 1.6)}%`}></i>
+            {step.drop ? <span class:list={["drop", { worst: step.worst }]}>流失 {step.drop}</span> : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+  <div class="steps">
+    {steps.map((step) => (
+      <div class="step">
+        <span class="name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[step.kind]} /></svg>{step.name}</span>
+        <b>{step.count}</b>
+        <small>{step.sub}</small>
+      </div>
+    ))}
+  </div>
+</section>
+
+<style>
+.card { min-width: 0; padding-bottom: 18px; border-radius: 14px; background: #fff; box-shadow: var(--shadow-card); text-align: left; }
+header { display: flex; align-items: baseline; gap: 10px; padding: 16px 18px 6px; }
+header h3 { font-size: 14px; font-weight: 500; }
+header span { font-size: 12.5px; color: #8A877F; }
+.plot { position: relative; padding: 0 18px 0 58px; }
+.y { position: absolute; left: 18px; top: 26px; height: 182px; width: 30px; display: flex; flex-direction: column; justify-content: space-between; margin-top: -7px; text-align: right; font-size: 11px; line-height: 14px; color: #A3A098; }
+.cols { display: grid; grid-template-columns: repeat(4,1fr); background: linear-gradient(#F1EEE8,#F1EEE8) 0 26px/100% 1px no-repeat, linear-gradient(#F1EEE8,#F1EEE8) 0 68px/100% 1px no-repeat, linear-gradient(#F1EEE8,#F1EEE8) 0 110px/100% 1px no-repeat, linear-gradient(#F1EEE8,#F1EEE8) 0 152px/100% 1px no-repeat, linear-gradient(#E2DFD8,#E2DFD8) 0 194px/100% 1px no-repeat; }
+.col { display: grid; grid-template-rows: 26px 168px; justify-items: center; }
+.pct { align-self: center; font-size: 12.5px; color: #6B6860; font-variant-numeric: tabular-nums; }
+.well { position: relative; display: flex; align-items: flex-end; justify-content: center; width: 100%; }
+.well i { width: 34%; border-radius: 6px 6px 0 0; background: #2F6B55; }
+.drop { position: absolute; left: 0; top: 50%; transform: translate(-50%,-50%); padding: 3px 8px; border-radius: 999px; background: #F4F1EA; font-size: 11.5px; white-space: nowrap; color: #3A3833; }
+.drop.worst { background: #FBEFED; color: #B3392D; }
+.steps { display: grid; grid-template-columns: repeat(4,1fr); padding: 10px 18px 0 58px; }
+/* Each step's text starts at its bar's left edge, as in the app. */
+.step { display: grid; gap: 3px; min-width: 0; padding-left: 33%; }
+.name { display: flex; align-items: center; gap: 5px; font-size: 13px; white-space: nowrap; color: #1C1B19; }
+.name svg { width: 14px; height: 14px; flex: none; fill: none; stroke: #8A877F; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.step b { margin-top: 4px; font-size: 20px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.step small { font-size: 12px; color: #8A877F; white-space: nowrap; }
+
+@media (max-width:900px) {
+  .plot { padding-left: 46px; }
+  .y { width: 22px; font-size: 10px; }
+  .steps { padding-left: 18px; gap: 8px; grid-template-columns: repeat(2,1fr); row-gap: 14px; }
+  .step { padding-left: 0; }
+  .drop { display: none; }
+}
+</style>

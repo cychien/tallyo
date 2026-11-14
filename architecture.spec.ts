@@ -12,7 +12,10 @@ import { expect, test } from "vitest";
 const MODULES: Readonly<Record<string, readonly string[]>> = {
   analytics: ["index.ts"],
   avatars: ["index.ts"],
-  billing: ["index.ts"],
+  // The website prices its plan cards from the plan config alone, without the billing runtime.
+  billing: ["index.ts", "plans.ts"],
+  // The browser and the pipeline take the constants and the traffic alone; setup needs the app's database.
+  demo: ["identity.ts", "traffic.ts", "setup.ts"],
   edge: ["index.ts"],
   links: ["index.ts"],
   notifications: ["index.ts"],

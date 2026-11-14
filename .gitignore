@@ -16,3 +16,6 @@ infra/plan.out
 workers/collect/public/
 .claude/worktrees/
 .ezdesign/
+
+website/dist/
+website/.astro/

@@ -10,6 +10,7 @@ export {
   checkoutUrl,
   endSubscriptions,
   lockedOrgs,
+  openDemoAccount,
   openTrial,
   portalUrl,
   requireSiteAccess,

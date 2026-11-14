@@ -2,9 +2,9 @@ import type { ClickHouseHttp } from "../../clickhouse/http.js";
 
 export type NumberKind = "visitor" | "session";
 
-export type Writer = "live" | "maintenance";
+export type Writer = "live" | "demo" | "maintenance";
 
-const WRITER_INDEX: Readonly<Record<Writer, number>> = { live: 0, maintenance: 2 };
+const WRITER_INDEX: Readonly<Record<Writer, number>> = { live: 0, demo: 1, maintenance: 2 };
 
 /** A writer's numbers are `writerBase(writer) + 1 .. writerBase(writer) + 2^30 - 1`. */
 export function writerBase(writer: Writer): number {

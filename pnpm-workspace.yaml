@@ -20,4 +20,7 @@ minimumReleaseAgeExclude:
   - '@parlor/shell-mobile@0.4.11'
   - '@parlor/shell-web@0.4.11'
   - '@parlor/sync@0.4.11'
-  - '@parlor/agent-host-darwin-arm64@0.4.9'
+  - '@parlor/agent-host-darwin-arm64@0.4.9 || 0.4.11'
+
+packages:
+  - website

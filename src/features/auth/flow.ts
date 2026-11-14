@@ -13,6 +13,8 @@ export const authSearchSchema = z.object({
   error: z.string().optional().catch(undefined),
   /** A stopped Google sign-in's pending link token (linking.ts), next to `error`. */
   error_description: z.string().optional().catch(undefined),
+  /** The website's sign-up form sends the visitor's site; onboarding then starts with it filled in. */
+  site: z.string().max(253).optional().catch(undefined),
 });
 
 export type AuthSearch = z.infer<typeof authSearchSchema>;
@@ -20,6 +22,15 @@ export type AuthSearch = z.infer<typeof authSearchSchema>;
 /** Only a path on this site, so a crafted link cannot send someone elsewhere after signing in. */
 export function safeNext(next: string | undefined): string {
   return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+}
+
+/**
+ * Where sign-up leads: an explicit `next`, else, when the website sent a site, adding that site, so
+ * the domain typed on the website is already in place.
+ */
+export function signUpNext(search: AuthSearch): string | undefined {
+  if (search.next || !search.site?.trim()) return search.next;
+  return `/onboarding/site?${new URLSearchParams({ domain: search.site.trim() }).toString()}`;
 }
 
 /** An MCP client's authorization comes back to sign-in with a signed query to resume after sign-in. */

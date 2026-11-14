@@ -78,6 +78,7 @@ export async function verifyApiKey(db: Database, presented: string): Promise<Key
     role: row.role,
     name: row.name,
     unattended: row.unattended,
+    demo: false,
   };
 }
 

@@ -1,11 +1,10 @@
 import { useActionQuery } from "@parlor/client/react";
-import { HelpCircleIcon, Settings01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { Settings01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { Mark, Wordmark } from "../components/brand.js";
 import { Icon, type IconData } from "../components/icon.js";
-import { SoonTag } from "../components/ui/badge.js";
 import { IconButton } from "../components/ui/button.js";
 import { Tooltip } from "../components/ui/overlay.js";
 import { useLocked } from "../features/billing/lock.js";
@@ -15,7 +14,9 @@ import { reportPinKey } from "../features/reports/report-actions.js";
 import { useIntents } from "../lib/latest-intent.js";
 import { useCanAdmin } from "../lib/active-org.js";
 import { cx } from "../lib/cx.js";
-import { COMING_SOON, HELP_URL, LIVE_EVENTS, PROMOTION_PAGES, SITE_PAGES, SITE_SETTINGS } from "./nav.js";
+import { demoAllows, IN_DEMO } from "../demo.js";
+import { DemoCard, DemoLockedItem } from "./demo-parts.js";
+import { LIVE_EVENTS, PROMOTION_PAGES, SITE_PAGES, SITE_SETTINGS } from "./nav.js";
 import { sidebarMode } from "./preferences.js";
 import { SiteSwitcher } from "./site-switcher.js";
 import { UserMenu } from "./user-menu.js";
@@ -72,7 +73,10 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
           <>
             <Section label="分析" collapsed={collapsed} first />
             <div className="grid gap-0.5">
-              {SITE_PAGES.map((page) => (
+              {SITE_PAGES.map((page) =>
+                IN_DEMO && !demoAllows(page.to.replace("$siteId", siteId)) ? (
+                  <DemoLockedItem key={page.to} icon={page.icon} label={page.label} collapsed={collapsed} className={ITEM} />
+                ) : (
                 <NavLink
                   key={page.to}
                   to={page.to}
@@ -84,31 +88,27 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
                   onNavigate={onNavigate}
                   inactive={onPinned && page.to === "/sites/$siteId/reports"}
                 />
-              ))}
+                ),
+              )}
             </div>
             <Section label="推廣" collapsed={collapsed} />
             <div className="grid gap-0.5">
-              {PROMOTION_PAGES.map((page) => (
-                <NavLink key={page.to} to={page.to} siteId={siteId} exact={page.exact} icon={page.icon} label={page.label} collapsed={collapsed} onNavigate={onNavigate} />
-              ))}
-              {COMING_SOON.map((item) => (
-                <Hint key={item.label} label={`${item.label} (即將推出)`} collapsed={collapsed}>
-                  <span aria-disabled className={cx(ITEM, "cursor-default text-mute-2 hover:bg-transparent", collapsed && "justify-center px-0")}>
-                    <Icon icon={item.icon} size={18} />
-                    {collapsed ? null : (
-                      <>
-                        <span className="truncate">{item.label}</span>
-                        <SoonTag />
-                      </>
-                    )}
-                  </span>
-                </Hint>
-              ))}
+              {PROMOTION_PAGES.map((page) =>
+                IN_DEMO ? (
+                  <DemoLockedItem key={page.to} icon={page.icon} label={page.label} collapsed={collapsed} className={ITEM} />
+                ) : (
+                  <NavLink key={page.to} to={page.to} siteId={siteId} exact={page.exact} icon={page.icon} label={page.label} collapsed={collapsed} onNavigate={onNavigate} />
+                ),
+              )}
             </div>
             <PinnedReports siteId={siteId} reports={pinned} collapsed={collapsed} onNavigate={onNavigate} />
             <Section label="網站" collapsed={collapsed} />
             <div className="grid gap-0.5">
-              <NavLink to={LIVE_EVENTS.to} siteId={siteId} exact={false} icon={LIVE_EVENTS.icon} label={LIVE_EVENTS.label} collapsed={collapsed} onNavigate={onNavigate} />
+              {IN_DEMO ? (
+                <DemoLockedItem icon={LIVE_EVENTS.icon} label={LIVE_EVENTS.label} collapsed={collapsed} className={ITEM} />
+              ) : (
+                <NavLink to={LIVE_EVENTS.to} siteId={siteId} exact={false} icon={LIVE_EVENTS.icon} label={LIVE_EVENTS.label} collapsed={collapsed} onNavigate={onNavigate} />
+              )}
               {canAdmin ? (
                 <NavLink to={SITE_SETTINGS.to} siteId={siteId} exact={false} icon={SITE_SETTINGS.icon} label={SITE_SETTINGS.label} collapsed={collapsed} onNavigate={onNavigate} />
               ) : null}
@@ -118,21 +118,19 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
       </div>
 
       <div className="grid shrink-0 gap-0.5">
-        <Hint label="設定" collapsed={collapsed}>
-          <Link to="/settings" onClick={onNavigate} className={cx(ITEM, collapsed && "justify-center px-0")} activeProps={{ className: ACTIVE }}>
-            <Icon icon={Settings01Icon} size={18} />
-            {collapsed ? null : <span className="truncate">設定</span>}
-          </Link>
-        </Hint>
-        <Hint label="說明與文件" collapsed={collapsed}>
-          <a href={HELP_URL} target="_blank" rel="noreferrer" className={cx(ITEM, collapsed && "justify-center px-0")}>
-            <Icon icon={HelpCircleIcon} size={18} />
-            {collapsed ? null : <span className="truncate">說明與文件</span>}
-          </a>
-        </Hint>
+        {IN_DEMO ? (
+          <DemoLockedItem icon={Settings01Icon} label="設定" collapsed={collapsed} className={ITEM} />
+        ) : (
+          <Hint label="設定" collapsed={collapsed}>
+            <Link to="/settings" onClick={onNavigate} className={cx(ITEM, collapsed && "justify-center px-0")} activeProps={{ className: ACTIVE }}>
+              <Icon icon={Settings01Icon} size={18} />
+              {collapsed ? null : <span className="truncate">設定</span>}
+            </Link>
+          </Hint>
+        )}
       </div>
       <Rule />
-      <UserMenu collapsed={collapsed} />
+      {IN_DEMO ? <DemoCard collapsed={collapsed} /> : <UserMenu collapsed={collapsed} />}
     </nav>
   );
 }

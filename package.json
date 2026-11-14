@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "scripts/dev.sh",
-    "dev:local": "parlor dev",
+    "dev:local": "WEBSITE_ORIGIN=${WEBSITE_ORIGIN:-http://localhost:4321} parlor dev",
     "build": "parlor build",
-    "typecheck": "parlor typegen && tsc --noEmit && tsc --noEmit -p workers && tsc --noEmit -p script",
+    "typecheck": "parlor typegen && tsc --noEmit && tsc --noEmit -p workers && tsc --noEmit -p script && pnpm -s --filter tallyo-website check",
     "test": "vitest run",
     "db:generate": "parlor db generate",
     "db:migrate": "parlor db migrate",
@@ -16,8 +16,12 @@
     "ch:move-history": "tsx scripts/move-history.ts",
     "ch:rollout-check": "tsx scripts/rollout-check.ts",
     "seed:site": "tsx scripts/seed-site.ts",
+    "demo:traffic": "tsx scripts/demo-traffic.ts",
     "query": "tsx scripts/query.ts",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "tsx scripts/bench.ts",
+    "website:dev": "pnpm --filter tallyo-website dev",
+    "website:build": "pnpm --filter tallyo-website build",
+    "website:deploy": "pnpm --filter tallyo-website deploy"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

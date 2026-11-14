@@ -20,6 +20,7 @@ import { usePreviousReport, useSiteReport, useWideTrend } from "../../../feature
 import { isSettling } from "../../../features/report/settling.js";
 import { COMPARE_KEYS, intervalOf, RANGE_KEYS, RANGE_LABELS, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
+import { useCanAdmin } from "../../../lib/active-org.js";
 import { errorMessage } from "../../../lib/format.js";
 import { isFunnel } from "../../../features/funnels/steps.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
@@ -74,6 +75,7 @@ function Overview() {
   const funnels = reports.filter(isFunnel);
   const [chosenFunnel, setFunnel] = useState<string | null>(null);
   const [creatingGoal, setCreatingGoal] = useState(false);
+  const canAdmin = useCanAdmin();
   const funnel = funnels.find((report) => report.id === chosenFunnel) ?? funnels[0];
   const interval = intervalOf(search);
   const comparing = search.compare === "previous" && search.range !== "all_time";
@@ -118,9 +120,11 @@ function Overview() {
           onChange={update}
           resolved={trend.data?.meta.range}
           end={
-            <Button icon={PlusIcon} className="font-medium" onClick={() => setCreatingGoal(true)}>
-              新增目標
-            </Button>
+            canAdmin ? (
+              <Button icon={PlusIcon} className="font-medium" onClick={() => setCreatingGoal(true)}>
+                新增目標
+              </Button>
+            ) : null
           }
         />
         <div className="mt-4 grid gap-4">

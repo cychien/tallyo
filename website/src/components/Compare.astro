@@ -1,0 +1,49 @@
+---
+import { UPCOMING } from "../lib/links";
+import mark from "../../../src/assets/brand/mark.webp";
+---
+
+<section class="blk" id="compare">
+<div class="sh c"><div class="kick">和其他工具比較</div><h2>更便宜的價格，更強大的功能</h2><p>GA 和 PostHog 什麼都能做，但要花時間學；Plausible 和 Fathom 很簡單，但主要回答「多少人來」。Tallyo 節省你的時間，直接顯示你需要的關鍵數據。</p></div>
+<div class="cmpw"><table class="cmpt">
+<thead><tr><th></th><th>Google Analytics</th><th>PostHog</th><th>Plausible</th><th>Fathom</th><th class="ty"><span class="tyh"><img loading="lazy" decoding="async" src={mark.src} alt="">Tallyo</span><small>直覺好用的流量追蹤工具</small></th></tr></thead>
+<tbody>
+<tr><th>為誰設計</th><td>需要完整分析的團隊</td><td>工程與產品團隊</td><td>想要簡單、重視隱私的網站</td><td>想要簡單、重視隱私的網站</td><td class="ty">不想設置、想一眼看到關鍵數據的人</td></tr>
+<tr><th>上手難度</th><td>要花時間學</td><td>要花時間學</td><td class="y">簡單</td><td class="y">簡單</td><td class="ty y">簡單</td></tr>
+<tr><th>依渠道看營收</th><td>需先設定電子商務</td><td>可以，要自己建報表</td><td>Business 方案</td><td>可記錄事件的金額</td><td class="ty y">內建，每個方案都有</td></tr>
+<tr><th>漏斗＋篩選比較</th><td>在探索報表裡建</td><td class="y">有</td><td>Business 方案</td><td class="n">官網未列出</td><td class="ty y">內建，每個方案都有</td></tr>
+<tr><th>網紅追蹤短連結</th><td class="n">要另外找工具</td><td class="n">要另外找工具</td><td class="n">要另外找工具</td><td class="n">要另外找工具</td><td class="ty y">tallyo.link 內建</td></tr>
+<tr><th>好消息推到手機</th><td class="n">以 Email 提醒為主</td><td class="n">Email、Slack 提醒</td><td class="n">以 Email 提醒為主</td><td class="n">以 Email 報表為主</td><td class="ty y">網站通知與手機推播</td></tr>
+<tr><th>介面語言</th><td class="y">繁體中文</td><td>英文</td><td>英文</td><td>英文</td><td class="ty y">繁體中文</td></tr>
+<tr><th>起價</th><td>免費</td><td>每月 100 萬事件免費，之後依用量</td><td>約 US$9／月起</td><td>US$15／月起</td><td class="ty"><b>NT$299／月起</b></td></tr>
+</tbody></table>
+<div class="cmpn">資料整理自各家官網，2026 年 11 月。價格和功能可能變動，以官網為準。<a href={UPCOMING.compare.href}>看完整比較</a></div></div>
+</section>
+
+<style>
+.cmpw { margin-top: 40px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; overflow: hidden; }
+.cmpt { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cmpt th, .cmpt td { padding: 15px 16px; border-bottom: 1px solid #E9E5DD; text-align: left; vertical-align: top; line-height: 1.55; }
+.cmpt thead th { padding: 20px 16px 16px; border-bottom: 1px solid #E2DED6; font-size: 14px; font-weight: 600; background: #FCFBF9; }
+.cmpt thead th small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 400; color: var(--mute2); }
+.cmpt tbody th { width: 150px; font-size: 13px; font-weight: 600; color: var(--ink2); background: #FCFBF9; }
+.cmpt td { color: var(--ink2); width: 17%; }
+/* Side borders, not inset shadows: borders paint over the row rules, so the green column runs unbroken. */
+.cmpt .ty { background: #F2F8F4; border-left: 2px solid var(--green); border-right: 2px solid var(--green); }
+.cmpt thead .ty { background: #2F6B55; color: #fff; border-bottom-color: var(--green); }
+.cmpt thead .ty small { color: #CFE6D8; }
+.cmpt thead .ty .tyh { display: flex; align-items: center; gap: 8px; }
+.cmpt thead .ty img { width: 22px; height: 22px; }
+.cmpt tbody tr:last-child .ty { border-bottom: 2px solid var(--green); }
+.y { color: var(--green); font-weight: 600; }
+.cmpn { display: flex; align-items: center; gap: 16px; padding: 16px 20px; font-size: 12.5px; color: var(--mute2); background: #FCFBF9; }
+.cmpn a { margin-left: auto; color: var(--green); font-weight: 600; font-size: 13px; }
+
+@media (max-width:900px) {
+  .cmpw { margin: 28px -20px 0; border-radius: 0; overflow-x: auto; }
+  .cmpt { min-width: 760px; font-size: 12.5px; }
+  .cmpt tbody th { position: sticky; left: 0; z-index: 1; width: 104px; }
+  .cmpn { position: sticky; left: 0; width: 390px; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .cmpn a { margin-left: 0; }
+}
+</style>
