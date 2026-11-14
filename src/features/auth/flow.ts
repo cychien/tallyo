@@ -34,8 +34,8 @@ export function signUpNext(search: AuthSearch): string | undefined {
 }
 
 /** An MCP client's authorization comes back to sign-in with a signed query to resume after sign-in. */
-export function resumesAuthorization(): boolean {
-  return new URLSearchParams(window.location.search).has("sig");
+export function resumesAuthorization(search: string = window.location.search): boolean {
+  return new URLSearchParams(search).has("sig");
 }
 
 export const PASSWORD_MESSAGES: Readonly<Record<PasswordProblem, string>> = {
