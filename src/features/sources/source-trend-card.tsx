@@ -12,7 +12,7 @@ import { errorMessage } from "../../lib/format.js";
 import { formatMetric, formatMetricAxis, isMoney, isRate, metricRefOf } from "../report/metrics.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
 import { isSettling, settling, useSettled } from "../report/settling.js";
-import { isLive, LIVE_REFRESH_MS, rangeOf, type ReportSearch } from "../report/search.js";
+import { isLive, liveRefresh, rangeOf, type ReportSearch } from "../report/search.js";
 import { bucketTick, bucketTitle, currentBucket } from "../report/trend.js";
 
 export interface ComparedSource {
@@ -47,7 +47,7 @@ function useSourceTrends(siteId: string, search: ReportSearch, sources: readonly
       return {
         ...actionQueryOptions({ client, queryClient }, "query", input),
         placeholderData: keepPreviousData,
-        refetchInterval: isLive(search.range) ? LIVE_REFRESH_MS : (false as const),
+        ...liveRefresh(isLive(search.range)),
       };
     }),
   });

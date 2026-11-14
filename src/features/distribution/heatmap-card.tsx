@@ -10,7 +10,7 @@ import { Notice, Skeleton } from "../../components/ui/feedback.js";
 import { errorMessage, formatMoney } from "../../lib/format.js";
 import { isMoney } from "../report/metrics.js";
 import type { Computed } from "../report/queries.js";
-import { isLive, LIVE_REFRESH_MS, rangeOf, type RangeKey, type ReportSearch } from "../report/search.js";
+import { isLive, liveRefresh, rangeOf, type RangeKey, type ReportSearch } from "../report/search.js";
 import { hourOfWeek, localHourNow, shiftDate, utcOffsetLabel, WEEKDAY_LABELS } from "./hour-of-week.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
 import { isSettling, settling, useSettledView } from "../report/settling.js";
@@ -78,7 +78,7 @@ export function HeatmapCard({
   const query = useActionQuery("query", input ?? ({} as QueryInput), {
     enabled: input !== undefined,
     placeholderData: keepPreviousData,
-    refetchInterval: isLive(page.search.range) ? LIVE_REFRESH_MS : false,
+    ...liveRefresh(isLive(page.search.range)),
   });
   const stale = isSettling(query);
   const shownMetric = useSettledView(metric, !stale);

@@ -71,6 +71,15 @@ export function isLive(range: RangeKey): boolean {
 
 export const LIVE_REFRESH_MS = 30_000;
 
+/**
+ * Live ranges poll, and also ask again whenever a page shows them or the tab comes back. Parlor's
+ * `static` staleTime keeps a cached answer until sync invalidates it, however old, and overrides
+ * even `refetchOnMount: "always"`, so live queries are stale at once instead.
+ */
+export function liveRefresh(live: boolean) {
+  return live ? ({ refetchInterval: LIVE_REFRESH_MS, staleTime: 0 } as const) : ({ refetchInterval: false } as const);
+}
+
 const dimensionSearch = z.union([z.enum(Object.keys(DIMENSIONS) as [DimensionName, ...DimensionName[]]), z.object({ property: z.string() })]);
 
 export const filterSearch = z.object({

@@ -13,7 +13,7 @@ export interface LiveVisitors {
 
 /** 當前線上: who is browsing the whole site right now, polled while the overview is open. */
 export function useLiveVisitors(siteId: string): LiveVisitors | undefined {
-  const query = useActionQuery("getLiveVisitors", { siteId }, { placeholderData: keepPreviousData, refetchInterval: LIVE_POLL_MS, refetchIntervalInBackground: false });
+  const query = useActionQuery("getLiveVisitors", { siteId }, { placeholderData: keepPreviousData, refetchInterval: LIVE_POLL_MS, staleTime: 0 });
   if (!query.data) return undefined;
   return { now: query.data.visitors, windowMinutes: query.data.windowMinutes, minutes: query.data.minutes.map((minute) => minute.visitors) };
 }

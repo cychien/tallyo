@@ -3,7 +3,7 @@ import { keepPreviousData, useQueries, useQueryClient } from "@tanstack/react-qu
 import { useRef } from "react";
 
 import type { FunnelResult, Interval, QueryInput, RankingResult, TrendResult } from "../../../analytics/index.js";
-import { isLive, LIVE_REFRESH_MS, previousRange, rangeOf, type ReportSearch } from "./search.js";
+import { isLive, liveRefresh, previousRange, rangeOf, type ReportSearch } from "./search.js";
 import { useSettled } from "./settling.js";
 
 /** The most metrics one trend or ranking takes. */
@@ -35,7 +35,7 @@ export function useSiteReport<R extends Report>(siteId: string, search: ReportSe
   const input: QueryInput = { siteId, range: rangeOf(search.range), filters: options.filters ?? search.filters, attribution: search.attribution, report };
   const query = useActionQuery("query", input, {
     placeholderData: keepPreviousData,
-    refetchInterval: isLive(search.range) ? LIVE_REFRESH_MS : false,
+    ...liveRefresh(isLive(search.range)),
     enabled: options.enabled ?? true,
   });
   return { ...query, data: query.data as ResultOf<R> | undefined };
@@ -90,7 +90,7 @@ export function useWideTrend(siteId: string, search: ReportSearch, interval: Int
     queries: groups.map((group) => ({
       ...actionQueryOptions(context, "query", { ...base, range: rangeOf(search.range), report: report(group) }),
       placeholderData: keepPreviousData,
-      refetchInterval: isLive(search.range) ? LIVE_REFRESH_MS : (false as const),
+      ...liveRefresh(isLive(search.range)),
     })),
   });
   const resolved = (current[0]?.data as TrendResult | undefined)?.meta.range;

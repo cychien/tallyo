@@ -5,7 +5,7 @@ import type { GoalSummary } from "../../../actions/goals.js";
 import type { MetricKey, QueryInput, RankingResult, TrendResult } from "../../../analytics/index.js";
 import { chunks, type Computed, MAX_QUERY_METRICS, usePreviousReport, useQueryContext, useSiteReport } from "../report/queries.js";
 import { isSettling } from "../report/settling.js";
-import { intervalOf, isLive, LIVE_REFRESH_MS, previousRange, rangeOf, type ReportSearch } from "../report/search.js";
+import { intervalOf, isLive, liveRefresh, previousRange, rangeOf, type ReportSearch } from "../report/search.js";
 
 /** Two metrics per goal. */
 const GOALS_PER_QUERY = MAX_QUERY_METRICS / 2;
@@ -47,7 +47,7 @@ export function useGoalTrends(siteId: string, search: ReportSearch, goals: reado
     queries: groups.map((group) => ({
       ...actionQueryOptions(context, "query", { ...baseInput(siteId, search), range: rangeOf(search.range), report: reportOf(group) }),
       placeholderData: keepPreviousData,
-      refetchInterval: live ? LIVE_REFRESH_MS : (false as const),
+      ...liveRefresh(live),
     })),
   });
   const results = current.map((query) => query.data as (TrendResult & Computed) | undefined);
@@ -111,7 +111,7 @@ export function useTopSources(siteId: string, search: ReportSearch, goals: reado
         report: { kind: "ranking", dimension: "source", metrics: [{ goal: goal.id, measure: "conversions" }], limit: 1 },
       }),
       placeholderData: keepPreviousData,
-      refetchInterval: isLive(search.range) ? LIVE_REFRESH_MS : (false as const),
+      ...liveRefresh(isLive(search.range)),
     })),
   });
   const sources = new Map<string, { readonly loading: boolean; readonly source: string | null }>();
@@ -144,7 +144,7 @@ export function useEventStats(siteId: string, search: ReportSearch) {
   const previous = usePreviousReport(siteId, search, EVENT_REPORT, result);
   const comparing = search.compare === "previous" && search.range !== "all_time";
   const live = isLive(search.range);
-  const seen = useActionQuery("listEventNames", { siteId, range: rangeOf(search.range) }, { placeholderData: keepPreviousData, refetchInterval: live ? LIVE_REFRESH_MS : false });
+  const seen = useActionQuery("listEventNames", { siteId, range: rangeOf(search.range) }, { placeholderData: keepPreviousData, ...liveRefresh(live) });
 
   const previousRows = previous.data?.rows;
   const previousByName = new Map(previousRows?.map((row) => [row.value, row.values.visitors ?? 0]));
