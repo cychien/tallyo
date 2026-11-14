@@ -8,8 +8,10 @@ import { auth } from "./auth/client.js";
 import { announceDemoReady, DEMO_BASEPATH, demoApiUrl, IN_DEMO } from "./demo.js";
 import { activeOrg, adoptOrgFromUrl } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
+import { preventFocusZoomOnIos } from "./lib/viewport.js";
 import { RouteError } from "./shell/route-error.js";
 
+preventFocusZoomOnIos();
 if (!IN_DEMO) adoptOrgFromUrl();
 
 const client = IN_DEMO

@@ -39,5 +39,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   </head>
   <body>
     <slot />
+    <script>
+      import { preventFocusZoomOnIos } from "../../../src/lib/viewport";
+
+      preventFocusZoomOnIos();
+    </script>
   </body>
 </html>
