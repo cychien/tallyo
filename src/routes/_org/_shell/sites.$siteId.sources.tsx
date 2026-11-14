@@ -226,7 +226,8 @@ function Sources() {
               options={options.map((option) => ({ ...option, icon: option.value.startsWith("goal:") ? Target02Icon : undefined }))}
             />
           </h2>
-          <div className="ml-auto">
+          <div aria-hidden className="-ml-4 grow" />
+          <div>
             <SaveReportButton canAdmin={canAdmin} onClick={() => setSaving("ranking")} />
           </div>
         </div>

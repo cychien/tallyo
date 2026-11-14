@@ -6,7 +6,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return <section className={cx("min-w-0 rounded-card bg-white shadow-card", className)} {...props} />;
 }
 
-/** A card's title row: title, a muted subtitle, and actions on the right. */
+/** A card's title row: title, a muted subtitle, and actions on the right, or on a line of their own from the left when they do not fit. */
 export function CardHeader({
   title,
   sub,
@@ -22,7 +22,12 @@ export function CardHeader({
     <header className={cx("flex min-h-[52px] flex-wrap items-center gap-x-2.5 gap-y-1 px-[18px] py-2", className)}>
       <h2 className="text-14 font-medium text-ink">{title}</h2>
       {sub ? <span className="text-12.5 text-mute-2">{sub}</span> : null}
-      {actions ? <div className="ml-auto flex items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <>
+          <div aria-hidden className="-ml-2.5 grow" />
+          <div className="flex items-center gap-2">{actions}</div>
+        </>
+      ) : null}
     </header>
   );
 }

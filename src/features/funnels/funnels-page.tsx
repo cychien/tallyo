@@ -131,7 +131,8 @@ function NoFunnels({ siteId, goals, canAdmin, onCreate }: { readonly siteId: str
       <PageHeader title="漏斗分析" />
       <div className="mb-4 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-3">
         <h2 className="text-13.5 font-medium text-mute">尚無漏斗</h2>
-        <div className="ml-auto flex gap-2">{button}</div>
+        <div aria-hidden className="-ml-4 grow" />
+        <div className="flex gap-2">{button}</div>
       </div>
       <Card>
         <EmptyState icon={FilterIcon} title="還沒有漏斗" className="py-14" action={button}>
@@ -200,7 +201,8 @@ function FunnelView({
             className="max-w-full"
           />
         </h2>
-        <div className="ml-auto flex gap-2">
+        <div aria-hidden className="-ml-4 grow" />
+        <div className="flex gap-2">
           {canAdmin ? (
             <Menu label={`${funnel.name} 的更多動作`} align="end" triggerClassName={buttonClass({ variant: "ghost", className: "w-8 px-0 data-[popup-open]:bg-ink/[0.04] data-[popup-open]:text-ink" })} trigger={<Icon icon={MoreHorizontalIcon} size={14} />}>
               <MenuItem icon={PencilEdit02Icon} onSelect={onEdit}>

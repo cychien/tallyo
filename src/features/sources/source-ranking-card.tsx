@@ -131,7 +131,8 @@ export function SourceRankingCard({
       <header className="flex min-h-[52px] flex-wrap items-center gap-x-2 gap-y-1 px-[18px] py-2">
         <h2 className="text-14 font-medium text-ink">{title}</h2>
         <span className="text-12.5 text-mute-2">勾選最多 {MAX_COMPARED_SOURCES} 個比較趨勢</span>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
+        <div aria-hidden className="-ml-2 grow" />
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {onSave ? <SaveChartButton chart={title} onClick={onSave} /> : null}
           <label className="mr-1.5 flex h-5 cursor-pointer items-center gap-[7px] text-12.5 whitespace-nowrap text-ink-2 select-none">
             <Checkbox checked={hideFew} onChange={onHideFew} />
