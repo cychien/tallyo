@@ -57,8 +57,9 @@ export async function handleDemoApi(request: Request, env: DemoProxyEnv, deps: D
     headers: { "content-type": "application/json", authorization: `Bearer ${env.DEMO_TOKEN}` },
     body,
   });
-  const response = new Response(upstream.body, { status: upstream.status, headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" } });
-  if (upstream.ok && deps.cache) {
+  const text = await upstream.text();
+  const response = new Response(text, { status: upstream.status, headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" } });
+  if (upstream.ok && deps.cache && !refreshing(text)) {
     const shared = response.clone();
     shared.headers.set("cache-control", `public, max-age=${TTL[name] ?? DEFAULT_TTL}`);
     const stored = deps.cache.put(key, shared);
@@ -66,6 +67,20 @@ export async function handleDemoApi(request: Request, env: DemoProxyEnv, deps: D
     else await stored;
   }
   return withHeaders(response, cors);
+}
+
+/**
+ * The app answers a report from its stored snapshot at once and recomputes it in the background,
+ * marking the answer `refreshing`. Signed-in pages update when the new one lands; the demo has no
+ * sync, so such an answer is passed on but never shared, or one stale result would be shown for the
+ * cache's whole lifetime.
+ */
+function refreshing(text: string): boolean {
+  try {
+    return (JSON.parse(text) as { readonly data?: { readonly refreshing?: unknown } }).data?.refreshing === true;
+  } catch {
+    return false;
+  }
 }
 
 function corsHeaders(request: Request, env: DemoProxyEnv): Headers {

@@ -75,3 +75,15 @@ test("keeps the app's failures out of the cache", async () => {
   expect(again.status).toBe(500);
   expect(calls).toBe(2);
 });
+
+test("passes on a stale snapshot without sharing it, so the next visitor gets the recomputed one", async () => {
+  let calls = 0;
+  vi.stubGlobal("fetch", async () => (calls++, Response.json({ data: { totals: { visitors: calls }, refreshing: calls === 1 }, tags: [] })));
+  const stale = await handleDemoApi(call("query", { range: { last: "30d" } }), ENV, { cache });
+  const fresh = await handleDemoApi(call("query", { range: { last: "30d" } }), ENV, { cache });
+  const shared = await handleDemoApi(call("query", { range: { last: "30d" } }), ENV, { cache });
+  expect((await stale.json()).data.refreshing).toBe(true);
+  expect((await fresh.json()).data.totals.visitors).toBe(2);
+  expect((await shared.json()).data.totals.visitors).toBe(2);
+  expect(calls).toBe(2);
+});
