@@ -1,5 +1,6 @@
 import type { Database } from "@parlor/data";
 import type { ServerPlugin } from "@parlor/server";
+import { getTableName } from "drizzle-orm";
 
 import { notificationDeps } from "../actions/notifications.js";
 import { removeOrg } from "../actions/orgs.js";
@@ -10,6 +11,7 @@ import { ensureDemo } from "../demo/setup.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
 import { publishPendingLinks } from "../links/index.js";
 import { flushClosed, minute as notificationMinute, nudge, pruneSignals } from "../notifications/index.js";
+import { billingAccounts } from "../schema/index.js";
 import { demoToken, type OrgId } from "../tenancy/index.js";
 import { attachHost, type Platform, platform } from "./index.js";
 
@@ -57,8 +59,9 @@ export function tallyoRoutes(): ServerPlugin {
               try {
                 const db = host.database.read() as Database;
                 const outside = platform();
-                const { changedOrgs, expiredOrgs, overdueOrgs } = await runUsageCycle({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin, analytics: outside.analytics }, outside.now());
+                const { changedOrgs, refreshedScopes, expiredOrgs, overdueOrgs } = await runUsageCycle({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin, analytics: outside.analytics }, outside.now());
                 for (const orgId of changedOrgs) await publishOrg(db, outside, orgId);
+                await announceBilling(outside, refreshedScopes);
                 const deletedOrgs = await deleteExpired(db, outside, expiredOrgs);
                 const fittedOrgs = await fitOverdue(db, outside, overdueOrgs);
                 const demoCreated = demoToken(process.env) ? await ensureDemo(db, outside) : false;
@@ -146,6 +149,15 @@ async function deleteExpired(db: Database, outside: Platform, orgIds: readonly O
     }
   }
   return deleted;
+}
+
+/** Refetches open billing pages whose usage or verdict moved; a failed announce only delays them to the next reload. */
+async function announceBilling(outside: Platform, scopes: readonly string[]): Promise<void> {
+  for (const scope of scopes) {
+    await outside
+      .announce(scope, [[getTableName(billingAccounts)]])
+      .catch((error: unknown) => console.error(JSON.stringify({ event: "billing_announce_failed", scope, error: String(error) })));
+  }
 }
 
 /** Keeps what billing suggests for each org whose owners did not choose in time; one failure does not hold up the rest. */

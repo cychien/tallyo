@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { createClickHouseHttp } from "../clickhouse/index.js";
@@ -42,6 +42,8 @@ afterAll(() => app?.close());
 
 const minute = () => app.fetch(new Request("http://app.test/_parlor/tallyo/jobs/minute", { method: "POST", headers: { authorization: "Bearer jobs-secret" } }));
 const collecting = () => JSON.parse(app.kv.get(`site:${publicKey}`)!).collecting as boolean;
+const billingAnnounced = async () =>
+  rowsOf<{ n: number }>(await app.db.execute(sql`select count(*)::int as n from sync_events where scope = ${`org:${orgId}`} and tags @> ${JSON.stringify([["billing_accounts"]])}::jsonb`))[0]!.n;
 
 let delivery = 0;
 async function webhook(type: string, data: Record<string, unknown>, id = `msg_${++delivery}`) {
@@ -122,9 +124,13 @@ describe("billing end to end", () => {
       seed.visit({ who: "v1", at: new Date().toISOString(), events: [{ path: "/" }, { path: "/a" }, { path: "/b" }, { path: "/c" }] });
       await seed.write(pipeline);
       await app.db.update(billingAccounts).set({ periodStart: new Date(Date.now() - 2 * 3_600_000) }).where(eq(billingAccounts.scope, `org:${orgId}`));
+      const announcedBefore = await billingAnnounced();
       await minute();
       expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ collecting: false, stopReason: "over_quota", usage: { events: 4, bySite: [{ name: "Shop", events: 4 }] } });
       expect(collecting()).toBe(false);
+      expect(await billingAnnounced()).toBe(announcedBefore + 1);
+      await minute();
+      expect(await billingAnnounced()).toBe(announcedBefore + 1);
       await webhook("subscription.updated", subscription({ current_period_start: new Date(Date.now() + 60_000).toISOString(), current_period_end: "2027-01-01T00:00:00Z", modified_at: new Date().toISOString() }));
       expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ collecting: true, usage: { events: 0, bySite: [{ name: "Shop", events: 0 }] } });
       expect(collecting()).toBe(true);
@@ -192,3 +198,7 @@ describe("billing end to end", () => {
     expect(await app.as("owner", orgId).call("listSites", {})).toHaveLength(1);
   });
 });
+
+function rowsOf<Row>(result: unknown): Row[] {
+  return Array.isArray(result) ? (result as Row[]) : ((result as { rows: Row[] }).rows ?? []);
+}

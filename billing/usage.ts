@@ -58,7 +58,8 @@ export interface UsageDeps {
  *    counted and kept per site. A new period (applySubscription) nulls it.
  *    usage = fullHours + head, summed per site into `usageBySite`, whose total is `usageEvents`.
  * 3. For every billing account, `decide(account, usage, now)`. Accounts whose verdict changed are
- *    updated in one transaction each, with `usageEvents`/`usageAt` refreshed for all.
+ *    updated in one transaction each, with `usageEvents`/`usageAt` refreshed for all. Those whose usage
+ *    or verdict moved are returned in `refreshedScopes`, for the caller to announce to open pages.
  * 4. A trial within TRIAL_REMINDER_DAYS of its end gets one reminder to its owners (`trialReminderFor`).
  *    An org that newly stopped and was not yet told for this period gets one email to its owners
  *    (and the billing page shows the banner from `getBilling`).
@@ -74,11 +75,16 @@ export interface UsageDeps {
 export async function runUsageCycle(
   deps: UsageDeps,
   now: Date,
-): Promise<{ readonly changedOrgs: readonly OrgId[]; readonly expiredOrgs: readonly OrgId[]; readonly overdueOrgs: readonly OrgId[] }> {
+): Promise<{
+  readonly changedOrgs: readonly OrgId[];
+  readonly refreshedScopes: readonly string[];
+  readonly expiredOrgs: readonly OrgId[];
+  readonly overdueOrgs: readonly OrgId[];
+}> {
   const accounts = (
     await deps.db.select({ account: billingAccounts }).from(billingAccounts).innerJoin(orgs, eq(orgs.scope, billingAccounts.scope)).where(isNull(orgs.deletedAt))
   ).map((row) => row.account);
-  if (accounts.length === 0) return { changedOrgs: [], expiredOrgs: [], overdueOrgs: [] };
+  if (accounts.length === 0) return { changedOrgs: [], refreshedScopes: [], expiredOrgs: [], overdueOrgs: [] };
   const siteRows = await deps.db.select({ scope: sites.scope, id: sites.id, chId: sites.chId }).from(sites);
   const sitesOf = new Map<string, { readonly id: string; readonly chId: number }[]>();
   for (const site of siteRows) sitesOf.set(site.scope, [...(sitesOf.get(site.scope) ?? []), site]);
@@ -105,6 +111,7 @@ export async function runUsageCycle(
   }
 
   const changedOrgs: OrgId[] = [];
+  const refreshedScopes: string[] = [];
   const expiredOrgs: OrgId[] = [];
   for (const row of accounts) {
     const orgSites = sitesOf.get(row.scope) ?? [];
@@ -136,6 +143,7 @@ export async function runUsageCycle(
       })
       .where(eq(billingAccounts.scope, row.scope));
     if (changed) changedOrgs.push(account.orgId);
+    if (changed || usage !== row.usageEvents) refreshedScopes.push(row.scope);
     const told = warn ? { lockNoticeFor: lock.graceEndsAt, lockNotice: lock.notice, lockNoticeAt: now } : row;
     const deletion = deletesAt({ ...account, ...told }, now);
     const value = remind || notify || (warn && lock.notice !== "deleting") ? await valueOf(deps, row.scope, valueWindow(account, now), now) : null;
@@ -148,7 +156,7 @@ export async function runUsageCycle(
     if (deletionDue({ ...account, ...told }, now)) expiredOrgs.push(account.orgId);
   }
   const { overdue } = await trackFit(deps, accounts, now);
-  return { changedOrgs, expiredOrgs, overdueOrgs: overdue.map((scope) => scope.replace(/^org:/, "") as OrgId) };
+  return { changedOrgs, refreshedScopes, expiredOrgs, overdueOrgs: overdue.map((scope) => scope.replace(/^org:/, "") as OrgId) };
 }
 
 function floorHour(at: Date): Date {
