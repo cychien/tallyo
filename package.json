@@ -19,9 +19,9 @@
     "demo:traffic": "tsx scripts/demo-traffic.ts",
     "query": "tsx scripts/query.ts",
     "bench": "tsx scripts/bench.ts",
-    "website:dev": "pnpm --filter tallyo-website dev",
-    "website:build": "pnpm --filter tallyo-website build",
-    "website:deploy": "pnpm --filter tallyo-website deploy"
+    "website:dev": "pnpm --filter tallyo-website run dev",
+    "website:build": "pnpm --filter tallyo-website run build",
+    "website:deploy": "pnpm --filter tallyo-website run deploy"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
