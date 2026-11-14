@@ -59,9 +59,23 @@ const lookout = await art(lookoutSrc, 160);
   });
   frame.addEventListener("load", () => setTimeout(reveal, 8000), { once: true });
 
+  // iOS scrolls the page behind an overflow-hidden root, so the body is pinned in place while the demo is open.
+  let pinnedAt = 0;
+  const lockScroll = (locked: boolean) => {
+    const body = document.body.style;
+    if (locked) {
+      pinnedAt = window.scrollY;
+      Object.assign(body, { position: "fixed", top: `-${pinnedAt}px`, left: "0", right: "0", overflow: "hidden" });
+    } else {
+      Object.assign(body, { position: "", top: "", left: "", right: "", overflow: "" });
+      window.scrollTo({ top: pinnedAt, behavior: "instant" });
+    }
+  };
+
   const setOpen = (open: boolean) => {
+    if (open === shot.classList.contains("open")) return;
     shot.classList.toggle("open", open);
-    document.documentElement.style.overflow = open ? "hidden" : "";
+    lockScroll(open);
     toggle.setAttribute("aria-expanded", String(open));
     toggle.querySelector("span")!.textContent = open ? "收合" : "放大";
     toggle.setAttribute("aria-label", open ? "收合 Demo" : "放大 Demo");
@@ -116,7 +130,7 @@ const lookout = await art(lookoutSrc, 160);
 @keyframes demo-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .loading i { animation-duration: 2400ms; } }
 .tap { display: none; position: absolute; inset: 0; }
-.scrim { position: fixed; inset: 0; z-index: 99; background: rgba(28,27,25,.42); opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; cursor: default; }
+.scrim { position: fixed; inset: 0; height: 100lvh; z-index: 99; overscroll-behavior: contain; background: rgba(28,27,25,.42); opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; cursor: default; }
 .shot.open { z-index: 1000; }
 .shot.open .scrim { opacity: 1; pointer-events: auto; }
 .shot.open .winwrap { position: fixed; inset: 24px; z-index: 100; height: auto; animation: demo-in 220ms cubic-bezier(.23,1,.32,1); }
@@ -154,7 +168,8 @@ mark.hl { color: inherit; background: linear-gradient(transparent 58%,#CFE7D9 58
   .screen { border-radius: 9px; }
   .zoom { top: -38px; padding: 0 8px; }
   .zoom span { display: none; }
-  .shot.open .winwrap { inset: 16px 14px 14px; }
+  /* Sized by the dynamic viewport, so iOS's toolbars never leave a gap under it. */
+  .shot.open .winwrap { inset: 16px 14px auto; height: calc(100dvh - 30px); }
   .shot.open .zoom { top: -10px; right: -10px; }
   .hero .perch { display: none; }
   .hero .sub .ln { white-space: normal; }
