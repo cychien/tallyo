@@ -51,8 +51,8 @@ export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; 
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop forceRender className="fixed inset-0 z-50 bg-ink/32 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-        <BaseDialog.Viewport className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-start overflow-y-auto px-3 py-6 sm:pt-16">
-          <BaseDialog.Popup className="relative mx-auto w-full max-w-[520px] origin-[var(--transform-origin)] overflow-hidden rounded-dialog bg-white shadow-dialog outline-none transition-[opacity,scale] duration-100 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0">
+        <BaseDialog.Viewport className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-start overflow-y-auto px-3 py-6 max-sm:place-items-end max-sm:overflow-clip max-sm:px-0 max-sm:pt-12 max-sm:pb-0 sm:pt-16">
+          <BaseDialog.Popup data-sheet="dialog" className="relative mx-auto w-full max-w-[520px] origin-[var(--transform-origin)] overflow-hidden rounded-dialog bg-white shadow-dialog outline-none transition-[opacity,scale] duration-100 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0">
             <div className="relative">
               <img src={dotsUrl} alt="" aria-hidden className="pointer-events-none absolute top-0 left-0 h-[150px] w-[520px] max-w-none select-none" />
               <BaseDialog.Close aria-label="關閉" className="absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-md text-mute-2 hover:bg-well hover:text-ink">

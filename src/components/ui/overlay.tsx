@@ -36,12 +36,13 @@ export function Dialog({
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop forceRender className="fixed inset-0 z-50 bg-ink/32 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-        <BaseDialog.Viewport className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-start overflow-y-auto px-3 py-6 sm:pt-16">
+        <BaseDialog.Viewport className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-start overflow-y-auto px-3 py-6 max-sm:place-items-end max-sm:overflow-clip max-sm:px-0 max-sm:pt-12 max-sm:pb-0 sm:pt-16">
           <BaseDialog.Popup
+            data-sheet="dialog"
             style={{ maxWidth: width }}
             className={cx("relative mx-auto flex w-full flex-col rounded-dialog bg-white shadow-dialog outline-none", POPUP_MOTION)}
           >
-            <div className="flex items-start gap-3 px-5 pt-4 pb-1.5">
+            <div className="flex items-start gap-3 px-5 pt-4 pb-1.5 max-sm:pt-6">
               <div className="min-w-0">
                 <BaseDialog.Title className="text-13.5 font-medium text-ink sm:text-16">{title}</BaseDialog.Title>
                 {description ? <BaseDialog.Description className="mt-1 text-13 leading-relaxed text-mute">{description}</BaseDialog.Description> : null}
@@ -89,8 +90,10 @@ export function Menu({
         {trigger}
       </BaseMenu.Trigger>
       <BaseMenu.Portal>
-        <BaseMenu.Positioner sideOffset={6} align={align} side={side} className="z-50 outline-none">
+        <BaseMenu.Backdrop data-sheet-backdrop="" />
+        <BaseMenu.Positioner data-sheet-positioner="" sideOffset={6} align={align} side={side} className="z-50 outline-none">
           <BaseMenu.Popup
+            data-sheet=""
             style={width ? { width } : undefined}
             className={cx("max-h-[var(--available-height)] min-w-[188px] overflow-y-auto rounded-xl bg-white p-1.5 shadow-pop outline-none", POPUP_MOTION, className)}
           >
@@ -206,8 +209,9 @@ export function Popover({
         {trigger}
       </BasePopover.Trigger>
       <BasePopover.Portal>
-        <BasePopover.Positioner sideOffset={6} align={align} className="z-50 outline-none">
-          <BasePopover.Popup className={cx("max-h-[var(--available-height)] overflow-y-auto rounded-xl bg-white p-3 shadow-pop outline-none", POPUP_MOTION, className)}>
+        <BasePopover.Backdrop data-sheet-backdrop="" />
+        <BasePopover.Positioner data-sheet-positioner="" sideOffset={6} align={align} className="z-50 outline-none">
+          <BasePopover.Popup data-sheet="panel" className={cx("max-h-[var(--available-height)] overflow-y-auto rounded-xl bg-white p-3 shadow-pop outline-none", POPUP_MOTION, className)}>
             {children}
           </BasePopover.Popup>
         </BasePopover.Positioner>
