@@ -165,7 +165,7 @@ function Body({ task, onTaskDone }: { readonly task: Task | undefined; readonly 
       {task === "link" ? <LinkADevicePanel onClose={onTaskDone} /> : null}
       {task === "devices" ? <DevicesPanel onClose={onTaskDone} /> : null}
       {task === "disconnect" ? <DisconnectPanel onClose={onTaskDone} /> : null}
-      <Chat.Confirmations className="flex flex-col gap-2 px-3 empty:hidden [&:not(:empty)]:pt-3">
+      <Chat.Confirmations className="relative z-2 flex flex-col gap-2 px-3 empty:hidden [&:not(:empty)]:pt-3">
         {(confirmation: AgentConfirmation) =>
           confirmation.threadId === undefined ? <ConfirmationCard confirmation={confirmation} /> : null
         }

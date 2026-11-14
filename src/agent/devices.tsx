@@ -34,7 +34,7 @@ export function LinkCard() {
   if (link.code === undefined) {
     return (
       <Panel title="連結這個裝置">
-        <p>要在這個瀏覽器使用 {link.hostName} 上的 AI，需要先連結一次，就像在新裝置登入通訊軟體一樣。</p>
+        <p>連結以在這個裝置使用 {link.hostName} 上的 AI agent。</p>
         {link.expired ? <p>代碼已過期，請重新產生</p> : null}
         {link.error ? (
           <p role="alert" className="text-danger">
@@ -51,7 +51,6 @@ export function LinkCard() {
             </button>
           ) : null}
         </div>
-        <p className="text-12 text-mute-2">訊息和資料都留在 Tallyo，連結只讓這個裝置能把請求送到你電腦上的 AI。</p>
       </Panel>
     );
   }

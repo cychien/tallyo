@@ -15,7 +15,7 @@ export function Panel({
   return (
     <section
       aria-label={title}
-      className="mx-3 mt-3 flex flex-col gap-2 rounded-xl bg-white p-3.5 text-13 leading-relaxed text-mute shadow-xs ring-1 ring-ink/10"
+      className="relative z-2 mx-3 mt-3 flex flex-col gap-2 rounded-xl bg-white p-3.5 text-13 leading-relaxed text-mute shadow-xs ring-1 ring-ink/10"
     >
       <div className="flex items-start justify-between gap-2">
         <p className="text-12.5 font-medium text-ink">{title}</p>
