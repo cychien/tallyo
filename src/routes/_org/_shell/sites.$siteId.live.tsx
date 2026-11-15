@@ -11,8 +11,8 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/live")({
   staticData: {
     description:
-      "即時事件: the events a site received in the last 5 minutes, newest first, refreshed every few seconds (older ones " +
-      "drop off), for checking that tracking and identify work. Each row is an event's time, name, who sent it " +
+      "即時事件: the events a site received since the page was opened, newest first, refreshed every few seconds (those " +
+      "older than 5 minutes drop off), for checking that tracking and identify work. Each row is an event's time, name, who sent it " +
       "(a user id, or an anonymous visitor), page and source (browser or server API); opening a row shows its properties and revenue. " +
       "The search box filters the events already on screen by event, user or page.",
   },
@@ -41,7 +41,7 @@ function LiveEvents({ siteId }: { readonly siteId: string }) {
 
 function LiveStatus() {
   return (
-    <span className="flex items-center gap-[7px] whitespace-nowrap" title="每 5 秒讀一次新寫入的事件">
+    <span className="flex items-center gap-[7px] whitespace-nowrap" title="每 2 秒讀一次新寫入的事件">
       <i className="relative size-[7px] rounded-full bg-brand after:absolute after:-inset-1 after:animate-ping-soft after:rounded-full after:bg-brand" />
       即時更新
     </span>
