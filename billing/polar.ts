@@ -1,5 +1,5 @@
 import type { OrgId } from "../tenancy/index.js";
-import { planForProduct } from "./plans.js";
+import { type PaidPlanId, planForProduct } from "./plans.js";
 import type { SubscriptionSnapshot } from "./state.js";
 
 /**
@@ -124,7 +124,22 @@ export function polarUnconfigured(): PolarApi {
 
 export type PolarWebhook =
   | { readonly id: string; readonly kind: "subscription"; readonly subscription: SubscriptionSnapshot }
+  | { readonly id: string; readonly kind: "order"; readonly order: PaidOrder }
   | { readonly id: string; readonly kind: "ignored"; readonly type: string };
+
+/** One payment Polar received from an org: its first subscription payment, a renewal or a plan change. */
+export interface PaidOrder {
+  readonly orgId: OrgId;
+  readonly orderId: string;
+  /** In major units, after discounts and before tax. */
+  readonly amount: number;
+  /** ISO 4217, upper case. */
+  readonly currency: string;
+  /** Polar's `billing_reason`: subscription_create, subscription_cycle, subscription_update... */
+  readonly billingReason: string;
+  readonly planId: PaidPlanId | undefined;
+  readonly paidAt: Date;
+}
 
 /**
  * Verifies a Standard Webhooks signature (`webhook-id`, `webhook-timestamp`, `webhook-signature`)
@@ -145,6 +160,8 @@ const SUBSCRIPTION_EVENTS = new Set([
   "subscription.revoked",
   "subscription.past_due",
 ]);
+
+export const ORDER_PAID = "order.paid";
 
 export async function verifyWebhook(request: Request, secret: string, now: Date = new Date()): Promise<PolarWebhook> {
   const id = request.headers.get("webhook-id");
@@ -169,6 +186,7 @@ export async function verifyWebhook(request: Request, secret: string, now: Date 
   if (!valid) throw new WebhookSignatureError("Bad webhook signature");
   const event = JSON.parse(body) as { type?: string; data?: unknown };
   const type = event.type ?? "";
+  if (type === ORDER_PAID) return { id, kind: "order", order: parseOrder(event.data) };
   if (!SUBSCRIPTION_EVENTS.has(type)) return { id, kind: "ignored", type };
   return { id, kind: "subscription", subscription: parseSubscription(event.data) };
 }
@@ -233,5 +251,34 @@ export function parseSubscription(data: unknown): SubscriptionSnapshot {
     periodEnd: subscription.current_period_end ? new Date(subscription.current_period_end) : new Date(periodStart.getTime() + 31 * 86_400_000),
     cancelAtPeriodEnd: subscription.cancel_at_period_end && !ended,
     version: Date.parse(subscription.modified_at ?? subscription.created_at),
+  };
+}
+
+/** Polar amounts are in the currency's smallest unit; these have none below the unit. */
+const ZERO_DECIMAL_CURRENCIES = new Set(["JPY", "KRW"]);
+
+/** Polar order JSON -> paid order; `customer.external_id` must be an org id. */
+export function parseOrder(data: unknown): PaidOrder {
+  const order = data as {
+    id: string;
+    net_amount: number;
+    currency: string;
+    billing_reason: string;
+    product_id: string | null;
+    created_at: string;
+    modified_at: string | null;
+    customer?: { external_id: string | null };
+  };
+  const orgId = order.customer?.external_id;
+  if (!orgId || !/^org_[A-Za-z0-9]{6,32}$/.test(orgId)) throw new Error("Order customer has no org external_id");
+  const currency = order.currency.toUpperCase();
+  return {
+    orgId: orgId as OrgId,
+    orderId: order.id,
+    amount: order.net_amount / (ZERO_DECIMAL_CURRENCIES.has(currency) ? 1 : 100),
+    currency,
+    billingReason: order.billing_reason,
+    planId: order.product_id ? planForProduct(order.product_id) : undefined,
+    paidAt: new Date(order.modified_at ?? order.created_at),
   };
 }

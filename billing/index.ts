@@ -46,4 +46,4 @@ export {
   requireRoom,
 } from "./seats.js";
 export { deletedNotices, runUsageCycle, type UsageDeps } from "./usage.js";
-export { handlePolarWebhook } from "./webhook.js";
+export { handlePolarWebhook, type Payment } from "./webhook.js";

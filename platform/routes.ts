@@ -7,6 +7,7 @@ import { removeOrg } from "../actions/orgs.js";
 import { pruneSnapshots } from "../actions/snapshots.js";
 import { AVATAR_ROUTE, serveAvatar } from "../avatars/index.js";
 import { autoFit, deletedNotices, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
+import { trackPayment } from "../self-tracking.js";
 import { ensureDemo } from "../demo/setup.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
 import { publishPendingLinks } from "../links/index.js";
@@ -102,7 +103,8 @@ export function tallyoRoutes(): ServerPlugin {
             handle: async (request) => {
               const secret = process.env.POLAR_WEBHOOK_SECRET;
               if (!secret || !host.database) return new Response(null, { status: 500 });
-              const { response, changedOrg } = await handlePolarWebhook(host.database, request, secret);
+              const { response, changedOrg, payment } = await handlePolarWebhook(host.database, request, secret);
+              if (payment) trackPayment(payment);
               if (changedOrg) {
                 await publishOrg(host.database.read() as Database, platform(), changedOrg).catch((error: unknown) =>
                   console.error(JSON.stringify({ event: "publish_failed", org: changedOrg, error: String(error) })),

@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { createClickHouseHttp } from "../clickhouse/index.js";
+import { createTallyo } from "../sdk/server.js";
 import { billingAccounts, sites } from "../schema/index.js";
 import { Seed } from "../test/analytics-seed.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
@@ -23,6 +24,8 @@ let app: TestApp;
 let orgId: string;
 let publicKey: string;
 let chId: number;
+/** What the app sent to Tallyo's own analytics (self-tracking.ts). */
+const selfTracked: { name: string; distinct_id: string; event_id?: string; properties?: Record<string, unknown>; revenue?: unknown }[] = [];
 
 beforeAll(async () => {
   process.env.JOBS_SECRET = "jobs-secret";
@@ -30,7 +33,16 @@ beforeAll(async () => {
   process.env.POLAR_PRODUCT_STARTER = "prod_starter";
   ch = await testClickHouse();
   await createRoleUser(ch, "tallyo_control");
-  app = await startApp({ control: createClickHouseHttp(roleCredentials(ch, "tallyo_control")) });
+  app = await startApp({
+    control: createClickHouseHttp(roleCredentials(ch, "tallyo_control")),
+    selfTracking: createTallyo({
+      key: `sk_pk_selftest_${"s".repeat(40)}`,
+      fetch: async (_url, init) => {
+        selfTracked.push(...(JSON.parse(String(init?.body)) as { events: (typeof selfTracked)[number][] }).events);
+        return Response.json({ accepted: 1, rejected: [] }, { status: 202 });
+      },
+    }),
+  });
   await addUsers(app.db, { id: "owner", email: "owner@shop.test" });
   orgId = (await app.as("owner").call("createOrg", { name: "Shop" })).id;
   const site = await app.as("owner", orgId).call("createSite", { name: "Shop", domain: "shop.test" });
@@ -189,6 +201,35 @@ describe("billing end to end", () => {
       ["Shop", shop.events, false],
       ["Blog", 2, true],
     ]);
+  });
+
+  test("a paid order reaches Tallyo's own analytics once, as revenue credited to the org's creator", async () => {
+    const order = {
+      id: "0190f1c2-0000-7000-8000-00000000a001",
+      net_amount: 99000,
+      currency: "twd",
+      billing_reason: "subscription_create",
+      product_id: "prod_starter",
+      created_at: new Date().toISOString(),
+      modified_at: new Date().toISOString(),
+      customer: { id: "cus_1", external_id: orgId },
+    };
+    const before = await app.as("owner", orgId).call("getBilling", {});
+    expect((await webhook("order.paid", order, "msg_paid")).status).toBe(200);
+    expect((await webhook("order.paid", order, "msg_paid")).status).toBe(200);
+    expect((await webhook("order.paid", { ...order, customer: { id: "cus_x", external_id: "org_unknown01" } })).status).toBe(200);
+    await app.settled();
+    expect(selfTracked).toEqual([
+      {
+        name: "subscription_paid",
+        distinct_id: "owner",
+        event_id: order.id,
+        timestamp: order.modified_at,
+        properties: { billing_reason: "subscription_create", plan: "starter" },
+        revenue: { order_id: order.id, amount: 990, currency: "TWD" },
+      },
+    ]);
+    expect(await app.as("owner", orgId).call("getBilling", {})).toEqual(before);
   });
 
   test("a revoked subscription stops collection; reports stay readable", async () => {

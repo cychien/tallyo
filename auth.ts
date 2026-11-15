@@ -11,6 +11,7 @@ import { LINK_NEEDS_VERIFICATION, linksByItself, pendingLinkToken } from "./link
 import { PASSWORD_ERROR_CODES, type PasswordIdentity, type PasswordProblem, passwordProblem } from "./password.js";
 import { bold, button, type Email, paragraph, renderEmail } from "./platform/email.js";
 import { platform } from "./platform/index.js";
+import { trackSignUp } from "./self-tracking.js";
 
 import * as schema from "./schema/index.js";
 import { apiKeyVerifier } from "./tenancy/index.js";
@@ -116,33 +117,6 @@ const enforcePasswordPolicy = createAuthMiddleware(async (ctx) => {
 
 function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
-}
-
-interface SignUpContext {
-  readonly path?: string | undefined;
-  readonly params?: Readonly<Record<string, string | undefined>> | undefined;
-  readonly request?: Request | undefined;
-  readonly headers?: Headers | undefined;
-}
-
-/**
- * Tallyo's own funnel: a new account's `sign_up` joins the visit that led to it, read from the
- * browser's Tallyo cookie, so it is credited to that visit's source. Sent after the response.
- */
-export function trackSignUp(userId: string, ctx: SignUpContext | null | undefined): void {
-  const tracking = platform().selfTracking;
-  if (!tracking.enabled) return;
-  const headers = ctx?.request?.headers ?? ctx?.headers;
-  const method = ctx?.path === "/sign-up/email" ? "email" : (ctx?.params?.id ?? "other");
-  platform().background(
-    tracking.track({
-      event: "sign_up",
-      distinctId: userId,
-      browser: tracking.browser(headers),
-      url: `${platform().origin}/sign-up`,
-      properties: { method, locale: headersLocale(headers) },
-    }),
-  );
 }
 
 /** A18: sessions never store the signed-in user's IP; rate limiting still reads it per request. */
