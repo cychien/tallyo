@@ -3,8 +3,9 @@ import { nextSession } from "../../ingest/session.js";
 import { CURRENCIES, EMAIL_PROPERTY, IDENTIFY_EVENT, PAGEVIEW_EVENT } from "../../ingest/vocabulary.js";
 import type { BrowserEvent } from "../../ingest/wire.js";
 import type { Properties, Tallyo } from "./api.js";
+import { bareHost, decodeLink, decorate, takeLink } from "./link.js";
 import { pageTags, watchNavigation } from "./page.js";
-import { createStore, distinctIdOf, fresh, type StateStore } from "./state.js";
+import { createStore, distinctIdOf, fresh, type StateStore, type VisitorState } from "./state.js";
 import { flushParked, send, type SendOptions, uuidv7 } from "./transport.js";
 
 /**
@@ -32,12 +33,11 @@ function readConfig(script: HTMLScriptElement | null): Config | undefined {
   const collector = data.api ?? (script?.src ? new URL(script.src, location.href).origin : undefined);
   if (!collector) return undefined;
   const api = new URL(collector, location.href);
-  const bare = (host: string) => host.trim().toLowerCase().replace(/^www\./, "");
   return {
     site,
     api: api.href.replace(/\/+$/, ""),
     consentRequired: data.consent === "required",
-    ownHosts: [bare(location.hostname), ...(data.domains ?? "").split(",").map(bare).filter(Boolean)],
+    ownHosts: [bareHost(location.hostname), ...(data.domains ?? "").split(",").map(bareHost).filter(Boolean)],
     auto: data.auto !== "false",
     cookie: data.cookie === "true" && api.origin === location.origin,
   };
@@ -46,8 +46,7 @@ function readConfig(script: HTMLScriptElement | null): Config | undefined {
 function referrerOf(config: Config): string {
   if (!document.referrer) return "";
   try {
-    const host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, "");
-    return config.ownHosts.includes(host) ? "" : document.referrer;
+    return config.ownHosts.includes(bareHost(new URL(document.referrer).hostname)) ? "" : document.referrer;
   } catch {
     return "";
   }
@@ -96,12 +95,49 @@ function createEmitter(config: Config, store: StateStore) {
   };
 }
 
+/**
+ * The visitor a cross-domain link brought becomes this browser's visitor on this origin. A browser
+ * already signed in here keeps its user and claims the linked anonymous history with `$identify`;
+ * one signed in as someone else ignores the link.
+ */
+function adopt(store: StateStore, linked: VisitorState, emit: ReturnType<typeof createEmitter>): void {
+  const current = store.read();
+  if (current.userId === undefined) {
+    store.write(linked);
+    return;
+  }
+  if (linked.userId !== undefined && linked.userId !== current.userId) return;
+  store.write({ ...current, session: linked.session ?? current.session });
+  if (linked.userId === undefined && linked.anonId !== current.anonId) void emit(IDENTIFY_EVENT, { anon_id: linked.anonId });
+}
+
+const WATCHED_LINKS = "__tallyoLinks";
+
+/** Attaches the visitor to a followed link just before the browser reads its href. */
+function watchLinks(decorateHref: (href: string) => string): void {
+  const marked = document as Document & { [WATCHED_LINKS]?: boolean };
+  if (marked[WATCHED_LINKS]) return;
+  marked[WATCHED_LINKS] = true;
+  const onActivate = (event: Event) => {
+    const target = event.target as Element | null;
+    const anchor = target?.closest?.("a[href], area[href]") as HTMLAnchorElement | HTMLAreaElement | null | undefined;
+    if (!anchor) return;
+    const decorated = decorateHref(anchor.href);
+    if (decorated !== anchor.href) anchor.href = decorated;
+  };
+  for (const type of ["pointerdown", "click", "auxclick"]) document.addEventListener(type, onActivate, true);
+}
+
 export function install(script: HTMLScriptElement | null): Tallyo | undefined {
   const config = readConfig(script);
   if (!config) return undefined;
   const store = createStore(config.site, config.consentRequired);
   const emit = createEmitter(config, store);
   const reset = () => store.write(fresh());
+  const decorateHref = (href: string) => decorate(href, store.read(), Date.now(), config.ownHosts, location);
+  const link = takeLink(location, history);
+  const linked = link === undefined ? undefined : decodeLink(link, Date.now());
+  if (linked) adopt(store, linked, emit);
   const api: Tallyo = {
     pageview: () => void emit(PAGEVIEW_EVENT),
     track: (event: string, properties?: Properties) => void emit(event, properties ? { properties } : {}),
@@ -130,8 +166,10 @@ export function install(script: HTMLScriptElement | null): Tallyo | undefined {
     },
     getDistinctId: () => distinctIdOf(store.read()),
     getSessionId: () => store.read().session?.id ?? "",
+    decorate: decorateHref,
   };
   flushParked(config.api, config.site, config.cookie ? { cookieAnonId: store.read().anonId } : {});
+  watchLinks(decorateHref);
   if (config.auto) {
     api.pageview();
     watchNavigation(api.pageview);

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { browserPayloadSchema } from "../ingest/wire.js";
 import { install } from "./src/tallyo.js";
+import { encodeLink, LINK_TTL_MS } from "./src/link.js";
 import { createStore } from "./src/state.js";
 
 class MemoryStorage {
@@ -20,17 +21,32 @@ class MemoryStorage {
 let sent: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[];
 let status: number;
 
+let replaced: string[];
+
+/** A new page's history, as another domain's tab has. */
+function newTab() {
+  vi.stubGlobal("history", {
+    state: null,
+    pushState: () => {},
+    replaceState: (_state: unknown, _title: string, url: string) => {
+      replaced.push(url);
+      vi.stubGlobal("location", new URL(url, location.href));
+    },
+  });
+}
+
 function page(href: string, referrer = "", cookie = "") {
   const url = new URL(href);
   vi.stubGlobal("location", url);
-  vi.stubGlobal("document", { referrer, cookie, currentScript: null });
+  vi.stubGlobal("document", { referrer, cookie, currentScript: null, addEventListener: () => {} });
 }
 
 beforeEach(() => {
   sent = [];
   status = 204;
+  replaced = [];
   vi.stubGlobal("localStorage", new MemoryStorage());
-  vi.stubGlobal("history", { pushState: () => {}, replaceState: () => {} });
+  newTab();
   vi.stubGlobal("addEventListener", () => {});
   vi.stubGlobal("requestAnimationFrame", (callback: () => void) => callback());
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
@@ -148,5 +164,97 @@ describe("events on the wire", () => {
     install(script({ site: "pk_abcdef", cookie: "true", auto: "false" }))!.pageview();
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]!.headers["x-tallyo-cookie"]).toBeUndefined();
+  });
+});
+
+const eventsOf = (index: number) => sent[index]!.body.events as Record<string, unknown>[];
+
+describe("cross-domain linking", () => {
+  const LINK = /[?&]_tly=([^&#]+)/;
+
+  test("a link to another listed domain carries the visitor; other links are left alone", () => {
+    const tallyo = install(script({ site: "pk_abcdef", domains: "checkout.example.net", auto: "false" }))!;
+    tallyo.pageview();
+    expect(tallyo.decorate("https://checkout.example.net/pay?plan=pro#top")).toMatch(/^https:\/\/checkout\.example\.net\/pay\?plan=pro&_tly=[A-Za-z0-9_-]+#top$/);
+    expect(tallyo.decorate("https://www.checkout.example.net/pay")).toMatch(LINK);
+    expect(tallyo.decorate("https://shop.example.com:8443/")).toMatch(LINK);
+    expect(tallyo.decorate("/pricing")).toBe("/pricing");
+    expect(tallyo.decorate("https://shop.example.com/pricing")).toBe("https://shop.example.com/pricing");
+    expect(tallyo.decorate("https://elsewhere.example.org/")).toBe("https://elsewhere.example.org/");
+    expect(tallyo.decorate("mailto:hi@checkout.example.net")).toBe("mailto:hi@checkout.example.net");
+  });
+
+  test("the other domain continues the same visitor and session, with the first domain's entry, and drops the parameter from its URL", async () => {
+    page("https://shop.example.com/pricing?utm_source=newsletter&utm_medium=email", "https://mail.google.com/");
+    const shop = install(script({ site: "pk_abcdef", domains: "checkout.example.net" }))!;
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const href = shop.decorate("https://checkout.example.net/pay?plan=pro");
+
+    vi.stubGlobal("localStorage", new MemoryStorage());
+    newTab();
+    page(href, "https://shop.example.com/");
+    install(script({ site: "pk_abcdef", domains: "shop.example.com" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+
+    expect(replaced).toEqual(["/pay?plan=pro"]);
+    const [landing] = eventsOf(0);
+    const [arrival] = eventsOf(1);
+    expect(arrival).toMatchObject({
+      url: "https://checkout.example.net/pay?plan=pro",
+      distinct_id: landing!.distinct_id,
+      session_id: landing!.session_id,
+      session_entry: false,
+      entry: { referrer: "https://mail.google.com/", landing: "/pricing?utm_source=newsletter&utm_medium=email" },
+    });
+    expect(browserPayloadSchema.safeParse(sent[1]!.body).success).toBe(true);
+  });
+
+  test("a link older than LINK_TTL_MS, or a malformed one, is dropped from the URL and starts its own visitor", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-15T02:00:00Z"));
+    const visitor = { anonId: "0190f1c2-aaaa-7000-8000-000000000001", userId: undefined, session: undefined };
+    const stale = encodeLink(visitor, Date.now() - LINK_TTL_MS - 1);
+    for (const value of [stale, "not-a-link", encodeLink({ ...visitor, anonId: "x" }, Date.now())]) {
+      vi.stubGlobal("localStorage", new MemoryStorage());
+      page(`https://checkout.example.net/pay?_tly=${value}`);
+      const tallyo = install(script({ site: "pk_abcdef", auto: "false" }))!;
+      expect(location.href).toBe("https://checkout.example.net/pay");
+      expect(tallyo.getDistinctId()).not.toBe(visitor.anonId);
+    }
+  });
+
+  test("a browser signed in on the other domain keeps its user and claims the linked anonymous history", async () => {
+    page("https://checkout.example.net/account");
+    const checkout = install(script({ site: "pk_abcdef", auto: "false" }))!;
+    checkout.identify("user_42");
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+
+    const linked = { anonId: "0190f1c2-aaaa-7000-8000-000000000002", userId: undefined, session: undefined };
+    page(`https://checkout.example.net/pay?_tly=${encodeLink(linked, Date.now())}`);
+    const again = install(script({ site: "pk_abcdef", auto: "false" }))!;
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(eventsOf(1)[0]).toMatchObject({ name: "$identify", distinct_id: "user_42", anon_id: linked.anonId });
+    expect(again.getDistinctId()).toBe("user_42");
+
+    page(`https://checkout.example.net/pay?_tly=${encodeLink({ ...linked, userId: "user_7" }, Date.now())}`);
+    expect(install(script({ site: "pk_abcdef", auto: "false" }))!.getDistinctId()).toBe("user_42");
+  });
+});
+
+describe("the server cookie", () => {
+  test("holds the anonymous id and current session for the site's server, and follows a new session", async () => {
+    const tallyo = install(script({ site: "pk_abcdef", auto: "false" }))!;
+    tallyo.pageview();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(document.cookie).toBe(`tly_pk_abcdef=${tallyo.getDistinctId()}.${tallyo.getSessionId()}; Max-Age=34560000; Path=/; SameSite=Lax; Secure`);
+  });
+
+  test("D24 is not written before consent", async () => {
+    const tallyo = install(script({ site: "pk_abcdef", consent: "required", auto: "false" }))!;
+    tallyo.pageview();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(document.cookie).toBe("");
+    tallyo.consent(true);
+    expect(document.cookie).toContain(`tly_pk_abcdef=${tallyo.getDistinctId()}.${tallyo.getSessionId()}`);
   });
 });
