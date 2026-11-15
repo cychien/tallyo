@@ -9,6 +9,7 @@ import { SettingsCard } from "../../../components/ui/card.js";
 import { CodeBlock, CopyButton, Notice } from "../../../components/ui/feedback.js";
 import { messages } from "../../../i18n/index.js";
 import { SaveStatus } from "../save-status.js";
+import { SERVER_INSTALL, SERVER_SNIPPET, ServerSnippet } from "./snippet.js";
 
 const m = messages({
   "zh-TW": {
@@ -23,6 +24,8 @@ const m = messages({
     generate: "產生金鑰",
     onceTitle: "這把金鑰只會顯示這一次",
     onceBody: "請現在存到伺服器的環境變數。前一把金鑰在下次輪替前仍然有效。",
+    sdk: "安裝 SDK",
+    sdkUsage: "送出事件與營收",
   },
   en: {
     title: "Server API",
@@ -36,6 +39,8 @@ const m = messages({
     generate: "Generate key",
     onceTitle: "This key is shown only once",
     onceBody: "Save it to your server's environment variables now. The previous key keeps working until the next rotation.",
+    sdk: "Install the SDK",
+    sdkUsage: "Send events and revenue",
   },
 });
 
@@ -94,6 +99,10 @@ export function ServerApiSection({ site, editable }: { readonly site: SiteDetail
           <CodeBlock title={m("key")} value={rotate.data.key} wrap />
         </div>
       ) : null}
+      <CodeBlock title={m("sdk")} value={SERVER_INSTALL} />
+      <CodeBlock title={m("sdkUsage")} value={SERVER_SNIPPET}>
+        <ServerSnippet />
+      </CodeBlock>
     </SettingsCard>
   );
 }

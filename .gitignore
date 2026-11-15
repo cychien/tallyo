@@ -19,3 +19,4 @@ workers/collect/public/
 
 website/dist/
 website/.astro/
+sdk/dist/

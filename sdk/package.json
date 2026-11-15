@@ -1,0 +1,23 @@
+{
+  "name": "@tallyo/server",
+  "version": "0.1.0",
+  "description": "Send events and revenue to Tallyo from your server, joined to the visitor's browser session.",
+  "keywords": ["tallyo", "analytics", "server-side tracking", "conversion", "revenue"],
+  "homepage": "https://gettallyo.com",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    }
+  },
+  "types": "./dist/server.d.ts",
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepublishOnly": "npm run build"
+  }
+}
