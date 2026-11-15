@@ -1,7 +1,8 @@
 import type { Currency } from "../../ingest/index.js";
+import { locale } from "../i18n/index.js";
 
 /** A site's reporting currencies (the collector's list), with the names people use for them. */
-export const CURRENCY_NAMES: Readonly<Record<Currency, string>> = {
+const ZH_CURRENCY_NAMES: Readonly<Record<Currency, string>> = {
   TWD: "新台幣",
   USD: "美元",
   JPY: "日圓",
@@ -17,9 +18,27 @@ export const CURRENCY_NAMES: Readonly<Record<Currency, string>> = {
   THB: "泰銖",
 };
 
+const EN_CURRENCY_NAMES: Readonly<Record<Currency, string>> = {
+  TWD: "NT dollar",
+  USD: "US dollar",
+  JPY: "Yen",
+  HKD: "HK dollar",
+  CNY: "Yuan",
+  SGD: "SG dollar",
+  MYR: "Ringgit",
+  KRW: "Korean won",
+  EUR: "Euro",
+  GBP: "Pound",
+  AUD: "AU dollar",
+  CAD: "CA dollar",
+  THB: "Thai baht",
+};
+
+export const CURRENCY_NAMES: Readonly<Record<Currency, string>> = locale === "zh-TW" ? ZH_CURRENCY_NAMES : EN_CURRENCY_NAMES;
+
 export const CURRENCIES = Object.keys(CURRENCY_NAMES) as Currency[];
 
-/** The timezones offered first, by the city people know them by; any other IANA zone still works. */
+/** The timezones offered first, by the city people know them by (in English, the zone's own city); any other IANA zone still works. */
 const TIMEZONE_CITIES: Readonly<Record<string, string>> = {
   "Asia/Taipei": "台北",
   "Asia/Hong_Kong": "香港",
@@ -56,7 +75,7 @@ export function timezoneOffset(timezone: string, at = new Date()): string {
 }
 
 export function timezoneCity(timezone: string): string {
-  return TIMEZONE_CITIES[timezone] ?? timezone.split("/").pop()!.replaceAll("_", " ");
+  return (locale === "zh-TW" ? TIMEZONE_CITIES[timezone] : undefined) ?? timezone.split("/").pop()!.replaceAll("_", " ");
 }
 
 /** The common zones, plus `current` when a site already uses another one. */

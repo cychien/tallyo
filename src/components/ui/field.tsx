@@ -1,9 +1,12 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, useId, useState } from "react";
 import { ViewIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage } from "../../lib/format.js";
 import { Icon } from "../icon.js";
+
+const m = messages({ "zh-TW": { hide: "隱藏密碼", show: "顯示密碼" }, en: { hide: "Hide password", show: "Show password" } });
 
 const CONTROL =
   "flex min-w-0 items-center rounded-field bg-white py-px text-13.5 text-ink shadow-field transition-shadow focus-within:shadow-focus has-[input:autofill]:bg-brand-tint has-[:disabled]:bg-sunk has-[:disabled]:text-mute has-[[aria-invalid=true]]:shadow-[inset_0_0_0_1px_var(--color-danger)]";
@@ -89,7 +92,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, "type
         <button
           type="button"
           onClick={() => setVisible(!visible)}
-          aria-label={visible ? "隱藏密碼" : "顯示密碼"}
+          aria-label={visible ? m("hide") : m("show")}
           className="-mr-1 grid size-7 place-items-center rounded-md text-mute-2 hover:text-ink"
         >
           <Icon icon={visible ? ViewOffIcon : ViewIcon} size={16} />

@@ -33,9 +33,53 @@ import { goalColumnOf } from "../../../features/sources/model.js";
 import { rangeOf, type FilterSearch, type ReportSearch } from "../../../features/report/search.js";
 import { isSettling } from "../../../features/report/settling.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
+import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { errorMessage } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({
+  "zh-TW": {
+    onlyThese: "只看這些連結",
+    inSources: "在來源分析查看",
+    copyShort: "複製短網址",
+    downloadQr: "下載 QR code",
+    edit: "編輯",
+    restored: "已還原連結",
+    restore: "還原",
+    archived: "已封存",
+    archivedHint: "已經分享出去的短網址仍會轉址。",
+    undo: "復原",
+    archive: "封存",
+    create: "建立連結",
+    title: "追蹤連結",
+    search: "搜尋連結",
+    noArchived: "沒有封存的連結。",
+    noLinks: "沒有符合篩選或搜尋的連結。",
+    noOwners: "沒有符合篩選或搜尋的對象。",
+    noTags: "沒有符合篩選或搜尋的標籤。",
+  },
+  en: {
+    onlyThese: "Show only these links",
+    inSources: "View in Sources",
+    copyShort: "Copy short link",
+    downloadQr: "Download QR code",
+    edit: "Edit",
+    restored: "Link restored",
+    restore: "Restore",
+    archived: "Archived",
+    archivedHint: "Short links already shared keep redirecting.",
+    undo: "Undo",
+    archive: "Archive",
+    create: "Create link",
+    title: "Tracked links",
+    search: "Search links",
+    noArchived: "No archived links.",
+    noLinks: "No links match the filters or search.",
+    noOwners: "No partners match the filters or search.",
+    noTags: "No tags match the filters or search.",
+  },
+});
 
 const linksView = defineAgentView({
   name: "links",
@@ -132,10 +176,10 @@ function LinksPage() {
       return (
         <RowMenuTrigger>
           <MenuItem icon={FilterIcon} onSelect={() => onlyThese(filter)}>
-            只看這些連結
+            {m("onlyThese")}
           </MenuItem>
           <MenuItem icon={ChartHistogramIcon} onSelect={() => toSources(filter)}>
-            在來源分析查看
+            {m("inSources")}
           </MenuItem>
         </RowMenuTrigger>
       );
@@ -144,38 +188,38 @@ function LinksPage() {
       <RowMenuTrigger>
         {link.shortUrl ? (
           <MenuItem icon={Copy01Icon} onSelect={() => copyShortUrl(link.shortUrl!)}>
-            複製短網址
+            {m("copyShort")}
           </MenuItem>
         ) : null}
         {link.shortUrl ? (
           <MenuItem icon={ArrowDown03Icon} onSelect={() => void downloadQr(link.shortUrl!, `${link.code}.png`)}>
-            下載 QR code
+            {m("downloadQr")}
           </MenuItem>
         ) : null}
         <MenuItem icon={ChartHistogramIcon} onSelect={() => toSources({ dimension: "link", op: "is", values: [link.id] })}>
-          在來源分析查看
+          {m("inSources")}
         </MenuItem>
         {canAdmin ? (
           <MenuItem icon={PencilEdit02Icon} onSelect={() => setDialog({ open: true, editing: link })}>
-            編輯
+            {m("edit")}
           </MenuItem>
         ) : null}
         {canAdmin ? (
           link.archivedAt ? (
-            <MenuItem icon={Archive02Icon} onSelect={() => void restore.mutateAsync({ siteId, linkId: link.id }).then(() => toast({ title: "已還原連結" }), () => {})}>
-              還原
+            <MenuItem icon={Archive02Icon} onSelect={() => void restore.mutateAsync({ siteId, linkId: link.id }).then(() => toast({ title: m("restored") }), () => {})}>
+              {m("restore")}
             </MenuItem>
           ) : (
             <MenuItem
               icon={Archive02Icon}
               onSelect={() =>
                 void archive.mutateAsync({ siteId, linkId: link.id }).then(
-                  () => toast({ title: "已封存", description: "已經分享出去的短網址仍會轉址。", action: { label: "復原", onClick: () => void restore.mutateAsync({ siteId, linkId: link.id }) } }),
+                  () => toast({ title: m("archived"), description: m("archivedHint"), action: { label: m("undo"), onClick: () => void restore.mutateAsync({ siteId, linkId: link.id }) } }),
                   () => {},
                 )
               }
             >
-              封存
+              {m("archive")}
             </MenuItem>
           )
         ) : null}
@@ -185,7 +229,7 @@ function LinksPage() {
 
   const create = canAdmin ? (
     <Button variant="primary" icon={PlusIcon} onClick={() => setDialog({ open: true })}>
-      建立連結
+      {m("create")}
     </Button>
   ) : null;
   const error = ranking.error ?? clicks.error ?? archive.error ?? restore.error;
@@ -193,7 +237,7 @@ function LinksPage() {
   return (
     <Page>
       <div ref={ref}>
-        <PageHeader title="追蹤連結" status={<Freshness results={[ranking.data]} />} />
+        <PageHeader title={m("title")} status={<Freshness results={[ranking.data]} />} />
         <ReportToolbar
           siteId={siteId}
           search={search}
@@ -202,7 +246,7 @@ function LinksPage() {
           resolved={ranking.data?.meta.range}
           end={
             <>
-              <SearchInput value={text} onChange={setText} placeholder="搜尋連結" className="w-[200px]" />
+              <SearchInput value={text} onChange={setText} placeholder={m("search")} className="w-[200px]" />
               {create}
             </>
           }
@@ -232,12 +276,12 @@ function LinksPage() {
           empty={
             list.links.length === 0 ? (
               archived ? (
-                <p className="px-[18px] py-10 text-center text-13 text-mute">沒有封存的連結。</p>
+                <p className="px-[18px] py-10 text-center text-13 text-mute">{m("noArchived")}</p>
               ) : (
                 <NoLinks action={create} />
               )
             ) : (
-              <p className="px-[18px] py-10 text-center text-13 text-mute">沒有符合篩選或搜尋的{view === "link" ? "連結" : view === "owner" ? "對象" : "標籤"}。</p>
+              <p className="px-[18px] py-10 text-center text-13 text-mute">{view === "link" ? m("noLinks") : view === "owner" ? m("noOwners") : m("noTags")}</p>
             )
           }
         />

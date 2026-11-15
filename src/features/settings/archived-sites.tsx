@@ -10,9 +10,45 @@ import { SettingsCard } from "../../components/ui/card.js";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog.js";
 import { EmptyState, Notice } from "../../components/ui/feedback.js";
 import { Tooltip } from "../../components/ui/overlay.js";
+import { messages } from "../../i18n/index.js";
 import { errorMessage, formatDate } from "../../lib/format.js";
 import { canAdmin, useCurrentOrg } from "../../lib/active-org.js";
 import { isFull, limitHolder } from "../billing/limits.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "已封存的網站",
+    empty: "沒有封存的網站",
+    emptyBody: "換到網站數較少的方案時，沒有保留的網站會封存在這裡。",
+    titleCount: "已封存的網站 · {n}",
+    description: "封存的網站停止收集新資料、不佔方案名額，報表暫時看不到；已收集的資料都保留。還原後追蹤碼不用重裝。",
+    full: "{holder}的 {n} 個網站名額已滿，還原前要先刪除一個使用中的網站，或{upgrade}。",
+    upgrade: "升級方案",
+    archivedOn: "{date} 封存",
+    fullTip: "名額已滿",
+    restore: "還原",
+    delete: "刪除",
+    deleteTitle: "刪除{name}？",
+    deleteBody: "{domain} 的報表、目標與已存報表會一併刪除，無法還原。",
+    deleteConfirm: "刪除網站",
+  },
+  en: {
+    title: "Archived sites",
+    empty: "No archived sites",
+    emptyBody: "When you move to a plan with fewer sites, the sites you don't keep are archived here.",
+    titleCount: "Archived sites · {n}",
+    description: "Archived sites stop collecting new data and don't count toward the plan, and their reports are hidden for now; collected data is kept. No need to reinstall the snippet after restoring.",
+    full: "{holder}'s {n} site slots are full. Delete an active site before restoring, or {upgrade}.",
+    upgrade: "upgrade your plan",
+    archivedOn: "Archived {date}",
+    fullTip: "No slots left",
+    restore: "Restore",
+    delete: "Delete",
+    deleteTitle: "Delete {name}?",
+    deleteBody: "Reports, goals and saved reports for {domain} are deleted with it, and can't be restored.",
+    deleteConfirm: "Delete site",
+  },
+});
 
 /** Sites archived to fit a smaller plan: restored by hand when the plan has room, or deleted. */
 export function ArchivedSitesCard() {
@@ -28,9 +64,9 @@ export function ArchivedSitesCard() {
 
   if (archived.length === 0) {
     return (
-      <SettingsCard title="已封存的網站">
-        <EmptyState icon={ArchiveIcon} title="沒有封存的網站">
-          換到網站數較少的方案時，沒有保留的網站會封存在這裡。
+      <SettingsCard title={m("title")}>
+        <EmptyState icon={ArchiveIcon} title={m("empty")}>
+          {m("emptyBody")}
         </EmptyState>
       </SettingsCard>
     );
@@ -38,16 +74,20 @@ export function ArchivedSitesCard() {
 
   return (
     <SettingsCard
-      title={`已封存的網站 · ${archived.length}`}
-      description="封存的網站停止收集新資料、不佔方案名額，報表暫時看不到；已收集的資料都保留。還原後追蹤碼不用重裝。"
+      title={m("titleCount", { n: archived.length })}
+      description={m("description")}
       footer={
         admin && full ? (
           <span className="text-12.5 text-mute-2">
-            {limitHolder(billing.plan)}的 {billing.limits.sites.max} 個網站名額已滿，還原前要先刪除一個使用中的網站，或
-            <Link to="/settings/billing" className="font-medium text-brand underline-offset-2 hover:underline">
-              升級方案
-            </Link>
-            。
+            {m.rich("full", {
+              holder: limitHolder(billing.plan),
+              n: billing.limits.sites.max ?? 0,
+              upgrade: (
+                <Link to="/settings/billing" className="font-medium text-brand underline-offset-2 hover:underline">
+                  {m("upgrade")}
+                </Link>
+              ),
+            })}
           </span>
         ) : undefined
       }
@@ -68,14 +108,14 @@ export function ArchivedSitesCard() {
                   <small className="mt-px block truncate font-mono text-12 text-mute-2">{site.domain}</small>
                 </div>
               </div>
-              <span className="hidden text-12.5 text-mute-2 @2xl/main:block">{formatDate(site.archivedAt)} 封存</span>
+              <span className="hidden text-12.5 text-mute-2 @2xl/main:block">{m("archivedOn", { date: formatDate(site.archivedAt) })}</span>
               <span className="flex items-center justify-end gap-1">
                 {admin ? (
                   full ? (
-                    <Tooltip content="名額已滿">
+                    <Tooltip content={m("fullTip")}>
                       <span>
                         <Button size="xs" variant="secondary" icon={ArrowTurnBackwardIcon} disabled>
-                          還原
+                          {m("restore")}
                         </Button>
                       </span>
                     </Tooltip>
@@ -88,13 +128,13 @@ export function ArchivedSitesCard() {
                       loading={restore.isPending && restore.variables?.siteId === site.id}
                       onClick={() => restore.mutate({ siteId: site.id })}
                     >
-                      還原
+                      {m("restore")}
                     </Button>
                   )
                 ) : null}
                 {owner ? (
                   <Button size="xs" variant="quiet-danger" onClick={() => setDeleting(site)}>
-                    刪除
+                    {m("delete")}
                   </Button>
                 ) : null}
               </span>
@@ -110,9 +150,9 @@ export function ArchivedSitesCard() {
             remove.reset();
           }
         }}
-        title={`刪除${deleting?.name ?? ""}？`}
-        description={`${deleting?.domain ?? ""} 的報表、目標與已存報表會一併刪除，無法還原。`}
-        confirmLabel="刪除網站"
+        title={m("deleteTitle", { name: deleting?.name ?? "" })}
+        description={m("deleteBody", { domain: deleting?.domain ?? "" })}
+        confirmLabel={m("deleteConfirm")}
         busy={remove.isPending}
         error={remove.error}
         onConfirm={() => {

@@ -1,23 +1,117 @@
 ---
-import { UPCOMING } from "../lib/links";
+import { linksFor } from "../lib/links";
 import mark from "../../../src/assets/brand/mark.webp";
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const locale = localeOf(Astro);
+const { upcoming: UPCOMING } = linksFor(locale);
+const t = defineMessages({
+  "zh-TW": {
+    kicker: "和其他工具比較",
+    title: "更便宜的價格，更強大的功能",
+    body: "GA 和 PostHog 什麼都能做，但要花時間學；Plausible 和 Fathom 很簡單，但主要回答「多少人來」。Tallyo 節省你的時間，直接顯示你需要的關鍵數據。",
+    tagline: "簡單易用的流量追蹤工具",
+    who: "為誰設計",
+    whoGa: "需要完整分析的團隊",
+    whoPh: "工程與產品團隊",
+    whoSimple: "想要簡單、重視隱私的網站",
+    whoTy: "不想設置、想一眼看到關鍵數據的人",
+    ease: "上手難度",
+    hard: "要花時間學",
+    easy: "簡單",
+    revenue: "依渠道看營收",
+    revGa: "需先設定電子商務",
+    revPh: "可以，要自己建報表",
+    business: "Business 方案",
+    revFathom: "可記錄事件的金額",
+    builtIn: "內建，每個方案都有",
+    funnels: "漏斗＋篩選比較",
+    funGa: "在探索報表裡建",
+    yes: "有",
+    notListed: "官網未列出",
+    links: "網紅追蹤短連結",
+    separate: "要另外找工具",
+    tyLinks: "tallyo.link 內建",
+    push: "好消息推到手機",
+    pushEmail: "以 Email 提醒為主",
+    pushPh: "Email、Slack 提醒",
+    pushFathom: "以 Email 報表為主",
+    pushTy: "網站通知與手機推播",
+    language: "介面語言",
+    langGa: "繁體中文",
+    english: "英文",
+    langTy: "繁體中文、英文",
+    price: "起價",
+    free: "免費",
+    pricePh: "每月 100 萬事件免費，之後依用量",
+    pricePlausible: "約 US$9／月起",
+    priceFathom: "US$15／月起",
+    priceTy: "NT$299／月起",
+    note: "資料整理自各家官網，2026 年 11 月。價格和功能可能變動，以官網為準。",
+    full: "看完整比較",
+  },
+  en: {
+    kicker: "Compared with other tools",
+    title: "A lower price, more powerful features",
+    body: "GA and PostHog can do everything but take time to learn; Plausible and Fathom are simple but mostly answer “how many came”. Tallyo saves you time and shows the numbers you need, straight away.",
+    tagline: "Simple traffic analytics",
+    who: "Built for",
+    whoGa: "Teams that need full analytics",
+    whoPh: "Engineering and product teams",
+    whoSimple: "Sites that want simple, privacy-friendly stats",
+    whoTy: "People who want the key numbers at a glance, no setup",
+    ease: "Learning curve",
+    hard: "Takes time to learn",
+    easy: "Easy",
+    revenue: "Revenue by channel",
+    revGa: "Needs e-commerce setup first",
+    revPh: "Yes, with reports you build",
+    business: "Business plan",
+    revFathom: "Can record event values",
+    builtIn: "Built in, on every plan",
+    funnels: "Funnels + filtered comparison",
+    funGa: "Built in Explorations",
+    yes: "Yes",
+    notListed: "Not listed on their site",
+    links: "Short links for influencers",
+    separate: "Needs a separate tool",
+    tyLinks: "Built in with tallyo.link",
+    push: "Good news on your phone",
+    pushEmail: "Mostly email alerts",
+    pushPh: "Email and Slack alerts",
+    pushFathom: "Mostly email reports",
+    pushTy: "In-app and phone push notifications",
+    language: "Interface language",
+    langGa: "Traditional Chinese and more",
+    english: "English",
+    langTy: "Traditional Chinese and English",
+    price: "Starting price",
+    free: "Free",
+    pricePh: "1M events a month free, then usage-based",
+    pricePlausible: "From about US$9/mo",
+    priceFathom: "From US$15/mo",
+    priceTy: "From NT$299/mo",
+    note: "Compiled from each vendor's website, November 2026. Prices and features may change; their websites are authoritative.",
+    full: "See the full comparison",
+  },
+}).in(locale);
 ---
 
 <section class="blk" id="compare">
-<div class="sh c"><div class="kick">和其他工具比較</div><h2>更便宜的價格，更強大的功能</h2><p>GA 和 PostHog 什麼都能做，但要花時間學；Plausible 和 Fathom 很簡單，但主要回答「多少人來」。Tallyo 節省你的時間，直接顯示你需要的關鍵數據。</p></div>
+<div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p>{t("body")}</p></div>
 <div class="cmpw"><table class="cmpt">
-<thead><tr><th></th><th>Google Analytics</th><th>PostHog</th><th>Plausible</th><th>Fathom</th><th class="ty"><span class="tyh"><img loading="lazy" decoding="async" src={mark.src} alt="">Tallyo</span><small>簡單易用的流量追蹤工具</small></th></tr></thead>
+<thead><tr><th></th><th>Google Analytics</th><th>PostHog</th><th>Plausible</th><th>Fathom</th><th class="ty"><span class="tyh"><img loading="lazy" decoding="async" src={mark.src} alt="">Tallyo</span><small>{t("tagline")}</small></th></tr></thead>
 <tbody>
-<tr><th>為誰設計</th><td>需要完整分析的團隊</td><td>工程與產品團隊</td><td>想要簡單、重視隱私的網站</td><td>想要簡單、重視隱私的網站</td><td class="ty">不想設置、想一眼看到關鍵數據的人</td></tr>
-<tr><th>上手難度</th><td>要花時間學</td><td>要花時間學</td><td class="y">簡單</td><td class="y">簡單</td><td class="ty y">簡單</td></tr>
-<tr><th>依渠道看營收</th><td>需先設定電子商務</td><td>可以，要自己建報表</td><td>Business 方案</td><td>可記錄事件的金額</td><td class="ty y">內建，每個方案都有</td></tr>
-<tr><th>漏斗＋篩選比較</th><td>在探索報表裡建</td><td class="y">有</td><td>Business 方案</td><td class="n">官網未列出</td><td class="ty y">內建，每個方案都有</td></tr>
-<tr><th>網紅追蹤短連結</th><td class="n">要另外找工具</td><td class="n">要另外找工具</td><td class="n">要另外找工具</td><td class="n">要另外找工具</td><td class="ty y">tallyo.link 內建</td></tr>
-<tr><th>好消息推到手機</th><td class="n">以 Email 提醒為主</td><td class="n">Email、Slack 提醒</td><td class="n">以 Email 提醒為主</td><td class="n">以 Email 報表為主</td><td class="ty y">網站通知與手機推播</td></tr>
-<tr><th>介面語言</th><td class="y">繁體中文</td><td>英文</td><td>英文</td><td>英文</td><td class="ty y">繁體中文</td></tr>
-<tr><th>起價</th><td>免費</td><td>每月 100 萬事件免費，之後依用量</td><td>約 US$9／月起</td><td>US$15／月起</td><td class="ty"><b>NT$299／月起</b></td></tr>
+<tr><th>{t("who")}</th><td>{t("whoGa")}</td><td>{t("whoPh")}</td><td>{t("whoSimple")}</td><td>{t("whoSimple")}</td><td class="ty">{t("whoTy")}</td></tr>
+<tr><th>{t("ease")}</th><td>{t("hard")}</td><td>{t("hard")}</td><td class="y">{t("easy")}</td><td class="y">{t("easy")}</td><td class="ty y">{t("easy")}</td></tr>
+<tr><th>{t("revenue")}</th><td>{t("revGa")}</td><td>{t("revPh")}</td><td>{t("business")}</td><td>{t("revFathom")}</td><td class="ty y">{t("builtIn")}</td></tr>
+<tr><th>{t("funnels")}</th><td>{t("funGa")}</td><td class="y">{t("yes")}</td><td>{t("business")}</td><td class="n">{t("notListed")}</td><td class="ty y">{t("builtIn")}</td></tr>
+<tr><th>{t("links")}</th><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="ty y">{t("tyLinks")}</td></tr>
+<tr><th>{t("push")}</th><td class="n">{t("pushEmail")}</td><td class="n">{t("pushPh")}</td><td class="n">{t("pushEmail")}</td><td class="n">{t("pushFathom")}</td><td class="ty y">{t("pushTy")}</td></tr>
+<tr><th>{t("language")}</th><td class="y">{t("langGa")}</td><td>{t("english")}</td><td>{t("english")}</td><td>{t("english")}</td><td class="ty y">{t("langTy")}</td></tr>
+<tr><th>{t("price")}</th><td>{t("free")}</td><td>{t("pricePh")}</td><td>{t("pricePlausible")}</td><td>{t("priceFathom")}</td><td class="ty"><b>{t("priceTy")}</b></td></tr>
 </tbody></table>
-<div class="cmpn">資料整理自各家官網，2026 年 11 月。價格和功能可能變動，以官網為準。<a href={UPCOMING.compare.href}>看完整比較</a></div></div>
+<div class="cmpn">{t("note")}<a href={UPCOMING.compare.href}>{t("full")}</a></div></div>
 </section>
 
 <style>

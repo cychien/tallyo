@@ -1,5 +1,8 @@
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatPercent } from "../../lib/format.js";
+
+const m = messages({ "zh-TW": { less: "少", more: "多" }, en: { less: "Less", more: "More" } });
 
 /** A tiny line: sidebar site rows, saved report thumbnails. Scales to its box. */
 export function Sparkline({ values, color = "var(--color-brand)", width = 52, height = 18, className, dot = false, area = false }: { readonly values: readonly number[]; readonly color?: string; readonly width?: number; readonly height?: number; readonly className?: string | undefined; readonly dot?: boolean; readonly area?: boolean }) {
@@ -73,13 +76,13 @@ export function heatColor(ratio: number): string {
 export function HeatLegend({ className }: { readonly className?: string | undefined }) {
   return (
     <span className={cx("inline-flex items-center gap-1.5 text-12 text-faint", className)}>
-      少
+      {m("less")}
       <span className="flex gap-0.5">
         {HEAT.slice(1).map((color) => (
           <i key={color} className="h-2 w-3.5 rounded-[2px]" style={{ background: color }} />
         ))}
       </span>
-      多
+      {m("more")}
     </span>
   );
 }

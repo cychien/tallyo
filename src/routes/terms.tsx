@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { ContactEmail, LegalList, LegalPage, LegalSection } from "../components/legal.js";
+import { locale } from "../i18n/index.js";
 
 export const Route = createFileRoute("/terms")({
   staticData: {
@@ -10,6 +11,10 @@ export const Route = createFileRoute("/terms")({
 });
 
 function Terms() {
+  return locale === "zh-TW" ? <TermsZhTW /> : <TermsEn />;
+}
+
+function TermsZhTW() {
   return (
     <LegalPage
       title="服務條款"
@@ -102,6 +107,129 @@ function Terms() {
       <LegalSection title="十二、聯絡我們">
         <p>
           對這份條款有任何問題，請寄信到 <ContactEmail />。
+        </p>
+      </LegalSection>
+    </LegalPage>
+  );
+}
+
+function TermsEn() {
+  return (
+    <LegalPage
+      title="Terms of Service"
+      intro={
+        <p>
+          Welcome to Tallyo. These terms are the agreement between you and Tallyo (&ldquo;we&rdquo;) for using the Tallyo website analytics service (the &ldquo;Service&rdquo;). By
+          creating an account or using the Service, you agree to these terms and our{" "}
+          <Link to="/privacy" className="text-brand underline decoration-brand-line underline-offset-2">
+            Privacy Policy
+          </Link>
+          . If you use the Service on behalf of a company or organization, you confirm that you are authorized to accept these terms on its behalf.
+        </p>
+      }
+    >
+      <LegalSection title="1. Accounts">
+        <LegalList>
+          <li>You must sign up with accurate information and keep your password and API keys safe. Anything done through your account or keys is treated as done by you.</li>
+          <li>If you find your account or a key being used without permission, change your password or revoke the key right away, and let us know.</li>
+          <li>Owners and admins of an organization can invite or remove members and decide which sites they can see.</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="2. Trial, plans and payment">
+        <LegalList>
+          <li>New organizations get a free 14-day trial, no credit card required. After the trial, a paid plan is needed to keep collecting data.</li>
+          <li>Paid plans are billed monthly, with prices and monthly event allowances as shown on the plans page. Payments are processed by Polar.</li>
+          <li>
+            When a month&rsquo;s events reach the plan&rsquo;s limit, the Service pauses collecting new data while existing data stays readable; collection resumes when you upgrade or
+            the next billing period begins.
+          </li>
+          <li>
+            When a trial or subscription ends, the Service pauses collecting new data. After payment stops (including failed charges), reports stay readable for 7 days and are then
+            paused; data is kept for 90 days, and if payment doesn&rsquo;t resume by then, the organization and all its data are deleted.
+          </li>
+          <li>You can cancel anytime; cancellation takes effect at the end of the current period. Except as required by law, fees paid are non-refundable.</li>
+          <li>If we change prices, we&rsquo;ll notify you at least 30 days in advance, and new prices apply from the next billing period.</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="3. Your data">
+        <LegalList>
+          <li>The website data you collect through the Service belongs to you. We process it only under these terms and the Privacy Policy, to provide the Service.</li>
+          <li>You are responsible for informing your website&rsquo;s visitors and obtaining consent where required by applicable law (including personal data protection laws).</li>
+          <li>Please don&rsquo;t send sensitive personal data through the Service, such as national ID numbers, medical records, credit card numbers or passwords.</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="4. Acceptable use">
+        <p>When using the Service, you agree not to:</p>
+        <LegalList>
+          <li>Install the snippet on sites you aren&rsquo;t authorized to, or collect data obtained unlawfully.</li>
+          <li>Interfere with, attack, or attempt unauthorized access to the Service, other customers&rsquo; data or our systems.</li>
+          <li>Send large volumes of fake events, or otherwise abuse or circumvent usage metering.</li>
+          <li>Use the Service for any unlawful purpose, or resell or rent out the Service.</li>
+        </LegalList>
+        <p>If you do, we may suspend or terminate your account, and will notify you where appropriate.</p>
+      </LegalSection>
+
+      <LegalSection title="5. AI assistant and API">
+        <p>
+          You can access the Service through the AI assistant, MCP or API keys. These tools act on your behalf, and you are responsible for their results and effects; analyses and
+          suggestions produced by AI may not be fully accurate, so please verify them before making important decisions.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="6. Changes and availability">
+        <p>
+          We keep improving the Service and may add, change or remove features. We do our best to keep the Service stable, but don&rsquo;t guarantee it will be uninterrupted or
+          error-free. We&rsquo;ll notify you in advance of material changes that work against you.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="7. Intellectual property">
+        <p>
+          The Service&rsquo;s software, interface, trademarks and content belong to us or our licensors. Except as these terms allow, you may not copy, modify, reverse engineer or
+          distribute the Service.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="8. Disclaimers and limitation of liability">
+        <LegalList>
+          <li>
+            The Service is provided &ldquo;as is&rdquo;. To the extent permitted by law, we make no warranties of fitness for a particular purpose or of the completeness or accuracy
+            of data.
+          </li>
+          <li>
+            To the extent permitted by law, we are not liable for indirect, incidental or consequential losses (such as lost profits or opportunities); our total liability to you is
+            capped at the fees you paid us in the 12 months before the damage occurred.
+          </li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="9. Termination">
+        <LegalList>
+          <li>You can stop using the Service at any time and delete your sites or organization.</li>
+          <li>Once an account is terminated, your data is deleted according to the Privacy Policy.</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="10. Changes to these terms">
+        <p>
+          We may update these terms. We&rsquo;ll notify you of material changes by email or in the Service before they take effect; continuing to use the Service after a change takes
+          effect means you accept the updated terms.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="11. Governing law and jurisdiction">
+        <p>
+          These terms are governed by the laws of the Republic of China (Taiwan). Both parties agree that the Taiwan Taipei District Court has jurisdiction as the court of first
+          instance for disputes arising from the Service.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="12. Contact us">
+        <p>
+          If you have any questions about these terms, email <ContactEmail />.
         </p>
       </LegalSection>
     </LegalPage>

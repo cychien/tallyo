@@ -30,6 +30,98 @@ import {
   toStepInput,
   WINDOW_DAYS,
 } from "./steps.js";
+import { messages } from "../../i18n/index.js";
+
+const m = messages({
+  "zh-TW": {
+    nameMissing: "請幫漏斗取個名稱",
+    invalidEvent: "第 {n} 步的事件名稱不正確：只能用英數字、底線、句點、冒號、斜線、連字號和空格",
+    incomplete: "第 {n} 步還沒填好",
+    edit: "編輯漏斗",
+    create: "新增漏斗",
+    cancel: "取消",
+    save: "儲存",
+    createSubmit: "建立漏斗",
+    name: "名稱",
+    namePlaceholder: "例如 結帳流程",
+    steps: "步驟",
+    stepsHint: "依序完成，2 到 8 步",
+    addStep: "新增步驟",
+    window: "轉換期限",
+    days: "{n} 天",
+    within: "內完成步驟才算轉換",
+    saveTitle: "儲存漏斗的變更？",
+    saveBody: "有 {n} 份報表參考這個漏斗，儲存後它們會改用新的步驟和轉換期限計算。",
+    deleteTitle: "刪除「{name}」？",
+    deleteWithReports: "參考這個漏斗的 {n} 份報表會一起刪除，無法復原。用到它們的儀表板會留下空位。",
+    deleteBody: "刪除後無法復原。用到它的儀表板會留下空位。",
+    deleteConfirm: "刪除漏斗",
+    page: "頁面",
+    goal: "目標",
+    event: "事件",
+    urlContains: "網址包含",
+    urlIs: "網址是",
+    nameIs: "名稱是",
+    drag: "拖曳以調整第 {n} 步的順序",
+    stepKind: "第 {n} 步的類型",
+    stepGoal: "第 {n} 步的目標",
+    chooseGoal: "選擇目標",
+    stepOp: "第 {n} 步的條件",
+    stepUrl: "第 {n} 步的網址",
+    stepEvent: "第 {n} 步的事件名稱",
+    stepLabel: "第 {n} 步的顯示名稱",
+    goalName: "用目標名稱",
+    labelOptional: "顯示名稱 (選填)",
+    goalNameHint: "目標步驟顯示目標的名稱",
+    removeStep: "刪除第 {n} 步",
+    preview: "預覽 · 近 30 天全部訪客",
+    previewEmpty: "填好步驟後，這裡會顯示每一步人數。",
+  },
+  en: {
+    nameMissing: "Give the funnel a name",
+    invalidEvent: "Step {n}'s event name isn't valid: use only letters, numbers, underscores, periods, colons, slashes, hyphens and spaces",
+    incomplete: "Step {n} isn't filled in yet",
+    edit: "Edit funnel",
+    create: "New funnel",
+    cancel: "Cancel",
+    save: "Save",
+    createSubmit: "Create funnel",
+    name: "Name",
+    namePlaceholder: "e.g. Checkout flow",
+    steps: "Steps",
+    stepsHint: "Completed in order, 2 to 8 steps",
+    addStep: "Add step",
+    window: "Conversion window",
+    days: { one: "{n} day", other: "{n} days" },
+    within: "to complete the steps and count as a conversion",
+    saveTitle: "Save changes to the funnel?",
+    saveBody: { one: "{n} report uses this funnel; once saved, it's computed with the new steps and conversion window.", other: "{n} reports use this funnel; once saved, they're computed with the new steps and conversion window." },
+    deleteTitle: "Delete “{name}”?",
+    deleteWithReports: { one: "The report that uses this funnel is deleted with it, and this can't be undone. Dashboards using it will have an empty spot.", other: "The {n} reports that use this funnel are deleted with it, and this can't be undone. Dashboards using them will have empty spots." },
+    deleteBody: "This can't be undone. Dashboards using it will have an empty spot.",
+    deleteConfirm: "Delete funnel",
+    page: "Page",
+    goal: "Goal",
+    event: "Event",
+    urlContains: "URL contains",
+    urlIs: "URL is",
+    nameIs: "Name is",
+    drag: "Drag to reorder step {n}",
+    stepKind: "Step {n} type",
+    stepGoal: "Step {n} goal",
+    chooseGoal: "Choose a goal",
+    stepOp: "Step {n} condition",
+    stepUrl: "Step {n} URL",
+    stepEvent: "Step {n} event name",
+    stepLabel: "Step {n} display name",
+    goalName: "Uses the goal's name",
+    labelOptional: "Display name (optional)",
+    goalNameHint: "Goal steps show the goal's name",
+    removeStep: "Remove step {n}",
+    preview: "Preview · all visitors, last 30 days",
+    previewEmpty: "Once the steps are filled in, the number of people at each step shows here.",
+  },
+});
 
 export const STEP_ICONS = { page: File01Icon, goal: Target02Icon, event: FlashIcon } as const;
 
@@ -103,21 +195,21 @@ export function FunnelDialog({
   };
 
   const problemText =
-    nameMissing ? "請幫漏斗取個名稱" : firstProblem >= 0 ? (problems[firstProblem] === "invalid" ? `第 ${firstProblem + 1} 步的事件名稱不正確：只能用英數字、底線、句點、冒號、斜線、連字號和空格` : `第 ${firstProblem + 1} 步還沒填好`) : null;
+    nameMissing ? m("nameMissing") : firstProblem >= 0 ? (problems[firstProblem] === "invalid" ? m("invalidEvent", { n: firstProblem + 1 }) : m("incomplete", { n: firstProblem + 1 })) : null;
 
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? "編輯漏斗" : "新增漏斗"}
+      title={editing ? m("edit") : m("create")}
       width={640}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            取消
+            {m("cancel")}
           </Button>
           <Button variant="primary" onClick={submit} loading={save.isPending || update.isPending}>
-            {editing ? "儲存" : "建立漏斗"}
+            {editing ? m("save") : m("createSubmit")}
           </Button>
         </>
       }
@@ -129,11 +221,11 @@ export function FunnelDialog({
           submit();
         }}
       >
-        <Field label="名稱" htmlFor={nameId}>
-          <Input id={nameId} autoFocus value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="例如 結帳流程" aria-invalid={submitted && nameMissing} />
+        <Field label={m("name")} htmlFor={nameId}>
+          <Input id={nameId} autoFocus value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder={m("namePlaceholder")} aria-invalid={submitted && nameMissing} />
         </Field>
 
-        <Field label="步驟" optional="依序完成，2 到 8 步">
+        <Field label={m("steps")} optional={m("stepsHint")}>
           <ol className="grid gap-1.5">
             {steps.map((step, index) => (
               <StepRow
@@ -158,21 +250,21 @@ export function FunnelDialog({
               className="mt-0.5 flex h-[30px] w-fit items-center gap-1.5 rounded-md px-2.5 text-12.5 font-medium text-brand outline-none hover:bg-brand-soft focus-visible:shadow-focus sm:ml-[44px]"
             >
               <Icon icon={PlusIcon} size={13} strokeWidth={2.2} className="pixel-center" />
-              新增步驟
+              {m("addStep")}
             </button>
           ) : null}
         </Field>
 
-        <Field label="轉換期限">
+        <Field label={m("window")}>
           <div className="flex items-center gap-2.5 text-12.5 text-mute">
             <Select
-              label="轉換期限"
+              label={m("window")}
               value={String(windowDays)}
               onChange={(days) => setWindowDays(Number(days))}
-              options={WINDOW_DAYS.map((days) => ({ value: String(days), label: `${days} 天` }))}
+              options={WINDOW_DAYS.map((days) => ({ value: String(days), label: m("days", { n: days }) }))}
               className="w-[92px]"
             />
-            <span>內完成步驟才算轉換</span>
+            <span>{m("within")}</span>
           </div>
         </Field>
 
@@ -191,9 +283,9 @@ export function FunnelDialog({
         <ConfirmDialog
           open={confirming === "save"}
           onOpenChange={(next) => setConfirming(next ? "save" : null)}
-          title="儲存漏斗的變更？"
-          description={`有 ${dependents.length} 份報表參考這個漏斗，儲存後它們會改用新的步驟和轉換期限計算。`}
-          confirmLabel="儲存"
+          title={m("saveTitle")}
+          description={m("saveBody", { n: dependents.length })}
+          confirmLabel={m("save")}
           tone="primary"
           busy={update.isPending}
           error={update.error}
@@ -227,13 +319,13 @@ export function DeleteFunnelDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`刪除「${funnel.name}」？`}
+      title={m("deleteTitle", { name: funnel.name })}
       description={
         dependents.length > 0
-          ? `參考這個漏斗的 ${dependents.length} 份報表會一起刪除，無法復原。用到它們的儀表板會留下空位。`
-          : "刪除後無法復原。用到它的儀表板會留下空位。"
+          ? m("deleteWithReports", { n: dependents.length })
+          : m("deleteBody")
       }
-      confirmLabel="刪除漏斗"
+      confirmLabel={m("deleteConfirm")}
       busy={remove.isPending}
       error={remove.error}
       onConfirm={() => remove.mutate({ siteId, reportId: funnel.id as ReportId }, { onSuccess: onDeleted })}
@@ -257,20 +349,20 @@ function DependentReports({ names }: { readonly names: readonly string[] }) {
 }
 
 const KIND_OPTIONS = (hasGoals: boolean): readonly SelectOption<StepKind>[] => [
-  { value: "page", label: "頁面", icon: STEP_ICONS.page },
-  { value: "goal", label: "目標", icon: STEP_ICONS.goal, disabled: !hasGoals },
-  { value: "event", label: "事件", icon: STEP_ICONS.event },
+  { value: "page", label: m("page"), icon: STEP_ICONS.page },
+  { value: "goal", label: m("goal"), icon: STEP_ICONS.goal, disabled: !hasGoals },
+  { value: "event", label: m("event"), icon: STEP_ICONS.event },
 ];
 
 const PAGE_OPS: readonly SelectOption<PageOp>[] = [
-  { value: "contains", label: "網址包含" },
-  { value: "is", label: "網址是" },
+  { value: "contains", label: m("urlContains") },
+  { value: "is", label: m("urlIs") },
 ];
 
 /** On a phone the value takes its own line under the step's selects; `w-0` keeps its text from widening the row. */
 const VALUE_SLOT = "order-2 ml-[44px] w-0 basis-[calc(100%-44px)] sm:order-none sm:ml-0 sm:flex-1 sm:basis-0";
 
-const EVENT_OPS: readonly SelectOption<"is">[] = [{ value: "is", label: "名稱是" }];
+const EVENT_OPS: readonly SelectOption<"is">[] = [{ value: "is", label: m("nameIs") }];
 
 function StepRow({
   siteId,
@@ -299,10 +391,10 @@ function StepRow({
   const suggestions = useStepSuggestions(siteId, step);
   return (
     <li {...rowProps} className="flex flex-wrap items-center gap-1.5 bg-white sm:flex-nowrap">
-      <DragHandle {...handleProps} label={`拖曳以調整第 ${number} 步的順序`} />
+      <DragHandle {...handleProps} label={m("drag", { n: number })} />
       <span className="grid size-[22px] shrink-0 place-items-center rounded-full bg-well text-11.5 font-medium text-mute">{number}</span>
       <Select
-        label={`第 ${number} 步的類型`}
+        label={m("stepKind", { n: number })}
         value={step.kind}
         onChange={(kind) => onChange({ kind, pageOp: kind === "page" ? "contains" : "is", value: "", goalId: kind === "goal" ? (goals[0]?.id ?? null) : null, where: [] })}
         options={KIND_OPTIONS(goals.length > 0)}
@@ -310,22 +402,22 @@ function StepRow({
       />
       {step.kind === "goal" ? (
         <Select
-          label={`第 ${number} 步的目標`}
+          label={m("stepGoal", { n: number })}
           value={step.goalId}
           onChange={(goalId) => onChange({ goalId })}
           options={goals.map((goal) => ({ value: goal.id, label: goal.name }))}
-          placeholder="選擇目標"
+          placeholder={m("chooseGoal")}
           className={cx(VALUE_SLOT, invalid && "shadow-[inset_0_0_0_1px_var(--color-danger)]")}
         />
       ) : (
         <>
           {step.kind === "page" ? (
-            <Select label={`第 ${number} 步的條件`} value={step.pageOp} onChange={(pageOp) => onChange({ pageOp })} options={PAGE_OPS} className="w-[104px] shrink-0" />
+            <Select label={m("stepOp", { n: number })} value={step.pageOp} onChange={(pageOp) => onChange({ pageOp })} options={PAGE_OPS} className="w-[104px] shrink-0" />
           ) : (
-            <Select label={`第 ${number} 步的條件`} value="is" onChange={() => {}} options={EVENT_OPS} className="w-[104px] shrink-0" />
+            <Select label={m("stepOp", { n: number })} value="is" onChange={() => {}} options={EVENT_OPS} className="w-[104px] shrink-0" />
           )}
           <SuggestInput
-            label={`第 ${number} 步的${step.kind === "page" ? "網址" : "事件名稱"}`}
+            label={m(step.kind === "page" ? "stepUrl" : "stepEvent", { n: number })}
             value={step.value}
             onChange={(value) => onChange({ value })}
             suggestions={suggestions}
@@ -337,16 +429,16 @@ function StepRow({
         </>
       )}
       <Input
-        aria-label={`第 ${number} 步的顯示名稱`}
+        aria-label={m("stepLabel", { n: number })}
         value={step.kind === "goal" ? "" : step.label}
         onChange={(event) => onChange({ label: event.target.value })}
         maxLength={80}
         disabled={step.kind === "goal"}
-        placeholder={step.kind === "goal" ? "用目標名稱" : "顯示名稱 (選填)"}
-        title={step.kind === "goal" ? "目標步驟顯示目標的名稱" : undefined}
+        placeholder={step.kind === "goal" ? m("goalName") : m("labelOptional")}
+        title={step.kind === "goal" ? m("goalNameHint") : undefined}
         className={cx("order-3 ml-[44px] w-0 basis-[calc(100%-44px)] sm:order-none sm:ml-0 sm:basis-[150px] sm:shrink-0", step.kind === "goal" && "max-sm:hidden")}
       />
-      <IconButton icon={Cancel01Icon} label={`刪除第 ${number} 步`} size="sm" onClick={onRemove} disabled={!canRemove} className="order-1 ml-auto text-faint sm:order-none sm:ml-0" />
+      <IconButton icon={Cancel01Icon} label={m("removeStep", { n: number })} size="sm" onClick={onRemove} disabled={!canRemove} className="order-1 ml-auto text-faint sm:order-none sm:ml-0" />
     </li>
   );
 }
@@ -378,9 +470,9 @@ function Preview({ siteId, report, ready, steps, goals }: { readonly siteId: str
   const current = ready && result && result.total.counts.length === steps.length;
   return (
     <div className="rounded-lg bg-well px-3.5 py-3" aria-live="polite">
-      <span className="text-12 text-mute-2">預覽 · 近 30 天全部訪客</span>
+      <span className="text-12 text-mute-2">{m("preview")}</span>
       {!ready ? (
-        <p className="mt-1.5 text-13 text-mute">填好步驟後，這裡會顯示每一步人數。</p>
+        <p className="mt-1.5 text-13 text-mute">{m("previewEmpty")}</p>
       ) : query.error ? (
         <p className="mt-1.5 text-13 text-danger">{errorMessage(query.error)}</p>
       ) : (

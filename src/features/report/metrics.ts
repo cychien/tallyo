@@ -1,6 +1,8 @@
 import type { MetricKey, QueryInput } from "../../../analytics/index.js";
-import { t } from "../../i18n/index.js";
+import { messages, t } from "../../i18n/index.js";
 import { formatCompact, formatCompactMoney, formatMoney, formatNumber, formatPercent } from "../../lib/format.js";
+
+const m = messages({ "zh-TW": { deletedGoal: "已刪除的目標" }, en: { deletedGoal: "Deleted goal" } });
 
 export interface MetricLabelContext {
   readonly goalNames: ReadonlyMap<string, string>;
@@ -8,7 +10,7 @@ export interface MetricLabelContext {
 
 export function metricLabel(key: MetricKey, context?: MetricLabelContext): string {
   const goal = /^goal:([^:]+):(conversions|rate)$/.exec(key);
-  if (goal) return t(`goal.${goal[2]}`, { name: context?.goalNames.get(goal[1]!) ?? "已刪除的目標" });
+  if (goal) return t(`goal.${goal[2]}`, { name: context?.goalNames.get(goal[1]!) ?? m("deletedGoal") });
   return t(`metric.${key}`);
 }
 

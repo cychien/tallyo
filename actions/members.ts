@@ -6,6 +6,8 @@ import { z } from "zod";
 
 import { avatarUrl, userImage } from "../avatars/index.js";
 import { requireRoom } from "../billing/index.js";
+import { defineMessages } from "../i18n/index.js";
+import { callerLocale } from "../i18n/preferences.js";
 import { bold, button, paragraph, renderEmail } from "../platform/email.js";
 import { platform } from "../platform/index.js";
 import { invitations, memberships, orgAvatars, orgs, siteAvatars, sites, user, userAvatars } from "../schema/index.js";
@@ -24,6 +26,23 @@ import {
 } from "../tenancy/index.js";
 import { orgAction, publicAction, userAction } from "./define.js";
 import { publishInBackground } from "./notifications.js";
+
+const inviteMail = defineMessages({
+  "zh-TW": {
+    subject: "你受邀加入 {org} 的 Tallyo 組織",
+    preview: "連結 {days} 天內有效。",
+    heading: "你受邀加入 {org}",
+    body: "按下面的按鈕加入 {org} 的 Tallyo 組織，查看它的網站與報表。連結 {days} 天內有效。",
+    accept: "接受邀請",
+  },
+  en: {
+    subject: "You're invited to join {org} on Tallyo",
+    preview: "The link is valid for {days} days.",
+    heading: "You're invited to join {org}",
+    body: "Use the button below to join {org} on Tallyo and see its sites and reports. The link is valid for {days} days.",
+    accept: "Accept invitation",
+  },
+});
 
 export interface MemberSummary {
   readonly userId: string;
@@ -167,7 +186,7 @@ export const memberActions = {
     role: "admin",
     input: z.object({ email: z.email(), role }),
     writes: [invitations],
-    run: async ({ email, role: invited }, { db, org, access }): Promise<InvitationSummary> => {
+    run: async ({ email, role: invited }, { db, org, access, request }): Promise<InvitationSummary> => {
       if (invited === "owner" && access.role !== "owner") throw new ActionError("forbidden", "Only an owner can invite an owner.");
       const scope = formatScope(org);
       const normalized = email.trim().toLowerCase();
@@ -188,17 +207,17 @@ export const memberActions = {
       });
       const [named] = await db.select({ name: orgs.name }).from(orgs).where(eq(orgs.id, org.orgId)).limit(1);
       const orgName = named?.name ?? "Tallyo";
+      const locale = await callerLocale(db, request, access.caller.kind === "member" ? access.caller.userId : null);
+      const t = inviteMail.in(locale);
       await platform().mailer.send({
         to: [normalized],
         ...renderEmail(
           {
-            subject: `你受邀加入 ${orgName} 的 Tallyo 組織`,
-            preview: `連結 ${INVITATION_DAYS} 天內有效。`,
-            heading: `你受邀加入 ${orgName}`,
-            blocks: [
-              paragraph("按下面的按鈕加入 ", bold(orgName), ` 的 Tallyo 組織，查看它的網站與報表。連結 ${INVITATION_DAYS} 天內有效。`),
-              button("接受邀請", `${platform().origin}/invite/${token}`),
-            ],
+            locale,
+            subject: t("subject", { org: orgName }),
+            preview: t("preview", { days: INVITATION_DAYS }),
+            heading: t("heading", { org: orgName }),
+            blocks: [paragraph(...t.parts("body", { org: bold(orgName), days: INVITATION_DAYS })), button(t("accept"), `${platform().origin}/invite/${token}`)],
           },
           platform().origin,
         ),

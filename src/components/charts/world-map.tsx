@@ -2,10 +2,13 @@ import { geoNaturalEarth1, geoPath } from "d3-geo";
 import { type ReactNode, useEffect, useState } from "react";
 import { feature } from "topojson-client";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { ATLAS_ALPHA2, ATLAS_NAMED_ALPHA2 } from "./atlas-codes.js";
 import { useHoverTip } from "./hover-tip.js";
 import { heatColor } from "./small-charts.js";
+
+const m = messages({ "zh-TW": { failed: "地圖載入失敗", loading: "載入地圖…" }, en: { failed: "Couldn't load the map", loading: "Loading map…" } });
 
 interface Country {
   readonly code: string | null;
@@ -86,7 +89,7 @@ export function WorldMap({
   const loaded = useAtlas();
   const { show, hide, tip } = useHoverTip();
   if (loaded === undefined || loaded === "error") {
-    return <div className={cx("grid h-[200px] w-full place-items-center text-12 text-faint", className)}>{loaded === "error" ? "地圖載入失敗" : "載入地圖…"}</div>;
+    return <div className={cx("grid h-[200px] w-full place-items-center text-12 text-faint", className)}>{loaded === "error" ? m("failed") : m("loading")}</div>;
   }
   const max = Math.max(0, ...values.values());
   const pinned = marker ? loaded.countries.find((country) => country.code === marker.code) : undefined;

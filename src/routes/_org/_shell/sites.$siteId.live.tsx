@@ -5,8 +5,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Notice } from "../../../components/ui/feedback.js";
 import { LiveEventsTable } from "../../../features/live/live-events-table.js";
 import { useLiveEvents } from "../../../features/live/use-live-events.js";
+import { messages } from "../../../i18n/index.js";
 import { errorMessage } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({
+  "zh-TW": { title: "即時事件", hint: "每 2 秒讀一次新寫入的事件", live: "即時更新" },
+  en: { title: "Live events", hint: "Reads newly written events every 2 seconds", live: "Live" },
+});
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/live")({
   staticData: {
@@ -30,7 +36,7 @@ function LiveEvents({ siteId }: { readonly siteId: string }) {
   const live = useLiveEvents(siteId);
   return (
     <Page>
-      <PageHeader title="即時事件" status={<LiveStatus />} />
+      <PageHeader title={m("title")} status={<LiveStatus />} />
       <div className="grid gap-4">
         {live.error ? <Notice tone="error">{errorMessage(live.error)}</Notice> : null}
         <LiveEventsTable events={live.events} loading={live.loading} />
@@ -41,9 +47,9 @@ function LiveEvents({ siteId }: { readonly siteId: string }) {
 
 function LiveStatus() {
   return (
-    <span className="flex items-center gap-[7px] whitespace-nowrap" title="每 2 秒讀一次新寫入的事件">
+    <span className="flex items-center gap-[7px] whitespace-nowrap" title={m("hint")}>
       <i className="relative size-[7px] rounded-full bg-brand after:absolute after:-inset-1 after:animate-ping-soft after:rounded-full after:bg-brand" />
-      即時更新
+      {m("live")}
     </span>
   );
 }

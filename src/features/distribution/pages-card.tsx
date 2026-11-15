@@ -1,6 +1,7 @@
 import type { MetricKey } from "../../../analytics/index.js";
 import { Card } from "../../components/ui/card.js";
 import { Segmented } from "../../components/ui/choice.js";
+import { messages } from "../../i18n/index.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
 import { isSettling, useSettledView } from "../report/settling.js";
 import { CardBar } from "./card-bar.js";
@@ -10,10 +11,15 @@ import type { DistributionPage } from "./page.js";
 import { type CardRanking, RankingBars, rankingRows, useRanking } from "./ranking.js";
 import type { PageTab } from "./view.js";
 
-const TAB_LABELS: Readonly<Record<PageTab, string>> = { page: "頁面", landing_page: "進站頁", hostname: "網域" };
+const m = messages({
+  "zh-TW": { page: "頁面", landing_page: "進站頁", hostname: "網域", pageRanking: "頁面排行", landingRanking: "進站頁排行", hostRanking: "網域排行", metric: "頁面排行的指標", dimension: "頁面維度" },
+  en: { page: "Page", landing_page: "Landing page", hostname: "Hostname", pageRanking: "Top pages", landingRanking: "Top landing pages", hostRanking: "Top hostnames", metric: "Metric for the page ranking", dimension: "Page dimension" },
+});
+
+const TAB_LABELS: Readonly<Record<PageTab, string>> = { page: m("page"), landing_page: m("landing_page"), hostname: m("hostname") };
 
 export function pagesRanking(tab: PageTab): CardRanking {
-  return { dimension: tab, options: {}, label: `${TAB_LABELS[tab]}排行` };
+  return { dimension: tab, options: {}, label: m(tab === "page" ? "pageRanking" : tab === "landing_page" ? "landingRanking" : "hostRanking") };
 }
 
 /** Which pages were viewed, which pages visits started on, and on which hostnames. */
@@ -41,13 +47,13 @@ export function PagesCard({
         end={
           <>
             {onSave ? <SaveChartButton chart={spec.label} onClick={onSave} /> : null}
-            <MetricMenu label="頁面排行的指標" value={metric} onChange={(next) => onChange({ pagesMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ pagesMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
           </>
         }
       >
         <Segmented
           size="sm"
-          label="頁面維度"
+          label={m("dimension")}
           value={tab}
           onChange={(next) => onChange({ pages: next })}
           options={(Object.keys(TAB_LABELS) as PageTab[]).map((value) => ({ value, label: TAB_LABELS[value] }))}

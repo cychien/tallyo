@@ -12,8 +12,60 @@ import { Button, ButtonLink } from "../../components/ui/button.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { Field, PasswordInput } from "../../components/ui/field.js";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "../../components/ui/input-otp.js";
+import { messages } from "../../i18n/index.js";
 import { useEnterApp } from "./enter-app.js";
-import { failureMessage } from "./flow.js";
+import { failureMessage, isWrongPassword } from "./flow.js";
+
+const m = messages({
+  "zh-TW": {
+    hasAccount: "這個 Email 已有帳號",
+    timedOut: "這次 Google 登入逾時了",
+    timedOutBody: "為了安全，確認步驟 10 分鐘內有效。請回到登入頁，再用 Google 登入一次。",
+    backToSignIn: "回到登入",
+    cancel: "取消",
+    confirmFirst: "連結 Google 前確認",
+    enterCode: "輸入驗證碼",
+    codeSent: "我們寄了 6 位數驗證碼到 {email}。輸入後會把 Google 連到這個帳號。",
+    passwordBody: "為了確認是你本人，請輸入原帳號的密碼。驗證後會把 Google 連到這個帳號，不會另外建立新帳號。",
+    usePassword: "改用密碼驗證",
+    useCode: "改用 Email 驗證碼",
+    password: "密碼",
+    linkedElsewhere: "這個 Google 帳號已經連到另一個 Tallyo 帳號",
+    wrongPassword: "密碼不正確。也可以改用 Email 驗證碼確認。",
+    forgot: "忘記密碼？",
+    passwordPlaceholder: "輸入 Tallyo 密碼",
+    verify: "驗證並連結 Google",
+    code: "驗證碼",
+    resendIn: "沒收到？ {n} 秒後可以重寄",
+    resend: "重寄驗證碼",
+    linkFailed: "Google 沒有連結成功：{message}。你已經登入了，可以{enter}，之後再試一次。",
+    enter: "直接進入 Tallyo",
+  },
+  en: {
+    hasAccount: "This email already has an account",
+    timedOut: "This Google sign-in timed out",
+    timedOutBody: "For security, the confirmation step is valid for 10 minutes. Go back to sign in and use Google again.",
+    backToSignIn: "Back to sign in",
+    cancel: "Cancel",
+    confirmFirst: "Confirm before linking Google",
+    enterCode: "Enter the code",
+    codeSent: "We sent a 6-digit code to {email}. Enter it to link Google to this account.",
+    passwordBody: "To confirm it's you, enter the account's password. Once verified, Google is linked to this account; no new account is created.",
+    usePassword: "Verify with password instead",
+    useCode: "Use an email code instead",
+    password: "Password",
+    linkedElsewhere: "This Google account is already linked to another Tallyo account",
+    wrongPassword: "Wrong password. You can also confirm with an email code.",
+    forgot: "Forgot password?",
+    passwordPlaceholder: "Enter your Tallyo password",
+    verify: "Verify and link Google",
+    code: "Code",
+    resendIn: { one: "Didn't get it? Resend in {n} second", other: "Didn't get it? Resend in {n} seconds" },
+    resend: "Resend code",
+    linkFailed: "Google couldn't be linked: {message}. You're signed in, so you can {enter} and try again later.",
+    enter: "go straight to Tallyo",
+  },
+});
 
 const RESEND_AFTER_S = 60;
 const CODE_LENGTH = 6;
@@ -40,13 +92,13 @@ export function LinkGoogle({ token, next }: { readonly token: string; readonly n
   const [method, setMethod] = useState<"password" | "code">("password");
   const signIn = { to: "/sign-in", search: { next } } as const;
 
-  if (!held && pending.isPending) return <SplitHeading title="這個 Email 已有帳號" />;
+  if (!held && pending.isPending) return <SplitHeading title={m("hasAccount")} />;
   if (!held) {
     return (
       <>
-        <SplitHeading title="這次 Google 登入逾時了">為了安全，確認步驟 10 分鐘內有效。請回到登入頁，再用 Google 登入一次。</SplitHeading>
+        <SplitHeading title={m("timedOut")}>{m("timedOutBody")}</SplitHeading>
         <ButtonLink {...signIn} variant="primary" size="lg" className="mt-7 w-full">
-          回到登入
+          {m("backToSignIn")}
         </ButtonLink>
       </>
     );
@@ -55,27 +107,27 @@ export function LinkGoogle({ token, next }: { readonly token: string; readonly n
   const byCode = method === "code" || !account.hasPassword;
   const cancel = (
     <Link {...signIn} className="!font-normal !text-mute">
-      取消
+      {m("cancel")}
     </Link>
   );
   return (
     <>
       <p className="mb-3.5 flex items-center gap-1.5 text-12 font-medium text-[#9a7448]">
         <i className="size-1.5 rounded-full bg-[#d9a256]" />
-        連結 Google 前確認
+        {m("confirmFirst")}
       </p>
       {byCode ? (
-        <SplitHeading title="輸入驗證碼">
-          我們寄了 6 位數驗證碼到 <b className="font-semibold text-ink">{account.email}</b>。輸入後會把 Google 連到這個帳號。
+        <SplitHeading title={m("enterCode")}>
+          {m.rich("codeSent", { email: <b className="font-semibold text-ink">{account.email}</b> })}
         </SplitHeading>
       ) : (
-        <SplitHeading title="這個 Email 已有帳號">為了確認是你本人，請輸入原帳號的密碼。驗證後會把 Google 連到這個帳號，不會另外建立新帳號。</SplitHeading>
+        <SplitHeading title={m("hasAccount")}>{m("passwordBody")}</SplitHeading>
       )}
       <AccountCard account={account} />
       {byCode ? <CodeStep account={account} token={token} next={next} /> : <PasswordStep account={account} token={token} next={next} />}
       <SplitNote className="flex justify-center gap-[18px]">
-        {byCode && account.hasPassword ? <SwitchMethod onClick={() => setMethod("password")}>改用密碼驗證</SwitchMethod> : null}
-        {byCode ? null : <SwitchMethod onClick={() => setMethod("code")}>改用 Email 驗證碼</SwitchMethod>}
+        {byCode && account.hasPassword ? <SwitchMethod onClick={() => setMethod("password")}>{m("usePassword")}</SwitchMethod> : null}
+        {byCode ? null : <SwitchMethod onClick={() => setMethod("code")}>{m("useCode")}</SwitchMethod>}
         {cancel}
       </SplitNote>
     </>
@@ -101,7 +153,7 @@ function AccountCard({ account }: { readonly account: PendingAccount }) {
       {account.hasPassword ? (
         <span className="inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-sm bg-well px-2 text-11.5 font-medium text-mute">
           <Icon icon={SquareLock02Icon} size={12} />
-          密碼
+          {m("password")}
         </span>
       ) : null}
     </div>
@@ -109,8 +161,8 @@ function AccountCard({ account }: { readonly account: PendingAccount }) {
 }
 
 const JOIN_ERRORS: Readonly<Record<string, string>> = {
-  invalid_input: "這個 Google 帳號已經連到另一個 Tallyo 帳號",
-  not_found: "這次 Google 登入逾時了",
+  invalid_input: m("linkedElsewhere"),
+  not_found: m("timedOut"),
 };
 
 /**
@@ -158,7 +210,7 @@ function PasswordStep({ account, token, next }: { readonly account: PendingAccou
     try {
       await auth.signIn({ email: account.email, password });
     } catch (failure) {
-      setWrong(failureMessage(failure) === "Email 或密碼不對，請再試一次" ? "密碼不正確。也可以改用 Email 驗證碼確認。" : failureMessage(failure));
+      setWrong(isWrongPassword(failure) ? m("wrongPassword") : failureMessage(failure));
       setBusy(false);
       return;
     }
@@ -168,20 +220,20 @@ function PasswordStep({ account, token, next }: { readonly account: PendingAccou
   return (
     <form onSubmit={(event) => void submit(event)} className="mt-5">
       <Field
-        label="密碼"
+        label={m("password")}
         htmlFor="link-password"
         error={wrong || undefined}
         aside={
           <Link to="/forgot-password" search={{ email: account.email }} className="font-medium text-brand hover:underline underline-offset-2">
-            忘記密碼？
+            {m("forgot")}
           </Link>
         }
       >
-        <PasswordInput id="link-password" name="password" size="lg" placeholder="輸入 Tallyo 密碼" autoComplete="current-password" aria-invalid={wrong ? true : undefined} autoFocus required />
+        <PasswordInput id="link-password" name="password" size="lg" placeholder={m("passwordPlaceholder")} autoComplete="current-password" aria-invalid={wrong ? true : undefined} autoFocus required />
       </Field>
       <LinkError message={proof.error} next={next} />
       <Button type="submit" variant="primary" size="lg" loading={busy || proof.linking} className="mt-6 w-full">
-        驗證並連結 Google
+        {m("verify")}
       </Button>
     </form>
   );
@@ -235,7 +287,7 @@ function CodeStep({ account, token, next }: { readonly account: PendingAccount; 
   };
   return (
     <form onSubmit={submit} className="mt-5">
-      <Field label="驗證碼" htmlFor="link-code" error={error || undefined}>
+      <Field label={m("code")} htmlFor="link-code" error={error || undefined}>
         <InputOTP
           id="link-code"
           maxLength={CODE_LENGTH}
@@ -258,16 +310,16 @@ function CodeStep({ account, token, next }: { readonly account: PendingAccount; 
       </Field>
       <p className="mt-2 text-12.5 text-mute-2">
         {wait > 0 ? (
-          `沒收到？ ${wait} 秒後可以重寄`
+          m("resendIn", { n: wait })
         ) : (
           <button type="button" onClick={() => void send()} className="font-medium text-brand hover:underline underline-offset-2">
-            重寄驗證碼
+            {m("resend")}
           </button>
         )}
       </p>
       <LinkError message={proof.error} next={next} />
       <Button type="submit" variant="primary" size="lg" loading={busy || proof.linking} disabled={code.length < CODE_LENGTH} className="mt-6 w-full">
-        驗證並連結 Google
+        {m("verify")}
       </Button>
     </form>
   );
@@ -278,11 +330,14 @@ function LinkError({ message, next }: { readonly message: string; readonly next:
   if (!message) return null;
   return (
     <Notice tone="error" className="mt-[18px]">
-      Google 沒有連結成功：{message}。你已經登入了，可以
-      <a href={next} className="ml-1 font-medium underline underline-offset-2">
-        直接進入 Tallyo
-      </a>
-      ，之後再試一次。
+      {m.rich("linkFailed", {
+        message,
+        enter: (
+          <a href={next} className="font-medium underline underline-offset-2">
+            {m("enter")}
+          </a>
+        ),
+      })}
     </Notice>
   );
 }

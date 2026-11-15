@@ -1,6 +1,12 @@
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
 import { Icon, type IconData } from "../icon.js";
+
+const m = messages({
+  "zh-TW": { allVisitors: "全部訪客", entered: "進入漏斗", ofPrevious: "上一步的 {percent}", drop: "流失 {percent}" },
+  en: { allVisitors: "All visitors", entered: "Entered the funnel", ofPrevious: "{percent} of the previous step", drop: "{percent} dropped" },
+});
 
 export interface FunnelChartStep {
   readonly key: string;
@@ -86,8 +92,8 @@ function barExtent(share: number | null): string {
  */
 export function FunnelChart({
   steps,
-  baselineLabel = "全部訪客",
-  firstNote = "進入漏斗",
+  baselineLabel = m("allVisitors"),
+  firstNote = m("entered"),
 }: {
   readonly steps: readonly FunnelChartStep[];
   readonly baselineLabel?: string;
@@ -201,7 +207,7 @@ function StepCount({ figure, index, firstNote, size }: { readonly figure: StepFi
   return (
     <div className="flex flex-wrap items-baseline gap-x-2">
       <b className={cx("font-semibold tracking-[-0.02em] text-ink", size === "lg" ? "text-20" : "text-17")}>{formatNumber(figure.step.count)}</b>
-      <span className={cx("text-12 text-mute", size === "lg" && "@max-[160px]/step:basis-full")}>{index === 0 ? firstNote : `上一步的 ${formatPercent(figure.fromPrevious)}`}</span>
+      <span className={cx("text-12 text-mute", size === "lg" && "@max-[160px]/step:basis-full")}>{index === 0 ? firstNote : m("ofPrevious", { percent: formatPercent(figure.fromPrevious) })}</span>
     </div>
   );
 }
@@ -217,13 +223,13 @@ function BaselineNote({ figure, index, label }: { readonly figure: StepFigures; 
 function DropPill({ drop, worst }: { readonly drop: number | null; readonly worst: boolean }) {
   return (
     <span className={cx("rounded-full px-[7px] py-[3px] text-11.5 font-medium whitespace-nowrap", worst ? "bg-danger-soft text-danger" : "bg-well text-ink-2")}>
-      流失 {formatPercent(drop)}
+      {m("drop", { percent: formatPercent(drop) })}
     </span>
   );
 }
 
 /** The two populations a FunnelChart with baselines shows, as color swatches. */
-export function FunnelLegend({ primary, baseline = "全部訪客" }: { readonly primary: string; readonly baseline?: string }) {
+export function FunnelLegend({ primary, baseline = m("allVisitors") }: { readonly primary: string; readonly baseline?: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-12 text-mute">
       {[

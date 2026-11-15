@@ -10,6 +10,7 @@ import { Menu, MenuCheckboxItem, MenuLabel } from "../../components/ui/overlay.j
 import { Pagination } from "../../components/ui/pagination.js";
 import { SourceLabel } from "../../components/ui/source-label.js";
 import { Rank, SortTh, Table, Td, Th } from "../../components/ui/table.js";
+import { locale, messages } from "../../i18n/index.js";
 import { channelColor, parseSource } from "../../lib/channels.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
@@ -18,13 +19,64 @@ import { SaveChartButton } from "../report/save-report-dialog.js";
 import { settling } from "../report/settling.js";
 import { COLUMN_ORDER, type ColumnKey, columnLabel, FEW_VISITORS, type GoalColumn, MAX_COMPARED_SOURCES, PAGE_SIZE, RANKING_LIMIT, type SortKey, type SourceRow } from "./model.js";
 
+const m = messages({
+  "zh-TW": {
+    few: "樣本少",
+    fewHint: "訪客少於 {n} 位，比率容易大幅波動",
+    title: "來源排行",
+    noun: "來源",
+    checkUpTo: "勾選最多 {n} 個比較趨勢",
+    hideFew: "隱藏樣本少的{noun}",
+    columns: "欄位",
+    shownColumns: "顯示的欄位",
+    goals: "目標",
+    failed: "排行暫時載不出來",
+    failedBody: "稍後重新整理看看；問題持續的話，請聯絡我們。",
+    allFew: "所有{noun}的樣本都太少",
+    showAll: "顯示全部 {n} 個{noun}",
+    allFewBody: "每個{noun}的訪客都少於 {n} 位。",
+    noData: "這段期間沒有{noun}資料",
+    compare: "比較",
+    stopComparing: "不再比較這個{noun}",
+    compareFull: "最多比較 {n} 個{noun}",
+    compareThis: "比較這個{noun}的趨勢",
+    summary: "第 {first}–{last} 個，共 {total} 個{noun}",
+    truncated: "(只列出{metric}前 {n} 名)",
+    hidden: "，隱藏 {n} 個樣本少的來源",
+  },
+  en: {
+    few: "Few visits",
+    fewHint: "Fewer than {n} visitors, so the rate can swing widely",
+    title: "Top sources",
+    noun: "sources",
+    checkUpTo: "Check up to {n} to compare trends",
+    hideFew: "Hide {noun} with few visits",
+    columns: "Columns",
+    shownColumns: "Shown columns",
+    goals: "Goals",
+    failed: "The ranking couldn't load right now",
+    failedBody: "Try reloading in a bit; if it keeps happening, please contact us.",
+    allFew: "All {noun} have too few visits",
+    showAll: "Show all {n} {noun}",
+    allFewBody: "Every one of these {noun} has fewer than {n} visitors.",
+    noData: "No {noun} data for this period",
+    compare: "Compare",
+    stopComparing: "Stop comparing",
+    compareFull: "Compare up to {n}",
+    compareThis: "Compare the trend",
+    summary: "{first}–{last} of {total} {noun}",
+    truncated: " (top {n} by {metric} only)",
+    hidden: ", {n} with few visits hidden",
+  },
+});
+
 function FewTag() {
-  return <small className="rounded-[4px] bg-well px-[5px] py-px text-10.5 text-mute-2">樣本少</small>;
+  return <small className="rounded-[4px] bg-well px-[5px] py-px text-10.5 text-mute-2">{m("few")}</small>;
 }
 
 function RateValue({ text, few }: { readonly text: string; readonly few: boolean }) {
   return (
-    <span className={cx("inline-flex items-baseline gap-1.5", few && "text-mute-2")} title={few ? `訪客少於 ${FEW_VISITORS} 位，比率容易大幅波動` : undefined}>
+    <span className={cx("inline-flex items-baseline gap-1.5", few && "text-mute-2")} title={few ? m("fewHint", { n: FEW_VISITORS }) : undefined}>
       {text}
       {few ? <FewTag /> : null}
     </span>
@@ -57,8 +109,8 @@ export function SourceRankingCard({
   onSave,
   goalColumns = [],
   labels,
-  title = "來源排行",
-  noun = "來源",
+  title = m("title"),
+  noun: nounLabel = m("noun"),
   labelOf,
 }: {
   readonly rows: readonly SourceRow[];
@@ -94,6 +146,7 @@ export function SourceRankingCard({
   /** A row's name when its value is not a source (a link's, an owner's). */
   readonly labelOf?: ((value: string) => string) | undefined;
 }) {
+  const noun = locale === "zh-TW" ? nounLabel : nounLabel.toLowerCase();
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -130,28 +183,28 @@ export function SourceRankingCard({
     <Card className="mt-4">
       <header className="flex min-h-[52px] flex-wrap items-center gap-x-2 gap-y-1 px-[18px] py-2">
         <h2 className="text-14 font-medium text-ink">{title}</h2>
-        <span className="text-12.5 text-mute-2">勾選最多 {MAX_COMPARED_SOURCES} 個比較趨勢</span>
+        <span className="text-12.5 text-mute-2">{m("checkUpTo", { n: MAX_COMPARED_SOURCES })}</span>
         <div aria-hidden className="-ml-2 grow" />
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {onSave ? <SaveChartButton chart={title} onClick={onSave} /> : null}
           <label className="mr-1.5 flex h-5 cursor-pointer items-center gap-[7px] text-12.5 whitespace-nowrap text-ink-2 select-none">
             <Checkbox checked={hideFew} onChange={onHideFew} />
-            隱藏樣本少的{noun}
+            {m("hideFew", { noun })}
           </label>
           <Menu
-            label="欄位"
+            label={m("columns")}
             align="end"
             width={196}
             triggerClassName="flex h-8 items-center gap-[7px] rounded-md bg-white pr-[9px] pl-2.5 text-13 whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-line-3),0_1px_1px_rgb(28_27_25/0.03)] outline-none hover:bg-sunk focus-visible:shadow-focus data-[popup-open]:shadow-focus [&>svg]:pixel-center"
             trigger={
               <>
                 <Icon icon={GridViewIcon} size={15} className="text-mute-2" />
-                欄位
+                {m("columns")}
                 <Icon icon={ArrowDown01Icon} size={13} className="text-faint" />
               </>
             }
           >
-            <MenuLabel>顯示的欄位</MenuLabel>
+            <MenuLabel>{m("shownColumns")}</MenuLabel>
             {COLUMN_ORDER.map((column) => (
               <MenuCheckboxItem
                 key={column}
@@ -162,7 +215,7 @@ export function SourceRankingCard({
                 {columnLabel(column)}
               </MenuCheckboxItem>
             ))}
-            {goalColumns.length > 0 ? <MenuLabel>目標</MenuLabel> : null}
+            {goalColumns.length > 0 ? <MenuLabel>{m("goals")}</MenuLabel> : null}
             {goalColumns.map((column) => (
               <MenuCheckboxItem
                 key={column}
@@ -185,23 +238,23 @@ export function SourceRankingCard({
       ) : rows.length === 0 ? (
         <div className="border-t border-line-2">
           {failed ? (
-            <EmptyState icon={Alert02Icon} title="排行暫時載不出來">
-              稍後重新整理看看；問題持續的話，請聯絡我們。
+            <EmptyState icon={Alert02Icon} title={m("failed")}>
+              {m("failedBody")}
             </EmptyState>
           ) : hiddenCount > 0 ? (
             <EmptyState
               icon={Search01Icon}
-              title={`所有${noun}的樣本都太少`}
+              title={m("allFew", { noun })}
               action={
                 <Button size="sm" onClick={() => onHideFew(false)}>
-                  顯示全部 {hiddenCount} 個{noun}
+                  {m("showAll", { n: hiddenCount, noun })}
                 </Button>
               }
             >
-              每個{noun}的訪客都少於 {FEW_VISITORS} 位。
+              {m("allFewBody", { noun, n: FEW_VISITORS })}
             </EmptyState>
           ) : (
-            <EmptyState icon={Search01Icon} title={`這段期間沒有${noun}資料`} />
+            <EmptyState icon={Search01Icon} title={m("noData", { noun })} />
           )}
         </div>
       ) : (
@@ -209,7 +262,7 @@ export function SourceRankingCard({
           <Table className="[&_td]:h-12">
             <thead>
               <tr>
-                <Th className="w-11" aria-label="比較" />
+                <Th className="w-11" aria-label={m("compare")} />
                 <Th align="left" className="!pl-0">
                   {noun}
                 </Th>
@@ -228,7 +281,7 @@ export function SourceRankingCard({
                         checked={color !== undefined}
                         color={color}
                         disabled={!color && full}
-                        label={color ? `不再比較這個${noun}` : full ? `最多比較 ${MAX_COMPARED_SOURCES} 個${noun}` : `比較這個${noun}的趨勢`}
+                        label={color ? m("stopComparing", { noun }) : full ? m("compareFull", { n: MAX_COMPARED_SOURCES, noun }) : m("compareThis", { noun })}
                         onChange={(checked) => onToggle(row.source, checked)}
                       />
                     </Td>
@@ -258,9 +311,9 @@ export function SourceRankingCard({
             onPage={onPage}
             summary={
               <>
-                第 {(current - 1) * PAGE_SIZE + 1}–{Math.min(current * PAGE_SIZE, rows.length)} 個，共 {formatNumber(rows.length)} 個{noun}
-                {truncated ? `(只列出${metricName}前 ${RANKING_LIMIT} 名)` : ""}
-                {hiddenCount > 0 ? `，隱藏 ${hiddenCount} 個樣本少的來源` : ""}
+                {m("summary", { first: (current - 1) * PAGE_SIZE + 1, last: Math.min(current * PAGE_SIZE, rows.length), total: formatNumber(rows.length), noun })}
+                {truncated ? m("truncated", { metric: metricName, n: RANKING_LIMIT }) : ""}
+                {hiddenCount > 0 ? m("hidden", { n: hiddenCount }) : ""}
               </>
             }
           />

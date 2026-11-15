@@ -6,7 +6,7 @@ import { notificationDeps } from "../actions/notifications.js";
 import { removeOrg } from "../actions/orgs.js";
 import { pruneSnapshots } from "../actions/snapshots.js";
 import { AVATAR_ROUTE, serveAvatar } from "../avatars/index.js";
-import { autoFit, deletedNotice, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
+import { autoFit, deletedNotices, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
 import { ensureDemo } from "../demo/setup.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
 import { publishPendingLinks } from "../links/index.js";
@@ -139,11 +139,11 @@ async function deleteExpired(db: Database, outside: Platform, orgIds: readonly O
   let deleted = 0;
   for (const orgId of orgIds) {
     try {
-      const notice = await deletedNotice(db, orgId, outside.origin);
+      const notices = await deletedNotices(db, orgId, outside.origin);
       await removeOrg(db, outside, orgId);
       deleted++;
       console.log(JSON.stringify({ event: "org_deleted_unpaid", org: orgId }));
-      if (notice) await outside.mailer.send(notice);
+      for (const notice of notices) await outside.mailer.send(notice);
     } catch (error) {
       console.error(JSON.stringify({ event: "org_delete_failed", org: orgId, error: String(error) }));
     }

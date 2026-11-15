@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, HTML_LANG, type Locale } from "../i18n/index.js";
+
 /**
  * Every email Tallyo sends, as content: a heading and blocks, rendered once to HTML (D-style: white,
  * the head mark, one forest-green button) and to the plain-text part from the same content.
@@ -26,6 +28,8 @@ export interface Highlight {
 }
 
 export interface Email {
+  /** The language it is written in; Traditional Chinese unless said. */
+  readonly locale?: Locale;
   readonly subject: string;
   /** The inbox's preview line. */
   readonly preview: string;
@@ -48,15 +52,16 @@ export function renderEmail(email: Email, origin: string): RenderedEmail {
 }
 
 function renderText(email: Email, origin: string): string {
+  const colon = (email.locale ?? DEFAULT_LOCALE) === "zh-TW" ? "：" : ": ";
   const blocks = email.blocks.map((block) => {
     if ("paragraph" in block) return plain(block.paragraph);
     if ("code" in block) return block.code;
-    if ("facts" in block) return block.facts.map(([label, value]) => `${label}：${value}`).join("\n");
+    if ("facts" in block) return block.facts.map(([label, value]) => `${label}${colon}${value}`).join("\n");
     if ("highlight" in block) {
       const { title, lead, figure, caption, stats } = block.highlight;
-      return [title, plain(lead), `${figure} ${caption}`, ...stats.map(([label, value]) => `${label}：${value}`)].join("\n");
+      return [title, plain(lead), `${figure} ${caption}`, ...stats.map(([label, value]) => `${label}${colon}${value}`)].join("\n");
     }
-    return `${block.button}：${block.href}`;
+    return `${block.button}${colon}${block.href}`;
   });
   return `${[email.heading, ...blocks].join("\n\n")}\n\n--\nTallyo · ${origin}\n`;
 }
@@ -81,7 +86,7 @@ function renderHtml(email: Email, origin: string): string {
   const rows = email.blocks.map((block) => `<tr><td style="padding-top:${"button" in block ? 26 : "paragraph" in block ? 14 : 20}px">${renderBlock(block)}</td></tr>`).join("");
   const footer = `<a href="${escape(origin)}" style="color:${MUTED};text-decoration:underline">Tallyo</a> · ${escape(new URL(origin).host)}`;
   return `<!doctype html>
-<html lang="zh-Hant">
+<html lang="${HTML_LANG[email.locale ?? DEFAULT_LOCALE]}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

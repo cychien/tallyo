@@ -4,21 +4,32 @@
  * checkout funnel for 10/16 to 11/14.
  */
 type Kind = "page" | "goal" | "event";
+const t = defineMessages({
+  "zh-TW": {
+    browse: "瀏覽商品", cart: "加入購物車", checkout: "開始結帳", paid: "完成付款", entered: "進入漏斗", ofPrevious: "上一步的 {percent}",
+    label: "Tallyo 的下單流程漏斗", title: "下單流程", sub: "7 天內依序完成 · 4 個步驟", drop: "流失 {percent}",
+  },
+  en: {
+    browse: "View product", cart: "Add to cart", checkout: "Begin checkout", paid: "Purchase", entered: "Entered the funnel", ofPrevious: "{percent} of the previous step",
+    label: "Tallyo's checkout funnel", title: "Checkout flow", sub: "Completed in order within 7 days · 4 steps", drop: "{percent} dropped",
+  },
+}).in(localeOf(Astro));
 const steps: readonly { name: string; kind: Kind; count: string; share: number; label: string; sub: string; drop?: string; worst?: boolean }[] = [
-  { name: "瀏覽商品", kind: "page", count: "40,754", share: 100, label: "100%", sub: "進入漏斗" },
-  { name: "加入購物車", kind: "goal", count: "2,175", share: 5.3, label: "5%", sub: "上一步的 5.3%", drop: "94.7%", worst: true },
-  { name: "開始結帳", kind: "goal", count: "1,317", share: 3.2, label: "3%", sub: "上一步的 60.6%", drop: "39.4%" },
-  { name: "完成付款", kind: "event", count: "850", share: 2.1, label: "2%", sub: "上一步的 64.5%", drop: "35.5%" },
+  { name: t("browse"), kind: "page", count: "40,754", share: 100, label: "100%", sub: t("entered") },
+  { name: t("cart"), kind: "goal", count: "2,175", share: 5.3, label: "5%", sub: t("ofPrevious", { percent: "5.3%" }), drop: "94.7%", worst: true },
+  { name: t("checkout"), kind: "goal", count: "1,317", share: 3.2, label: "3%", sub: t("ofPrevious", { percent: "60.6%" }), drop: "39.4%" },
+  { name: t("paid"), kind: "event", count: "850", share: 2.1, label: "2%", sub: t("ofPrevious", { percent: "64.5%" }), drop: "35.5%" },
 ];
 const ICON: Record<Kind, string> = {
   page: "M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5zM9 12h6M9 15.5h4",
   goal: "M12 3.5a8.5 8.5 0 1 0 8.5 8.5M12 7.5a4.5 4.5 0 1 0 4.5 4.5M12 12l6-6M15.5 5.5 18 6l.5 2.5",
   event: "M13 3 5 13.5h6L10 21l9-11.5h-6z",
 };
+import { defineMessages, localeOf } from "../../lib/i18n";
 ---
 
-<section class="card" aria-label="Tallyo 的下單流程漏斗">
-  <header><h3>下單流程</h3><span>7 天內依序完成 · 4 個步驟</span></header>
+<section class="card" aria-label={t("label")}>
+  <header><h3>{t("title")}</h3><span>{t("sub")}</span></header>
   <div class="plot">
     <div class="y"><span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span></div>
     <div class="cols">
@@ -27,7 +38,7 @@ const ICON: Record<Kind, string> = {
           <span class="pct">{step.label}</span>
           <div class="well">
             <i style={`height:${Math.max(step.share, 1.6)}%`}></i>
-            {step.drop ? <span class:list={["drop", { worst: step.worst }]}>流失 {step.drop}</span> : null}
+            {step.drop ? <span class:list={["drop", { worst: step.worst }]}>{t("drop", { percent: step.drop })}</span> : null}
           </div>
         </div>
       ))}

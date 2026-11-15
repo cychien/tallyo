@@ -14,6 +14,7 @@ import { FormError } from "../../components/ui/field.js";
 import { pageOf, Pagination } from "../../components/ui/pagination.js";
 import { Dialog, Menu, MenuItem, MenuSeparator, Tooltip } from "../../components/ui/overlay.js";
 import { SortTh, Table, Td, Th, Tr } from "../../components/ui/table.js";
+import { messages } from "../../i18n/index.js";
 import { parseSource, sourceName } from "../../lib/channels.js";
 import { changeOf, formatNumber, formatPercent } from "../../lib/format.js";
 import { chooseLatest, useIntent } from "../../lib/latest-intent.js";
@@ -21,6 +22,61 @@ import { settling } from "../report/settling.js";
 import { MatcherLabel } from "./matcher-label.js";
 import type { SiteDetail } from "../../../actions/sites.js";
 import type { Goal, GoalNumbers } from "./queries.js";
+
+const m = messages({
+  "zh-TW": {
+    goals: "目標",
+    empty: "還沒有目標",
+    create: "建立目標",
+    sub: "勾選最多 {n} 個比較趨勢",
+    addToTrend: "加入趨勢",
+    goal: "目標",
+    conversions: "完成人數",
+    rate: "轉換率",
+    change: "較前期",
+    topSource: "主要來源",
+    pin: "釘選",
+    more: "更多",
+    showInTrend: "在趨勢圖顯示 {name}",
+    moreFor: "{name} 的更多動作",
+    edit: "修改",
+    delete: "刪除目標",
+    summary: "第 {first}–{last} 個，共 {total} 個目標",
+    pinned: "已釘選到總覽",
+    unpinned: "未釘選",
+    unpin: "已釘選到總覽，按一下取消",
+    pinIt: "釘選到總覽",
+    deleteTitle: "刪除目標「{name}」？",
+    cancel: "取消",
+    deleteBody: "它會從報表和總覽上消失；用到它的已存報表與漏斗會標示這個目標已刪除。原始事件不受影響，之後可以再建立一樣的目標。",
+  },
+  en: {
+    goals: "Goals",
+    empty: "No goals yet",
+    create: "Create goal",
+    sub: "Check up to {n} to compare trends",
+    addToTrend: "Add to trend",
+    goal: "Goal",
+    conversions: "Completions",
+    rate: "Conversion rate",
+    change: "vs previous",
+    topSource: "Top source",
+    pin: "Pinned",
+    more: "More",
+    showInTrend: "Show {name} in the trend chart",
+    moreFor: "More actions for {name}",
+    edit: "Edit",
+    delete: "Delete goal",
+    summary: "{first}–{last} of {total} goals",
+    pinned: "Pinned to overview",
+    unpinned: "Not pinned",
+    unpin: "Pinned to overview; click to unpin",
+    pinIt: "Pin to overview",
+    deleteTitle: "Delete the goal “{name}”?",
+    cancel: "Cancel",
+    deleteBody: "It disappears from reports and the overview; saved reports and funnels that use it will show it as deleted. Raw events aren't affected, and you can create the same goal again later.",
+  },
+});
 
 export const MAX_CHECKED_GOALS = 6;
 
@@ -112,15 +168,15 @@ export function GoalsTable({
   if (goals.length === 0) {
     return (
       <Card>
-        <CardHeader title="目標" />
+        <CardHeader title={m("goals")} />
         <EmptyState
           icon={Target02Icon}
-          title="還沒有目標"
+          title={m("empty")}
           className="border-t border-line-2"
           action={
             canAdmin ? (
               <Button variant="primary" icon={PlusIcon} onClick={onCreate}>
-                建立目標
+                {m("create")}
               </Button>
             ) : null
           }
@@ -131,28 +187,28 @@ export function GoalsTable({
 
   return (
     <Card>
-      <CardHeader title="目標" sub={`勾選最多 ${MAX_CHECKED_GOALS} 個比較趨勢`} />
+      <CardHeader title={m("goals")} sub={m("sub", { n: MAX_CHECKED_GOALS })} />
       <Table aria-busy={stale || undefined} className={settling(stale)}>
         <thead>
           <tr>
-            <Th className="w-11" aria-label="加入趨勢" />
+            <Th className="w-11" aria-label={m("addToTrend")} />
             <Th align="left" className="!pl-0">
-              目標
+              {m("goal")}
             </Th>
             <SortTh active={sort.key === "conversions"} order={sort.order} onSort={() => sortBy("conversions")}>
-              完成人數
+              {m("conversions")}
             </SortTh>
             <SortTh active={sort.key === "rate"} order={sort.order} onSort={() => sortBy("rate")}>
-              轉換率
+              {m("rate")}
             </SortTh>
             {comparing ? (
               <SortTh active={sort.key === "change"} order={sort.order} onSort={() => sortBy("change")}>
-                較前期
+                {m("change")}
               </SortTh>
             ) : null}
-            <Th>主要來源</Th>
-            <Th align="center">釘選</Th>
-            <Th className="w-11" aria-label="更多" />
+            <Th>{m("topSource")}</Th>
+            <Th align="center">{m("pin")}</Th>
+            <Th className="w-11" aria-label={m("more")} />
           </tr>
         </thead>
         <tbody>
@@ -169,7 +225,7 @@ export function GoalsTable({
                     onChange={(next) => onToggle(goal.id, next)}
                     color={colorOf(goal.id)}
                     disabled={!isChecked && checked.length >= MAX_CHECKED_GOALS}
-                    label={`在趨勢圖顯示 ${goal.name}`}
+                    label={m("showInTrend", { name: goal.name })}
                   />
                 </Td>
                 <Td align="left" className="!pl-0">
@@ -193,17 +249,17 @@ export function GoalsTable({
                 </Td>
                 <Td className="w-11">
                   <Menu
-                    label={`${goal.name} 的更多動作`}
+                    label={m("moreFor", { name: goal.name })}
                     align="end"
                     triggerClassName="grid size-7 place-items-center rounded-[7px] text-ghost outline-none hover:bg-well hover:text-ink-2 focus-visible:shadow-focus data-[popup-open]:bg-well data-[popup-open]:text-ink-2"
                     trigger={<Icon icon={MoreHorizontalIcon} size={15} />}
                   >
                     <MenuItem icon={PencilEdit02Icon} disabled={!canAdmin} onSelect={() => onEdit(goal)}>
-                      修改
+                      {m("edit")}
                     </MenuItem>
                     <MenuSeparator />
                     <MenuItem icon={Delete02Icon} tone="danger" disabled={!canAdmin} onSelect={() => setDeleting(goal)}>
-                      刪除目標
+                      {m("delete")}
                     </MenuItem>
                   </Menu>
                 </Td>
@@ -216,7 +272,7 @@ export function GoalsTable({
         page={shown.current}
         pages={shown.pages}
         onPage={setPage}
-        summary={`第 ${shown.first}–${shown.last} 個，共 ${formatNumber(goals.length)} 個目標`}
+        summary={m("summary", { first: shown.first, last: shown.last, total: formatNumber(goals.length) })}
       />
       {pinError ? (
         <div className="border-t border-line-2 px-[18px] py-3">
@@ -241,7 +297,7 @@ function TopSource({ state }: { readonly state: { readonly loading: boolean; rea
 }
 
 function PinToggle({ pinned, readOnly, onToggle }: { readonly pinned: boolean; readonly readOnly: boolean; readonly onToggle: () => void }) {
-  const label = readOnly ? (pinned ? "已釘選到總覽" : "未釘選") : pinned ? "已釘選到總覽，按一下取消" : "釘選到總覽";
+  const label = readOnly ? (pinned ? m("pinned") : m("unpinned")) : pinned ? m("unpin") : m("pinIt");
   return (
     <Tooltip content={label}>
       <PinButton pinned={pinned} readOnly={readOnly} aria-label={label} iconSize={15} onClick={onToggle} className="inline-grid h-7 w-6 align-middle" />
@@ -260,12 +316,12 @@ function DeleteGoalDialog({ siteId, goal, onClose }: { readonly siteId: string; 
           remove.reset();
         }
       }}
-      title={goal ? `刪除目標「${goal.name}」？` : "刪除目標"}
+      title={goal ? m("deleteTitle", { name: goal.name }) : m("delete")}
       width={440}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            取消
+            {m("cancel")}
           </Button>
           <Button
             variant="danger"
@@ -274,13 +330,13 @@ function DeleteGoalDialog({ siteId, goal, onClose }: { readonly siteId: string; 
               if (goal) remove.mutate({ siteId, goalId: goal.id }, { onSuccess: onClose });
             }}
           >
-            刪除目標
+            {m("delete")}
           </Button>
         </>
       }
     >
       <div className="grid gap-3 text-13 leading-relaxed text-mute">
-        <p>它會從報表和總覽上消失；用到它的已存報表與漏斗會標示這個目標已刪除。原始事件不受影響，之後可以再建立一樣的目標。</p>
+        <p>{m("deleteBody")}</p>
         <FormError error={remove.error} />
       </div>
     </Dialog>

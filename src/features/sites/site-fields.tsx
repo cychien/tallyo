@@ -2,8 +2,30 @@ import { useMemo, useState } from "react";
 
 import { Field, Input } from "../../components/ui/field.js";
 import { Select } from "../../components/ui/select.js";
+import { messages } from "../../i18n/index.js";
 import { CURRENCIES, CURRENCY_NAMES, timezoneOptions } from "../../lib/site-options.js";
 import type { Currency } from "../../../ingest/index.js";
+
+const m = messages({
+  "zh-TW": {
+    domainMissing: "請輸入網站的網域，例如 shop.example.com",
+    name: "網站名稱",
+    namePlaceholder: "例如：好物生活官網",
+    domain: "網域",
+    timezone: "時區",
+    currency: "幣別",
+    hint: "報表以這個時區切分每一天，營收換算成這個幣別。",
+  },
+  en: {
+    domainMissing: "Enter the site's domain, e.g. shop.example.com",
+    name: "Site name",
+    namePlaceholder: "e.g. Goodthings Store",
+    domain: "Domain",
+    timezone: "Timezone",
+    currency: "Currency",
+    hint: "Reports split days in this timezone and convert revenue to this currency.",
+  },
+});
 
 /** What people paste: "https://shop.example.com/path" becomes "shop.example.com". */
 function hostnameOf(input: string): string {
@@ -47,7 +69,7 @@ export function useSiteDraft(initial: { readonly domain?: string | undefined } =
     validate(): SiteInput | null {
       const hostname = hostnameOf(domain);
       if (!HOSTNAME.test(hostname)) {
-        setDomainError("請輸入網站的網域，例如 shop.example.com");
+        setDomainError(m("domainMissing"));
         return null;
       }
       return { name: name.trim(), domain: hostname, timezone, currency };
@@ -62,10 +84,10 @@ export function SiteFields({ draft, size = "md", autoFocus = false }: { readonly
   const selectSize = size === "lg" ? "h-10 px-[13px] !text-14" : "h-9 px-3 !text-13";
   return (
     <div className="grid gap-4">
-      <Field label="網站名稱" htmlFor="site-name">
-        <Input id="site-name" size={size} value={draft.name} onChange={(event) => draft.setName(event.target.value)} placeholder="例如：好物生活官網" maxLength={80} required autoFocus={autoFocus} />
+      <Field label={m("name")} htmlFor="site-name">
+        <Input id="site-name" size={size} value={draft.name} onChange={(event) => draft.setName(event.target.value)} placeholder={m("namePlaceholder")} maxLength={80} required autoFocus={autoFocus} />
       </Field>
-      <Field label="網域" htmlFor="site-domain" error={draft.domainError}>
+      <Field label={m("domain")} htmlFor="site-domain" error={draft.domainError}>
         <Input
           id="site-domain"
           size={size}
@@ -86,9 +108,9 @@ export function SiteFields({ draft, size = "md", autoFocus = false }: { readonly
       </Field>
       <div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="時區">
+          <Field label={m("timezone")}>
             <Select
-              label="時區"
+              label={m("timezone")}
               value={draft.timezone}
               onChange={draft.setTimezone}
               options={zones.map((zone) => ({ value: zone.value, label: zone.city, hint: zone.offset }))}
@@ -101,9 +123,9 @@ export function SiteFields({ draft, size = "md", autoFocus = false }: { readonly
               className={selectSize}
             />
           </Field>
-          <Field label="幣別">
+          <Field label={m("currency")}>
             <Select
-              label="幣別"
+              label={m("currency")}
               value={draft.currency}
               onChange={draft.setCurrency}
               options={CURRENCIES.map((code) => ({ value: code, label: CURRENCY_NAMES[code], hint: code }))}
@@ -117,7 +139,7 @@ export function SiteFields({ draft, size = "md", autoFocus = false }: { readonly
             />
           </Field>
         </div>
-        <p className="mt-2 text-12.5 leading-normal text-mute-2">報表以這個時區切分每一天，營收換算成這個幣別。</p>
+        <p className="mt-2 text-12.5 leading-normal text-mute-2">{m("hint")}</p>
       </div>
     </div>
   );

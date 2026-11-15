@@ -1,3 +1,6 @@
+import { sourceName as sourceNameIn, type SourceParts } from "../../ingest/source-names.js";
+import { locale } from "../i18n/index.js";
+
 /**
  * Display of the ingest channel groups (ingest/vocabulary.ts CHANNELS) and of the `source`
  * dimension, whose values are "<referrer domain> · <channel>" or just "<channel>".
@@ -28,4 +31,9 @@ export function channelColor(channel: string): string {
   return CHANNEL_COLORS[channel] ?? "#8A877F";
 }
 
-export { parseSource, sourceName, type SourceParts } from "../../ingest/source-names.js";
+export { parseSource, type SourceParts } from "../../ingest/source-names.js";
+
+/** A source row's headline in the app's language. */
+export function sourceName(parts: SourceParts): string {
+  return sourceNameIn(parts, locale);
+}

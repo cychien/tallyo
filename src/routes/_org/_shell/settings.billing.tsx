@@ -6,7 +6,13 @@ import { CurrentPlanCard, TrialHero } from "../../../features/billing/plan.js";
 import { PlanChange, PlanPicker } from "../../../features/billing/plans.js";
 import { UsageCard } from "../../../features/billing/usage.js";
 import { SettingsPaneHeader } from "../../../components/ui/settings-layout.js";
+import { messages } from "../../../i18n/index.js";
 import { useCurrentOrg } from "../../../lib/active-org.js";
+
+const m = messages({
+  "zh-TW": { title: "方案與帳單", description: "{org}的訂閱與用量。只有擁有者可以訂閱或變更方案。" },
+  en: { title: "Plan & billing", description: "{org}'s subscription and usage. Only owners can subscribe or change plans." },
+});
 
 export const Route = createFileRoute("/_org/_shell/settings/billing")({
   staticData: {
@@ -36,7 +42,7 @@ function Billing() {
   if (billing.fit.over && isOwner) return <Navigate to="/fit-plan" replace />;
   return (
     <>
-      <SettingsPaneHeader title="方案與帳單" description={`${org.name}的訂閱與用量。只有擁有者可以訂閱或變更方案。`} />
+      <SettingsPaneHeader title={m("title")} description={m("description", { org: org.name })} />
       {billing.status === "trialing" ? (
         <TrialHero billing={billing} />
       ) : (

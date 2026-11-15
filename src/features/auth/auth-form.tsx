@@ -7,15 +7,61 @@ import { Button } from "../../components/ui/button.js";
 import { Field, Input, PasswordInput } from "../../components/ui/field.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { SplitHeading, SplitNote } from "../../components/split-layout.js";
+import { messages } from "../../i18n/index.js";
 import { GoogleButton, OrDivider } from "./google.js";
 import { type AuthSearch, failureMessage, newPasswordError, resumesAuthorization, safeNext } from "./flow.js";
 import { useEnterApp } from "./enter-app.js";
 import { PasswordRules } from "./password-rules.js";
 import { TermsConsent } from "../../components/legal.js";
 
+const m = messages({
+  "zh-TW": {
+    notLinked: "這個 Email 已經用密碼註冊過了，請用 Email 和密碼登入",
+    denied: "你取消了 Google 登入",
+    googleFailed: "Google 登入沒有完成，請再試一次",
+    signUpTitle: "建立 Tallyo 帳號",
+    signInTitle: "歡迎回來",
+    signUpBody: "14 天免費試用，不用信用卡。",
+    signInBody: "登入以查看你的網站數據。",
+    orEmail: "或使用 Email",
+    name: "名字",
+    namePlaceholder: "你的名字",
+    password: "密碼",
+    forgot: "忘記密碼？",
+    setPassword: "設定密碼",
+    enterPassword: "輸入密碼",
+    createAccount: "建立帳號",
+    signIn: "登入",
+    consentAction: "建立帳號",
+    haveAccount: "已經有帳號了？",
+    noAccount: "還沒有帳號？",
+  },
+  en: {
+    notLinked: "This email already signed up with a password. Sign in with your email and password",
+    denied: "You cancelled Google sign-in",
+    googleFailed: "Google sign-in didn't finish. Please try again",
+    signUpTitle: "Create your Tallyo account",
+    signInTitle: "Welcome back",
+    signUpBody: "14-day free trial, no credit card required.",
+    signInBody: "Sign in to see your site's numbers.",
+    orEmail: "or use email",
+    name: "Name",
+    namePlaceholder: "Your name",
+    password: "Password",
+    forgot: "Forgot password?",
+    setPassword: "Set a password",
+    enterPassword: "Enter your password",
+    createAccount: "Create account",
+    signIn: "Sign in",
+    consentAction: "creating an account",
+    haveAccount: "Already have an account?",
+    noAccount: "Don't have an account?",
+  },
+});
+
 const SOCIAL_ERRORS: Readonly<Record<string, string>> = {
-  account_not_linked: "這個 Email 已經用密碼註冊過了，請用 Email 和密碼登入",
-  access_denied: "你取消了 Google 登入",
+  account_not_linked: m("notLinked"),
+  access_denied: m("denied"),
 };
 
 /** Sign-in and sign-up share one form: sign-up adds a name, and each links to the other. */
@@ -26,7 +72,7 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
   const knownGoogle = useRef(false);
   if (options.data) knownGoogle.current = options.data.google;
   const google = knownGoogle.current;
-  const [error, setError] = useState(search.error ? (SOCIAL_ERRORS[search.error] ?? "Google 登入沒有完成，請再試一次") : "");
+  const [error, setError] = useState(search.error ? (SOCIAL_ERRORS[search.error] ?? m("googleFailed")) : "");
   const [busy, setBusy] = useState(false);
   const [draftPassword, setDraftPassword] = useState("");
   const next = safeNext(search.next);
@@ -70,30 +116,30 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
 
   return (
     <>
-      <SplitHeading title={signingUp ? "建立 Tallyo 帳號" : "歡迎回來"}>{signingUp ? "14 天免費試用，不用信用卡。" : "登入以查看你的網站數據。"}</SplitHeading>
+      <SplitHeading title={signingUp ? m("signUpTitle") : m("signInTitle")}>{signingUp ? m("signUpBody") : m("signInBody")}</SplitHeading>
       {google ? (
         <>
           <GoogleButton className="mt-7" callbackURL={resumesAuthorization() ? window.location.href : next} onError={setError} />
-          <OrDivider>或使用 Email</OrDivider>
+          <OrDivider>{m("orEmail")}</OrDivider>
         </>
       ) : null}
       <form onSubmit={(event) => void submit(event)} className={google ? undefined : "mt-7"}>
         <div className="grid gap-4">
           {signingUp ? (
-            <Field label="名字" htmlFor="auth-name">
-              <Input id="auth-name" name="name" size="lg" placeholder="你的名字" autoComplete="name" required maxLength={80} />
+            <Field label={m("name")} htmlFor="auth-name">
+              <Input id="auth-name" name="name" size="lg" placeholder={m("namePlaceholder")} autoComplete="name" required maxLength={80} />
             </Field>
           ) : null}
           <Field label="Email" htmlFor="auth-email">
             <Input id="auth-email" name="email" type="email" size="lg" placeholder="you@company.com" autoComplete="email" defaultValue={search.email} required />
           </Field>
           <Field
-            label="密碼"
+            label={m("password")}
             htmlFor="auth-password"
             aside={
               signingUp ? undefined : (
                 <Link to="/forgot-password" search={() => ({ email: forgotEmail() })} className="font-medium text-brand hover:underline underline-offset-2">
-                  忘記密碼？
+                  {m("forgot")}
                 </Link>
               )
             }
@@ -102,7 +148,7 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
               id="auth-password"
               name="password"
               size="lg"
-              placeholder={signingUp ? "設定密碼" : "輸入密碼"}
+              placeholder={signingUp ? m("setPassword") : m("enterPassword")}
               autoComplete={signingUp ? "new-password" : "current-password"}
               onChange={(event) => setDraftPassword(event.target.value)}
               required
@@ -116,19 +162,19 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
           </Notice>
         ) : null}
         <Button type="submit" variant="primary" size="lg" loading={busy} className="mt-6 w-full">
-          {signingUp ? "建立帳號" : "登入"}
+          {signingUp ? m("createAccount") : m("signIn")}
         </Button>
-        {signingUp ? <TermsConsent action="建立帳號" className="mt-4" /> : null}
+        {signingUp ? <TermsConsent action={m("consentAction")} className="mt-4" /> : null}
       </form>
       <SplitNote>
-        {signingUp ? "已經有帳號了？" : "還沒有帳號？"}{" "}
+        {signingUp ? m("haveAccount") : m("noAccount")}{" "}
         {signingUp ? (
           <Link to="/sign-in" search={other}>
-            登入
+            {m("signIn")}
           </Link>
         ) : (
           <Link to="/sign-up" search={other}>
-            建立帳號
+            {m("createAccount")}
           </Link>
         )}
       </SplitNote>

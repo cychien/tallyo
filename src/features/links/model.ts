@@ -1,7 +1,13 @@
 import type { LinkList, LinkSummary } from "../../../actions/links.js";
 import type { LinkClicks, MetricKey, MetricName, RankingResult } from "../../../analytics/index.js";
+import { messages } from "../../i18n/index.js";
 import type { GoalColumn } from "../sources/model.js";
 import type { FilterSearch } from "../report/search.js";
+
+const m = messages({
+  "zh-TW": { owner: "對象", clicks: "點擊", visitors: "訪客", orders: "訂單", revenue_rate: "付費轉換率", revenue: "營收", revenue_per_visitor: "每位訪客營收", trend: "點擊趨勢" },
+  en: { owner: "Partner", clicks: "Clicks", visitors: "Visitors", orders: "Orders", revenue_rate: "Purchase rate", revenue: "Revenue", revenue_per_visitor: "Revenue per visitor", trend: "Click trend" },
+});
 
 /** How the list groups: one row per link, per owner, or per tag (a link counts under each of its tags). */
 export type LinkView = "link" | "owner" | "tag";
@@ -19,14 +25,14 @@ export const COLUMN_ORDER: readonly LinkColumn[] = ["owner", "clicks", "visitors
 export const DEFAULT_COLUMNS: readonly LinkColumn[] = ["owner", "clicks", "visitors", "orders", "revenue_rate", "revenue", "trend"];
 
 export const COLUMN_LABELS: Record<Exclude<LinkColumn, GoalColumn>, string> = {
-  owner: "對象",
-  clicks: "點擊",
-  visitors: "訪客",
-  orders: "訂單",
-  revenue_rate: "付費轉換率",
-  revenue: "營收",
-  revenue_per_visitor: "每位訪客營收",
-  trend: "點擊趨勢",
+  owner: m("owner"),
+  clicks: m("clicks"),
+  visitors: m("visitors"),
+  orders: m("orders"),
+  revenue_rate: m("revenue_rate"),
+  revenue: m("revenue"),
+  revenue_per_visitor: m("revenue_per_visitor"),
+  trend: m("trend"),
 };
 
 export type SortKey = "clicks" | LinkMetric | GoalColumn;

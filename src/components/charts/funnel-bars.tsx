@@ -1,5 +1,8 @@
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
+
+const m = messages({ "zh-TW": { drop: "流失 {percent}" }, en: { drop: "{percent} dropped" } });
 
 export interface FunnelStepCount {
   readonly label: string;
@@ -73,7 +76,7 @@ export function FunnelBars({
             <span className="grid gap-px text-right leading-[14px] text-mute">
               {formatCount(step.count)}
               {index > 0 ? (
-                <small className={cx("text-12 whitespace-nowrap", highlight === index ? "font-medium text-danger" : "text-faint")}>流失 {formatPercent(drops[index - 1] ?? null)}</small>
+                <small className={cx("text-12 whitespace-nowrap", highlight === index ? "font-medium text-danger" : "text-faint")}>{m("drop", { percent: formatPercent(drops[index - 1] ?? null) })}</small>
               ) : null}
             </span>
           </div>

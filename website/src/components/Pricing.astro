@@ -1,12 +1,66 @@
 ---
-import { SIGN_UP, UPCOMING } from "../lib/links";
+import { linksFor } from "../lib/links";
 import { eventsLabel, PLAN_CARDS, type PlanCard, TRIAL_DAYS } from "../lib/plans";
 
-const TAGLINE: Record<string, string> = {
-  starter: "流量小的品牌官網或 SaaS。",
-  growth: "流量稍大的網站，有下廣告。",
-  scale: "大流量的商店、媒體或代理商。",
-};
+const locale = localeOf(Astro);
+const { signUp, upcoming: UPCOMING } = linksFor(locale);
+const t = defineMessages({
+  "zh-TW": {
+    starter: "流量小的品牌官網或 SaaS。",
+    growth: "流量稍大的網站，有下廣告。",
+    scale: "大流量的商店、媒體或代理商。",
+    unlimited: "網站與成員不限數量",
+    seats: "{sites} 個網站、{members} 位成員",
+    kicker: "價格",
+    title: "依事件數計價，按需升級",
+    body: "先免費試用 {days} 天，不用信用卡。之後依每月事件數選擇適合自己的方案。",
+    question: "每月大約幾個事件？",
+    tick1: "1 萬",
+    tick2: "10 萬",
+    tick3: "100 萬",
+    tick4: "1,000 萬",
+    fits: "適合 <b>{plan}</b>，NT${price} / 月",
+    over: "超過 {plan} 的額度，<b>聯絡我們報價</b>",
+    valueText: "每月 {events} 個事件",
+    recommended: "推薦",
+    perMonth: "/ 月",
+    events: "每月 {events}個事件",
+    choose: "選擇 {plan}",
+    retention: "資料保留 {n} 個月",
+    allFeatures: "全部功能",
+    enterprise: "每月超過 {events}個事件？",
+    quote: "可以依你的流量和資料保留需求報價。",
+    contact: "聯絡我們",
+  },
+  en: {
+    starter: "Brand sites or SaaS with light traffic.",
+    growth: "Busier sites running ads.",
+    scale: "High-traffic stores, media or agencies.",
+    unlimited: "Unlimited sites and members",
+    seats: "{sites} sites, {members} members",
+    kicker: "Pricing",
+    title: "Priced by events, upgrade as you grow",
+    body: "Try it free for {days} days, no credit card. Then choose the plan that fits your monthly events.",
+    question: "About how many events a month?",
+    tick1: "10K",
+    tick2: "100K",
+    tick3: "1M",
+    tick4: "10M",
+    fits: "<b>{plan}</b> fits: NT${price} / month",
+    over: "More than {plan} covers: <b>contact us for a quote</b>",
+    valueText: "{events} events a month",
+    recommended: "Recommended",
+    perMonth: "/ month",
+    events: "{events} events a month",
+    choose: "Choose {plan}",
+    retention: "{n} months of data retention",
+    allFeatures: "Every feature",
+    enterprise: "More than {events} events a month?",
+    quote: "We can quote based on your traffic and data retention needs.",
+    contact: "Contact us",
+  },
+}).in(locale);
+const TAGLINE: Record<string, string> = { starter: t("starter"), growth: t("growth"), scale: t("scale") };
 const RECOMMENDED = "growth";
 const DEFAULT_EVENTS = 250_000;
 const MIN_EXP = 4;
@@ -14,21 +68,22 @@ const MAX_EXP = 7;
 const position = (events: number) => ((Math.log10(events) - MIN_EXP) / (MAX_EXP - MIN_EXP)) * 100;
 const largest = PLAN_CARDS[PLAN_CARDS.length - 1]!;
 const seats = (plan: PlanCard) =>
-  plan.maxSites === null || plan.maxMembers === null ? "網站與成員不限數量" : `${plan.maxSites} 個網站、${plan.maxMembers} 位成員`;
+  plan.maxSites === null || plan.maxMembers === null ? t("unlimited") : t("seats", { sites: plan.maxSites, members: plan.maxMembers });
 const plansJson = JSON.stringify(PLAN_CARDS.map(({ name, monthlyPrice, monthlyEvents }) => ({ name, monthlyPrice, monthlyEvents })));
+import { defineMessages, localeOf } from "../lib/i18n";
 ---
 
 <section class="blk" id="pricing">
-<div class="sh c"><div class="kick">價格</div><h2>依事件數計價，按需升級</h2><p>先免費試用 {TRIAL_DAYS} 天，不用信用卡。之後依每月事件數選擇適合自己的方案。</p></div>
-<div class="pz-calc" data-plans={plansJson} data-min={MIN_EXP} data-max={MAX_EXP}><div class="q">每月大約幾個事件？<b data-events>{DEFAULT_EVENTS.toLocaleString("en-US")}</b></div>
-<div class="rng"><div class="tr"></div><div class="fl" style={`width:${position(DEFAULT_EVENTS)}%`}></div><div class="th" style={`left:${position(DEFAULT_EVENTS)}%`}></div><span class="tk" style="left:0%">1 萬</span><span class="tk" style="left:33.3%">10 萬</span><span class="tk" style="left:66.7%">100 萬</span><span class="tk" style="left:100%">1,000 萬</span><input type="range" min="0" max="1000" step="1" value={Math.round(position(DEFAULT_EVENTS) * 10)} aria-label="每月大約幾個事件" /></div>
-<div class="ans"><span data-answer>適合 <b>Growth</b>，NT$890 / 月</span></div></div>
+<div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p>{t("body", { days: TRIAL_DAYS })}</p></div>
+<div class="pz-calc" data-plans={plansJson} data-min={MIN_EXP} data-max={MAX_EXP} data-fits={t("fits")} data-over={t("over")} data-value-text={t("valueText")}><div class="q">{t("question")}<b data-events>{DEFAULT_EVENTS.toLocaleString("en-US")}</b></div>
+<div class="rng"><div class="tr"></div><div class="fl" style={`width:${position(DEFAULT_EVENTS)}%`}></div><div class="th" style={`left:${position(DEFAULT_EVENTS)}%`}></div><span class="tk" style="left:0%">{t("tick1")}</span><span class="tk" style="left:33.3%">{t("tick2")}</span><span class="tk" style="left:66.7%">{t("tick3")}</span><span class="tk" style="left:100%">{t("tick4")}</span><input type="range" min="0" max="1000" step="1" value={Math.round(position(DEFAULT_EVENTS) * 10)} aria-label={t("question")} /></div>
+<div class="ans"><span data-answer set:html={t("fits", { plan: "Growth", price: "890" })} /></div></div>
 <div class="pz-plans">{
 PLAN_CARDS.map((plan) => (
-<div class:list={["pz-pl", { hl: plan.id === RECOMMENDED }]}>{plan.id === RECOMMENDED && <span class="tag">推薦</span>}<h3>{plan.name}</h3><p class="for">{TAGLINE[plan.id]}</p><div class="pr"><small>NT$</small><b>{plan.monthlyPrice.toLocaleString("en-US")}</b><span>/ 月</span></div><div class="ev">每月 {eventsLabel(plan.monthlyEvents)}個事件</div><a class:list={["btn", plan.id === RECOMMENDED ? "pri" : "sec"]} href={SIGN_UP}>選擇 {plan.name}</a><ul><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{seats(plan)}</li><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>資料保留 {plan.retentionMonths} 個月</li><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>全部功能</li></ul></div>
+<div class:list={["pz-pl", { hl: plan.id === RECOMMENDED }]}>{plan.id === RECOMMENDED && <span class="tag">{t("recommended")}</span>}<h3>{plan.name}</h3><p class="for">{TAGLINE[plan.id]}</p><div class="pr"><small>NT$</small><b>{plan.monthlyPrice.toLocaleString("en-US")}</b><span>{t("perMonth")}</span></div><div class="ev">{t("events", { events: eventsLabel(plan.monthlyEvents, locale) })}</div><a class:list={["btn", plan.id === RECOMMENDED ? "pri" : "sec"]} href={signUp}>{t("choose", { plan: plan.name })}</a><ul><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{seats(plan)}</li><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("retention", { n: plan.retentionMonths })}</li><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("allFeatures")}</li></ul></div>
 ))
 }</div>
-<div class="pz-ent"><b>每月超過 {eventsLabel(largest.monthlyEvents)}個事件？</b><span>可以依你的流量和資料保留需求報價。</span><a href={UPCOMING.contact.href}>聯絡我們<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="pz-ent"><b>{t("enterprise", { events: eventsLabel(largest.monthlyEvents, locale) })}</b><span>{t("quote")}</span><a href={UPCOMING.contact.href}>{t("contact")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 </section>
 
 <script>
@@ -54,10 +109,11 @@ PLAN_CARDS.map((plan) => (
       const plan = plans.find((p) => p.monthlyEvents >= events);
       fill.style.width = thumb.style.left = `${fraction * 100}%`;
       shown.textContent = events.toLocaleString("en-US");
-      input.setAttribute("aria-valuetext", `每月 ${shown.textContent} 個事件`);
+      const format = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (placeholder, name: string) => values[name] ?? placeholder);
+      input.setAttribute("aria-valuetext", format(calc.dataset.valueText!, { events: shown.textContent }));
       answer.innerHTML = plan
-        ? `適合 <b>${plan.name}</b>，NT$${plan.monthlyPrice.toLocaleString("en-US")} / 月`
-        : `超過 ${largest.name} 的額度，<b>聯絡我們報價</b>`;
+        ? format(calc.dataset.fits!, { plan: plan.name, price: plan.monthlyPrice.toLocaleString("en-US") })
+        : format(calc.dataset.over!, { plan: largest.name });
     };
     input.addEventListener("input", update);
     update();

@@ -8,13 +8,29 @@ import { Icon } from "../../components/icon.js";
 import { Card } from "../../components/ui/card.js";
 import { Delta, Skeleton } from "../../components/ui/feedback.js";
 import { KpiTile } from "../../components/ui/kpi.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
-import { changeOf } from "../../lib/format.js";
+import { changeOf, formatNumber } from "../../lib/format.js";
 import { changeKind, formatMetric, formatMetricAxis, isMoney, isRate } from "../report/metrics.js";
 import { settling } from "../report/settling.js";
 import { bucketTick, bucketTitle, trendRows } from "../report/trend.js";
 import { KPI_HINTS, KPI_METRICS, overviewLabel } from "./metrics.js";
 import type { LiveVisitors } from "./live.js";
+
+const m = messages({
+  "zh-TW": {
+    previous: "前一期間",
+    liveHint: "近 {n} 分鐘內在網站上的不重複訪客 (全站，不套用篩選)，每 10 秒更新",
+    live: "當前線上",
+    minutes: "最近 30 分鐘，每分鐘的不重複訪客",
+  },
+  en: {
+    previous: "Previous period",
+    liveHint: "Unique visitors on the site in the last {n} minutes (whole site, filters not applied), updated every 10 seconds",
+    live: "Online now",
+    minutes: "Unique visitors per minute, last 30 minutes",
+  },
+});
 
 const CURRENT_COLOR = "var(--color-brand)";
 const PREVIOUS_COLOR = "var(--color-sand-chart)";
@@ -76,7 +92,7 @@ export function TrendCard({
   const fillers = fillerClasses(KPI_METRICS.length + 1 + pinnedGoals.length);
   const series: TrendSeries[] = [
     { key: "current", label: rangeLabel, color: CURRENT_COLOR, fill: true },
-    ...(comparing && previous ? [{ key: "previous", label: "前一期間", color: PREVIOUS_COLOR, dashed: true }] : []),
+    ...(comparing && previous ? [{ key: "previous", label: m("previous"), color: PREVIOUS_COLOR, dashed: true }] : []),
   ];
   const multiDay = trend ? trend.meta.range.from !== trend.meta.range.to : false;
   return (
@@ -127,15 +143,15 @@ export function TrendCard({
 function LiveTile({ live }: { readonly live: LiveVisitors | undefined }) {
   return (
     <KpiTile
-      title={`近 ${live?.windowMinutes ?? 5} 分鐘內在網站上的不重複訪客 (全站，不套用篩選)，每 10 秒更新`}
+      title={m("liveHint", { n: live?.windowMinutes ?? 5 })}
       label={
         <span className="flex items-center gap-[7px]">
           <i className="relative size-[7px] rounded-full bg-brand after:absolute after:-inset-1 after:animate-ping-soft after:rounded-full after:bg-brand" />
-          當前線上
+          {m("live")}
         </span>
       }
-      value={live ? live.now.toLocaleString("zh-TW") : <Skeleton className="my-1 h-5 w-10" />}
-      foot={<span title="最近 30 分鐘，每分鐘的不重複訪客">{live ? <MinuteBars values={live.minutes} className="mt-px" /> : <span className="block h-4" />}</span>}
+      value={live ? formatNumber(live.now) : <Skeleton className="my-1 h-5 w-10" />}
+      foot={<span title={m("minutes")}>{live ? <MinuteBars values={live.minutes} className="mt-px" /> : <span className="block h-4" />}</span>}
     />
   );
 }

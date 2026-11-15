@@ -3,9 +3,15 @@ import { Pin02Icon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
 
 import { Icon } from "../../components/icon.js";
+import { messages } from "../../i18n/index.js";
 import { CATEGORIES, reportCategory, reportConditions, type SavedReport, sinceText } from "./describe.js";
 import { PinToggle, ReportMenu } from "./report-actions.js";
 import { ReportThumbnail } from "./report-thumbnail.js";
+
+const m = messages({
+  "zh-TW": { pinned: "已釘選", charts: "{n} 張圖表", apiKey: "API 金鑰" },
+  en: { pinned: "Pinned", charts: "{n} charts", apiKey: "API key" },
+});
 
 /** A saved report in the list: its (first chart's) result drawn small, what it covers and who saved it. */
 export function ReportCard({ siteId, report, canEdit }: { readonly siteId: string; readonly report: SavedReport; readonly canEdit: boolean }) {
@@ -30,8 +36,8 @@ export function ReportCard({ siteId, report, canEdit }: { readonly siteId: strin
               <ReportMenu siteId={siteId} report={report} triggerClassName="!w-[22px]" />
             </div>
           ) : report.pinned ? (
-            <span title="已釘選" className="grid size-[26px] place-items-center text-brand [&_path]:fill-brand-line">
-              <Icon icon={Pin02Icon} size={14} label="已釘選" />
+            <span title={m("pinned")} className="grid size-[26px] place-items-center text-brand [&_path]:fill-brand-line">
+              <Icon icon={Pin02Icon} size={14} label={m("pinned")} />
             </span>
           ) : null}
         </div>
@@ -40,10 +46,10 @@ export function ReportCard({ siteId, report, canEdit }: { readonly siteId: strin
             <Icon icon={category.icon} size={11} />
             {category.label}
           </span>
-          <span className="truncate">{[...(report.charts.length > 1 ? [`${report.charts.length} 張圖表`] : []), ...reportConditions(report.definition, { withShape: report.charts.length === 1 })].join(" · ")}</span>
+          <span className="truncate">{[...(report.charts.length > 1 ? [m("charts", { n: report.charts.length })] : []), ...reportConditions(report.definition, { withShape: report.charts.length === 1 })].join(" · ")}</span>
         </div>
         <div className="text-12 text-faint">
-          {report.createdByName ?? "API 金鑰"} · {sinceText(report.updatedAt)}
+          {report.createdByName ?? m("apiKey")} · {sinceText(report.updatedAt)}
         </div>
       </div>
     </article>

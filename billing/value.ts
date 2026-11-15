@@ -2,6 +2,7 @@ import type { Database } from "@parlor/data";
 import { and, asc, eq, isNull } from "drizzle-orm";
 
 import { type AnalyticsClickHouse, type RankingResult, reportDefinitionSchema, type ReportDefinitionInput, runQuery, type TrendResult } from "../analytics/index.js";
+import { defineMessages, INTL_LOCALE, type Locale } from "../i18n/index.js";
 import { DIRECT } from "../ingest/index.js";
 import { bold, type Block } from "../platform/email.js";
 import { sites } from "../schema/index.js";
@@ -13,7 +14,7 @@ import { type OrgScope, parseScope, resolveSite, type SiteHandle, type SiteId } 
  * has counts, archived ones included. Visitors add up across sites.
  */
 export interface ValueSummary {
-  readonly label: string;
+  readonly window: ValueWindow["span"];
   readonly visitors: number;
   /** Visitors per day, oldest first, `YYYY-MM-DD` in the first site's timezone. */
   readonly days: readonly { readonly date: string; readonly visitors: number }[];
@@ -24,9 +25,34 @@ export interface ValueSummary {
 export interface ValueWindow {
   readonly from: Date;
   readonly to: Date;
-  /** Names the window in the panel's title, e.g. "的 14 天試用". */
-  readonly label: string;
+  /** What the window is, for the panel's title: a trial's days, the days before an org stopped paying, or the latest days. */
+  readonly span: { readonly kind: "trial" | "before_stop" | "recent"; readonly days: number };
 }
+
+const m = defineMessages({
+  "zh-TW": {
+    trial: "{org} 的 {days} 天試用",
+    before_stop: "{org} 停止付費前的 {days} 天",
+    recent: "{org} 最近 {days} 天",
+    lead: "這段期間 Tallyo 為 {org} 記下了：",
+    caption: "位訪客 · {span}",
+    topSource: "主要來源",
+    topPage: "最多人看的頁面",
+    peakDay: "最多人的一天",
+    peak: "{date} · {n} 位",
+  },
+  en: {
+    trial: "{org}'s {days}-day trial",
+    before_stop: "{org}, {days} days before payment stopped",
+    recent: "{org}, last {days} days",
+    lead: "Over this period, Tallyo recorded for {org}:",
+    caption: "visitors · {span}",
+    topSource: "Top source",
+    topPage: "Most viewed page",
+    peakDay: "Busiest day",
+    peak: { one: "{date} · {n} visitor", other: "{date} · {n} visitors" },
+  },
+});
 
 const SOURCES = 10;
 
@@ -63,7 +89,7 @@ export async function summarizeValue(
   const withPages = results.filter(({ pages }) => pages.rows.length > 0);
   const pages = withPages.flatMap(({ site, pages }) => pages.rows.map((row) => ({ page: withPages.length > 1 ? `${site.domain}${row.value}` : row.value, views: count(row.values.pageviews) })));
   return {
-    label: window.label,
+    window: window.span,
     visitors,
     days: [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, count]) => ({ date, visitors: count })),
     topSource: top([...bySource].map(([name, count]) => ({ name, count }))),
@@ -72,24 +98,25 @@ export async function summarizeValue(
 }
 
 /** The panel an email shows for `summary`, naming the org. */
-export function valueBlock(summary: ValueSummary, org: string): Block {
+export function valueBlock(summary: ValueSummary, org: string, locale: Locale): Block {
+  const t = m.in(locale);
   const peak = summary.days.reduce((best, day, index) => (day.visitors > summary.days[best]!.visitors ? index : best), 0);
   const most = Math.max(...summary.days.map((day) => day.visitors), 1);
   const [first, last] = [summary.days[0]!.date, summary.days.at(-1)!.date];
   const peakDay = summary.days[peak]!;
   return {
     highlight: {
-      title: `${org} ${summary.label}`,
-      lead: ["這段期間 Tallyo 為 ", bold(org), " 記下了："],
-      figure: number(summary.visitors),
-      caption: `位訪客 · ${span(first, last)}`,
+      title: t(summary.window.kind, { org, days: summary.window.days }),
+      lead: t.parts("lead", { org: bold(org) }),
+      figure: number(summary.visitors, locale),
+      caption: t("caption", { span: span(first, last) }),
       bars: summary.days.map((day) => day.visitors / most),
       accent: peak,
       axis: [shortDate(first), shortDate(last)],
       stats: [
-        ...(summary.topSource ? [["主要來源", summary.topSource] as const] : []),
-        ...(summary.topPage ? [["最多人看的頁面", summary.topPage] as const] : []),
-        ["最多人的一天", `${shortDate(peakDay.date)} · ${number(peakDay.visitors)} 位`] as const,
+        ...(summary.topSource ? [[t("topSource"), summary.topSource] as const] : []),
+        ...(summary.topPage ? [[t("topPage"), summary.topPage] as const] : []),
+        [t("peakDay"), t("peak", { date: shortDate(peakDay.date), n: number(peakDay.visitors, locale), count: peakDay.visitors })] as const,
       ],
     },
   };
@@ -120,8 +147,8 @@ function top(rows: readonly { readonly name: string; readonly count: number }[])
   return best && best.count > 0 ? best.name : null;
 }
 
-function number(value: number): string {
-  return new Intl.NumberFormat("en-US").format(value);
+function number(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale]).format(value);
 }
 
 function shortDate(date: string): string {

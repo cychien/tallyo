@@ -7,16 +7,45 @@ import painChannelsSrc from "../assets/illustrations/pain-channels.webp";
 const painDashboard = await art(painDashboardSrc, 220);
 const painReports = await art(painReportsSrc, 220);
 const painChannels = await art(painChannelsSrc, 220);
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    kicker: "你是不是也這樣",
+    title: "網站分析不該這麼累",
+    reportsTitle: "每週都在拼報表",
+    reportsBody: "要給老闆或客戶看成效，只能從好幾個後台抓數字，再自己貼成一份簡報。",
+    gaTitle: "GA 打開就想關掉",
+    gaBody: "報表、維度、探索一大堆，想知道上週賣得好不好，卻要先學習 GA。",
+    spendTitle: "錢花出去，不知道哪裡回來",
+    spendBody: "IG 廣告、網紅業配、LINE 推播都有做，但到底是哪一個帶來訂單，說不清楚。",
+    bridge: "Tallyo 節省你的時間，直接顯示你需要的{key}",
+    key: "關鍵數據",
+  },
+  en: {
+    kicker: "Sound familiar?",
+    title: "Website analytics shouldn't be this tiring",
+    reportsTitle: "Stitching reports together every week",
+    reportsBody: "To show results to your boss or clients, you pull numbers from several dashboards and paste them into a deck yourself.",
+    gaTitle: "Opening GA makes you want to close it",
+    gaBody: "Reports, dimensions, explorations everywhere. You just want to know if last week sold well, but first you have to learn GA.",
+    spendTitle: "Money goes out, and you can't tell what comes back",
+    spendBody: "IG ads, influencer posts, LINE broadcasts: you do them all, but can't say which one actually brought the orders.",
+    bridge: "Tallyo saves you time and shows you the {key}, straight away",
+    key: "numbers that matter",
+  },
+}).in(localeOf(Astro));
+const bridge = t("bridge").split("{key}");
 ---
 
 <section class="blk">
-<div class="sh c"><div class="kick">你是不是也這樣</div><h2>網站分析不該這麼累</h2></div>
+<div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2></div>
 <div class="pain">
-<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painReports.src} srcset={painReports.srcset} alt=""></div><b>每週都在拼報表</b><p>要給老闆或客戶看成效，只能從好幾個後台抓數字，再自己貼成一份簡報。</p></div>
-<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painDashboard.src} srcset={painDashboard.srcset} alt=""></div><b>GA 打開就想關掉</b><p>報表、維度、探索一大堆，想知道上週賣得好不好，卻要先學習 GA。</p></div>
-<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painChannels.src} srcset={painChannels.srcset} alt=""></div><b>錢花出去，不知道哪裡回來</b><p>IG 廣告、網紅業配、LINE 推播都有做，但到底是哪一個帶來訂單，說不清楚。</p></div>
+<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painReports.src} srcset={painReports.srcset} alt=""></div><b>{t("reportsTitle")}</b><p>{t("reportsBody")}</p></div>
+<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painDashboard.src} srcset={painDashboard.srcset} alt=""></div><b>{t("gaTitle")}</b><p>{t("gaBody")}</p></div>
+<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painChannels.src} srcset={painChannels.srcset} alt=""></div><b>{t("spendTitle")}</b><p>{t("spendBody")}</p></div>
 </div>
-<div class="bridge">Tallyo 節省你的時間，直接顯示你需要的<b>關鍵數據</b></div>
+<div class="bridge">{bridge[0]}<b>{t("key")}</b>{bridge[1]}</div>
 </section>
 
 <style>

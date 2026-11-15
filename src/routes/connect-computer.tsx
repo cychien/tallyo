@@ -12,7 +12,43 @@ import { SplitLayout } from "../components/split-layout.js";
 import { Step } from "../components/step.js";
 import { Button, ButtonLink } from "../components/ui/button.js";
 import { CheckboxField } from "../components/ui/choice.js";
+import { messages } from "../i18n/index.js";
 import { cx } from "../lib/cx.js";
+
+const m = messages({
+  "zh-TW": {
+    section: "連接電腦",
+    incomplete: "這個連結不完整",
+    rerun: "請在你的電腦上重新執行 connect 指令。",
+    yourAccount: "你的帳號",
+    title: "連接 {host}？",
+    cancel: "取消",
+    connecting: "連接中…",
+    connect: "連接",
+    body: "連接後，{account} 在問 Tallyo 的提問，會交給這台電腦上的 Claude Code 或 Codex 處理。請確認是你剛執行 connect 的電腦。",
+    agentTools: "也讓這台電腦上的 Claude Code 和 Codex，在你提到 {tallyo} 時使用它",
+    connected: "電腦已連接",
+    open: "前往 Tallyo",
+    ready: "你電腦上的 Claude Code 或 Codex 已經可以在問 Tallyo 裡使用。",
+    askThere: "在那台電腦的 Claude Code 或 Codex 裡，也可以請它「用 {tools} 幫我…」。",
+  },
+  en: {
+    section: "Connect a computer",
+    incomplete: "This link is incomplete",
+    rerun: "Run the connect command on your computer again.",
+    yourAccount: "your account",
+    title: "Connect {host}?",
+    cancel: "Cancel",
+    connecting: "Connecting…",
+    connect: "Connect",
+    body: "Once connected, questions {account} asks in Ask Tallyo are handled by Claude Code or Codex on this computer. Make sure it's the computer where you just ran connect.",
+    agentTools: "Also let Claude Code and Codex on this computer use it when you mention {tallyo}",
+    connected: "Computer connected",
+    open: "Go to Tallyo",
+    ready: "Claude Code or Codex on your computer is now available in Ask Tallyo.",
+    askThere: "In Claude Code or Codex on that computer, you can also ask it to “use {tools} to…”.",
+  },
+});
 
 export const Route = createFileRoute("/connect-computer")({
   staticData: {
@@ -58,10 +94,10 @@ function ConnectComputer() {
   const [connection] = useState<ComputerConnection | undefined>(() => parseComputerConnection(window.location.search));
   return (
     <SplitLayout>
-      <section aria-label="連接電腦">
+      <section aria-label={m("section")}>
         {!connection ? (
-          <Step icon={Alert02Icon} tone="danger" title="這個連結不完整">
-            請在你的電腦上重新執行 connect 指令。
+          <Step icon={Alert02Icon} tone="danger" title={m("incomplete")}>
+            {m("rerun")}
           </Step>
         ) : connection.step === "connected" ? (
           <Connected agentTools={connection.agentTools} />
@@ -78,7 +114,7 @@ function Confirm({ request }: { readonly request: Extract<ComputerConnection, { 
   const [agentTools, setAgentTools] = useState(true);
   const [answering, setAnswering] = useState<"connect" | "cancel" | undefined>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
-  const account = session.status === "signed-in" ? session.user.email : "你的帳號";
+  const account = session.status === "signed-in" ? session.user.email : m("yourAccount");
 
   const answer = async (decision: "connect" | "cancel") => {
     setAnswering(decision);
@@ -94,26 +130,23 @@ function Confirm({ request }: { readonly request: Extract<ComputerConnection, { 
   return (
     <Step
       visual={<ConnectionLogos />}
-      title={`連接 ${request.hostName}？`}
+      title={m("title", { host: request.hostName })}
       actions={
         <>
           <Button size="lg" disabled={answering !== undefined} onClick={() => void answer("cancel")}>
-            取消
+            {m("cancel")}
           </Button>
           <Button variant="primary" size="lg" disabled={answering !== undefined} onClick={() => void answer("connect")}>
-            {answering === "connect" ? "連接中…" : "連接"}
+            {answering === "connect" ? m("connecting") : m("connect")}
           </Button>
         </>
       }
     >
-      <p>
-        連接後，<b className="font-medium break-all text-ink-2">{account}</b> 在問 Tallyo 的提問，會交給這台電腦上的 Claude Code 或 Codex 處理。請確認是你剛執行
-        connect 的電腦。
-      </p>
+      <p>{m.rich("body", { account: <b className="font-medium break-all text-ink-2">{account}</b> })}</p>
       {request.offersAgentTools ? (
         <div className="mt-5">
           <CheckboxField checked={agentTools} onChange={setAgentTools}>
-            也讓這台電腦上的 Claude Code 和 Codex，在你提到 <b className="font-semibold text-ink">Tallyo</b> 時使用它
+            {m.rich("agentTools", { tallyo: <b className="font-semibold text-ink">Tallyo</b> })}
           </CheckboxField>
         </div>
       ) : null}
@@ -130,18 +163,17 @@ function Connected({ agentTools }: { readonly agentTools: string | undefined }) 
   return (
     <Step
       visual={<ConnectionLogos connected />}
-      title="電腦已連接"
+      title={m("connected")}
       actions={
         <ButtonLink to="/" variant="primary" size="lg">
-          前往 Tallyo
+          {m("open")}
         </ButtonLink>
       }
     >
-      <p>你電腦上的 Claude Code 或 Codex 已經可以在問 Tallyo 裡使用。</p>
+      <p>{m("ready")}</p>
       {agentTools ? (
         <p className="mt-2">
-          在那台電腦的 Claude Code 或 Codex 裡，也可以請它「用{" "}
-          <code className="rounded bg-well px-1 py-0.5 font-mono text-13 text-ink-2">{agentTools}</code> 幫我…」。
+          {m.rich("askThere", { tools: <code className="rounded bg-well px-1 py-0.5 font-mono text-13 text-ink-2">{agentTools}</code> })}
         </p>
       ) : null}
     </Step>

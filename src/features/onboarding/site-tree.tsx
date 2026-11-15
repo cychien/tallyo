@@ -1,6 +1,12 @@
 import { initialOf } from "../../components/ui/avatar.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { ArtCard, ArtStage, Glass, GridArt } from "./art.js";
+
+const m = messages({
+  "zh-TW": { blog: "部落格", event: "活動頁", org: "組", yourOrg: "你的組織", orgLabel: "組織", main: "官方網站", addNow: "現在新增" },
+  en: { blog: "Blog", event: "Campaign page", org: "O", yourOrg: "Your organization", orgLabel: "Organization", main: "Website", addNow: "Adding now" },
+});
 
 interface Window {
   readonly address: string;
@@ -8,8 +14,8 @@ interface Window {
 }
 
 const PLACEHOLDERS: readonly Window[] = [
-  { address: "blog.example.com", name: "部落格" },
-  { address: "event.example.com", name: "活動頁" },
+  { address: "blog.example.com", name: m("blog") },
+  { address: "event.example.com", name: m("event") },
 ];
 
 /**
@@ -35,11 +41,11 @@ export function SiteTree({
               {orgAvatar ? (
                 <img src={orgAvatar} alt="" className="size-8 rounded-[9px] object-cover" />
               ) : (
-                <span className="grid size-8 place-items-center rounded-[9px] btn-primary-fill text-14 font-medium text-white">{initialOf(orgName || "組")}</span>
+                <span className="grid size-8 place-items-center rounded-[9px] btn-primary-fill text-14 font-medium text-white">{initialOf(orgName || m("org"))}</span>
               )}
               <div>
-                <b className="block max-w-[220px] truncate text-14 font-medium">{orgName || "你的組織"}</b>
-                <small className="block text-11 text-mute-2">組織</small>
+                <b className="block max-w-[220px] truncate text-14 font-medium">{orgName || m("yourOrg")}</b>
+                <small className="block text-11 text-mute-2">{m("orgLabel")}</small>
               </div>
             </ArtCard>
           </Glass>
@@ -52,7 +58,7 @@ export function SiteTree({
         </svg>
         <div className="grid grid-cols-[1fr_1.2fr_1fr] items-start gap-3.5">
           <SiteWindow window={siblings[0]!} />
-          <SiteWindow window={{ address: "example.com", name: "官方網站" }} main />
+          <SiteWindow window={{ address: "example.com", name: m("main") }} main />
           <SiteWindow window={siblings[1]!} />
         </div>
       </ArtStage>
@@ -63,7 +69,7 @@ export function SiteTree({
 function SiteWindow({ window, main = false }: { readonly window: Window; readonly main?: boolean }) {
   return (
     <div className="relative min-w-0">
-      {main ? <span className="absolute -top-[9px] right-3 z-[2] rounded-full bg-brand px-2 py-0.5 text-10.5 font-medium text-white shadow-[0_2px_6px_-2px_rgb(47_107_85/0.5)]">現在新增</span> : null}
+      {main ? <span className="absolute -top-[9px] right-3 z-[2] rounded-full bg-brand px-2 py-0.5 text-10.5 font-medium text-white shadow-[0_2px_6px_-2px_rgb(47_107_85/0.5)]">{m("addNow")}</span> : null}
       <Glass
         className="!rounded-[18px] !p-1.5"
         style={

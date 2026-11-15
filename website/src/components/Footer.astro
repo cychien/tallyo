@@ -1,18 +1,51 @@
 ---
-import { AUTHOR, DEMO, PRICING, PRIVACY, TERMS, UPCOMING } from "../lib/links";
+import { AUTHOR, linksFor } from "../lib/links";
 import wordmark from "../../../src/assets/brand/wordmark.svg";
+import { defineMessages, localeOf, translatedPath } from "../lib/i18n";
+
+const locale = localeOf(Astro);
+const { home, upcoming: UPCOMING, pricing, demo, privacy, terms } = linksFor(locale);
+const other = locale === "zh-TW" ? "en" : "zh-TW";
+const t = defineMessages({
+  "zh-TW": {
+    home: "Tallyo 首頁",
+    tagline: "簡單易用的網站流量追蹤工具，節省你的時間，直接顯示你需要的關鍵數據。",
+    features: "功能",
+    useCases: "使用情境",
+    resources: "比較與資源",
+    company: "公司",
+    pricing: "價格",
+    demo: "示範數據",
+    privacy: "隱私權政策",
+    terms: "服務條款",
+    switch: "English",
+  },
+  en: {
+    home: "Tallyo home",
+    tagline: "Simple website traffic analytics that saves you time and shows the numbers you need, straight away.",
+    features: "Features",
+    useCases: "Use cases",
+    resources: "Compare & resources",
+    company: "Company",
+    pricing: "Pricing",
+    demo: "Live demo",
+    privacy: "Privacy Policy",
+    terms: "Terms of Service",
+    switch: "中文",
+  },
+}).in(locale);
 ---
 
 <div class="rule top"></div>
 <footer class="foot">
-<div class="bd"><a href="/" aria-label="Tallyo 首頁"><img loading="lazy" decoding="async" src={wordmark.src} alt="Tallyo"></a><p>簡單易用的網站流量追蹤工具，節省你的時間，直接顯示你需要的關鍵數據。</p></div>
-<div><h5>功能</h5><ul><li><a href={UPCOMING.trends.href}>趨勢總覽</a></li><li><a href={UPCOMING.sources.href}>來源分析</a></li><li><a href={UPCOMING.funnels.href}>漏斗分析</a></li><li><a href={UPCOMING.notifications.href}>推播通知</a></li><li><a href={UPCOMING.links.href}>追蹤連結</a></li><li><a href={UPCOMING.ask.href}>問 Tallyo</a></li></ul></div>
-<div><h5>使用情境</h5><ul><li><a href={UPCOMING.ecommerce.href}>電商品牌</a></li><li><a href={UPCOMING.influencers.href}>網紅與團購</a></li><li><a href={UPCOMING.agencies.href}>代理商</a></li><li><a href={UPCOMING.content.href}>內容與部落格</a></li></ul></div>
-<div><h5>比較與資源</h5><ul><li><a href={UPCOMING.compareGa.href}>和 GA 比較</a></li><li><a href={UPCOMING.comparePlausible.href}>和 Plausible 比較</a></li><li><a href={UPCOMING.install.href}>安裝教學</a></li><li><a href={UPCOMING.docs.href}>文件</a></li><li><a href={UPCOMING.changelog.href}>更新紀錄</a></li></ul></div>
-<div><h5>公司</h5><ul><li><a href={PRICING}>價格</a></li><li><a href={DEMO}>示範數據</a></li><li><a href={UPCOMING.contact.href}>聯絡我們</a></li><li><a href={PRIVACY}>隱私權政策</a></li><li><a href={TERMS}>服務條款</a></li></ul></div>
+<div class="bd"><a href={home} aria-label={t("home")}><img loading="lazy" decoding="async" src={wordmark.src} alt="Tallyo"></a><p>{t("tagline")}</p></div>
+<div><h5>{t("features")}</h5><ul>{(["trends", "sources", "funnels", "notifications", "links", "ask"] as const).map((key) => <li><a href={UPCOMING[key].href}>{UPCOMING[key].title}</a></li>)}</ul></div>
+<div><h5>{t("useCases")}</h5><ul>{(["ecommerce", "influencers", "agencies", "content"] as const).map((key) => <li><a href={UPCOMING[key].href}>{UPCOMING[key].title}</a></li>)}</ul></div>
+<div><h5>{t("resources")}</h5><ul>{(["compareGa", "comparePlausible", "install", "docs", "changelog"] as const).map((key) => <li><a href={UPCOMING[key].href}>{UPCOMING[key].title}</a></li>)}</ul></div>
+<div><h5>{t("company")}</h5><ul><li><a href={pricing}>{t("pricing")}</a></li><li><a href={demo}>{t("demo")}</a></li><li><a href={UPCOMING.contact.href}>{UPCOMING.contact.title}</a></li><li><a href={privacy}>{t("privacy")}</a></li><li><a href={terms}>{t("terms")}</a></li></ul></div>
 </footer>
 <div class="rule"></div>
-<div class="base"><span>© 2026 Tallyo</span><span>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR}>Justin</a> in Taiwan</span></div>
+<div class="base"><span>© 2026 Tallyo</span><a class="lang" href={translatedPath(Astro.url.pathname, other)} hreflang={other === "zh-TW" ? "zh-Hant" : other} lang={other === "zh-TW" ? "zh-Hant" : other} data-locale={other}>{t("switch")}</a><span>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR}>Justin</a> in Taiwan</span></div>
 
 <style>
 .foot { display: grid; gap: 32px; max-width: 1040px; margin: 72px auto 0; padding: 40px 0 28px; grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr; margin-top: 0; }
@@ -35,6 +68,7 @@ import wordmark from "../../../src/assets/brand/wordmark.svg";
 .base a:hover { color: var(--ink); }
 .heart { color: #C0504A; }
 .base > span:last-child { margin-left: auto; }
+.base .lang { margin-left: 16px; }
 
 @media (max-width:900px) {
   .base { margin: 0 20px; }

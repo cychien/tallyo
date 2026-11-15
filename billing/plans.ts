@@ -1,15 +1,15 @@
 /**
- * D2, D4, D23: plans live in config; each price label matches its Polar product. A plan's Polar product id differs
+ * D2, D4, D23: plans live in config; each monthly price (NT$) matches its Polar product. A plan's Polar product id differs
  * between sandbox and production, so the config names the environment variable that holds it.
  */
 export const PLANS = {
   trial: {
-    label: "試用",
+    label: "Trial",
     monthlyEvents: 300_000,
     maxSites: 20,
     maxMembers: 10,
     retentionDays: 760,
-    priceLabel: "免費 14 天",
+    monthlyPrice: 0,
     polarProductEnv: undefined,
   },
   starter: {
@@ -18,7 +18,7 @@ export const PLANS = {
     maxSites: 5,
     maxMembers: 2,
     retentionDays: 760,
-    priceLabel: "每月 NT$299",
+    monthlyPrice: 299,
     polarProductEnv: "POLAR_PRODUCT_STARTER",
   },
   growth: {
@@ -27,7 +27,7 @@ export const PLANS = {
     maxSites: 20,
     maxMembers: 10,
     retentionDays: 760,
-    priceLabel: "每月 NT$890",
+    monthlyPrice: 890,
     polarProductEnv: "POLAR_PRODUCT_GROWTH",
   },
   scale: {
@@ -36,7 +36,7 @@ export const PLANS = {
     maxSites: null,
     maxMembers: null,
     retentionDays: 760,
-    priceLabel: "每月 NT$2,490",
+    monthlyPrice: 2490,
     polarProductEnv: "POLAR_PRODUCT_SCALE",
   },
 } as const satisfies Record<
@@ -49,7 +49,8 @@ export const PLANS = {
     /** Members plus pending invitations; null is no limit. */
     readonly maxMembers: number | null;
     readonly retentionDays: number;
-    readonly priceLabel: string;
+    /** NT$ a month; the trial is free. */
+    readonly monthlyPrice: number;
     readonly polarProductEnv: string | undefined;
   }
 >;

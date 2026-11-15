@@ -7,6 +7,36 @@ import { Button, IconButton } from "../../components/ui/button.js";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog.js";
 import { FormError, Input } from "../../components/ui/field.js";
 import { Dialog } from "../../components/ui/overlay.js";
+import { messages } from "../../i18n/index.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "管理對象",
+    description: "對象是在建立連結時順手新增的。改名後，報表裡的歷史數據會跟著新名字。",
+    empty: "還沒有對象。建立連結時在「對象」輸入名字就會新增。",
+    cancel: "取消",
+    save: "儲存",
+    links: "{n} 條連結",
+    rename: "把 {name} 改名",
+    delete: "刪除 {name}",
+    deleteTitle: "刪除對象「{name}」？",
+    deleteBody: "它的連結會留著、繼續轉址，只是不再屬於任何對象，報表也不再把它們算在這個對象下。",
+    deleteConfirm: "刪除",
+  },
+  en: {
+    title: "Manage partners",
+    description: "Partners are added as you create links. Renaming one moves its history in reports to the new name.",
+    empty: "No partners yet. Type a name in “Partner” when creating a link to add one.",
+    cancel: "Cancel",
+    save: "Save",
+    links: { one: "{n} link", other: "{n} links" },
+    rename: "Rename {name}",
+    delete: "Delete {name}",
+    deleteTitle: "Delete the partner “{name}”?",
+    deleteBody: "Its links stay and keep redirecting; they just no longer belong to a partner, and reports stop counting them under this one.",
+    deleteConfirm: "Delete",
+  },
+});
 
 /** 管理對象: rename or delete the people and channels links are made for. A deleted owner's links stay, without an owner. */
 export function OwnersDialog({
@@ -36,12 +66,12 @@ export function OwnersDialog({
       <Dialog
         open={open}
         onOpenChange={onOpenChange}
-        title="管理對象"
-        description="對象是在建立連結時順手新增的。改名後，報表裡的歷史數據會跟著新名字。"
+        title={m("title")}
+        description={m("description")}
         width={480}
       >
         {owners.length === 0 ? (
-          <p className="pb-3 text-13 text-mute">還沒有對象。建立連結時在「對象」輸入名字就會新增。</p>
+          <p className="pb-3 text-13 text-mute">{m("empty")}</p>
         ) : (
           <ul className="-mx-1 grid pb-2">
             {owners.map((owner) => (
@@ -56,18 +86,18 @@ export function OwnersDialog({
                   >
                     <Input autoFocus value={editing.name} onChange={(event) => setEditing({ id: owner.id, name: event.target.value })} maxLength={80} className="flex-1" />
                     <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
-                      取消
+                      {m("cancel")}
                     </Button>
                     <Button size="sm" variant="primary" type="submit" loading={rename.isPending}>
-                      儲存
+                      {m("save")}
                     </Button>
                   </form>
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 truncate text-13.5 text-ink">{owner.name}</span>
-                    <span className="text-12 text-mute-2">{owner.links} 條連結</span>
-                    <IconButton icon={PencilEdit02Icon} label={`把 ${owner.name} 改名`} onClick={() => setEditing({ id: owner.id, name: owner.name })} />
-                    <IconButton icon={Delete02Icon} label={`刪除 ${owner.name}`} onClick={() => setDeleting(owner)} />
+                    <span className="text-12 text-mute-2">{m("links", { n: owner.links })}</span>
+                    <IconButton icon={PencilEdit02Icon} label={m("rename", { name: owner.name })} onClick={() => setEditing({ id: owner.id, name: owner.name })} />
+                    <IconButton icon={Delete02Icon} label={m("delete", { name: owner.name })} onClick={() => setDeleting(owner)} />
                   </>
                 )}
               </li>
@@ -81,9 +111,9 @@ export function OwnersDialog({
         onOpenChange={(next) => {
           if (!next) setDeleting(null);
         }}
-        title={`刪除對象「${deleting?.name ?? ""}」？`}
-        description="它的連結會留著、繼續轉址，只是不再屬於任何對象，報表也不再把它們算在這個對象下。"
-        confirmLabel="刪除"
+        title={m("deleteTitle", { name: deleting?.name ?? "" })}
+        description={m("deleteBody")}
+        confirmLabel={m("deleteConfirm")}
         tone="danger"
         busy={remove.isPending}
         error={remove.error}

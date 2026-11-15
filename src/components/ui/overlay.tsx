@@ -6,8 +6,11 @@ import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import { Cancel01Icon, CheckIcon } from "@hugeicons/core-free-icons";
 import type { ReactElement, ReactNode } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon, type IconData } from "../icon.js";
+
+const m = messages({ "zh-TW": { close: "關閉" }, en: { close: "Close" } });
 
 const POPUP_MOTION =
   "origin-[var(--transform-origin)] transition-[opacity,scale] duration-100 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0";
@@ -47,7 +50,7 @@ export function Dialog({
                 <BaseDialog.Title className="text-13.5 font-medium text-ink sm:text-16">{title}</BaseDialog.Title>
                 {description ? <BaseDialog.Description className="mt-1 text-13 leading-relaxed text-mute">{description}</BaseDialog.Description> : null}
               </div>
-              <BaseDialog.Close aria-label="關閉" className="-mt-0.5 -mr-1.5 ml-auto grid size-8 shrink-0 place-items-center rounded-md text-mute-2 hover:bg-well hover:text-ink">
+              <BaseDialog.Close aria-label={m("close")} className="-mt-0.5 -mr-1.5 ml-auto grid size-8 shrink-0 place-items-center rounded-md text-mute-2 hover:bg-well hover:text-ink">
                 <Icon icon={Cancel01Icon} size={16} />
               </BaseDialog.Close>
             </div>

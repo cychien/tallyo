@@ -29,7 +29,8 @@ export interface PlanSummary {
   /** Members plus pending invitations; null is no limit. */
   readonly maxMembers: number | null;
   readonly retentionDays: number;
-  readonly priceLabel: string;
+  /** NT$ a month. */
+  readonly monthlyPrice: number;
 }
 
 export const billingActions = {
@@ -54,8 +55,8 @@ export const billingActions = {
     input: z.object({}),
     run: (): readonly PlanSummary[] =>
       PAID_PLAN_IDS.map((id) => {
-        const { label, monthlyEvents, maxSites, maxMembers, retentionDays, priceLabel } = PLANS[id];
-        return { id, label, monthlyEvents, maxSites, maxMembers, retentionDays, priceLabel };
+        const { label, monthlyEvents, maxSites, maxMembers, retentionDays, monthlyPrice } = PLANS[id];
+        return { id, label, monthlyEvents, maxSites, maxMembers, retentionDays, monthlyPrice };
       }),
   }),
 

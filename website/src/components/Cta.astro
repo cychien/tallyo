@@ -1,12 +1,20 @@
 ---
 import { art } from "../lib/art";
-import { SIGN_UP } from "../lib/links";
+import { APP } from "../lib/links";
+import { LOCALE_PARAM } from "../../../i18n/index.js";
 import appIconSrc from "../assets/app-icon.png";
 
 const appIcon = await art(appIconSrc, 64);
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const locale = localeOf(Astro);
+const t = defineMessages({
+  "zh-TW": { title: "馬上開始追蹤你的網站流量", site: "你的網站", start: "開始免費試用", noCard: "不用信用卡", oneLine: "貼一行程式碼就能裝", anySite: "電商、課程網站、SaaS 都能用" },
+  en: { title: "Start tracking your site's traffic today", site: "Your website", start: "Start free trial", noCard: "No credit card", oneLine: "One line of code to install", anySite: "For stores, course sites and SaaS" },
+}).in(locale);
 ---
 
-<section class="c-input"><img loading="lazy" decoding="async" class="c-icon" src={appIcon.src} srcset={appIcon.srcset} alt=""><h2>馬上開始追蹤你的網站流量</h2><form class="c-form" action={SIGN_UP} method="get"><label class="c-field"><span class="c-pre">https://</span><input class="c-ph" name="site" type="text" inputmode="url" autocomplete="url" placeholder="yourshop.com" aria-label="你的網站" /></label><button class="btn pri" type="submit">開始免費試用<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form><div class="cf"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>不用信用卡</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>貼一行程式碼就能裝</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>電商、課程網站、SaaS 都能用</span></div></section>
+<section class="c-input"><img loading="lazy" decoding="async" class="c-icon" src={appIcon.src} srcset={appIcon.srcset} alt=""><h2>{t("title")}</h2><form class="c-form" action={`${APP}/sign-up`} method="get"><input type="hidden" name={LOCALE_PARAM} value={locale} /><label class="c-field"><span class="c-pre">https://</span><input class="c-ph" name="site" type="text" inputmode="url" autocomplete="url" placeholder="yourshop.com" aria-label={t("site")} /></label><button class="btn pri" type="submit">{t("start")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form><div class="cf"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("noCard")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("oneLine")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("anySite")}</span></div></section>
 
 <style>
 .c-input { text-align: center; max-width: none; margin: 120px 0 0; border-radius: 0; padding: 80px 40px; background: linear-gradient(180deg,#FAFAF8 0%,#EEF5F1 22%,#EEF5F1 78%,#FAFAF8 100%); }

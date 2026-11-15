@@ -6,6 +6,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { eq } from "drizzle-orm";
 
+import { defineMessages, headersLocale, type Locale, requestLocale } from "./i18n/index.js";
 import { LINK_NEEDS_VERIFICATION, linksByItself, pendingLinkToken } from "./linking.js";
 import { PASSWORD_ERROR_CODES, type PasswordIdentity, type PasswordProblem, passwordProblem } from "./password.js";
 import { bold, button, type Email, paragraph, renderEmail } from "./platform/email.js";
@@ -35,7 +36,7 @@ export function createAuth(database: DatabaseHandle) {
       connectComputerPage: "/connect-computer",
       emailAndPassword: {
         enabled: true,
-        sendResetPassword: async ({ user, url }) => mailLater(resetPasswordMail(user.email, url)),
+        sendResetPassword: async ({ user, url }, request) => mailLater(resetPasswordMail(user.email, url, requestLocale(request))),
         resetPasswordTokenExpiresIn: RESET_TTL_S,
         revokeSessionsOnPasswordReset: true,
         // The reset link reached this inbox, so the address is proven.
@@ -51,7 +52,7 @@ export function createAuth(database: DatabaseHandle) {
           expiresIn: CODE_TTL_S,
           allowedAttempts: 5,
           disableSignUp: true,
-          sendVerificationOTP: async ({ email, otp }) => mailLater(codeMail(email, otp)),
+          sendVerificationOTP: async ({ email, otp }, ctx) => mailLater(codeMail(email, otp, ctx?.request ? requestLocale(ctx.request) : headersLocale(ctx?.headers))),
         }),
       ],
       hooks: { before: enforcePasswordPolicy },
@@ -161,34 +162,57 @@ function mailLater(mail: Mail): void {
   );
 }
 
-export function resetPasswordMail(to: string, url: string): Mail {
+const mails = defineMessages({
+  "zh-TW": {
+    resetSubject: "重設你的 Tallyo 密碼",
+    resetPreview: "連結 1 小時內有效。",
+    resetBody: "有人要求重設 {email} 在 Tallyo 的密碼。按下面的按鈕設定新密碼，連結 1 小時內有效。",
+    resetButton: "設定新密碼",
+    resetIgnore: "如果不是你，可以忽略這封信，你的密碼不會改變。",
+    codeSubject: "你的 Tallyo 驗證碼：{code}",
+    codePreview: "10 分鐘內有效。",
+    codeHeading: "你的 Tallyo 驗證碼",
+    codeBody: "輸入這組驗證碼，確認是你本人在登入 {email}：",
+    codeIgnore: "驗證碼 10 分鐘內有效。如果不是你本人在登入 Tallyo，可以忽略這封信。",
+  },
+  en: {
+    resetSubject: "Reset your Tallyo password",
+    resetPreview: "The link is valid for 1 hour.",
+    resetBody: "Someone asked to reset the Tallyo password for {email}. Use the button below to set a new password; the link is valid for 1 hour.",
+    resetButton: "Set a new password",
+    resetIgnore: "If this wasn't you, you can ignore this email. Your password won't change.",
+    codeSubject: "Your Tallyo code: {code}",
+    codePreview: "Valid for 10 minutes.",
+    codeHeading: "Your Tallyo code",
+    codeBody: "Enter this code to confirm it's you signing in as {email}:",
+    codeIgnore: "The code is valid for 10 minutes. If you aren't signing in to Tallyo, you can ignore this email.",
+  },
+});
+
+export function resetPasswordMail(to: string, url: string, locale: Locale): Mail {
+  const m = mails.in(locale);
   return {
     to,
     email: {
-      subject: "重設你的 Tallyo 密碼",
-      preview: "連結 1 小時內有效。",
-      heading: "重設你的 Tallyo 密碼",
-      blocks: [
-        paragraph("有人要求重設 ", bold(to), " 在 Tallyo 的密碼。按下面的按鈕設定新密碼，連結 1 小時內有效。"),
-        button("設定新密碼", url),
-        paragraph("如果不是你，可以忽略這封信，你的密碼不會改變。"),
-      ],
+      locale,
+      subject: m("resetSubject"),
+      preview: m("resetPreview"),
+      heading: m("resetSubject"),
+      blocks: [paragraph(...m.parts("resetBody", { email: bold(to) })), button(m("resetButton"), url), paragraph(m("resetIgnore"))],
     },
   };
 }
 
-export function codeMail(to: string, code: string): Mail {
+export function codeMail(to: string, code: string, locale: Locale): Mail {
+  const m = mails.in(locale);
   return {
     to,
     email: {
-      subject: `你的 Tallyo 驗證碼：${code}`,
-      preview: "10 分鐘內有效。",
-      heading: "你的 Tallyo 驗證碼",
-      blocks: [
-        paragraph("輸入這組驗證碼，確認是你本人在登入 ", bold(to), "："),
-        { code },
-        paragraph("驗證碼 10 分鐘內有效。如果不是你本人在登入 Tallyo，可以忽略這封信。"),
-      ],
+      locale,
+      subject: m("codeSubject", { code }),
+      preview: m("codePreview"),
+      heading: m("codeHeading"),
+      blocks: [paragraph(...m.parts("codeBody", { email: bold(to) })), { code }, paragraph(m("codeIgnore"))],
     },
   };
 }

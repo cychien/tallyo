@@ -2,9 +2,95 @@ import { useChat, useDevices, useLinkDevice, useSession } from "@parlor/client/r
 import { useMemo, useState } from "react";
 import { encode } from "uqr";
 
+import { intlLocale, messages } from "../i18n/index.js";
 import { PRIMARY, SECONDARY } from "./chat-items.js";
 import { Spinner } from "./icons.js";
 import { CommandBlock, Panel } from "./panel.js";
+
+const m = messages({
+  "zh-TW": {
+    qr: "用來連結這個裝置的 QR code",
+    linkThis: "連結這個裝置",
+    linkIntro: "連結以在這個裝置使用 {host} 上的 AI agent。",
+    expired: "代碼已過期，請重新產生",
+    continueBiometric: "以 Face ID 或 Touch ID 繼續",
+    noBiometric: "不使用生物辨識",
+    scan: "用已經連結的手機掃描，或在已連結的裝置打開問 Tallyo，選「連結其他裝置」並輸入這組代碼：",
+    onlyComputer: "還沒有其他已連結的裝置，請在 {host} 的終端機執行：",
+    noneNearby: "身邊沒有已連結的裝置？在 {host} 的終端機執行：",
+    validity: "代碼 15 分鐘內有效。",
+    yourComputer: "你的電腦",
+    yourAccount: "你的帳號",
+    confirmTitle: "連結 {device}？",
+    confirmBody: "它將能以 {account} 的身分，把請求送到 {computer} 上的 AI。只連結你帶在身邊的裝置。",
+    cancel: "取消",
+    linkBiometric: "以 Face ID 或 Touch ID 連結",
+    linkOther: "連結其他裝置",
+    confirmBiometric: "請用 Face ID 或 Touch ID 確認…",
+    linkedTitle: "{device} 已連結",
+    linkedBody: "它現在可以使用你的 AI 了。",
+    onComputerTitle: "在 {computer} 上連結 {device}",
+    noBiometricHere: "這個瀏覽器無法使用 Face ID 或 Touch ID，請在 {computer} 的終端機執行：",
+    codeLabel: "新裝置上顯示的代碼",
+    link: "連結",
+    devices: "已連結的裝置",
+    loading: "載入中…",
+    thisDevice: "這個裝置",
+    linkedBy: "由 {device} 連結",
+    joined: "{date} 加入",
+    notLinked: " · 未連結",
+    remove: "移除",
+    noBiometricYours: "這個瀏覽器無法使用 Face ID 或 Touch ID，請在你的電腦上執行：",
+    done: "完成",
+    removeThis: "移除這個裝置？之後要再連結一次才能使用你的 AI。",
+    removeOther: "移除 {device}？它將不能再使用你的 AI。",
+    removeBiometric: "以 Face ID 或 Touch ID 移除",
+    newlyLinked: "它現在可以使用你的 AI。如果不是你本人操作，請立即移除。",
+    noBiometricComputer: "這個瀏覽器無法使用 Face ID 或 Touch ID，請在電腦上執行：",
+    itsMe: "是我",
+  },
+  en: {
+    qr: "QR code for linking this device",
+    linkThis: "Link this device",
+    linkIntro: "Link to use the AI agent on {host} from this device.",
+    expired: "The code expired. Generate a new one",
+    continueBiometric: "Continue with Face ID or Touch ID",
+    noBiometric: "Continue without biometrics",
+    scan: "Scan with a phone that's already linked, or open Ask Tallyo on a linked device, choose “Link another device” and enter this code:",
+    onlyComputer: "No other linked devices yet. Run this in the terminal on {host}:",
+    noneNearby: "No linked device nearby? Run this in the terminal on {host}:",
+    validity: "The code is valid for 15 minutes.",
+    yourComputer: "your computer",
+    yourAccount: "your account",
+    confirmTitle: "Link {device}?",
+    confirmBody: "It will be able to send requests to the AI on {computer} as {account}. Only link devices you keep with you.",
+    cancel: "Cancel",
+    linkBiometric: "Link with Face ID or Touch ID",
+    linkOther: "Link another device",
+    confirmBiometric: "Confirm with Face ID or Touch ID…",
+    linkedTitle: "{device} is linked",
+    linkedBody: "It can now use your AI.",
+    onComputerTitle: "Link {device} on {computer}",
+    noBiometricHere: "This browser can't use Face ID or Touch ID. Run this in the terminal on {computer}:",
+    codeLabel: "Code shown on the new device",
+    link: "Link",
+    devices: "Linked devices",
+    loading: "Loading…",
+    thisDevice: "This device",
+    linkedBy: "Linked by {device}",
+    joined: "Added {date}",
+    notLinked: " · Not linked",
+    remove: "Remove",
+    noBiometricYours: "This browser can't use Face ID or Touch ID. Run this on your computer:",
+    done: "Done",
+    removeThis: "Remove this device? You'll need to link it again to use your AI.",
+    removeOther: "Remove {device}? It will no longer be able to use your AI.",
+    removeBiometric: "Remove with Face ID or Touch ID",
+    newlyLinked: "It can now use your AI. If this wasn't you, remove it right away.",
+    noBiometricComputer: "This browser can't use Face ID or Touch ID. Run this on the computer:",
+    itsMe: "It's me",
+  },
+});
 
 const formatCode = (code: string) => code.replace(/^(.{4})(.{4})(.{2})$/, "$1-$2-$3");
 
@@ -18,7 +104,7 @@ function LinkQr({ value }: { readonly value: string }) {
     <svg
       viewBox={`0 0 ${size} ${size}`}
       role="img"
-      aria-label="用來連結這個裝置的 QR code"
+      aria-label={m("qr")}
       shapeRendering="crispEdges"
       className="mx-auto size-40 rounded bg-white text-ink"
     >
@@ -33,9 +119,9 @@ export function LinkCard() {
   if (link.status !== "unlinked") return null;
   if (link.code === undefined) {
     return (
-      <Panel title="連結這個裝置">
-        <p>連結以在這個裝置使用 {link.hostName} 上的 AI agent。</p>
-        {link.expired ? <p>代碼已過期，請重新產生</p> : null}
+      <Panel title={m("linkThis")}>
+        <p>{m("linkIntro", { host: link.hostName })}</p>
+        {link.expired ? <p>{m("expired")}</p> : null}
         {link.error ? (
           <p role="alert" className="text-danger">
             {link.error}
@@ -43,11 +129,12 @@ export function LinkCard() {
         ) : null}
         <div className="flex flex-wrap gap-2 pt-1">
           <button type="button" onClick={() => void startLink()} disabled={link.busy} className={PRIMARY}>
-            {link.busy ? <Spinner size={14} /> : null}以 Face ID 或 Touch ID 繼續
+            {link.busy ? <Spinner size={14} /> : null}
+            {m("continueBiometric")}
           </button>
           {link.error ? (
             <button type="button" onClick={() => void startLink({ presence: false })} disabled={link.busy} className={SECONDARY}>
-              不使用生物辨識
+              {m("noBiometric")}
             </button>
           ) : null}
         </div>
@@ -55,10 +142,10 @@ export function LinkCard() {
     );
   }
   return (
-    <Panel title="連結這個裝置">
+    <Panel title={m("linkThis")}>
       {link.onlyComputer ? null : (
         <>
-          <p>用已經連結的手機掃描，或在已連結的裝置打開問 Tallyo，選「連結其他裝置」並輸入這組代碼：</p>
+          <p>{m("scan")}</p>
           {link.qr ? <LinkQr value={link.qr} /> : null}
           <p data-testid="link-code" className="text-center text-20 font-medium tracking-widest text-ink">
             {formatCode(link.code)}
@@ -67,11 +154,11 @@ export function LinkCard() {
       )}
       <p>
         {link.onlyComputer
-          ? `還沒有其他已連結的裝置，請在 ${link.hostName} 的終端機執行：`
-          : `身邊沒有已連結的裝置？在 ${link.hostName} 的終端機執行：`}
+          ? m("onlyComputer", { host: link.hostName })
+          : m("noneNearby", { host: link.hostName })}
       </p>
       {link.command ? <CommandBlock command={link.command} /> : null}
-      <p className="text-12 text-mute-2">代碼 15 分鐘內有效。</p>
+      <p className="text-12 text-mute-2">{m("validity")}</p>
     </Panel>
   );
 }
@@ -81,8 +168,8 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
   const { agents } = useChat();
   const session = useSession();
   const [code, setCode] = useState("");
-  const computer = agents[0]?.hostName ?? "你的電腦";
-  const account = session.status === "signed-in" ? session.user.email : "你的帳號";
+  const computer = agents[0]?.hostName ?? m("yourComputer");
+  const account = session.status === "signed-in" ? session.user.email : m("yourAccount");
   const close = () => {
     reset();
     setCode("");
@@ -90,16 +177,14 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
   };
   if (state.step === "confirm") {
     return (
-      <Panel title={`連結 ${state.device.name}？`} onClose={close}>
-        <p>
-          它將能以 {account} 的身分，把請求送到 {computer} 上的 AI。只連結你帶在身邊的裝置。
-        </p>
+      <Panel title={m("confirmTitle", { device: state.device.name })} onClose={close}>
+        <p>{m("confirmBody", { account, computer })}</p>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={close} className={SECONDARY}>
-            取消
+            {m("cancel")}
           </button>
           <button type="button" onClick={() => void confirm()} className={PRIMARY}>
-            以 Face ID 或 Touch ID 連結
+            {m("linkBiometric")}
           </button>
         </div>
       </Panel>
@@ -107,31 +192,31 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
   }
   if (state.step === "linking") {
     return (
-      <Panel title="連結其他裝置">
+      <Panel title={m("linkOther")}>
         <p className="flex items-center gap-2">
           <Spinner size={14} />
-          請用 Face ID 或 Touch ID 確認…
+          {m("confirmBiometric")}
         </p>
       </Panel>
     );
   }
   if (state.step === "linked") {
     return (
-      <Panel title={`${state.name} 已連結`} onClose={close}>
-        <p>它現在可以使用你的 AI 了。</p>
+      <Panel title={m("linkedTitle", { device: state.name })} onClose={close}>
+        <p>{m("linkedBody")}</p>
       </Panel>
     );
   }
   if (state.step === "on-computer") {
     return (
-      <Panel title={`在 ${computer} 上連結 ${state.device.name}`} onClose={close}>
-        <p>這個瀏覽器無法使用 Face ID 或 Touch ID，請在 {computer} 的終端機執行：</p>
+      <Panel title={m("onComputerTitle", { computer, device: state.device.name })} onClose={close}>
+        <p>{m("noBiometricHere", { computer })}</p>
         <CommandBlock command={state.command} />
       </Panel>
     );
   }
   return (
-    <Panel title="連結其他裝置" onClose={close}>
+    <Panel title={m("linkOther")} onClose={close}>
       <form
         className="flex flex-col gap-2"
         onSubmit={(event) => {
@@ -140,7 +225,7 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="text-12 text-mute-2">新裝置上顯示的代碼</span>
+          <span className="text-12 text-mute-2">{m("codeLabel")}</span>
           <input
             name="link-code"
             value={code}
@@ -160,7 +245,7 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
         <div className="flex justify-end">
           <button type="submit" disabled={code.trim() === "" || state.step === "checking"} className={PRIMARY}>
             {state.step === "checking" ? <Spinner size={14} /> : null}
-            連結
+            {m("link")}
           </button>
         </div>
       </form>
@@ -168,7 +253,7 @@ export function LinkADevicePanel({ onClose }: { readonly onClose: () => void }) 
   );
 }
 
-const shortDate = (at: string) => new Date(at).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" });
+const shortDate = (at: string) => new Date(at).toLocaleDateString(intlLocale, { month: "short", day: "numeric" });
 
 export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
   const { devices, removal, remove, reset } = useDevices();
@@ -181,11 +266,11 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
     onClose();
   };
   return (
-    <Panel title="已連結的裝置" onClose={close}>
+    <Panel title={m("devices")} onClose={close}>
       {devices === undefined ? (
         <p className="flex items-center gap-2">
           <Spinner size={14} />
-          載入中…
+          {m("loading")}
         </p>
       ) : (
         <ul className="divide-y divide-line-2">
@@ -199,11 +284,11 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
                   <div className="min-w-0">
                     <p className="text-ink wrap-anywhere">
                       {device.name}
-                      {device.current ? <span className="ml-1.5 text-12 text-faint">這個裝置</span> : null}
+                      {device.current ? <span className="ml-1.5 text-12 text-faint">{m("thisDevice")}</span> : null}
                     </p>
                     <p className="text-12 text-mute-2">
-                      {from ? `由 ${from} 連結` : `${shortDate(device.createdAt)} 加入`}
-                      {reporting.length > 0 && !linkedHere ? " · 未連結" : ""}
+                      {from ? m("linkedBy", { device: from }) : m("joined", { date: shortDate(device.createdAt) })}
+                      {reporting.length > 0 && !linkedHere ? m("notLinked") : ""}
                     </p>
                   </div>
                   {confirming === device.id ? null : (
@@ -215,17 +300,17 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
                       }}
                       className={SECONDARY}
                     >
-                      移除
+                      {m("remove")}
                     </button>
                   )}
                 </div>
                 {confirming !== device.id ? null : removal.step === "on-computer" && removal.id === device.id ? (
                   <>
-                    <p>這個瀏覽器無法使用 Face ID 或 Touch ID，請在你的電腦上執行：</p>
+                    <p>{m("noBiometricYours")}</p>
                     <CommandBlock command={removal.command} />
                     <div className="flex justify-end">
                       <button type="button" onClick={() => setConfirming(undefined)} className={SECONDARY}>
-                        完成
+                        {m("done")}
                       </button>
                     </div>
                   </>
@@ -233,8 +318,8 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
                   <>
                     <p>
                       {device.current
-                        ? "移除這個裝置？之後要再連結一次才能使用你的 AI。"
-                        : `移除 ${device.name}？它將不能再使用你的 AI。`}
+                        ? m("removeThis")
+                        : m("removeOther", { device: device.name })}
                     </p>
                     {removal.step === "error" && removal.id === device.id ? (
                       <p role="alert" className="text-danger">
@@ -250,11 +335,11 @@ export function DevicesPanel({ onClose }: { readonly onClose: () => void }) {
                         }}
                         className={SECONDARY}
                       >
-                        取消
+                        {m("cancel")}
                       </button>
                       <button type="button" disabled={busy} onClick={() => void remove(device.id)} className={PRIMARY}>
                         {busy ? <Spinner size={14} /> : null}
-                        以 Face ID 或 Touch ID 移除
+                        {m("removeBiometric")}
                       </button>
                     </div>
                   </>
@@ -278,8 +363,8 @@ export function LinkedNotices() {
         const failed =
           (removal.step === "error" || removal.step === "on-computer") && removal.id === device.id ? removal : undefined;
         return (
-          <Panel key={device.id} title={`${device.name} 已連結`}>
-            <p>它現在可以使用你的 AI。如果不是你本人操作，請立即移除。</p>
+          <Panel key={device.id} title={m("linkedTitle", { device: device.name })}>
+            <p>{m("newlyLinked")}</p>
             {failed?.step === "error" ? (
               <p role="alert" className="text-danger">
                 {failed.message}
@@ -287,7 +372,7 @@ export function LinkedNotices() {
             ) : null}
             {failed?.step === "on-computer" ? (
               <>
-                <p>這個瀏覽器無法使用 Face ID 或 Touch ID，請在電腦上執行：</p>
+                <p>{m("noBiometricComputer")}</p>
                 <CommandBlock command={failed.command} />
               </>
             ) : null}
@@ -303,10 +388,10 @@ export function LinkedNotices() {
                 className={`${PRIMARY} bg-danger enabled:hover:bg-danger-ink`}
               >
                 {removal.step === "removing" ? <Spinner size={14} /> : null}
-                移除
+                {m("remove")}
               </button>
               <button type="button" onClick={() => dismiss(device.id)} className={SECONDARY}>
-                是我
+                {m("itsMe")}
               </button>
             </div>
           </Panel>

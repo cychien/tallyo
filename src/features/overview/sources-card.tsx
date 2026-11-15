@@ -9,13 +9,46 @@ import { Delta, EmptyState, ShareBar, Skeleton } from "../../components/ui/feedb
 import { Menu, MenuCheckItem } from "../../components/ui/overlay.js";
 import { SourceLabel } from "../../components/ui/source-label.js";
 import { Rank, Table, Td, Th, Tr } from "../../components/ui/table.js";
-import { t } from "../../i18n/index.js";
+import { messages, t } from "../../i18n/index.js";
 import { channelColor, parseSource } from "../../lib/channels.js";
-import { changeOf, formatPercent } from "../../lib/format.js";
+import { changeOf, formatNumber, formatPercent } from "../../lib/format.js";
 import { MetricPicker } from "../report/metric-picker.js";
 import { changeKind, formatMetric, isRate } from "../report/metrics.js";
 import { settling, useSettledView } from "../report/settling.js";
 import { goalMetric, overviewLabel, SOURCE_METRICS } from "./metrics.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "來源排行",
+    empty: "這段期間沒有來源資料",
+    details: "詳細成效",
+    source: "來源",
+    visitors: "訪客",
+    change: "較前期",
+    share: "佔比",
+    shareOf: "佔 {percent}",
+    others: "其他 {n} 個來源",
+    perVisit: "計入每次造訪的來源",
+    by: "依",
+    model: "歸因模型",
+    attribution: "歸因",
+  },
+  en: {
+    title: "Top sources",
+    empty: "No source data for this period",
+    details: "Details",
+    source: "Source",
+    visitors: "Visitors",
+    change: "vs previous",
+    share: "Share",
+    shareOf: "{percent} of total",
+    others: "{n} other sources",
+    perVisit: "Credited to each visit's source",
+    by: "",
+    model: "Attribution model",
+    attribution: "attribution",
+  },
+});
 
 export const TOP_SOURCES = 6;
 
@@ -50,12 +83,12 @@ export function SourcesCard({
   return (
     <Card className="flex flex-col">
       <CardHeader
-        title="來源排行"
+        title={m("title")}
         actions={<MetricPicker value={metric} onChange={onMetric} metrics={SOURCE_METRICS} goals={goals.map((goal) => ({ key: goalMetric(goal.id), label: goal.name }))} />}
       />
       {sources ? (
         sources.rows.length === 0 ? (
-          <EmptyState icon={ChartHistogramIcon} title="這段期間沒有來源資料" className="flex-1 content-center" />
+          <EmptyState icon={ChartHistogramIcon} title={m("empty")} className="flex-1 content-center" />
         ) : (
           <div aria-busy={stale || undefined} className={settling(stale)}>
             <ChannelMix channels={channels} />
@@ -83,7 +116,7 @@ export function SourcesCard({
           search={(previous) => previous}
           className="ml-auto inline-flex shrink-0 items-center gap-1 text-12.5 font-medium text-mute-2 hover:text-ink-2"
         >
-          詳細成效
+          {m("details")}
           <Icon icon={ArrowRight02Icon} size={13} />
         </Link>
       </CardFooter>
@@ -122,16 +155,16 @@ function SourceTable({
     <Table>
       <thead>
         <tr>
-          <Th align="left">來源</Th>
-          {showVisitors ? <Th>訪客</Th> : null}
+          <Th align="left">{m("source")}</Th>
+          {showVisitors ? <Th>{m("visitors")}</Th> : null}
           <Th aria-sort="descending" className="font-medium text-ink">
             <span className="inline-flex items-center gap-0.5">
               {label}
               <Icon icon={ArrowDown02Icon} size={11} strokeWidth={2} />
             </span>
           </Th>
-          {comparing ? <Th>較前期</Th> : null}
-          <Th>佔比</Th>
+          {comparing ? <Th>{m("change")}</Th> : null}
+          <Th>{m("share")}</Th>
         </tr>
       </thead>
       <tbody>
@@ -152,7 +185,7 @@ function SourceTable({
                 <Td>{previous ? <Delta value={changeOf(value, before.get(row.value), changeKind(metric))} kind={changeKind(metric)} /> : <Skeleton className="ml-auto h-3 w-10" />}</Td>
               ) : null}
               <Td>
-                <span className="ml-auto block w-16" title={isRate(metric) || total <= 0 ? undefined : `佔 ${formatPercent((value ?? 0) / total)}`}>
+                <span className="ml-auto block w-16" title={isRate(metric) || total <= 0 ? undefined : m("shareOf", { percent: formatPercent((value ?? 0) / total) })}>
                   <ShareBar value={max > 0 ? (value ?? 0) / max : 0} color={channelColor(channel)} />
                 </span>
               </Td>
@@ -170,8 +203,7 @@ function OtherSources({ sources, metric }: { readonly sources: RankingResult; re
   const total = rest.reduce((sum, row) => sum + (row.values[metric] ?? 0), 0);
   return (
     <p className="border-t border-line-2 px-[18px] py-2.5 text-12 text-mute-2">
-      其他 {rest.length.toLocaleString("zh-TW")}
-      {sources.truncated ? "+" : ""} 個來源
+      {m("others", { n: `${formatNumber(rest.length)}${sources.truncated ? "+" : ""}` })}
       {isRate(metric) ? null : ` · ${formatMetric(metric, total, sources.meta.currency)}`}
     </p>
   );
@@ -180,12 +212,12 @@ function OtherSources({ sources, metric }: { readonly sources: RankingResult; re
 /** The model named on every attributed number (D49); the model itself can be changed here. */
 function AttributionCaption({ result, onChange }: { readonly result: RankingResult; readonly onChange: (attribution: AttributionModel) => void }) {
   const { attribution, lookbackDays } = result.meta;
-  if (!attribution) return <>計入每次造訪的來源</>;
+  if (!attribution) return <>{m("perVisit")}</>;
   return (
     <>
-      依
+      {m("by")}
       <Menu
-        label="歸因模型"
+        label={m("model")}
         width={200}
         triggerClassName="mx-0.5 font-medium text-ink-2 underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:underline data-[popup-open]:underline"
         trigger={t(`attribution.${attribution}`)}
@@ -196,7 +228,7 @@ function AttributionCaption({ result, onChange }: { readonly result: RankingResu
           </MenuCheckItem>
         ))}
       </Menu>
-      <span title={lookbackDays !== undefined ? t("attribution.lookback", { days: lookbackDays }) : undefined}>歸因</span>
+      <span title={lookbackDays !== undefined ? t("attribution.lookback", { days: lookbackDays }) : undefined}>{m("attribution")}</span>
     </>
   );
 }

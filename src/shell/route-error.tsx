@@ -4,6 +4,12 @@ import { useEffect } from "react";
 
 import { Button } from "../components/ui/button.js";
 import { EmptyState } from "../components/ui/feedback.js";
+import { messages } from "../i18n/index.js";
+
+const m = messages({
+  "zh-TW": { updated: "Tallyo 剛更新，正在重新載入", failed: "畫面載入時出了問題", reload: "重新整理", hint: "重新整理通常就能恢復。如果一直發生，請寫信告訴我們。" },
+  en: { updated: "Tallyo was just updated. Reloading…", failed: "Something went wrong loading this page", reload: "Reload", hint: "Reloading usually fixes it. If it keeps happening, please email us." },
+});
 
 const RELOADED_AT = "tallyo:chunk-reload";
 
@@ -37,14 +43,14 @@ export function RouteError({ error }: ErrorComponentProps) {
     <div className="grid min-h-[60dvh] place-items-center px-6">
       <EmptyState
         icon={Alert02Icon}
-        title={stale ? "Tallyo 剛更新，正在重新載入" : "畫面載入時出了問題"}
+        title={stale ? m("updated") : m("failed")}
         action={
           <Button variant="secondary" icon={RefreshIcon} onClick={() => window.location.reload()}>
-            重新整理
+            {m("reload")}
           </Button>
         }
       >
-        {stale ? null : "重新整理通常就能恢復。如果一直發生，請寫信告訴我們。"}
+        {stale ? null : m("hint")}
       </EmptyState>
     </div>
   );

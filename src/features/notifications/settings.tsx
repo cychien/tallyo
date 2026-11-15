@@ -11,9 +11,79 @@ import { Button } from "../../components/ui/button.js";
 import { SettingsCard } from "../../components/ui/card.js";
 import { Segmented, Switch } from "../../components/ui/choice.js";
 import { Dialog } from "../../components/ui/overlay.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { KindIcon } from "./kind-icon.js";
 import { currentEndpoint, PushDenied, type PushPlace, pushPlace, subscribe, unsubscribe } from "./push.js";
+
+const m = messages({
+  "zh-TW": {
+    blocked: "通知被封鎖了，請到手機的設定裡允許 Tallyo 傳送通知。",
+    failed: "沒有開成功，請再試一次。",
+    where: "送到哪裡",
+    web: "Tallyo 網頁版",
+    on: "已開啟",
+    thisPhone: "這支手機",
+    remove: "移除",
+    phone: "手機",
+    enable: "開啟通知",
+    setUpPhone: "設定手機推播",
+    unsupported: "這個瀏覽器收不到推播，請改用 Safari 或 Chrome 打開 Tallyo",
+    ready: "有好消息時推播到這支手機",
+    addToHome: "將 Tallyo 加到主畫面",
+    tapShare: "點下方的{share}",
+    share: "分享",
+    choose: "選{add}",
+    addHome: "加入主畫面",
+    scrollDown: "沒看到的話往下滑",
+    openFromHome: "從主畫面打開 Tallyo",
+    asksOnOpen: "一打開就會問你要不要開啟通知",
+    kinds: "通知類型",
+    pushTitle: "在手機上收推播",
+    done: "完成",
+    openSafari: "用 Safari 打開",
+    openSafariSub: "掃描後會在 Safari 開啟 Tallyo。用其他瀏覽器的話，請改用 Safari。",
+    addHomeSub: "點下方的{share}，往下滑選{add}。",
+    openFromHomeSub: "一打開就會問你要不要開啟通知，選「允許」。需要 iOS 16.4 以上。",
+    openChrome: "用 Chrome 打開",
+    openChromeSub: "掃描後會在 Chrome 開啟 Tallyo 的通知設定。",
+    enableSub: "按「開啟通知」，再按「允許」。",
+    qr: "用手機相機掃描，打開 Tallyo 的通知設定",
+  },
+  en: {
+    blocked: "Notifications are blocked. Allow Tallyo to send notifications in your phone's settings.",
+    failed: "That didn't work. Please try again.",
+    where: "Where they go",
+    web: "Tallyo on the web",
+    on: "On",
+    thisPhone: "This phone",
+    remove: "Remove",
+    phone: "Phone",
+    enable: "Turn on notifications",
+    setUpPhone: "Set up phone push",
+    unsupported: "This browser can't receive push notifications. Open Tallyo in Safari or Chrome instead",
+    ready: "Push good news to this phone",
+    addToHome: "Add Tallyo to your home screen",
+    tapShare: "Tap {share} below",
+    share: "Share",
+    choose: "Choose {add}",
+    addHome: "Add to Home Screen",
+    scrollDown: "Scroll down if you don't see it",
+    openFromHome: "Open Tallyo from the home screen",
+    asksOnOpen: "It asks right away whether to turn on notifications",
+    kinds: "Notification types",
+    pushTitle: "Get push notifications on your phone",
+    done: "Done",
+    openSafari: "Open in Safari",
+    openSafariSub: "Scanning opens Tallyo in Safari. If another browser opens, switch to Safari.",
+    addHomeSub: "Tap {share} below, scroll down and choose {add}.",
+    openFromHomeSub: "It asks right away whether to turn on notifications; choose “Allow”. Requires iOS 16.4 or later.",
+    openChrome: "Open in Chrome",
+    openChromeSub: "Scanning opens Tallyo's notification settings in Chrome.",
+    enableSub: "Tap “Turn on notifications”, then “Allow”.",
+    qr: "Scan with your phone's camera to open Tallyo's notification settings",
+  },
+});
 
 /** This browser and its push subscription, against what the server knows. */
 export function usePhonePush() {
@@ -36,7 +106,7 @@ export function usePhonePush() {
       await add.mutateAsync(subscription);
       setEndpoint(subscription.endpoint);
     } catch (caught) {
-      setError(caught instanceof PushDenied ? "通知被封鎖了，請到手機的設定裡允許 Tallyo 傳送通知。" : "沒有開成功，請再試一次。");
+      setError(caught instanceof PushDenied ? m("blocked") : m("failed"));
     } finally {
       setBusy(false);
     }
@@ -54,9 +124,9 @@ export function DeliveryCard() {
   const needsPhone = push.place === "desktop" ? devices.length === 0 : !push.subscribed;
 
   return (
-    <SettingsCard title="送到哪裡">
+    <SettingsCard title={m("where")}>
       <ul className="-mx-5 -mt-1 -mb-5 divide-y divide-line-2 border-t border-line-2">
-        <Row icon={<img src={mark} alt="" className="size-8" />} title="Tallyo 網頁版" />
+        <Row icon={<img src={mark} alt="" className="size-8" />} title={m("web")} />
         {devices.map((device) => (
           <Row
             key={device.id}
@@ -64,10 +134,10 @@ export function DeliveryCard() {
             title={
               <>
                 {device.device}
-                <StatusPill>已開啟</StatusPill>
+                <StatusPill>{m("on")}</StatusPill>
               </>
             }
-            sub={device.id === thisDevice ? "這支手機" : undefined}
+            sub={device.id === thisDevice ? m("thisPhone") : undefined}
             end={
               <Button
                 variant="ghost"
@@ -78,7 +148,7 @@ export function DeliveryCard() {
                   remove.mutate({ id: device.id });
                 }}
               >
-                移除
+                {m("remove")}
               </Button>
             }
           />
@@ -86,16 +156,16 @@ export function DeliveryCard() {
         {needsPhone ? (
           <Row
             icon={<AppIcon />}
-            title="手機"
+            title={m("phone")}
             sub={push.error ?? phoneHint(push.place)}
             error={push.error !== null}
             end={
               push.place === "ready" ? (
                 <Button onClick={() => void push.enable()} loading={push.busy} disabled={!push.settings?.pushKey}>
-                  開啟通知
+                  {m("enable")}
                 </Button>
               ) : push.place === "desktop" ? (
-                <Button onClick={() => setGuide(true)}>設定手機推播</Button>
+                <Button onClick={() => setGuide(true)}>{m("setUpPhone")}</Button>
               ) : undefined
             }
           >
@@ -109,9 +179,9 @@ export function DeliveryCard() {
 }
 
 function phoneHint(place: PushPlace): string {
-  if (place === "unsupported") return "這個瀏覽器收不到推播，請改用 Safari 或 Chrome 打開 Tallyo";
-  if (place === "ready") return "有好消息時推播到這支手機";
-  return "將 Tallyo 加到主畫面";
+  if (place === "unsupported") return m("unsupported");
+  if (place === "ready") return m("ready");
+  return m("addToHome");
 }
 
 function Row({
@@ -157,9 +227,9 @@ function AppIcon() {
 function HomeScreenSteps() {
   return (
     <ol className="mt-3 ml-12 grid gap-2.5 rounded-lg bg-sunk p-3.5 shadow-[inset_0_0_0_1px_var(--color-line)]">
-      <Step n={1} title={<>點下方的<Key icon={Share03Icon}>分享</Key></>} />
-      <Step n={2} title={<>選<Key icon={AddSquareIcon}>加入主畫面</Key></>} sub="沒看到的話往下滑" />
-      <Step n={3} title="從主畫面打開 Tallyo" sub="一打開就會問你要不要開啟通知" />
+      <Step n={1} title={m.rich("tapShare", { share: <Key icon={Share03Icon}>{m("share")}</Key> })} />
+      <Step n={2} title={m.rich("choose", { add: <Key icon={AddSquareIcon}>{m("addHome")}</Key> })} sub={m("scrollDown")} />
+      <Step n={3} title={m("openFromHome")} sub={m("asksOnOpen")} />
     </ol>
   );
 }
@@ -169,7 +239,7 @@ export function KindsCard() {
   const set = useActionMutation("setNotificationKind");
   const [pending, setPending] = useState<Readonly<Record<string, boolean>>>({});
   return (
-    <SettingsCard title="通知類型">
+    <SettingsCard title={m("kinds")}>
       <ul className="-mx-5 -mt-1 -mb-5 divide-y divide-line-2 border-t border-line-2">
         {data.kinds.map((kind) => {
           const on = pending[kind.id] ?? kind.on;
@@ -214,18 +284,18 @@ function PhonePushDialog({ open, onOpenChange }: { readonly open: boolean; reado
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="在手機上收推播"
+      title={m("pushTitle")}
       width={600}
       footer={
         <Button variant="primary" onClick={() => onOpenChange(false)}>
-          完成
+          {m("done")}
         </Button>
       }
     >
       <Segmented<Platform>
         value={platform}
         onChange={setPlatform}
-        label="手機"
+        label={m("phone")}
         options={[
           { value: "iphone", label: "iPhone" },
           { value: "android", label: "Android" },
@@ -236,14 +306,14 @@ function PhonePushDialog({ open, onOpenChange }: { readonly open: boolean; reado
         <ol className="grid content-start gap-4">
           {platform === "iphone" ? (
             <>
-              <Step n={1} title="用 Safari 打開" sub="掃描後會在 Safari 開啟 Tallyo。用其他瀏覽器的話，請改用 Safari。" big />
-              <Step n={2} title="加入主畫面" sub={<>點下方的<Key icon={Share03Icon}>分享</Key>，往下滑選<Key icon={AddSquareIcon}>加入主畫面</Key>。</>} big />
-              <Step n={3} title="從主畫面打開 Tallyo" sub="一打開就會問你要不要開啟通知，選「允許」。需要 iOS 16.4 以上。" big />
+              <Step n={1} title={m("openSafari")} sub={m("openSafariSub")} big />
+              <Step n={2} title={m("addHome")} sub={m.rich("addHomeSub", { share: <Key icon={Share03Icon}>{m("share")}</Key>, add: <Key icon={AddSquareIcon}>{m("addHome")}</Key> })} big />
+              <Step n={3} title={m("openFromHome")} sub={m("openFromHomeSub")} big />
             </>
           ) : (
             <>
-              <Step n={1} title="用 Chrome 打開" sub="掃描後會在 Chrome 開啟 Tallyo 的通知設定。" big />
-              <Step n={2} title="開啟通知" sub="按「開啟通知」，再按「允許」。" big />
+              <Step n={1} title={m("openChrome")} sub={m("openChromeSub")} big />
+              <Step n={2} title={m("enable")} sub={m("enableSub")} big />
             </>
           )}
         </ol>
@@ -282,7 +352,7 @@ function Qr({ value }: { readonly value: string }) {
     <svg
       viewBox={`0 0 ${size} ${size}`}
       role="img"
-      aria-label="用手機相機掃描，打開 Tallyo 的通知設定"
+      aria-label={m("qr")}
       shapeRendering="crispEdges"
       className="mx-auto size-[172px] rounded-[14px] bg-white p-2.5 text-ink shadow-[inset_0_0_0_1px_var(--color-line)]"
     >

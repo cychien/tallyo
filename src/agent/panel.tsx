@@ -1,6 +1,9 @@
 import { type ReactNode, useState } from "react";
 
+import { messages } from "../i18n/index.js";
 import { CheckIcon, CloseIcon, CopyIcon } from "./icons.js";
+
+const m = messages({ "zh-TW": { close: "關閉", copied: "已複製", copy: "複製指令" }, en: { close: "Close", copied: "Copied", copy: "Copy command" } });
 
 /** A card above the conversation for one task at a time: linking, devices, disconnecting. */
 export function Panel({
@@ -22,7 +25,7 @@ export function Panel({
         {onClose ? (
           <button
             type="button"
-            aria-label="關閉"
+            aria-label={m("close")}
             onClick={onClose}
             className="-mt-0.5 -mr-1 rounded-md p-1 text-faint hover:bg-well hover:text-ink"
           >
@@ -54,7 +57,7 @@ export function CommandBlock({ command }: { readonly command: string }) {
       </code>
       <button
         type="button"
-        aria-label={copied ? "已複製" : "複製指令"}
+        aria-label={copied ? m("copied") : m("copy")}
         onClick={copy}
         className="mt-0.5 shrink-0 rounded-md p-1.5 text-mute-2 hover:bg-white hover:text-ink"
       >

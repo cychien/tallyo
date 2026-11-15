@@ -1,16 +1,63 @@
 ---
 import mark from "../../../src/assets/brand/mark.webp";
 import wordmark from "../../../src/assets/brand/wordmark.svg";
-import { SECTIONS, SIGN_IN, SIGN_UP } from "../lib/links";
+import { linksFor } from "../lib/links";
+import { HTML_LANG, LOCALES } from "../../../i18n/index.js";
+import { defineMessages, localeOf, translatedPath } from "../lib/i18n";
+
+const locale = localeOf(Astro);
+const links = linksFor(locale);
+const LOCALE_NAMES = { "zh-TW": "繁體中文", en: "English" } as const;
+const t = defineMessages({
+  "zh-TW": { home: "Tallyo 首頁", main: "主要", signIn: "登入", trial: "免費試用 14 天", language: "語言 · Language" },
+  en: { home: "Tallyo home", main: "Main", signIn: "Sign in", trial: "Try free for 14 days", language: "Language · 語言" },
+}).in(locale);
 ---
 
 <header class="nav">
-  <a class="logo" href="/" aria-label="Tallyo 首頁"><img src={mark.src} alt="" /><img src={wordmark.src} alt="Tallyo" /></a>
-  <nav class="links" aria-label="主要">
-    {SECTIONS.map((section) => <a class="plain" href={section.href}>{section.label}</a>)}
+  <a class="logo" href={links.home} aria-label={t("home")}><img src={mark.src} alt="" /><img src={wordmark.src} alt="Tallyo" /></a>
+  <nav class="links" aria-label={t("main")}>
+    {links.sections.map((section) => <a class="plain" href={section.href}>{section.label}</a>)}
   </nav>
-  <div class="end"><a class="btn ghost" href={SIGN_IN}>登入</a><a class="btn pri" href={SIGN_UP}>免費試用 14 天</a></div>
+  <div class="end"><div class="langmenu" data-langmenu><button class="lbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" aria-label={t("language")} title={t("language")}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.38h4.5M17 8.38h-2.5m-3 0h3m-3 0V7m3 1.38c-.53 1.89-1.63 3.67-2.89 5.24M8.39 17c1.02-.94 2.17-2.09 3.22-3.38m0 0c-.65-.76-1.55-1.97-1.8-2.53m1.8 2.53 1.93 2.01"/><path d="M2.5 12c0-4.48 0-6.72 1.39-8.11S7.52 2.5 12 2.5s6.72 0 8.11 1.39S21.5 7.52 21.5 12s0 6.72-1.39 8.11S16.48 21.5 12 21.5s-6.72 0-8.11-1.39S2.5 16.48 2.5 12z"/></svg></button><div class="lpop" id="lang-menu" role="menu" aria-label={t("language")} hidden>{LOCALES.map((option) => <a role="menuitemradio" aria-checked={option === locale ? "true" : "false"} tabindex="-1" href={translatedPath(Astro.url.pathname, option)} hreflang={HTML_LANG[option]} lang={HTML_LANG[option]} data-locale={option}>{LOCALE_NAMES[option]}{option === locale ? <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> : null}</a>)}</div></div><a class="btn ghost" href={links.signIn}>{t("signIn")}</a><a class="btn pri" href={links.signUp}>{t("trial")}</a></div>
 </header>
+
+<script>
+  for (const menu of document.querySelectorAll<HTMLElement>("[data-langmenu]")) {
+    const button = menu.querySelector<HTMLButtonElement>("button")!;
+    const popup = menu.querySelector<HTMLElement>("[role=menu]")!;
+    const items = [...popup.querySelectorAll<HTMLAnchorElement>("a")];
+    const setOpen = (open: boolean, focus: "first" | "last" | "checked" | null = null) => {
+      popup.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+      if (!open) return;
+      const checked = items.find((item) => item.getAttribute("aria-checked") === "true");
+      (focus === "last" ? items.at(-1) : focus === "first" ? items[0] : checked ?? items[0])?.focus();
+    };
+    button.addEventListener("click", () => setOpen(popup.hidden, "checked"));
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setOpen(true, event.key === "ArrowDown" ? "first" : "last");
+      }
+    });
+    popup.addEventListener("keydown", (event) => {
+      const at = items.indexOf(document.activeElement as HTMLAnchorElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+      } else if (event.key === "Escape") {
+        setOpen(false);
+        button.focus();
+      } else if (event.key === "Tab") {
+        setOpen(false);
+      }
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!popup.hidden && !menu.contains(event.target as Node)) setOpen(false);
+    });
+  }
+</script>
 
 <style>
 .btn.ghost { color: var(--mute); font-weight: 500; }
@@ -22,6 +69,18 @@ import { SECTIONS, SIGN_IN, SIGN_UP } from "../lib/links";
 .plain { display: flex; align-items: center; gap: 3px; padding: 6px 10px; border-radius: 8px; font-size: 13.5px; color: var(--mute); }
 .plain:hover, .plain:focus-visible { color: var(--ink); background: var(--well); outline: none; }
 .nav .end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.langmenu { position: relative; margin-right: -7px; }
+.lbtn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #BAB7AF; transition: background-color 150ms, color 150ms; }
+.lbtn svg { width: 17px; height: 17px; transform: translateY(.5px); }
+.lbtn:hover, .lbtn:focus-visible, .lbtn[aria-expanded="true"] { color: var(--ink); background: var(--well); outline: none; }
+.lpop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; min-width: 168px; padding: 4px; border-radius: 12px; background: #fff; box-shadow: var(--shadow-card); transform-origin: top right; animation: lpop-in 120ms cubic-bezier(.23,1,.32,1); }
+.lpop[hidden] { display: none; }
+.lpop a { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 34px; padding: 0 10px; border-radius: 8px; font-size: 13.5px; color: var(--ink2); outline: none; }
+.lpop a:hover, .lpop a:focus-visible { background: var(--well); color: var(--ink); }
+.lpop a[aria-checked="true"] { font-weight: 500; color: var(--ink); }
+.lpop a svg { color: var(--green); stroke-width: 2.2; }
+@keyframes lpop-in { from { opacity: 0; transform: scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .lpop { animation: none; } }
 
 @media (max-width:900px) {
   .nav { gap: 12px; height: 56px; padding: 0 16px; }

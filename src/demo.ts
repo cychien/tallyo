@@ -1,4 +1,7 @@
 import { DEMO_API_PATH, DEMO_BASEPATH, DEMO_ORG_ID, DEMO_READY_MESSAGE, DEMO_SITE_ID } from "../demo/identity.js";
+import { messages } from "./i18n/index.js";
+
+const m = messages({ "zh-TW": { locked: "Demo 中未開放" }, en: { locked: "Not available in the demo" } });
 
 /**
  * The public demo is this app under `/demo` (demo/identity.ts), framed by the website. It reads
@@ -28,7 +31,7 @@ export function demoSignUpUrl(): string {
   return `${location.origin}/sign-up`;
 }
 
-export const DEMO_LOCKED_HINT = "Demo 中未開放";
+export const DEMO_LOCKED_HINT = m("locked");
 
 /** The site pages the demo opens; every other page sends it back to the overview. */
 const DEMO_PAGES = [/^\/sites\/[^/]+\/?$/, /^\/sites\/[^/]+\/(distribution|sources|funnels|goals)\/?$/];

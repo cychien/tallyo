@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { t } from "../../i18n/index.js";
+import { intlLocale, t } from "../../i18n/index.js";
 import type { Computed } from "./queries.js";
 
 /**
@@ -15,7 +15,7 @@ export function Freshness({ results }: { readonly results: readonly (Computed | 
   const now = useNow(oldest);
   if (oldest === undefined) return null;
   return (
-    <span role="status" className="whitespace-nowrap" title={new Date(oldest).toLocaleString("zh-TW")}>
+    <span role="status" className="whitespace-nowrap" title={new Date(oldest).toLocaleString(intlLocale)}>
       {refreshing ? <span className="sr-only">{t("freshness.refreshing")}</span> : null}
       {ago(now - oldest, oldest)}
     </span>
@@ -28,7 +28,7 @@ function ago(ms: number, at: number): string {
   if (seconds < 60) return t("freshness.seconds", { n: 30 });
   if (seconds < 3600) return t("freshness.minutes", { n: Math.floor(seconds / 60) });
   if (seconds < 86_400) return t("freshness.hours", { n: Math.floor(seconds / 3600) });
-  return t("freshness.date", { date: new Date(at).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" }) });
+  return t("freshness.date", { date: new Date(at).toLocaleDateString(intlLocale, { month: "short", day: "numeric" }) });
 }
 
 /** Re-reads the clock often enough to cross each step on time; the label itself only changes at a step. */

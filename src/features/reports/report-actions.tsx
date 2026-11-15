@@ -8,9 +8,49 @@ import { Button } from "../../components/ui/button.js";
 import { Field, FormError, Input, Textarea } from "../../components/ui/field.js";
 import { PinButton } from "../../components/ui/pin-button.js";
 import { Dialog, Menu, MenuItem, MenuSeparator } from "../../components/ui/overlay.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { chooseLatest, useIntent } from "../../lib/latest-intent.js";
 import type { SavedReport } from "./describe.js";
+
+const m = messages({
+  "zh-TW": {
+    unpin: "取消釘選",
+    pin: "釘選到側欄",
+    more: "{name} 的更多動作",
+    rename: "重新命名",
+    delete: "刪除",
+    renameTitle: "重新命名報表",
+    cancel: "取消",
+    save: "儲存",
+    name: "名稱",
+    description: "說明",
+    optional: "選填",
+    descriptionPlaceholder: "這份報表用來看什麼",
+    deleteTitle: "刪除報表？",
+    deleteConfirm: "刪除報表",
+    deleteBody: "「{name}」會從已存報表移除，無法復原。資料本身不受影響。",
+    deleteBodyPinned: "「{name}」會從已存報表和每個人的側欄移除，無法復原。資料本身不受影響。",
+  },
+  en: {
+    unpin: "Unpin",
+    pin: "Pin to sidebar",
+    more: "More actions for {name}",
+    rename: "Rename",
+    delete: "Delete",
+    renameTitle: "Rename report",
+    cancel: "Cancel",
+    save: "Save",
+    name: "Name",
+    description: "Description",
+    optional: "Optional",
+    descriptionPlaceholder: "What this report is for",
+    deleteTitle: "Delete report?",
+    deleteConfirm: "Delete report",
+    deleteBody: "“{name}” is removed from saved reports and can't be recovered. The data itself isn't affected.",
+    deleteBodyPinned: "“{name}” is removed from saved reports and everyone's sidebar, and can't be recovered. The data itself isn't affected.",
+  },
+});
 
 export function reportPinKey(reportId: string): string {
   return `report-pin:${reportId}`;
@@ -34,7 +74,7 @@ export function PinToggle({ siteId, report, size = "sm", className }: { readonly
       () => void queryClient.invalidateQueries({ queryKey }),
     );
   };
-  const label = pinned ? "取消釘選" : "釘選到側欄";
+  const label = pinned ? m("unpin") : m("pin");
   return <PinButton pinned={pinned} aria-label={label} title={label} iconSize={size === "sm" ? 14 : 16} onClick={toggle} className={cx(size === "sm" ? "h-[26px] w-5" : "h-8 w-6", className)} />;
 }
 
@@ -56,7 +96,7 @@ export function ReportMenu({
   return (
     <>
       <Menu
-        label={`${report.name} 的更多動作`}
+        label={m("more", { name: report.name })}
         align="end"
         triggerClassName={cx(
           "grid shrink-0 place-items-center text-ghost transition-colors outline-none hover:bg-well hover:text-ink-2 focus-visible:shadow-focus data-[popup-open]:bg-well data-[popup-open]:text-ink-2",
@@ -66,11 +106,11 @@ export function ReportMenu({
         trigger={<Icon icon={MoreHorizontalIcon} size={size === "sm" ? 14 : 16} />}
       >
         <MenuItem icon={PencilEdit02Icon} onSelect={() => setDialog("rename")}>
-          重新命名
+          {m("rename")}
         </MenuItem>
         <MenuSeparator />
         <MenuItem icon={Delete02Icon} tone="danger" onSelect={() => setDialog("delete")}>
-          刪除
+          {m("delete")}
         </MenuItem>
       </Menu>
       <RenameDialog siteId={siteId} report={report} open={dialog === "rename"} onOpenChange={(open) => setDialog(open ? "rename" : null)} />
@@ -97,15 +137,15 @@ function RenameDialog({ siteId, report, open, onOpenChange }: { readonly siteId:
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="重新命名報表"
+      title={m("renameTitle")}
       width={460}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            取消
+            {m("cancel")}
           </Button>
           <Button type="submit" form={`rename-${report.id}`} variant="primary" disabled={!trimmed} loading={update.isPending}>
-            儲存
+            {m("save")}
           </Button>
         </>
       }
@@ -119,17 +159,17 @@ function RenameDialog({ siteId, report, open, onOpenChange }: { readonly siteId:
           update.mutate({ siteId, reportId: report.id, name: trimmed, description: description.trim() || null }, { onSuccess: () => onOpenChange(false) });
         }}
       >
-        <Field label="名稱" htmlFor={`rename-${report.id}-name`}>
+        <Field label={m("name")} htmlFor={`rename-${report.id}-name`}>
           <Input id={`rename-${report.id}-name`} autoFocus maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
-        <Field label="說明" optional="選填" htmlFor={`rename-${report.id}-description`}>
+        <Field label={m("description")} optional={m("optional")} htmlFor={`rename-${report.id}-description`}>
           <Textarea
             id={`rename-${report.id}-description`}
             rows={3}
             maxLength={500}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            placeholder="這份報表用來看什麼"
+            placeholder={m("descriptionPlaceholder")}
           />
         </Field>
         <FormError error={update.error} />
@@ -165,22 +205,22 @@ function DeleteDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="刪除報表？"
+      title={m("deleteTitle")}
       width={440}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            取消
+            {m("cancel")}
           </Button>
           <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate({ siteId, reportId: report.id })}>
-            刪除報表
+            {m("deleteConfirm")}
           </Button>
         </>
       }
     >
       <div className="grid gap-3">
         <p className="text-13 leading-relaxed text-mute">
-          「{report.name}」會從已存報表{report.pinned ? "和每個人的側欄" : ""}移除，無法復原。資料本身不受影響。
+          {m(report.pinned ? "deleteBodyPinned" : "deleteBody", { name: report.name })}
         </p>
         <FormError error={remove.error} />
       </div>

@@ -3,6 +3,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 import { Avatar } from "../../../components/ui/avatar.js";
 import { SettingsNav, SettingsNavAnchor, SettingsNavGroup, SettingsSplit } from "../../../components/ui/settings-layout.js";
+import { messages } from "../../../i18n/index.js";
 import { canAdmin, useCurrentOrg } from "../../../lib/active-org.js";
 import { DeleteSiteSection } from "../../../features/settings/site/delete-site.js";
 import { GeneralSection } from "../../../features/settings/site/general.js";
@@ -12,6 +13,11 @@ import { useScrollSpy } from "../../../features/settings/site/scroll-spy.js";
 import { ServerApiSection } from "../../../features/settings/site/server-api.js";
 import { TrafficSection } from "../../../features/settings/site/traffic.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({
+  "zh-TW": { general: "一般", install: "安裝追蹤碼", server: "伺服器 API", traffic: "排除的流量", links: "追蹤連結", delete: "刪除網站", title: "網站設定", sections: "網站設定的區塊" },
+  en: { general: "General", install: "Install the snippet", server: "Server API", traffic: "Excluded traffic", links: "Tracked links", delete: "Delete site", title: "Site settings", sections: "Site settings sections" },
+});
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/settings")({
   staticData: {
@@ -25,12 +31,12 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/settings")({
 });
 
 const SECTIONS = [
-  { id: "general", label: "一般" },
-  { id: "install", label: "安裝追蹤碼" },
-  { id: "server", label: "伺服器 API" },
-  { id: "traffic", label: "排除的流量" },
-  { id: "links", label: "追蹤連結" },
-  { id: "delete", label: "刪除網站" },
+  { id: "general", label: m("general") },
+  { id: "install", label: m("install") },
+  { id: "server", label: m("server") },
+  { id: "traffic", label: m("traffic") },
+  { id: "links", label: m("links") },
+  { id: "delete", label: m("delete") },
 ] as const;
 
 const SECTION_IDS = SECTIONS.map((section) => section.id);
@@ -44,10 +50,10 @@ function SiteSettings() {
   if (!editable) return <Navigate to="/sites/$siteId" params={{ siteId }} replace />;
   return (
     <Page>
-      <PageHeader title="網站設定" />
+      <PageHeader title={m("title")} />
       <SettingsSplit
         nav={
-          <SettingsNav label="網站設定的區塊">
+          <SettingsNav label={m("sections")}>
             <SettingsNavGroup leading={<Avatar kind="site" name={site.name} seed={site.id} image={site.avatar} size={20} className="!rounded-[5px] !text-10" />} label={site.name} sub={site.domain}>
               {SECTIONS.map((section) => (
                 <SettingsNavAnchor key={section.id} target={section.id} active={active === section.id} onJump={jumpTo}>

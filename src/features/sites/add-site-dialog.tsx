@@ -5,11 +5,17 @@ import { type FormEvent, useEffect, useId } from "react";
 import { Button } from "../../components/ui/button.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { Dialog } from "../../components/ui/overlay.js";
+import { messages } from "../../i18n/index.js";
 import { errorMessage } from "../../lib/format.js";
 import { lastSite } from "../../shell/preferences.js";
 import { isFull } from "../billing/limits.js";
 import { UpgradeDialog } from "../billing/upgrade-dialog.js";
 import { SiteFields, useSiteDraft } from "./site-fields.js";
+
+const m = messages({
+  "zh-TW": { title: "新增網站", description: "新增後會給你這個網站的安裝追蹤碼。", cancel: "取消", add: "新增網站" },
+  en: { title: "Add site", description: "Once added, you'll get the site's tracking snippet.", cancel: "Cancel", add: "Add site" },
+});
 
 /** Adding another site from inside the app; it opens on the new site's install section. */
 export function AddSiteDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
@@ -53,15 +59,15 @@ export function AddSiteDialog({ open, onOpenChange }: { readonly open: boolean; 
       onOpenChange={(next) => {
         if (!leaving) onOpenChange(next);
       }}
-      title="新增網站"
-      description="新增後會給你這個網站的安裝追蹤碼。"
+      title={m("title")}
+      description={m("description")}
       footer={
         <>
           <Button variant="ghost" disabled={leaving} onClick={() => onOpenChange(false)}>
-            取消
+            {m("cancel")}
           </Button>
           <Button type="submit" form={formId} variant="primary" disabled={!draft.filled} loading={leaving}>
-            新增網站
+            {m("add")}
           </Button>
         </>
       }

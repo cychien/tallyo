@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
+import { LanguageToggle } from "../i18n/switch.js";
 import { Mark, Wordmark } from "./brand.js";
 import { LegalLinks } from "./legal.js";
 import { cx } from "../lib/cx.js";
@@ -35,6 +36,7 @@ export function SplitLayout({
           <span className="mr-auto">© {new Date().getFullYear()} Tallyo</span>
           {legal ? <LegalLinks /> : null}
           {footer}
+          <LanguageToggle />
         </footer>
       </section>
       {art ? (

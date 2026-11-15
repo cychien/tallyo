@@ -1,9 +1,12 @@
 import { Alert02Icon, ArrowDown02Icon, ArrowUp02Icon, CheckmarkCircle02Icon, Copy01Icon, InformationCircleIcon, CheckIcon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useState } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon, type IconData } from "../icon.js";
 import { Button, type ButtonSize } from "./button.js";
+
+const m = messages({ "zh-TW": { copy: "複製", copied: "已複製" }, en: { copy: "Copy", copied: "Copied" } });
 
 export type NoticeTone = "info" | "ok" | "warn" | "error";
 
@@ -44,7 +47,7 @@ export function useCopy(showFor = 1500): { readonly copied: boolean; readonly co
 
 export function CopyButton({
   value,
-  label = "複製",
+  label = m("copy"),
   variant = "secondary",
   size = "xs",
 }: {
@@ -56,7 +59,7 @@ export function CopyButton({
   const { copied, copy } = useCopy();
   return (
     <Button size={size} variant={variant} icon={copied ? CheckIcon : Copy01Icon} onClick={() => copy(value)}>
-      {copied ? "已複製" : label}
+      {copied ? m("copied") : label}
     </Button>
   );
 }

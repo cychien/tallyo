@@ -8,8 +8,58 @@ import { Card, CardHeader } from "../../components/ui/card.js";
 import { CopyButton, EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { SearchInput } from "../../components/ui/search-input.js";
 import { Table, Td, Th, Tr } from "../../components/ui/table.js";
+import { intlLocale, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatMoney, formatNumber } from "../../lib/format.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "事件",
+    matched: "符合 {shown} 筆，共 {total} 筆",
+    search: "搜尋事件、使用者或頁面",
+    noMatch: "沒有符合的事件",
+    empty: "還沒有事件",
+    emptyBody: "在另一個分頁打開你的網站並點幾個頁面，事件寫入後幾秒內會出現在這裡，這頁不用重新整理。",
+    expand: "展開",
+    time: "時間",
+    event: "事件",
+    user: "使用者",
+    page: "頁面",
+    source: "來源",
+    receivedAt: "收到於 {received}，發生於 {at}",
+    anonymous: "匿名訪客 {id}",
+    browser: "瀏覽器",
+    server: "伺服器",
+    revenue: "營收",
+    orderId: "訂單編號",
+    properties: "屬性",
+    copyJson: "複製 JSON",
+    noProperties: "這筆事件沒有帶屬性。",
+  },
+  en: {
+    title: "Events",
+    matched: "{shown} of {total} match",
+    search: "Search events, users or pages",
+    noMatch: "No matching events",
+    empty: "No events yet",
+    emptyBody: "Open your site in another tab and click around; events show up here within seconds of being written, no reload needed.",
+    expand: "Expand",
+    time: "Time",
+    event: "Event",
+    user: "User",
+    page: "Page",
+    source: "Source",
+    receivedAt: "Received {received}, happened {at}",
+    anonymous: "Anonymous visitor {id}",
+    browser: "Browser",
+    server: "Server",
+    revenue: "Revenue",
+    orderId: "Order ID",
+    properties: "Properties",
+    copyJson: "Copy JSON",
+    noProperties: "This event has no properties.",
+  },
+});
 
 const PAGEVIEW = "$pageview";
 
@@ -23,9 +73,9 @@ export function LiveEventsTable({ events, loading }: { readonly events: readonly
   return (
     <Card>
       <CardHeader
-        title="事件"
-        sub={!loading && needle ? `符合 ${formatNumber(shown.length)} 筆，共 ${formatNumber(events.length)} 筆` : undefined}
-        actions={<SearchInput value={search} onChange={setSearch} placeholder="搜尋事件、使用者或頁面" className="w-64" />}
+        title={m("title")}
+        sub={!loading && needle ? m("matched", { shown: formatNumber(shown.length), total: formatNumber(events.length) }) : undefined}
+        actions={<SearchInput value={search} onChange={setSearch} placeholder={m("search")} className="w-64" />}
       />
       {loading ? (
         <div className="grid gap-2 border-t border-line-2 px-[18px] py-4">
@@ -34,8 +84,8 @@ export function LiveEventsTable({ events, loading }: { readonly events: readonly
           ))}
         </div>
       ) : shown.length === 0 ? (
-        <EmptyState icon={Pulse01Icon} title={needle ? "沒有符合的事件" : "還沒有事件"} className="border-t border-line-2">
-          {needle ? null : "在另一個分頁打開你的網站並點幾個頁面，事件寫入後幾秒內會出現在這裡，這頁不用重新整理。"}
+        <EmptyState icon={Pulse01Icon} title={needle ? m("noMatch") : m("empty")} className="border-t border-line-2">
+          {needle ? null : m("emptyBody")}
         </EmptyState>
       ) : (
         <Table className="table-fixed">
@@ -49,12 +99,12 @@ export function LiveEventsTable({ events, loading }: { readonly events: readonly
           </colgroup>
           <thead>
             <tr>
-              <Th aria-label="展開" className="!pr-0" />
-              <Th align="left">時間</Th>
-              <Th align="left">事件</Th>
-              <Th align="left">使用者</Th>
-              <Th align="left">頁面</Th>
-              <Th align="left">來源</Th>
+              <Th aria-label={m("expand")} className="!pr-0" />
+              <Th align="left">{m("time")}</Th>
+              <Th align="left">{m("event")}</Th>
+              <Th align="left">{m("user")}</Th>
+              <Th align="left">{m("page")}</Th>
+              <Th align="left">{m("source")}</Th>
             </tr>
           </thead>
           <tbody>
@@ -72,7 +122,7 @@ export function LiveEventsTable({ events, loading }: { readonly events: readonly
                       <Icon icon={ArrowRight01Icon} size={14} className={cx("text-faint transition-transform", expanded && "rotate-90 text-ink-2")} />
                     </Td>
                     <Td align="left" className="text-13 text-ink-2 tabular-nums">
-                      <span title={`收到於 ${longTime(event.receivedAt)}，發生於 ${longTime(event.at)}`}>{clock(event.receivedAt)}</span>
+                      <span title={m("receivedAt", { received: longTime(event.receivedAt), at: longTime(event.at) })}>{clock(event.receivedAt)}</span>
                     </Td>
                     <Td align="left">
                       <EventName event={event} />
@@ -116,7 +166,7 @@ function EventName({ event }: { readonly event: LiveEvent }) {
 
 function Person({ event }: { readonly event: LiveEvent }) {
   return (
-    <span className="flex min-w-0 items-center gap-2" title={event.anonymous ? `匿名訪客 ${event.distinctId}` : event.distinctId}>
+    <span className="flex min-w-0 items-center gap-2" title={event.anonymous ? m("anonymous", { id: event.distinctId }) : event.distinctId}>
       <Avatar kind="visitor" name={event.distinctId} seed={event.distinctId} icon={event.anonymous ? UserIcon : undefined} size={22} className="!text-10" />
       <span className={cx("truncate text-13", event.anonymous ? "text-mute" : "font-medium text-ink")}>{event.distinctId}</span>
     </span>
@@ -127,7 +177,7 @@ function Source({ source }: { readonly source: LiveEvent["source"] }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-12.5 text-mute">
       <Icon icon={source === "browser" ? Globe02Icon : ServerStack01Icon} size={14} className="text-faint" />
-      {source === "browser" ? "瀏覽器" : "伺服器"}
+      {source === "browser" ? m("browser") : m("server")}
     </span>
   );
 }
@@ -137,8 +187,8 @@ function Details({ event }: { readonly event: LiveEvent }) {
     ...Object.entries(event.properties).map(([key, value]): [string, string] => [key, typeof value === "string" ? value : JSON.stringify(value)]),
     ...(event.revenue
       ? ([
-          ["營收", formatMoney(Number(event.revenue.amount), event.revenue.currency)],
-          ["訂單編號", event.revenue.orderId],
+          [m("revenue"), formatMoney(Number(event.revenue.amount), event.revenue.currency)],
+          [m("orderId"), event.revenue.orderId],
         ] as [string, string][])
       : []),
   ];
@@ -146,13 +196,13 @@ function Details({ event }: { readonly event: LiveEvent }) {
     <tr className="border-b border-line-2 bg-[#fbfaf7]">
       <td colSpan={6} className="py-4 pr-[18px] pl-[52px] shadow-[inset_3px_0_0_var(--color-brand)]">
         <div className="flex max-w-[720px] items-center">
-          <h3 className="text-12 font-medium text-mute-2">屬性</h3>
+          <h3 className="text-12 font-medium text-mute-2">{m("properties")}</h3>
           <span className="ml-auto">
-            <CopyButton value={JSON.stringify(event, null, 2)} label="複製 JSON" />
+            <CopyButton value={JSON.stringify(event, null, 2)} label={m("copyJson")} />
           </span>
         </div>
         {entries.length === 0 ? (
-          <p className="mt-2 text-12.5 text-mute-2">這筆事件沒有帶屬性。</p>
+          <p className="mt-2 text-12.5 text-mute-2">{m("noProperties")}</p>
         ) : (
           <dl className="mt-2 grid max-w-[720px] grid-cols-[160px_minmax(0,1fr)] text-13">
             {entries.map(([key, value]) => (
@@ -171,9 +221,9 @@ function Details({ event }: { readonly event: LiveEvent }) {
 }
 
 function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  return new Date(iso).toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
 }
 
 function longTime(iso: string): string {
-  return new Date(iso).toLocaleString("zh-TW", { hourCycle: "h23" });
+  return new Date(iso).toLocaleString(intlLocale, { hourCycle: "h23" });
 }

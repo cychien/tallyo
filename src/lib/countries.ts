@@ -1,10 +1,14 @@
-const regionNames = new Intl.DisplayNames(["zh-Hant-TW"], { type: "region" });
+import { intlLocale, locale, messages } from "../i18n/index.js";
 
-const SHORT_NAMES: Readonly<Record<string, string>> = { HK: "香港", MO: "澳門" };
+const m = messages({ "zh-TW": { unknown: "未知" }, en: { unknown: "Unknown" } });
 
-/** A country's zh-TW name from its ISO 3166-1 alpha-2 code: TW → 台灣. Unknown codes show as they are. */
+const regionNames = new Intl.DisplayNames([locale === "zh-TW" ? "zh-Hant-TW" : intlLocale], { type: "region" });
+
+const SHORT_NAMES: Readonly<Record<string, string>> = locale === "zh-TW" ? { HK: "香港", MO: "澳門" } : { HK: "Hong Kong", MO: "Macao" };
+
+/** A country's name in the app's language from its ISO 3166-1 alpha-2 code: TW → 台灣. Unknown codes show as they are. */
 export function countryName(code: string): string {
-  if (!code) return "未知";
+  if (!code) return m("unknown");
   const upper = code.toUpperCase();
   if (SHORT_NAMES[upper]) return SHORT_NAMES[upper];
   if (!/^[A-Z]{2}$/.test(upper)) return code;

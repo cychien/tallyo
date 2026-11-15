@@ -5,6 +5,7 @@ import { Icon } from "../../components/icon.js";
 import { Card } from "../../components/ui/card.js";
 import { Segmented } from "../../components/ui/choice.js";
 import { Menu, MenuCheckItem } from "../../components/ui/overlay.js";
+import { messages } from "../../i18n/index.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
 import { isSettling, useSettledView } from "../report/settling.js";
 import { CardBar } from "./card-bar.js";
@@ -14,10 +15,27 @@ import type { DistributionPage } from "./page.js";
 import { type CardRanking, RankingBars, rankingRows, useRanking } from "./ranking.js";
 import { type AcquisitionTab, UTM_DIMENSIONS, type UtmDimension } from "./view.js";
 
-const TAB_LABELS: Readonly<Record<AcquisitionTab, string>> = { channel: "渠道", referrer: "來源網域", campaign: "活動", search_keyword: "關鍵字", utm: "UTM" };
+const m = messages({
+  "zh-TW": {
+    channel: "渠道", referrer: "來源網域", campaign: "活動", search_keyword: "關鍵字", utm: "UTM",
+    ranking: "{name}排行", utmRanking: "{name} 排行",
+    metric: "來源排行的指標", dimension: "來源維度", utmField: "UTM 欄位",
+  },
+  en: {
+    channel: "Channel", referrer: "Referrer", campaign: "Campaign", search_keyword: "Keyword", utm: "UTM",
+    ranking: "Top {name}", utmRanking: "Top {name}",
+    metric: "Metric for the source ranking", dimension: "Source dimension", utmField: "UTM field",
+  },
+});
+const RANKING_NAMES = messages({
+  "zh-TW": { channel: "渠道", referrer: "來源網域", campaign: "活動", search_keyword: "關鍵字", utm: "UTM" },
+  en: { channel: "channels", referrer: "referrers", campaign: "campaigns", search_keyword: "keywords", utm: "UTM" },
+});
+
+const TAB_LABELS: Readonly<Record<AcquisitionTab, string>> = { channel: m("channel"), referrer: m("referrer"), campaign: m("campaign"), search_keyword: m("search_keyword"), utm: m("utm") };
 
 export function acquisitionRanking(tab: AcquisitionTab, utm: UtmDimension): CardRanking {
-  return { dimension: tab === "utm" ? utm : tab, options: { detail: "revenue" }, label: `${tab === "utm" ? `${utm} ` : TAB_LABELS[tab]}排行` };
+  return { dimension: tab === "utm" ? utm : tab, options: { detail: "revenue" }, label: tab === "utm" ? m("utmRanking", { name: utm }) : m("ranking", { name: RANKING_NAMES(tab) }) };
 }
 
 /** Where visitors came from: channel, referrer domain, campaign, keyword or a UTM field. */
@@ -49,13 +67,13 @@ export function AcquisitionCard({
         end={
           <>
             {onSave ? <SaveChartButton chart={spec.label} onClick={onSave} /> : null}
-            <MetricMenu label="來源排行的指標" value={metric} onChange={(next) => onChange({ acquisitionMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ acquisitionMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
           </>
         }
       >
         <Segmented
           size="sm"
-          label="來源維度"
+          label={m("dimension")}
           value={tab}
           onChange={(next) => onChange({ acquisition: next })}
           options={(Object.keys(TAB_LABELS) as AcquisitionTab[]).map((value) => ({ value, label: TAB_LABELS[value] }))}
@@ -73,7 +91,7 @@ export function AcquisitionCard({
         labelHeader={
           shown.tab === "utm" ? (
             <Menu
-              label="UTM 欄位"
+              label={m("utmField")}
               triggerClassName="-ml-1 flex h-6 items-center gap-1 rounded-[6px] px-1 text-12 font-medium text-ink-2 outline-none hover:bg-well focus-visible:shadow-focus data-[popup-open]:bg-well"
               trigger={
                 <>

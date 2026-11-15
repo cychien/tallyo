@@ -1,7 +1,10 @@
 import { Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon } from "../icon.js";
+
+const m = messages({ "zh-TW": { clear: "清除搜尋" }, en: { clear: "Clear search" } });
 
 /** A toolbar search box (32px, like the toolbar selects) with a clear button once it has text. */
 export function SearchInput({
@@ -34,7 +37,7 @@ export function SearchInput({
         className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-mute-2 [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
-        <button type="button" aria-label="清除搜尋" onClick={() => onChange("")} className="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-well hover:text-ink">
+        <button type="button" aria-label={m("clear")} onClick={() => onChange("")} className="grid size-6 shrink-0 place-items-center rounded-sm text-faint hover:bg-well hover:text-ink">
           <Icon icon={Cancel01Icon} size={13} />
         </button>
       ) : null}

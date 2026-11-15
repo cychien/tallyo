@@ -2,8 +2,14 @@ import { ensureActionQueryData } from "@parlor/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { SettingsPaneHeader } from "../../../components/ui/settings-layout.js";
+import { messages } from "../../../i18n/index.js";
 import { canAdmin, useCurrentOrg } from "../../../lib/active-org.js";
 import { InviteCard, MembersCard, PendingInvitationsCard } from "../../../features/settings/members.js";
+
+const m = messages({
+  "zh-TW": { title: "成員", description: "{org}的每一位成員都能看到組織裡所有網站的報表。" },
+  en: { title: "Members", description: "Every member of {org} can see the reports of every site in the organization." },
+});
 
 export const Route = createFileRoute("/_org/_shell/settings/members")({
   staticData: {
@@ -20,7 +26,7 @@ function Members() {
   const admin = canAdmin(org.role);
   return (
     <>
-      <SettingsPaneHeader title="成員" description={`${org.name}的每一位成員都能看到組織裡所有網站的報表。`} />
+      <SettingsPaneHeader title={m("title")} description={m("description", { org: org.name })} />
       {admin ? <InviteCard /> : null}
       <MembersCard />
       {admin ? <PendingInvitationsCard /> : null}

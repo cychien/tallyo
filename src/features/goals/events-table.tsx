@@ -7,9 +7,43 @@ import { Card, CardHeader } from "../../components/ui/card.js";
 import { Delta, EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { pageOf, Pagination } from "../../components/ui/pagination.js";
 import { SortTh, Table, Td, Th, Tr } from "../../components/ui/table.js";
-import { changeOf, formatNumber, formatRelative } from "../../lib/format.js";
+import { intlLocale, messages } from "../../i18n/index.js";
+import { changeOf, formatNumber, formatRelative, joinList } from "../../lib/format.js";
 import { settling } from "../report/settling.js";
 import type { EventRow, Goal } from "./queries.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "事件",
+    sub: "網站送來的所有事件",
+    empty: "這段期間沒有自訂事件",
+    event: "事件",
+    events: "觸發次數",
+    visitors: "觸發人數",
+    change: "較前期",
+    lastSeen: "最近一次",
+    goal: "目標",
+    goalOf: "目標：{name}",
+    andMore: " 等 {n} 個",
+    makeGoal: "設為目標",
+    summary: "第 {first}–{last} 個，共 {total} 個事件",
+  },
+  en: {
+    title: "Events",
+    sub: "Every event the site sends",
+    empty: "No custom events in this period",
+    event: "Event",
+    events: "Times triggered",
+    visitors: "People",
+    change: "vs previous",
+    lastSeen: "Last seen",
+    goal: "Goal",
+    goalOf: "Goal: {name}",
+    andMore: " and {n} more",
+    makeGoal: "Make it a goal",
+    summary: "{first}–{last} of {total} events",
+  },
+});
 
 type SortKey = "events" | "visitors" | "change" | "lastSeenAt";
 
@@ -69,7 +103,7 @@ export function EventsTable({
 
   return (
     <Card>
-      <CardHeader title="事件" sub="網站送來的所有事件" />
+      <CardHeader title={m("title")} sub={m("sub")} />
       {loading && rows.length === 0 ? (
         <div className="grid gap-2 border-t border-line-2 px-[18px] py-4">
           {[0, 1, 2].map((index) => (
@@ -77,28 +111,28 @@ export function EventsTable({
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState icon={FlashIcon} title="這段期間沒有自訂事件" className="border-t border-line-2" />
+        <EmptyState icon={FlashIcon} title={m("empty")} className="border-t border-line-2" />
       ) : (
         <>
           <Table aria-busy={stale || undefined} className={settling(stale)}>
             <thead>
               <tr>
-                <Th align="left">事件</Th>
+                <Th align="left">{m("event")}</Th>
                 <SortTh active={sort.key === "events"} order={sort.order} onSort={() => sortBy("events")}>
-                  觸發次數
+                  {m("events")}
                 </SortTh>
                 <SortTh active={sort.key === "visitors"} order={sort.order} onSort={() => sortBy("visitors")}>
-                  觸發人數
+                  {m("visitors")}
                 </SortTh>
                 {comparing ? (
                   <SortTh active={sort.key === "change"} order={sort.order} onSort={() => sortBy("change")}>
-                    較前期
+                    {m("change")}
                   </SortTh>
                 ) : null}
                 <SortTh active={sort.key === "lastSeenAt"} order={sort.order} onSort={() => sortBy("lastSeenAt")}>
-                  最近一次
+                  {m("lastSeen")}
                 </SortTh>
-                <Th aria-label="目標" />
+                <Th aria-label={m("goal")} />
               </tr>
             </thead>
             <tbody>
@@ -121,19 +155,19 @@ export function EventsTable({
                       </Td>
                     ) : null}
                     <Td className="text-mute-2">
-                      {row.lastSeenAt ? <span title={new Date(row.lastSeenAt).toLocaleString("zh-TW")}>{formatRelative(row.lastSeenAt, now)}</span> : "–"}
+                      {row.lastSeenAt ? <span title={new Date(row.lastSeenAt).toLocaleString(intlLocale)}>{formatRelative(row.lastSeenAt, now)}</span> : "–"}
                     </Td>
                     <Td>
                       {usedBy.length > 0 ? (
                         <Badge tone="brand" className="max-w-56">
-                          <span className="truncate" title={usedBy.map((goal) => goal.name).join("、")}>
-                            目標：{usedBy[0]!.name}
-                            {usedBy.length > 1 ? ` 等 ${usedBy.length} 個` : ""}
+                          <span className="truncate" title={joinList(usedBy.map((goal) => goal.name))}>
+                            {m("goalOf", { name: usedBy[0]!.name })}
+                            {usedBy.length > 1 ? m("andMore", { n: usedBy.length - 1 }) : ""}
                           </span>
                         </Badge>
                       ) : canAdmin ? (
                         <Button size="xs" className="!h-7 !px-2.5" onClick={() => onMakeGoal(row.name)}>
-                          設為目標
+                          {m("makeGoal")}
                         </Button>
                       ) : null}
                     </Td>
@@ -146,7 +180,7 @@ export function EventsTable({
             page={shown.current}
             pages={shown.pages}
             onPage={setPage}
-            summary={`第 ${shown.first}–${shown.last} 個，共 ${formatNumber(rows.length)}${truncated ? "+" : ""} 個事件`}
+            summary={m("summary", { first: shown.first, last: shown.last, total: `${formatNumber(rows.length)}${truncated ? "+" : ""}` })}
           />
         </>
       )}

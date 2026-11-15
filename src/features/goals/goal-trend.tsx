@@ -3,10 +3,13 @@ import { SeriesChips } from "../../components/charts/series-chips.js";
 import { TrendChart, type TrendRow } from "../../components/charts/trend-chart.js";
 import { Card } from "../../components/ui/card.js";
 import { Skeleton } from "../../components/ui/feedback.js";
+import { messages } from "../../i18n/index.js";
 import { formatCompact, formatNumber } from "../../lib/format.js";
 import { settling, useSettledView } from "../report/settling.js";
 import { bucketTick, bucketTitle, currentBucket } from "../report/trend.js";
 import { conversionsKey } from "./queries.js";
+
+const m = messages({ "zh-TW": { hint: "在下方勾選目標，比較它們的完成人數趨勢。" }, en: { hint: "Check goals below to compare how many people complete them over time." } });
 
 export interface CheckedGoal {
   readonly id: string;
@@ -53,7 +56,7 @@ export function GoalTrendCard({
         {checked.length > 0 ? (
           <SeriesChips series={checked.map((goal) => ({ key: goal.id, label: goal.name, color: goal.color }))} onRemove={onRemove} />
         ) : (
-          <p className="text-12.5 text-mute-2">在下方勾選目標，比較它們的完成人數趨勢。</p>
+          <p className="text-12.5 text-mute-2">{m("hint")}</p>
         )}
       </div>
       <div className="px-[18px] pt-1 pb-3">

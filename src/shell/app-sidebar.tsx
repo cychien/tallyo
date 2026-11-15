@@ -11,6 +11,7 @@ import { useLocked } from "../features/billing/lock.js";
 import { isFunnel } from "../features/funnels/steps.js";
 import type { SavedReport } from "../features/reports/describe.js";
 import { reportPinKey } from "../features/reports/report-actions.js";
+import { messages } from "../i18n/index.js";
 import { useIntents } from "../lib/latest-intent.js";
 import { useCanAdmin } from "../lib/active-org.js";
 import { cx } from "../lib/cx.js";
@@ -20,6 +21,11 @@ import { LIVE_EVENTS, PROMOTION_PAGES, SITE_PAGES, SITE_SETTINGS } from "./nav.j
 import { sidebarMode } from "./preferences.js";
 import { SiteSwitcher } from "./site-switcher.js";
 import { UserMenu } from "./user-menu.js";
+
+const m = messages({
+  "zh-TW": { main: "主要導覽", home: "Tallyo 首頁", expand: "展開側欄", collapse: "收合側欄", analytics: "分析", promotion: "推廣", site: "網站", settings: "設定", pinned: "釘選的報表" },
+  en: { main: "Main navigation", home: "Tallyo home", expand: "Expand sidebar", collapse: "Collapse sidebar", analytics: "Analytics", promotion: "Promotion", site: "Site", settings: "Settings", pinned: "Pinned reports" },
+});
 
 const ITEM =
   "flex h-8 min-w-0 items-center gap-2.5 rounded-md px-2.5 text-13.5 text-ink-2 transition-colors outline-none hover:bg-ink/[0.04] focus-visible:shadow-focus [&_svg]:text-mute-2";
@@ -36,7 +42,7 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
   const onPinned = !collapsed && pinned.some((report) => report.id === reportId);
   return (
     <nav
-      aria-label="主要導覽"
+      aria-label={m("main")}
       className={cx(
         "surface-noise relative flex h-full flex-col border-r border-sidebar-edge bg-sidebar pb-3",
         collapsed ? "w-[60px] px-2" : "w-[248px] px-3",
@@ -45,7 +51,7 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
       {/* As tall as the page header, so its bottom rule meets the header's border. */}
       <div className={cx("mb-2.5 flex h-[52px] shrink-0 items-center gap-2 border-b border-sidebar-rule", collapsed ? "-mx-2 justify-center px-2" : "-mx-3 pr-3 pl-[21px]")}>
         {collapsed ? null : (
-          <Link to="/" onClick={onNavigate} className="flex items-center gap-2" aria-label="Tallyo 首頁">
+          <Link to="/" onClick={onNavigate} className="flex items-center gap-2" aria-label={m("home")}>
             <Mark className="size-[26px]" />
             <Wordmark className="h-5" />
           </Link>
@@ -53,8 +59,8 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
         {inDrawer ? null : collapsed ? (
           <button
             type="button"
-            aria-label="展開側欄"
-            title="展開側欄"
+            aria-label={m("expand")}
+            title={m("expand")}
             onClick={() => sidebarMode.set("expanded")}
             className="group relative grid size-8 place-items-center rounded-md text-mute-2 outline-none transition-colors hover:bg-ink/[0.05] hover:text-ink focus-visible:shadow-focus"
           >
@@ -62,7 +68,7 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
             <Icon icon={SidebarLeftIcon} size={18} className="absolute opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
           </button>
         ) : (
-          <IconButton icon={SidebarLeftIcon} iconSize={18} label="收合側欄" onClick={() => sidebarMode.set("collapsed")} className="ml-auto text-mute-2" />
+          <IconButton icon={SidebarLeftIcon} iconSize={18} label={m("collapse")} onClick={() => sidebarMode.set("collapsed")} className="ml-auto text-mute-2" />
         )}
       </div>
       <SiteSwitcher siteId={siteId} collapsed={collapsed} />
@@ -71,7 +77,7 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
       <div className={cx("min-h-0 flex-1 overflow-y-auto pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]", collapsed ? "-mx-2 px-2" : "-mx-3 px-3")}>
         {siteId ? (
           <>
-            <Section label="分析" collapsed={collapsed} first />
+            <Section label={m("analytics")} collapsed={collapsed} first />
             <div className="grid gap-0.5">
               {SITE_PAGES.map((page) =>
                 IN_DEMO && !demoAllows(page.to.replace("$siteId", siteId)) ? (
@@ -91,7 +97,7 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
                 ),
               )}
             </div>
-            <Section label="推廣" collapsed={collapsed} />
+            <Section label={m("promotion")} collapsed={collapsed} />
             <div className="grid gap-0.5">
               {PROMOTION_PAGES.map((page) =>
                 IN_DEMO ? (
@@ -102,7 +108,7 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
               )}
             </div>
             <PinnedReports siteId={siteId} reports={pinned} collapsed={collapsed} onNavigate={onNavigate} />
-            <Section label="網站" collapsed={collapsed} />
+            <Section label={m("site")} collapsed={collapsed} />
             <div className="grid gap-0.5">
               {IN_DEMO ? (
                 <DemoLockedItem icon={LIVE_EVENTS.icon} label={LIVE_EVENTS.label} collapsed={collapsed} className={ITEM} />
@@ -119,12 +125,12 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
 
       <div className="grid shrink-0 gap-0.5">
         {IN_DEMO ? (
-          <DemoLockedItem icon={Settings01Icon} label="設定" collapsed={collapsed} className={ITEM} />
+          <DemoLockedItem icon={Settings01Icon} label={m("settings")} collapsed={collapsed} className={ITEM} />
         ) : (
-          <Hint label="設定" collapsed={collapsed}>
+          <Hint label={m("settings")} collapsed={collapsed}>
             <Link to="/settings" onClick={onNavigate} className={cx(ITEM, collapsed && "justify-center px-0")} activeProps={{ className: ACTIVE }}>
               <Icon icon={Settings01Icon} size={18} />
-              {collapsed ? null : <span className="truncate">設定</span>}
+              {collapsed ? null : <span className="truncate">{m("settings")}</span>}
             </Link>
           </Hint>
         )}
@@ -215,7 +221,7 @@ function PinnedReports({
   if (collapsed || reports.length === 0) return null;
   return (
     <>
-      <Section label="釘選的報表" collapsed={false} />
+      <Section label={m("pinned")} collapsed={false} />
       <div className="grid gap-0.5">
         {reports.map((report) => (
           <Link

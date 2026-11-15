@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 
 import type { DimensionName } from "../../../analytics/index.js";
 import { Icon } from "../../components/icon.js";
+import { messages } from "../../i18n/index.js";
 import { countryName, flagEmoji } from "../../lib/countries.js";
+
+const m = messages({ "zh-TW": { unknown: "未知", none: "(無)" }, en: { unknown: "Unknown", none: "(none)" } });
 
 function Flag({ code }: { readonly code: string }) {
   const flag = flagEmoji(code);
@@ -17,14 +20,14 @@ export function describeValue(dimension: DimensionName, value: string, country?:
     return { label: name, text: name, icon: <Flag code={value} /> };
   }
   if (dimension === "region") {
-    return { label: value || <Empty />, text: value || "未知", icon: <Flag code={value.slice(0, 2)} /> };
+    return { label: value || <Empty />, text: value || m("unknown"), icon: <Flag code={value.slice(0, 2)} /> };
   }
   if (dimension === "city") {
-    return { label: value || <Empty />, text: value || "未知", icon: <Flag code={country ?? ""} /> };
+    return { label: value || <Empty />, text: value || m("unknown"), icon: <Flag code={country ?? ""} /> };
   }
-  return { label: value || <Empty />, text: value || "(無)", icon: null };
+  return { label: value || <Empty />, text: value || m("none"), icon: null };
 }
 
 function Empty() {
-  return <span className="text-faint">(無)</span>;
+  return <span className="text-faint">{m("none")}</span>;
 }

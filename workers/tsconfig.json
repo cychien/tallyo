@@ -5,6 +5,6 @@
     "lib": ["ES2022", "WebWorker"],
     "types": []
   },
-  "include": ["**/*.ts", "../ingest", "../clickhouse", "../demo/identity.ts", "../demo/traffic.ts"],
+  "include": ["**/*.ts", "../i18n/index.ts", "../ingest", "../clickhouse", "../demo/identity.ts", "../demo/traffic.ts"],
   "exclude": ["**/*.spec.ts", "../ingest/**/*.spec.ts", "../clickhouse/**/*.spec.ts", "../clickhouse/cli.ts"]
 }

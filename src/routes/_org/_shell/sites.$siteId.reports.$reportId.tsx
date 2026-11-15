@@ -7,7 +7,7 @@ import { Chip } from "../../../components/ui/badge.js";
 import { ButtonLink } from "../../../components/ui/button.js";
 import { Card } from "../../../components/ui/card.js";
 import { EmptyState, Notice, Skeleton } from "../../../components/ui/feedback.js";
-import { t } from "../../../i18n/index.js";
+import { messages, t } from "../../../i18n/index.js";
 import { errorMessage } from "../../../lib/format.js";
 import type { DimensionName, ReportDefinitionInput } from "../../../../analytics/index.js";
 import { goalIdOf } from "../../../features/distribution/metrics.js";
@@ -24,6 +24,41 @@ import { PinToggle, ReportMenu } from "../../../features/reports/report-actions.
 import { FunnelResultView, RankingResultView, TrendResultView } from "../../../features/reports/report-result.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
+const m = messages({
+  "zh-TW": {
+    reports: "已存報表",
+    notFound: "找不到報表",
+    missing: "這份報表不存在",
+    back: "回到已存報表",
+    missingBody: "它可能已被刪除，或屬於另一個網站。",
+    deletedGoal: "{name} (已刪除)",
+    openIn: "在{page}開啟",
+    attribution: "歸因 {model}",
+    apiKey: "API 金鑰",
+    saved: "{name} 儲存 · {since}更新",
+    goalGone: "這張圖表用到的目標已刪除，改顯示第一個指標。",
+    goalDeleted: "這份報表用到的目標「{name}」已刪除，相關指標不再計算。",
+    goalMissing: "這份報表用到的目標已不存在。",
+    chartFailed: "這張圖表無法執行",
+  },
+  en: {
+    reports: "Saved reports",
+    notFound: "Report not found",
+    missing: "This report doesn't exist",
+    back: "Back to saved reports",
+    missingBody: "It may have been deleted, or it belongs to another site.",
+    deletedGoal: "{name} (deleted)",
+    openIn: "Open in {page}",
+    attribution: "Attribution: {model}",
+    apiKey: "API key",
+    saved: "Saved by {name} · updated {since}",
+    goalGone: "A goal this chart uses was deleted, so it shows the first metric instead.",
+    goalDeleted: "The goal “{name}” this report uses was deleted; its metrics are no longer computed.",
+    goalMissing: "A goal this report uses no longer exists.",
+    chartFailed: "This chart couldn't run",
+  },
+});
+
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/reports/$reportId")({
   staticData: {
     description:
@@ -37,7 +72,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/reports/$report
 function Crumb({ siteId }: { readonly siteId: string }) {
   return (
     <Link to="/sites/$siteId/reports" params={{ siteId }} search={(previous) => previous} className="hidden shrink-0 items-center gap-1.5 text-13 font-normal tracking-normal text-mute-2 hover:text-ink @xl/main:flex">
-      已存報表
+      {m("reports")}
       <Icon icon={ArrowRight01Icon} size={13} className="text-ghost" />
     </Link>
   );
@@ -50,18 +85,18 @@ function SavedReportPage() {
   if (!report) {
     return (
       <Page>
-        <PageHeader title={<><Crumb siteId={siteId} /><h1>找不到報表</h1></>} />
+        <PageHeader title={<><Crumb siteId={siteId} /><h1>{m("notFound")}</h1></>} />
         <Card>
           <EmptyState
             icon={Bookmark01Icon}
-            title="這份報表不存在"
+            title={m("missing")}
             action={
               <ButtonLink to="/sites/$siteId/reports" params={{ siteId }} search={(previous) => previous}>
-                回到已存報表
+                {m("back")}
               </ButtonLink>
             }
           >
-            它可能已被刪除，或屬於另一個網站。
+            {m("missingBody")}
           </EmptyState>
         </Card>
       </Page>
@@ -76,7 +111,7 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
   const run = useActionQuery("runReport", { siteId, reportId: report.id });
   const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
   const goalNames = new Map(goals.map((goal) => [goal.id as string, goal.name]));
-  for (const issue of run.data?.issues ?? []) if (issue.kind === "goal_deleted") goalNames.set(issue.goalId, `${issue.goalName} (已刪除)`);
+  for (const issue of run.data?.issues ?? []) if (issue.kind === "goal_deleted") goalNames.set(issue.goalId, m("deletedGoal", { name: issue.goalName }));
   const labels = { goalNames };
   const category = CATEGORIES[reportCategory(report.definition, report.charts)];
   const cards = report.charts.map(savedCardOf);
@@ -104,7 +139,7 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
         actions={
           <>
             <ButtonLink to={category.page} params={{ siteId }} search={(previous) => ({ ...previous, ...searchPatchOf(report.definition), ...(category.page === CATEGORIES.funnels.page ? { funnel: report.funnelId ?? report.id } : {}) })} iconEnd={ArrowRight01Icon}>
-              在{category.label}開啟
+              {m("openIn", { page: category.label })}
             </ButtonLink>
             {canEdit ? (
               <span className="flex items-center">
@@ -131,9 +166,9 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
             <span className="truncate">{condition}</span>
           </Chip>
         ))}
-        {attribution ? <Chip className="h-[26px] rounded-[7px] px-[9px]">歸因 {t(`attribution.${attribution}`)}</Chip> : null}
+        {attribution ? <Chip className="h-[26px] rounded-[7px] px-[9px]">{m("attribution", { model: t(`attribution.${attribution}`) })}</Chip> : null}
         <span className="ml-1 text-12 text-faint">
-          {report.createdByName ?? "API 金鑰"} 儲存 · {sinceText(report.updatedAt)}更新
+          {m("saved", { name: report.createdByName ?? m("apiKey"), since: sinceText(report.updatedAt) })}
         </span>
       </div>
       <div className={cx("grid gap-x-4 @3xl/main:grid-cols-2", titled ? "gap-y-7" : "gap-y-4")}>
@@ -144,7 +179,7 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
             const goal = goalIdOf(card.metric);
             return (
               <div key={index} className={cx("grid content-start gap-4", span)}>
-                {goal && !goals.some((candidate) => candidate.id === goal) ? <Notice tone="warn">這張圖表用到的目標已刪除，改顯示第一個指標。</Notice> : null}
+                {goal && !goals.some((candidate) => candidate.id === goal) ? <Notice tone="warn">{m("goalGone")}</Notice> : null}
                 <SavedDistributionCard siteId={siteId} card={card} goals={goals} onFilter={drillDown} />
               </div>
             );
@@ -172,11 +207,11 @@ function ChartResult({ siteId, reportId, chart, definition, labels }: { readonly
     <div className="grid gap-4">
       {(run.data?.issues ?? []).map((issue) => (
         <Notice key={issue.goalId} tone="warn">
-          {issue.kind === "goal_deleted" ? `這份報表用到的目標「${issue.goalName}」已刪除，相關指標不再計算。` : "這份報表用到的目標已不存在。"}
+          {issue.kind === "goal_deleted" ? m("goalDeleted", { name: issue.goalName }) : m("goalMissing")}
         </Notice>
       ))}
       {run.error ? (
-        <Notice tone="error" title="這張圖表無法執行">
+        <Notice tone="error" title={m("chartFailed")}>
           {errorMessage(run.error)}
         </Notice>
       ) : !run.data ? (

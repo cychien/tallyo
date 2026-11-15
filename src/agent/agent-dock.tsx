@@ -3,10 +3,16 @@ import { lazy, startTransition, Suspense, useCallback, useEffect, useId, useRef,
 
 import { cx } from "../lib/cx.js";
 import "./agent.css";
+import { messages } from "../i18n/index.js";
 import { AskTallyoMark } from "./ask-mark.js";
 import { Spinner } from "./icons.js";
 import { sidebarView, useSidebarView } from "./sidebar-view.js";
 import { agentPanel } from "./views.js";
+
+const m = messages({
+  "zh-TW": { ask: "問 Tallyo", pending: "問 Tallyo，{count} 項待核准", close: "關閉問 Tallyo" },
+  en: { ask: "Ask Tallyo", pending: { one: "Ask Tallyo, {count} awaiting approval", other: "Ask Tallyo, {count} awaiting approval" }, close: "Close Ask Tallyo" },
+});
 
 const AgentSidebar = lazy(() => import("./agent-sidebar.js"));
 
@@ -27,12 +33,12 @@ export function AskTallyoButton({ className }: { readonly className?: string | u
     <button
       type="button"
       aria-controls="agent-dock"
-      aria-label={pending > 0 ? `問 Tallyo，${pending} 項待核准` : undefined}
+      aria-label={pending > 0 ? m("pending", { count: pending }) : undefined}
       onClick={openAgent}
       className={cx("btn-secondary-fill inline-flex h-8 shrink-0 items-center gap-[5px] rounded-[9px] pr-[11px] pl-1.5 text-13 font-medium text-ink transition-colors", className)}
     >
       <AskTallyoMark />
-      問 Tallyo
+      {m("ask")}
       {pending > 0 ? <span className="rounded-full bg-warn px-1.5 text-11.5 text-white">{pending}</span> : null}
     </button>
   );
@@ -74,7 +80,7 @@ export function AgentDock() {
 
   return (
     <>
-      {open ? <button type="button" aria-label="關閉問 Tallyo" onClick={closeAgent} className="fixed inset-0 z-40 bg-ink/20 active:scale-none lg:hidden" /> : null}
+      {open ? <button type="button" aria-label={m("close")} onClick={closeAgent} className="fixed inset-0 z-40 bg-ink/20 active:scale-none lg:hidden" /> : null}
       <aside
         id="agent-dock"
         ref={attach}
@@ -87,7 +93,7 @@ export function AgentDock() {
           fallback={
             <div className="flex flex-1 items-center justify-center text-faint">
               <h2 id={titleId} className="sr-only">
-                問 Tallyo
+                {m("ask")}
               </h2>
               <Spinner />
             </div>

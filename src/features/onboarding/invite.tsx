@@ -3,9 +3,43 @@ import type { ReactNode } from "react";
 
 import { Icon } from "../../components/icon.js";
 import { Avatar } from "../../components/ui/avatar.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { ROLE_LABELS, type Role } from "../../lib/roles.js";
 import { ArtCard, ArtSection, ArtStage, Glass, GridArt, PreviewRow } from "./art.js";
+
+const m = messages({
+  "zh-TW": {
+    invitedBy: "{name} 邀請你加入",
+    invited: "你受邀加入",
+    viewerCan: "的報表與已存報表，也可以問 Tallyo",
+    adminCan: "的報表，也能新增網站、管理目標與邀請成員",
+    ownerCan: "的報表，也能管理成員、帳單與整個組織",
+    summarySites: "你會以{role}加入，能看組織裡 {n} 個網站{can}。",
+    summaryAll: "你會以{role}加入，能看組織裡所有網站{can}。",
+    signedIn: "目前登入",
+    matches: "與邀請相符",
+    mismatch: "與邀請不符",
+    org: "組織",
+    sitesYouSee: "你可以看的網站",
+    moreSites: "還有 {n} 個網站",
+  },
+  en: {
+    invitedBy: "{name} invited you to join",
+    invited: "You're invited to join",
+    viewerCan: ", including saved reports, and you can ask Tallyo",
+    adminCan: ", and you can add sites, manage goals and invite members",
+    ownerCan: ", and you can manage members, billing and the whole organization",
+    summarySites: { one: "You'll join as {role} and can see the reports of {n} site in the organization{can}.", other: "You'll join as {role} and can see the reports of {n} sites in the organization{can}." },
+    summaryAll: "You'll join as {role} and can see the reports of every site in the organization{can}.",
+    signedIn: "Signed in as",
+    matches: "Matches the invitation",
+    mismatch: "Doesn't match the invitation",
+    org: "Organization",
+    sitesYouSee: "Sites you can see",
+    moreSites: { one: "{n} more site", other: "{n} more sites" },
+  },
+});
 
 export interface InvitationView {
   readonly status: "valid" | "expired" | "used" | "invalid";
@@ -28,11 +62,11 @@ export function InviteHeader({ invitation }: { readonly invitation: InvitationVi
           <>
             <Avatar kind="person" name={invitation.invitedByName} size={24} className="!bg-tone-green-bg !text-11 !text-tone-green-fg" />
             <span>
-              <b className="font-medium text-ink-2">{invitation.invitedByName}</b> 邀請你加入
+              {m.rich("invitedBy", { name: <b className="font-medium text-ink-2">{invitation.invitedByName}</b> })}
             </span>
           </>
         ) : (
-          <span>你受邀加入</span>
+          <span>{m("invited")}</span>
         )}
       </div>
       <h1 className="mt-2 text-28 leading-[35px] font-semibold tracking-[-0.02em] break-words text-ink">{org.name}</h1>
@@ -41,16 +75,15 @@ export function InviteHeader({ invitation }: { readonly invitation: InvitationVi
 }
 
 const CAN_DO: Readonly<Record<Role, string>> = {
-  viewer: "的報表與已存報表，也可以問 Tallyo",
-  admin: "的報表，也能新增網站、管理目標與邀請成員",
-  owner: "的報表，也能管理成員、帳單與整個組織",
+  viewer: m("viewerCan"),
+  admin: m("adminCan"),
+  owner: m("ownerCan"),
 };
 
 export function RoleSummary({ role, sites }: { readonly role: Role; readonly sites: number }) {
   return (
     <>
-      你會以<b className="font-medium text-ink-2">{ROLE_LABELS[role]}</b>加入，能看組織裡{sites > 0 ? ` ${sites} 個網站` : "所有網站"}
-      {CAN_DO[role]}。
+      {m.rich(sites > 0 ? "summarySites" : "summaryAll", { role: <b className="font-medium text-ink-2">{ROLE_LABELS[role]}</b>, n: sites, count: sites, can: CAN_DO[role] })}
     </>
   );
 }
@@ -65,18 +98,18 @@ export function SignedInAs({ email, matches }: { readonly email: string; readonl
     <div className="mt-6 flex items-center gap-[11px] rounded-xl bg-white px-[13px] py-[11px] shadow-card">
       <Avatar kind="person" name={email} size={30} className="!text-12" />
       <div className="min-w-0">
-        <small className="block text-12 text-mute-2">目前登入</small>
+        <small className="block text-12 text-mute-2">{m("signedIn")}</small>
         <b className="block truncate text-13.5 font-medium">{email}</b>
       </div>
       {matches === undefined ? null : matches ? (
         <span className="ml-auto inline-flex flex-none items-center gap-[5px] text-12 font-medium text-[#24604b]">
           <Icon icon={CheckmarkCircle02Icon} size={14} />
-          與邀請相符
+          {m("matches")}
         </span>
       ) : (
         <span className="ml-auto inline-flex flex-none items-center gap-[5px] text-12 font-medium text-danger">
           <Icon icon={Cancel01Icon} size={14} />
-          與邀請不符
+          {m("mismatch")}
         </span>
       )}
     </div>
@@ -117,16 +150,16 @@ export function InviteArt({ invitation }: { readonly invitation: InvitationView 
               <Avatar kind="org" name={org.name} image={org.avatar} size={38} className="!rounded-[11px] !text-16" />
               <div className="min-w-0">
                 <b className="block truncate text-15 font-medium">{org.name}</b>
-                <small className="mt-px block text-12 text-mute-2">組織</small>
+                <small className="mt-px block text-12 text-mute-2">{m("org")}</small>
               </div>
             </ArtCard>
             {invitation.sites.length > 0 ? (
               <ArtCard className="mt-1.5">
-                <ArtSection label="你可以看的網站" count={invitation.sites.length} />
+                <ArtSection label={m("sitesYouSee")} count={invitation.sites.length} />
                 {invitation.sites.slice(0, 6).map((site) => (
                   <PreviewRow key={site.domain + site.name} lead={<Avatar kind="site" name={site.name} seed={site.domain} image={site.avatar} size={28} className="!rounded-md !text-12" />} name={site.name} sub={site.domain} />
                 ))}
-                {invitation.sites.length > 6 ? <p className="px-4 pb-[13px] text-12 text-mute-2">還有 {invitation.sites.length - 6} 個網站</p> : null}
+                {invitation.sites.length > 6 ? <p className="px-4 pb-[13px] text-12 text-mute-2">{m("moreSites", { n: invitation.sites.length - 6 })}</p> : null}
               </ArtCard>
             ) : null}
           </Glass>

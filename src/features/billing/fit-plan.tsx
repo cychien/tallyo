@@ -11,10 +11,91 @@ import { Button } from "../../components/ui/button.js";
 import { Card } from "../../components/ui/card.js";
 import { Checkbox } from "../../components/ui/choice.js";
 import { Notice } from "../../components/ui/feedback.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage, formatNumber, formatRelative } from "../../lib/format.js";
 import { ROLE_LABELS } from "../../lib/roles.js";
+import { listAnd, listOr, membersCount, sitesCount } from "./limits.js";
 import { usePortal } from "./redirects.js";
+
+const m = messages({
+  "zh-TW": {
+    subscribed: "你已訂閱 {plan} 方案",
+    capsLine: "{plan} 最多 {caps}。選出要保留的，其餘{rest}。",
+    capsLineUnlimited: "選出要保留的，其餘{rest}。",
+    sitesArchived: "網站會封存",
+    membersRemoved: "成員會移除並收到通知",
+    sites: "網站",
+    sitesDescription: "{count} 個網站，保留 {room} 個。封存的網站不佔名額，可隨時還原。",
+    events30d: "近 30 天事件",
+    lastEvent: "最近事件",
+    keepItem: "保留 {name}",
+    noEvents: "沒有事件",
+    archive: "封存",
+    membersTitle: "成員與邀請",
+    membersDescription: "{members} 位成員，保留 {room} 個。",
+    membersInvitesDescription: "{members} 位成員和 {invitations} 筆待接受的邀請，保留 {room} 個。",
+    member: "成員",
+    role: "角色",
+    lastUsed: "最近使用",
+    you: "{name} (你)",
+    remove: "移除",
+    keepInvite: "保留給 {email} 的邀請",
+    pendingInvite: "待接受的邀請",
+    revoke: "撤回邀請",
+    dontWant: "不想{what}？",
+    archiveSites: "封存網站",
+    removeMembers: "移除成員",
+    upgrade: "升級方案，全部保留",
+    emailed: "被移除的成員會收到 Email",
+    confirm: "確認並開始使用",
+    archivedSites: "封存 {n} 個網站",
+    removedMembers: "移除 {n} 位成員",
+    revokedInvites: "撤回 {n} 筆邀請",
+    keepAll: "全部保留",
+    now: "現在",
+    kept: "保留 {kept} / {room}",
+    keeps: "保留",
+  },
+  en: {
+    subscribed: "You're on the {plan} plan",
+    capsLine: "{plan} allows {caps}. Choose what to keep; the rest: {rest}.",
+    capsLineUnlimited: "Choose what to keep; the rest: {rest}.",
+    sitesArchived: "sites are archived",
+    membersRemoved: "members are removed and notified",
+    sites: "Sites",
+    sitesDescription: "{count} sites; keep {room}. Archived sites don't count toward the limit and can be restored anytime.",
+    events30d: "Events, last 30 days",
+    lastEvent: "Last event",
+    keepItem: "Keep {name}",
+    noEvents: "No events",
+    archive: "Archive",
+    membersTitle: "Members and invitations",
+    membersDescription: "{members} members; keep {room}.",
+    membersInvitesDescription: "{members} members and {invitations} pending invitations; keep {room}.",
+    member: "Member",
+    role: "Role",
+    lastUsed: "Last active",
+    you: "{name} (you)",
+    remove: "Remove",
+    keepInvite: "Keep the invitation for {email}",
+    pendingInvite: "Pending invitation",
+    revoke: "Revoke invitation",
+    dontWant: "Rather not {what}?",
+    archiveSites: "archive sites",
+    removeMembers: "remove members",
+    upgrade: "Upgrade and keep everything",
+    emailed: "Removed members get an email",
+    confirm: "Confirm and continue",
+    archivedSites: { one: "Archive {n} site", other: "Archive {n} sites" },
+    removedMembers: { one: "Remove {n} member", other: "Remove {n} members" },
+    revokedInvites: { one: "Revoke {n} invitation", other: "Revoke {n} invitations" },
+    keepAll: "Keep everything",
+    now: "Now",
+    kept: "Keeping {kept} / {room}",
+    keeps: "Keep",
+  },
+});
 
 const SITE_ROW = "grid grid-cols-[16px_minmax(0,1fr)_76px] items-center gap-3.5 px-5 @2xl/main:grid-cols-[16px_minmax(0,1fr)_120px_96px_84px]";
 const MEMBER_ROW = "grid grid-cols-[16px_minmax(0,1fr)_84px] items-center gap-3.5 px-5 @2xl/main:grid-cols-[16px_minmax(0,1fr)_96px_110px_84px]";
@@ -40,7 +121,7 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
   const removed = fit.members.length - keep.userIds.length;
   const revoked = fit.invitations.length - keep.invitationIds.length;
   const leaving = apply.isPending || apply.isSuccess;
-  const caps = [plan.maxSites !== null ? `${formatNumber(plan.maxSites)} 個網站` : null, plan.maxMembers !== null ? `${formatNumber(plan.maxMembers)} 位成員` : null].filter(Boolean).join("、");
+  const rest = listAnd([sitesOver ? m("sitesArchived") : null, membersOver ? m("membersRemoved") : null].filter((part): part is string => part !== null));
 
   const toggle = (field: keyof Keep, id: string, on: boolean) =>
     setKeep((current) => ({ ...current, [field]: on ? [...current[field], id] : current[field].filter((kept) => kept !== id) }));
@@ -65,31 +146,31 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
             <Icon icon={CheckmarkCircle02Icon} size={22} />
           </span>
           <div>
-            <h1 className="text-24 font-semibold tracking-[-0.02em] text-ink">你已訂閱 {plan.label} 方案</h1>
+            <h1 className="text-24 font-semibold tracking-[-0.02em] text-ink">{m("subscribed", { plan: plan.label })}</h1>
             <p className="mt-1.5 max-w-[640px] text-14 leading-[23px] text-mute">
-              {plan.label} 最多 {caps}。選出要保留的，其餘{[sitesOver ? "網站會封存" : null, membersOver ? "成員會移除並收到通知" : null].filter(Boolean).join("，")}。
+              {plan.maxSites !== null || plan.maxMembers !== null ? m("capsLine", { plan: plan.label, caps: listAnd([plan.maxSites !== null ? sitesCount(plan.maxSites) : null, plan.maxMembers !== null ? membersCount(plan.maxMembers) : null].filter((cap): cap is string => cap !== null)), rest }) : m("capsLineUnlimited", { rest })}
             </p>
           </div>
         </div>
 
         {sitesOver ? (
-          <Section title="網站" description={`${fit.sites.length} 個網站，保留 ${siteRoom} 個。封存的網站不佔名額，可隨時還原。`} kept={keptSites} room={siteRoom}>
+          <Section title={m("sites")} description={m("sitesDescription", { count: fit.sites.length, room: siteRoom })} kept={keptSites} room={siteRoom}>
             <Head className={SITE_ROW}>
               <span />
-              <span>網站</span>
-              <span className="hidden text-right @2xl/main:block">近 30 天事件</span>
-              <span className="hidden text-right @2xl/main:block">最近事件</span>
+              <span>{m("sites")}</span>
+              <span className="hidden text-right @2xl/main:block">{m("events30d")}</span>
+              <span className="hidden text-right @2xl/main:block">{m("lastEvent")}</span>
               <span />
             </Head>
             {fit.sites.map((site) => {
               const on = keep.siteIds.includes(site.id);
               return (
                 <Row key={site.id} className={SITE_ROW} on={on}>
-                  <Checkbox checked={on} label={`保留 ${site.name}`} disabled={!on && keptSites >= siteRoom} onChange={(next) => toggle("siteIds", site.id, next)} />
+                  <Checkbox checked={on} label={m("keepItem", { name: site.name })} disabled={!on && keptSites >= siteRoom} onChange={(next) => toggle("siteIds", site.id, next)} />
                   <Who avatar={<Avatar kind="site" name={site.name} seed={site.id} image={site.avatar} size={28} />} name={site.name} detail={site.domain} mono />
                   <span className="hidden text-right text-13 text-ink-2 tabular-nums @2xl/main:block">{formatNumber(site.events30d)}</span>
-                  <span className="hidden text-right text-12.5 text-mute-2 @2xl/main:block">{site.lastEventAt ? formatRelative(site.lastEventAt) : "沒有事件"}</span>
-                  <span className="flex justify-end">{on ? <Keeps /> : <Goes icon={ArchiveIcon}>封存</Goes>}</span>
+                  <span className="hidden text-right text-12.5 text-mute-2 @2xl/main:block">{site.lastEventAt ? formatRelative(site.lastEventAt) : m("noEvents")}</span>
+                  <span className="flex justify-end">{on ? <Keeps /> : <Goes icon={ArchiveIcon}>{m("archive")}</Goes>}</span>
                 </Row>
               );
             })}
@@ -98,16 +179,16 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
 
         {membersOver ? (
           <Section
-            title="成員與邀請"
-            description={`${fit.members.length} 位成員${fit.invitations.length > 0 ? `和 ${fit.invitations.length} 筆待接受的邀請` : ""}，保留 ${memberRoom} 個。`}
+            title={m("membersTitle")}
+            description={fit.invitations.length > 0 ? m("membersInvitesDescription", { members: fit.members.length, invitations: fit.invitations.length, room: memberRoom }) : m("membersDescription", { members: fit.members.length, room: memberRoom })}
             kept={keptMembers}
             room={memberRoom}
           >
             <Head className={MEMBER_ROW}>
               <span />
-              <span>成員</span>
-              <span className="hidden @2xl/main:block">角色</span>
-              <span className="hidden text-right @2xl/main:block">最近使用</span>
+              <span>{m("member")}</span>
+              <span className="hidden @2xl/main:block">{m("role")}</span>
+              <span className="hidden text-right @2xl/main:block">{m("lastUsed")}</span>
               <span />
             </Head>
             {fit.members.map((member) => {
@@ -115,11 +196,11 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
               const self = member.userId === you;
               return (
                 <Row key={member.userId} className={MEMBER_ROW} on={on}>
-                  <Checkbox checked={on} label={`保留 ${member.name}`} disabled={self || (!on && keptMembers >= memberRoom)} onChange={(next) => toggle("userIds", member.userId, next)} />
-                  <Who avatar={<Avatar kind="person" name={member.name} seed={member.userId} image={member.image} size={28} />} name={self ? `${member.name} (你)` : member.name} detail={member.email} />
+                  <Checkbox checked={on} label={m("keepItem", { name: member.name })} disabled={self || (!on && keptMembers >= memberRoom)} onChange={(next) => toggle("userIds", member.userId, next)} />
+                  <Who avatar={<Avatar kind="person" name={member.name} seed={member.userId} image={member.image} size={28} />} name={self ? m("you", { name: member.name }) : member.name} detail={member.email} />
                   <span className="hidden text-13 text-ink-2 @2xl/main:block">{ROLE_LABELS[member.role]}</span>
                   <span className="hidden text-right text-12.5 text-mute-2 @2xl/main:block">{lastUsed(member, self)}</span>
-                  <span className="flex justify-end">{on ? <Keeps /> : <Goes icon={UserRemove01Icon}>移除</Goes>}</span>
+                  <span className="flex justify-end">{on ? <Keeps /> : <Goes icon={UserRemove01Icon}>{m("remove")}</Goes>}</span>
                 </Row>
               );
             })}
@@ -127,7 +208,7 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
               const on = keep.invitationIds.includes(invitation.id);
               return (
                 <Row key={invitation.id} className={MEMBER_ROW} on={on}>
-                  <Checkbox checked={on} label={`保留給 ${invitation.email} 的邀請`} disabled={!on && keptMembers >= memberRoom} onChange={(next) => toggle("invitationIds", invitation.id, next)} />
+                  <Checkbox checked={on} label={m("keepInvite", { email: invitation.email })} disabled={!on && keptMembers >= memberRoom} onChange={(next) => toggle("invitationIds", invitation.id, next)} />
                   <Who
                     avatar={
                       <span className="grid size-7 place-items-center rounded-full bg-white text-faint shadow-[inset_0_0_0_1px_var(--color-line-4)]">
@@ -135,11 +216,11 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
                       </span>
                     }
                     name={invitation.email}
-                    detail="待接受的邀請"
+                    detail={m("pendingInvite")}
                   />
                   <span className="hidden text-13 text-ink-2 @2xl/main:block">{ROLE_LABELS[invitation.role]}</span>
                   <span className="hidden text-right text-12.5 text-mute-2 @2xl/main:block">—</span>
-                  <span className="flex justify-end">{on ? <Keeps /> : <Goes>撤回邀請</Goes>}</span>
+                  <span className="flex justify-end">{on ? <Keeps /> : <Goes>{m("revoke")}</Goes>}</span>
                 </Row>
               );
             })}
@@ -148,9 +229,9 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
 
         {canManageInPortal ? (
           <p className="text-center text-12.5 text-mute-2">
-            不想{[sitesOver ? "封存網站" : null, membersOver ? "移除成員" : null].filter(Boolean).join("或")}？
+            {m("dontWant", { what: listOr([sitesOver ? m("archiveSites") : null, membersOver ? m("removeMembers") : null].filter((part): part is string => part !== null)) })}
             <Button variant="link" className="ml-1 text-12.5" disabled={portal.pending} loading={portal.opening("fit")} onClick={() => portal.open("fit")}>
-              升級方案，全部保留
+              {m("upgrade")}
             </Button>
           </p>
         ) : null}
@@ -166,11 +247,11 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
                 {errorMessage(apply.error)}
               </small>
             ) : removed > 0 ? (
-              <small className="text-12 text-mute-2">被移除的成員會收到 Email</small>
+              <small className="text-12 text-mute-2">{m("emailed")}</small>
             ) : null}
           </div>
           <Button variant="primary" size="lg" className="ml-auto" disabled={!fits || leaving} loading={leaving} onClick={submit}>
-            確認並開始使用
+            {m("confirm")}
           </Button>
         </div>
       </div>
@@ -179,20 +260,20 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
 }
 
 function summary(archived: number, removed: number, revoked: number): ReactNode {
-  const parts = [archived > 0 ? ["封存", archived, "個網站"] : null, removed > 0 ? ["移除", removed, "位成員"] : null, revoked > 0 ? ["撤回", revoked, "筆邀請"] : null].filter(
-    (part): part is [string, number, string] => part !== null,
+  const parts = [archived > 0 ? (["archivedSites", archived] as const) : null, removed > 0 ? (["removedMembers", removed] as const) : null, revoked > 0 ? (["revokedInvites", revoked] as const) : null].filter(
+    (part) => part !== null,
   );
-  if (parts.length === 0) return "全部保留";
-  return parts.map(([verb, n, what], index) => (
-    <span key={verb}>
+  if (parts.length === 0) return m("keepAll");
+  return parts.map(([key, n], index) => (
+    <span key={key}>
       {index > 0 ? " · " : ""}
-      {verb} <b className="font-semibold">{n}</b> {what}
+      {m.rich(key, { n: <b className="font-semibold">{n}</b>, count: n })}
     </span>
   ));
 }
 
 function lastUsed(member: FitMember, self: boolean): string {
-  if (self) return "現在";
+  if (self) return m("now");
   return member.lastActiveAt ? formatRelative(member.lastActiveAt) : "—";
 }
 
@@ -206,7 +287,7 @@ function Section({ title, description, kept, room, children }: { readonly title:
           <p className="mt-1 text-13 leading-[21px] text-mute">{description}</p>
         </div>
         <span className={cx("ml-auto inline-flex h-[26px] shrink-0 items-center rounded-full px-2.5 text-12.5 font-semibold tabular-nums", over ? "bg-danger-tint text-danger" : "bg-brand-tint text-brand")}>
-          保留 {kept} / {room}
+          {m("kept", { kept, room })}
         </span>
       </div>
       <div className="border-t border-line-2">{children}</div>
@@ -235,7 +316,7 @@ function Who({ avatar, name, detail, mono = false }: { readonly avatar: ReactNod
 }
 
 function Keeps() {
-  return <span className="inline-flex h-[22px] items-center rounded-md bg-brand-tint px-2 text-11.5 font-medium text-brand-ink">保留</span>;
+  return <span className="inline-flex h-[22px] items-center rounded-md bg-brand-tint px-2 text-11.5 font-medium text-brand-ink">{m("keeps")}</span>;
 }
 
 function Goes({ icon, children }: { readonly icon?: Parameters<typeof Icon>[0]["icon"]; readonly children: ReactNode }) {

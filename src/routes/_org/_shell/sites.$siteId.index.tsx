@@ -20,10 +20,13 @@ import { usePreviousReport, useSiteReport, useWideTrend } from "../../../feature
 import { isSettling } from "../../../features/report/settling.js";
 import { COMPARE_KEYS, intervalOf, RANGE_KEYS, RANGE_LABELS, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
+import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { errorMessage } from "../../../lib/format.js";
 import { isFunnel } from "../../../features/funnels/steps.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({ "zh-TW": { title: "總覽", addGoal: "新增目標" }, en: { title: "Overview", addGoal: "Add goal" } });
 
 type FunnelReport = Extract<QueryInput["report"], { kind: "funnel" }>;
 
@@ -113,7 +116,7 @@ function Overview() {
   return (
     <Page>
       <div ref={ref}>
-        <PageHeader title="總覽" status={<Freshness results={[trend.data, sources.data, funnelResult.data]} />} />
+        <PageHeader title={m("title")} status={<Freshness results={[trend.data, sources.data, funnelResult.data]} />} />
         <ReportToolbar
           siteId={siteId}
           search={search}
@@ -122,7 +125,7 @@ function Overview() {
           end={
             canAdmin ? (
               <Button icon={PlusIcon} className="font-medium" onClick={() => setCreatingGoal(true)}>
-                新增目標
+                {m("addGoal")}
               </Button>
             ) : null
           }

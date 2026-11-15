@@ -1,8 +1,14 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { Button } from "./button.js";
 import { Field, FormError, Input } from "./field.js";
 import { Dialog } from "./overlay.js";
+
+const m = messages({
+  "zh-TW": { cancel: "取消", typeToConfirm: "輸入「{text}」確認" },
+  en: { cancel: "Cancel", typeToConfirm: "Type “{text}” to confirm" },
+});
 
 /**
  * Asks before something that cannot be undone. With `typeToConfirm`, the button stays off until
@@ -54,7 +60,7 @@ export function ConfirmDialog({
       footer={
         <form id={inputId} onSubmit={submit} className="contents">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            取消
+            {m("cancel")}
           </Button>
           <Button type="submit" variant={tone === "danger" ? "danger" : "primary"} disabled={!ready} loading={busy}>
             {confirmLabel}
@@ -66,7 +72,7 @@ export function ConfirmDialog({
         <div className="grid gap-3">
           {children}
           {typeToConfirm !== undefined ? (
-            <Field label={<>輸入「{typeToConfirm}」確認</>} htmlFor={`${inputId}-text`}>
+            <Field label={m("typeToConfirm", { text: typeToConfirm })} htmlFor={`${inputId}-text`}>
               <Input id={`${inputId}-text`} form={inputId} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" autoFocus placeholder={typeToConfirm} />
             </Field>
           ) : null}

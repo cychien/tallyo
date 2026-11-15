@@ -10,9 +10,29 @@ import { Notice } from "../../components/ui/feedback.js";
 import { SiteTree } from "../../features/onboarding/site-tree.js";
 import { OnboardingFooter, StepDots } from "../../features/onboarding/steps.js";
 import { SiteFields, useSiteDraft } from "../../features/sites/site-fields.js";
+import { messages } from "../../i18n/index.js";
 import { errorMessage } from "../../lib/format.js";
 import { activeOrg } from "../../org.js";
 import { lastSite } from "../../shell/preferences.js";
+
+const m = messages({
+  "zh-TW": {
+    noSites: "還沒有網站",
+    noSitesBody: "{org}還沒有網站。管理員新增網站並裝好追蹤碼後，報表就會出現在這裡。",
+    thisOrg: "這個組織",
+    first: "新增你的第一個網站",
+    firstBody: "在組織內新增一個網站吧。",
+    add: "新增網站",
+  },
+  en: {
+    noSites: "No sites yet",
+    noSitesBody: "{org} doesn't have any sites yet. Reports show up here once an admin adds a site and installs the snippet.",
+    thisOrg: "This organization",
+    first: "Add your first site",
+    firstBody: "Add a site to your organization.",
+    add: "Add site",
+  },
+});
 
 export const Route = createFileRoute("/_org/onboarding/site")({
   staticData: {
@@ -57,11 +77,11 @@ function AddFirstSite() {
   return (
     <SplitLayout art={<SiteTree orgName={org?.name ?? ""} orgAvatar={org?.avatar ?? null} existing={sites} />} legal={false} footer={<OnboardingFooter />}>
       {viewer ? (
-        <SplitHeading title="還沒有網站">{`${org?.name ?? "這個組織"}還沒有網站。管理員新增網站並裝好追蹤碼後，報表就會出現在這裡。`}</SplitHeading>
+        <SplitHeading title={m("noSites")}>{m("noSitesBody", { org: org?.name ?? m("thisOrg") })}</SplitHeading>
       ) : (
         <>
           <StepDots step={2} total={3} />
-          <SplitHeading title="新增你的第一個網站">在組織內新增一個網站吧。</SplitHeading>
+          <SplitHeading title={m("first")}>{m("firstBody")}</SplitHeading>
           <form className="mt-7" onSubmit={submit} noValidate>
             <SiteFields draft={draft} size="lg" autoFocus />
             {create.error ? (
@@ -70,7 +90,7 @@ function AddFirstSite() {
               </Notice>
             ) : null}
             <Button type="submit" variant="primary" size="lg" iconEnd={ArrowRight02Icon} disabled={!draft.filled} loading={leaving} className="mt-6 w-full">
-              新增網站
+              {m("add")}
             </Button>
           </form>
         </>

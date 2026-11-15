@@ -1,0 +1,28 @@
+---
+import Base from "../layouts/Base.astro";
+import Footer from "./Footer.astro";
+import Nav from "./Nav.astro";
+import Placeholder from "./Placeholder.astro";
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    pageTitle: "找不到這一頁 · Tallyo",
+    description: "這個網址沒有對應的頁面。",
+    title: "找不到這一頁",
+    body: "這個網址可能打錯了，或頁面已經搬走。回首頁看看 Tallyo 能幫你回答哪些問題。",
+  },
+  en: {
+    pageTitle: "Page not found · Tallyo",
+    description: "There's no page at this address.",
+    title: "Page not found",
+    body: "The address may be mistyped, or the page has moved. Head back home to see which questions Tallyo can answer for you.",
+  },
+}).in(localeOf(Astro));
+---
+
+<Base noindex title={t("pageTitle")} description={t("description")}>
+  <Nav />
+  <Placeholder kicker="404" title={t("title")} body={t("body")} />
+  <Footer />
+</Base>

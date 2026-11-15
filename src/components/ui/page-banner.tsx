@@ -1,10 +1,13 @@
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon, type IconData } from "../icon.js";
 import { IconButton } from "./button.js";
 import type { NoticeTone } from "./feedback.js";
+
+const m = messages({ "zh-TW": { dismiss: "關閉提示" }, en: { dismiss: "Dismiss" } });
 
 export const BANNER_TONES: Record<NoticeTone, { readonly bar: string; readonly icon: string; readonly pill: string }> = {
   info: { bar: "border-line-2 bg-[#f6f4ef] text-ink-2", icon: "text-mute-2", pill: "bg-[#f6f4ef] text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line)]" },
@@ -38,7 +41,7 @@ export function PageBanner({
         {action || onClose ? (
           <div className="flex shrink-0 items-center gap-1">
             {action}
-            {onClose ? <IconButton icon={Cancel01Icon} label="關閉提示" size="sm" iconSize={12} onClick={onClose} className="-mr-1.5 text-current opacity-70 hover:opacity-100" /> : null}
+            {onClose ? <IconButton icon={Cancel01Icon} label={m("dismiss")} size="sm" iconSize={12} onClick={onClose} className="-mr-1.5 text-current opacity-70 hover:opacity-100" /> : null}
           </div>
         ) : null}
       </div>

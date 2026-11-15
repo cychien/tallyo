@@ -1,6 +1,6 @@
 ---
 import { art } from "../lib/art";
-import { SIGN_UP } from "../lib/links";
+import { linksFor } from "../lib/links";
 import trendSrc from "../assets/illustrations/trend.webp";
 import channelSrc from "../assets/illustrations/channel.webp";
 import funnelSrc from "../assets/illustrations/funnel.webp";
@@ -11,33 +11,87 @@ import TrendCard from "./app-ui/TrendCard.astro";
 const trend = await art(trendSrc, 170);
 const channel = await art(channelSrc, 170);
 const funnel = await art(funnelSrc, 170);
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const locale = localeOf(Astro);
+const { signUp } = linksFor(locale);
+const t = defineMessages({
+  "zh-TW": {
+    trend: "趨勢",
+    trendTitle: "最近的趨勢，<br>跟過去比起來如何？",
+    trendBody: "顯示當期和前期的趨勢，並可以選擇營收、訪客、轉換率和你自訂的目標，關注不同指標的變化。",
+    trendTag1: "今天、近 7 天到全部時間",
+    trendTag2: "每分鐘到每月的時間細度",
+    trendTag3: "最近 30 分鐘即時訪客",
+    trendTag4: "常看的目標釘選到總覽",
+    channel: "渠道",
+    channelTitle: "哪個渠道最值得發力？<br>不同目標下，又是哪個渠道最好？",
+    channelBody: "來源可以依營收、付費轉換率或你設定的任何目標排行。切換目標，查看不同目標下最有價值的渠道。",
+    channelTag1: "每個來源附較前期變化與佔比",
+    channelTag2: "最多 6 個來源並排比較走勢",
+    channelTag3: "3 種歸因模型可切換",
+    channelTag4: "用 UTM、活動、進站頁篩選",
+    funnel: "漏斗",
+    funnelTitle: "關鍵流程卡在哪一步？<br>哪些人最容易流失？",
+    funnelBody: "把結帳、註冊這類關鍵流程設成漏斗，看每一步留下多少人。透過渠道、來源、活動與地區的篩選，找出不同客群下的關鍵卡點。",
+    funnelTag1: "頁面瀏覽或自訂事件都能當步驟",
+    funnelTag2: "可設定轉換期限",
+    funnelTag3: "每一步之間隔多久",
+    funnelTag4: "存成報表，下次一鍵打開",
+    tryIt: "用你的網站看看",
+  },
+  en: {
+    trend: "Trends",
+    trendTitle: "How do recent trends<br>compare with the past?",
+    trendBody: "See this period against the last, for revenue, visitors, conversion rate or your own goals, and follow how each metric moves.",
+    trendTag1: "From today and the last 7 days to all time",
+    trendTag2: "Per minute up to per month",
+    trendTag3: "Live visitors in the last 30 minutes",
+    trendTag4: "Pin the goals you watch to the overview",
+    channel: "Channels",
+    channelTitle: "Which channel deserves more effort?<br>And which wins for each goal?",
+    channelBody: "Rank sources by revenue, purchase rate or any goal you set. Switch goals to see the most valuable channel for each one.",
+    channelTag1: "Change vs the previous period and share for every source",
+    channelTag2: "Compare up to 6 sources side by side",
+    channelTag3: "Switch between 3 attribution models",
+    channelTag4: "Filter by UTM, campaign or landing page",
+    funnel: "Funnels",
+    funnelTitle: "Where does the key flow get stuck?<br>Who is most likely to drop off?",
+    funnelBody: "Turn key flows like checkout and sign-up into funnels and see how many people make it through each step. Filter by channel, source, campaign and region to find where each audience gets stuck.",
+    funnelTag1: "Pageviews or custom events as steps",
+    funnelTag2: "Set a conversion window",
+    funnelTag3: "Time between each step",
+    funnelTag4: "Save as a report, reopen in one click",
+    tryIt: "Try it on your site",
+  },
+}).in(locale);
 ---
 
 <section class="blk" id="features">
 <div class="feat">
-<div class="txt"><img loading="lazy" decoding="async" class="qart" src={trend.src} srcset={trend.srcset} alt=""><div class="qn"><b>1</b>趨勢</div>
-<h3>最近的趨勢，<br>跟過去比起來如何？</h3>
-<p>顯示當期和前期的趨勢，並可以選擇營收、訪客、轉換率和你自訂的目標，關注不同指標的變化。</p>
-<div class="tags"><span>今天、近 7 天到全部時間</span><span>每分鐘到每月的時間細度</span><span>最近 30 分鐘即時訪客</span><span>常看的目標釘選到總覽</span></div>
-<a class="more" href={SIGN_UP}>用你的網站看看<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="txt"><img loading="lazy" decoding="async" class="qart" src={trend.src} srcset={trend.srcset} alt=""><div class="qn"><b>1</b>{t("trend")}</div>
+<h3 set:html={t("trendTitle")} />
+<p>{t("trendBody")}</p>
+<div class="tags"><span>{t("trendTag1")}</span><span>{t("trendTag2")}</span><span>{t("trendTag3")}</span><span>{t("trendTag4")}</span></div>
+<a class="more" href={signUp}>{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <div class="stage"><TrendCard /></div>
 </div>
 
 <div class="feat r">
-<div class="txt"><img loading="lazy" decoding="async" class="qart" src={channel.src} srcset={channel.srcset} alt=""><div class="qn"><b>2</b>渠道</div>
-<h3>哪個渠道最值得發力？<br>不同目標下，又是哪個渠道最好？</h3>
-<p>來源可以依營收、付費轉換率或你設定的任何目標排行。切換目標，查看不同目標下最有價值的渠道。</p>
-<div class="tags"><span>每個來源附較前期變化與佔比</span><span>最多 6 個來源並排比較走勢</span><span>3 種歸因模型可切換</span><span>用 UTM、活動、進站頁篩選</span></div>
-<a class="more" href={SIGN_UP}>用你的網站看看<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="txt"><img loading="lazy" decoding="async" class="qart" src={channel.src} srcset={channel.srcset} alt=""><div class="qn"><b>2</b>{t("channel")}</div>
+<h3 set:html={t("channelTitle")} />
+<p>{t("channelBody")}</p>
+<div class="tags"><span>{t("channelTag1")}</span><span>{t("channelTag2")}</span><span>{t("channelTag3")}</span><span>{t("channelTag4")}</span></div>
+<a class="more" href={signUp}>{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <div class="stage"><SourcesCard /></div>
 </div>
 
 <div class="feat">
-<div class="txt"><img loading="lazy" decoding="async" class="qart" src={funnel.src} srcset={funnel.srcset} alt=""><div class="qn"><b>3</b>漏斗</div>
-<h3>關鍵流程卡在哪一步？<br>哪些人最容易流失？</h3>
-<p>把結帳、註冊這類關鍵流程設成漏斗，看每一步留下多少人。透過渠道、來源、活動與地區的篩選，找出不同客群下的關鍵卡點。</p>
-<div class="tags"><span>頁面瀏覽或自訂事件都能當步驟</span><span>可設定轉換期限</span><span>每一步之間隔多久</span><span>存成報表，下次一鍵打開</span></div>
-<a class="more" href={SIGN_UP}>用你的網站看看<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="txt"><img loading="lazy" decoding="async" class="qart" src={funnel.src} srcset={funnel.srcset} alt=""><div class="qn"><b>3</b>{t("funnel")}</div>
+<h3 set:html={t("funnelTitle")} />
+<p>{t("funnelBody")}</p>
+<div class="tags"><span>{t("funnelTag1")}</span><span>{t("funnelTag2")}</span><span>{t("funnelTag3")}</span><span>{t("funnelTag4")}</span></div>
+<a class="more" href={signUp}>{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <div class="stage"><FunnelCard /></div>
 </div>
 

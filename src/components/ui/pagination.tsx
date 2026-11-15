@@ -1,8 +1,14 @@
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon } from "../icon.js";
+
+const m = messages({
+  "zh-TW": { pagination: "分頁", previous: "上一頁", next: "下一頁" },
+  en: { pagination: "Pagination", previous: "Previous page", next: "Next page" },
+});
 
 const BUTTON = "grid h-7 min-w-7 place-items-center rounded-[7px] px-1.5 text-12.5 font-medium text-ink-2 outline-none hover:bg-well focus-visible:shadow-focus disabled:pointer-events-none disabled:text-[#d6d2ca]";
 
@@ -42,11 +48,11 @@ export function Pagination({
   readonly className?: string | undefined;
 }) {
   return (
-    <nav aria-label="分頁" className={cx("flex min-h-12 items-center gap-3 border-t border-line-2 px-[18px] py-2.5 text-12 text-mute-2", className)}>
+    <nav aria-label={m("pagination")} className={cx("flex min-h-12 items-center gap-3 border-t border-line-2 px-[18px] py-2.5 text-12 text-mute-2", className)}>
       <span className="min-w-0">{summary}</span>
       {pages > 1 ? (
         <div className="ml-auto flex items-center gap-1">
-          <button type="button" aria-label="上一頁" className={BUTTON} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+          <button type="button" aria-label={m("previous")} className={BUTTON} disabled={page <= 1} onClick={() => onPage(page - 1)}>
             <Icon icon={ArrowLeft01Icon} size={14} />
           </button>
           {pageItems(page, pages).map((item, index) =>
@@ -66,7 +72,7 @@ export function Pagination({
               </button>
             ),
           )}
-          <button type="button" aria-label="下一頁" className={BUTTON} disabled={page >= pages} onClick={() => onPage(page + 1)}>
+          <button type="button" aria-label={m("next")} className={BUTTON} disabled={page >= pages} onClick={() => onPage(page + 1)}>
             <Icon icon={ArrowRight01Icon} size={14} />
           </button>
         </div>

@@ -1,6 +1,12 @@
 import type { MetricKey, MetricName, MetricRef, MetricValues } from "../../../analytics/index.js";
 import type { GoalSummary } from "../../../actions/goals.js";
+import { locale, messages } from "../../i18n/index.js";
 import { metricLabel } from "../report/metrics.js";
+
+const m = messages({
+  "zh-TW": { deletedGoal: "已刪除的目標", share: "佔{what}", shareAll: "佔全部{what}", conversions: "轉換", triggers: "觸發" },
+  en: { deletedGoal: "Deleted goal", share: "% of {what}", shareAll: "% of all {what}", conversions: "conversions", triggers: "triggers" },
+});
 
 /** What a bar card can rank by: counts, money, the paying rate, then each goal's conversions. */
 export const RANKING_METRICS = ["visitors", "pageviews", "revenue", "paying_visitors", "revenue_rate"] as const satisfies readonly MetricName[];
@@ -43,7 +49,7 @@ export function validMetric(key: string, choices: readonly MetricKey[]): MetricK
 
 export function labelOf(key: MetricKey, goals: readonly GoalSummary[]): string {
   const goalId = goalIdOf(key);
-  if (goalId) return goals.find((goal) => goal.id === goalId)?.name ?? "已刪除的目標";
+  if (goalId) return goals.find((goal) => goal.id === goalId)?.name ?? m("deletedGoal");
   return metricLabel(key);
 }
 
@@ -62,10 +68,19 @@ export function hasShare(key: MetricKey): boolean {
   return key !== "revenue_rate" && key !== "revenue_per_visitor" && !key.endsWith(":rate");
 }
 
+function shareOf(key: MetricKey, goals: readonly GoalSummary[]): string {
+  if (goalIdOf(key)) return m("conversions");
+  if (key === "events") return m("triggers");
+  const label = labelOf(key, goals);
+  return locale === "zh-TW" ? label : label.toLowerCase();
+}
+
 export function shareHeader(key: MetricKey, goals: readonly GoalSummary[]): string {
-  if (goalIdOf(key)) return "佔轉換";
-  if (key === "events") return "佔觸發";
-  return `佔${labelOf(key, goals)}`;
+  return m("share", { what: shareOf(key, goals) });
+}
+
+export function shareOfAllHeader(key: MetricKey, goals: readonly GoalSummary[]): string {
+  return m("shareAll", { what: shareOf(key, goals) });
 }
 
 export function uniqueMetrics(keys: readonly MetricKey[]): MetricKey[] {

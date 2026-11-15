@@ -25,8 +25,56 @@ import {
   SignedInAs,
 } from "../features/onboarding/invite.js";
 import { SignOutLink } from "../features/onboarding/steps.js";
+import { intlLocale, messages } from "../i18n/index.js";
 import { errorMessage } from "../lib/format.js";
 import { activeOrg, refusesStoredOrg, setActiveOrg } from "../org.js";
+
+const m = messages({
+  "zh-TW": {
+    accept: "接受邀請，前往總覽",
+    expires: "邀請 {date} 到期。不想加入的話，忽略這封信就好。",
+    sentTo: "這份邀請是寄給 {email}，請用這個 Email 登入後再接受。",
+    switchTo: "改用 {email} 登入",
+    inviter: "邀請你的人",
+    resendHere: "想用現在這個帳號加入？請{inviter}改寄到這個 Email。",
+    lead: "設定密碼完成註冊，就會直接加入，不用再建立組織。",
+    name: "名字",
+    namePlaceholder: "你的名字",
+    password: "設定密碼",
+    join: "註冊並加入{org}",
+    consentAction: "註冊",
+    haveAccount: "已經有帳號？",
+    signIn: "登入",
+    expired: "這個邀請已經失效",
+    expiredBody: "邀請連結 7 天後會過期，被撤回或用過一次也會失效。請{inviter}從 Tallyo 再寄一次。",
+    back: "回到 Tallyo",
+    signInTallyo: "登入 Tallyo",
+    thatOrg: "那個組織",
+    alreadyMember: "已經是成員了？從左上角的組織選單切換到{org}。",
+  },
+  en: {
+    accept: "Accept and go to the overview",
+    expires: "The invitation expires on {date}. If you'd rather not join, just ignore the email.",
+    sentTo: "This invitation was sent to {email}. Sign in with that email to accept it.",
+    switchTo: "Sign in as {email}",
+    inviter: "the person who invited you",
+    resendHere: "Want to join with this account? Ask {inviter} to send it to this email instead.",
+    lead: "Set a password to finish signing up, and you'll join right away. No need to create an organization.",
+    name: "Name",
+    namePlaceholder: "Your name",
+    password: "Set a password",
+    join: "Sign up and join {org}",
+    consentAction: "signing up",
+    haveAccount: "Already have an account? ",
+    signIn: "Sign in",
+    expired: "This invitation is no longer valid",
+    expiredBody: "Invitation links expire after 7 days, and stop working once revoked or used. Ask {inviter} to send another from Tallyo.",
+    back: "Back to Tallyo",
+    signInTallyo: "Sign in to Tallyo",
+    thatOrg: "that organization",
+    alreadyMember: "Already a member? Switch to {org} from the organization menu at the top left.",
+  },
+});
 
 export const Route = createFileRoute("/invite/$token")({
   staticData: {
@@ -51,8 +99,7 @@ export const Route = createFileRoute("/invite/$token")({
 
 function expiryOf(iso: string | null): string {
   if (!iso) return "";
-  const at = new Date(iso);
-  return `${at.getMonth() + 1}/${at.getDate()}`;
+  return new Date(iso).toLocaleDateString(intlLocale, { month: "short", day: "numeric" });
 }
 
 function Invite() {
@@ -130,9 +177,9 @@ function Accept({ invitation, role, signedIn, token }: { readonly invitation: In
         </Notice>
       ) : null}
       <Button variant="primary" size="lg" iconEnd={ArrowRight02Icon} loading={accept.isPending || accept.isSuccess} onClick={join} className="mt-3.5 h-[42px] w-full">
-        接受邀請，前往總覽
+        {m("accept")}
       </Button>
-      <InviteNote>邀請 {expiryOf(invitation.expiresAt)} 到期。不想加入的話，忽略這封信就好。</InviteNote>
+      <InviteNote>{m("expires", { date: expiryOf(invitation.expiresAt) })}</InviteNote>
     </>
   );
 }
@@ -149,13 +196,13 @@ function WrongAccount({ invitation, email, signedIn, token }: { readonly invitat
     <>
       <InviteHeader invitation={invitation} />
       <InviteLead>
-        這份邀請是寄給 <b className="font-medium break-all text-ink-2">{email}</b>，請用這個 Email 登入後再接受。
+        {m.rich("sentTo", { email: <b className="font-medium break-all text-ink-2">{email}</b> })}
       </InviteLead>
       <SignedInAs email={signedIn} matches={false} />
       <Button variant="primary" size="lg" loading={busy} onClick={() => void switchAccount()} className="mt-3.5 h-[42px] w-full">
-        <span className="min-w-0 truncate">改用 {email} 登入</span>
+        <span className="min-w-0 truncate">{m("switchTo", { email })}</span>
       </Button>
-      <InviteNote>想用現在這個帳號加入？請{invitation.invitedByName ?? "邀請你的人"}改寄到這個 Email。</InviteNote>
+      <InviteNote>{m("resendHere", { inviter: invitation.invitedByName ?? m("inviter") })}</InviteNote>
     </>
   );
 }
@@ -207,20 +254,20 @@ function JoinWithNewAccount({
   return (
     <>
       <InviteHeader invitation={invitation} />
-      <InviteLead>設定密碼完成註冊，就會直接加入，不用再建立組織。</InviteLead>
+      <InviteLead>{m("lead")}</InviteLead>
       <form onSubmit={(event) => void submit(event)} className="mt-[22px] grid gap-3">
         <Field label="Email">
           <LockedEmail email={email} />
         </Field>
-        <Field label="名字" htmlFor="invite-name">
-          <Input id="invite-name" name="name" size="lg" placeholder="你的名字" autoComplete="name" maxLength={80} required />
+        <Field label={m("name")} htmlFor="invite-name">
+          <Input id="invite-name" name="name" size="lg" placeholder={m("namePlaceholder")} autoComplete="name" maxLength={80} required />
         </Field>
-        <Field label="設定密碼" htmlFor="invite-password">
+        <Field label={m("password")} htmlFor="invite-password">
           <PasswordInput
             id="invite-password"
             name="password"
             size="lg"
-            placeholder="設定密碼"
+            placeholder={m("password")}
             autoComplete="new-password"
             onChange={(event) => setDraftPassword(event.target.value)}
             required
@@ -229,14 +276,14 @@ function JoinWithNewAccount({
         </Field>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <Button type="submit" variant="primary" size="lg" loading={busy} className="mt-1.5 h-[42px] w-full">
-          <span className="min-w-0 truncate">註冊並加入{invitation.org?.name ?? ""}</span>
+          <span className="min-w-0 truncate">{m("join", { org: invitation.org?.name ?? "" })}</span>
         </Button>
-        <TermsConsent action="註冊" className="mt-1" />
+        <TermsConsent action={m("consentAction")} className="mt-1" />
       </form>
       <InviteNote>
-        已經有帳號？
+        {m("haveAccount")}
         <Link to="/sign-in" search={{ next: `/invite/${token}`, email }}>
-          登入
+          {m("signIn")}
         </Link>
       </InviteNote>
     </>
@@ -247,13 +294,13 @@ function Unavailable({ invitation, signedIn }: { readonly invitation: Invitation
   return (
     <>
       <ExpiredMark />
-      <h1 className="mt-[22px] text-28 leading-[35px] font-semibold tracking-[-0.02em] text-ink">這個邀請已經失效</h1>
-      <InviteLead>邀請連結 7 天後會過期，被撤回或用過一次也會失效。請{invitation.invitedByName ?? "邀請你的人"}從 Tallyo 再寄一次。</InviteLead>
+      <h1 className="mt-[22px] text-28 leading-[35px] font-semibold tracking-[-0.02em] text-ink">{m("expired")}</h1>
+      <InviteLead>{m("expiredBody", { inviter: invitation.invitedByName ?? m("inviter") })}</InviteLead>
       {signedIn ? <SignedInAs email={signedIn} /> : null}
       <ButtonLink to="/" size="lg" className="mt-3.5 h-[42px] w-full">
-        {signedIn ? "回到 Tallyo" : "登入 Tallyo"}
+        {signedIn ? m("back") : m("signInTallyo")}
       </ButtonLink>
-      {signedIn ? <InviteNote>已經是成員了？從左上角的組織選單切換到{invitation.org?.name ?? "那個組織"}。</InviteNote> : null}
+      {signedIn ? <InviteNote>{m("alreadyMember", { org: invitation.org?.name ?? m("thatOrg") })}</InviteNote> : null}
     </>
   );
 }

@@ -10,15 +10,93 @@ import { SettingsCard } from "../../components/ui/card.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { FormError } from "../../components/ui/field.js";
 import { Dialog } from "../../components/ui/overlay.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatCompact, formatNumber } from "../../lib/format.js";
 import { monthDay } from "../settings/dates.js";
 import { LockedNote } from "../settings/save-status.js";
-import { membersAllowed, sitesAllowed } from "./limits.js";
+import { listAnd, membersAllowed, sitesAllowed } from "./limits.js";
 import { dayLimitReached, type Pace, recommendedPlan, roughly } from "./pace.js";
 import { priceOf, retentionMonths } from "./plan.js";
 import { PolarLink } from "./polar-link.js";
 import { useCheckout, usePortal } from "./redirects.js";
+
+const m = messages({
+  "zh-TW": {
+    pace: "照最近 {days} 天的用量，一個月約 {monthly} 個事件，",
+    paceOver: "超過 {smaller} 的 {smallerEvents}，建議選 {recommended}。",
+    paceFits: "{recommended} 的 {events} 就夠用。",
+    choosePlan: "選擇方案",
+    ownersOnly: "只有擁有者可以訂閱或變更方案。",
+    paidBy: "付款由 {polar} 處理。",
+    recommended: "建議",
+    perMonth: "/ 月",
+    monthlyEvents: "每月 {n} 個事件",
+    retention: "資料保留 {n} 個月",
+    runsOut: "照目前用量，每月約第 {n} 天會暫停收集",
+    choose: "選擇 {plan}",
+    currentSites: "(目前 {n} 個)",
+    currentMembers: "(目前 {n} 位)",
+    changePlan: "更換方案",
+    changeBody: "換方案在 Polar 的訂閱管理頁完成，新方案從下一個計費週期 ({date}) 開始生效。",
+    ownersOnlyChange: "只有擁有者可以變更方案。",
+    price: "{price} / 月",
+    current: "目前方案",
+    upgradeTo: "升級到 {plan}",
+    switchTo: "轉換至 {plan}",
+    sites: "網站",
+    membersInvites: "成員與邀請",
+    events: "每月事件",
+    archiveSites: "封存 {n} 個網站",
+    removeMembers: "移除 {n} 位成員",
+    shrinkSites: "網站",
+    shrinkMembers: "成員",
+    shrinkBody: "{plan} 從 {date} 開始生效。目前的{what}超過 {plan} 的上限，生效時會請你選出要保留的。",
+    cancel: "取消",
+    switchInPolar: "到 Polar 轉換至 {plan}",
+    item: "項目",
+    now: "目前",
+    unlimited: "不限",
+    goes: "{date} 起要{goes}。封存的網站停止收集、資料保留，之後可以還原。",
+  },
+  en: {
+    pace: "At the last {days} days' pace, that's about {monthly} events a month: ",
+    paceOver: "more than {smaller}'s {smallerEvents}, so {recommended} is recommended.",
+    paceFits: "{recommended}'s {events} is enough.",
+    choosePlan: "Choose a plan",
+    ownersOnly: "Only owners can subscribe or change plans. ",
+    paidBy: "Payments are handled by {polar}.",
+    recommended: "Recommended",
+    perMonth: "/ month",
+    monthlyEvents: "{n} events a month",
+    retention: { one: "{n} month of data retention", other: "{n} months of data retention" },
+    runsOut: "At the current pace, collection pauses around day {n} of each month",
+    choose: "Choose {plan}",
+    currentSites: "(you have {n})",
+    currentMembers: "(you have {n})",
+    changePlan: "Change plan",
+    changeBody: "Plans are changed on Polar's subscription page, and the new plan starts with the next billing period ({date}).",
+    ownersOnlyChange: " Only owners can change plans.",
+    price: "{price} / month",
+    current: "Current plan",
+    upgradeTo: "Upgrade to {plan}",
+    switchTo: "Switch to {plan}",
+    sites: "Sites",
+    membersInvites: "Members and invitations",
+    events: "Monthly events",
+    archiveSites: { one: "archive {n} site", other: "archive {n} sites" },
+    removeMembers: { one: "remove {n} member", other: "remove {n} members" },
+    shrinkSites: "sites",
+    shrinkMembers: "members",
+    shrinkBody: "{plan} starts on {date}. Your current {what} exceed {plan}'s limits, so you'll be asked to choose what to keep when it starts.",
+    cancel: "Cancel",
+    switchInPolar: "Switch to {plan} in Polar",
+    item: "Item",
+    now: "Now",
+    unlimited: "Unlimited",
+    goes: "From {date} you'll need to {goes}. Archived sites stop collecting but keep their data, and can be restored later.",
+  },
+});
 
 function Recommendation({ plans, pace, recommended }: { readonly plans: readonly PlanSummary[]; readonly pace: Pace; readonly recommended: PlanSummary }) {
   const smaller = plans.filter((plan) => plan.monthlyEvents < recommended.monthlyEvents).sort((a, b) => b.monthlyEvents - a.monthlyEvents)[0];
@@ -27,8 +105,10 @@ function Recommendation({ plans, pace, recommended }: { readonly plans: readonly
     <span className="mt-1.5 flex items-start gap-2 text-12.5 leading-relaxed text-mute">
       <Icon icon={SparklesIcon} size={15} className="mt-[3px] shrink-0 text-brand" />
       <span>
-        照最近 {pace.days} 天的用量，一個月約 {monthly} 個事件，
-        {smaller ? `超過 ${smaller.label} 的 ${formatCompact(smaller.monthlyEvents)}，建議選 ${recommended.label}。` : `${recommended.label} 的 ${formatCompact(recommended.monthlyEvents)} 就夠用。`}
+        {m.rich("pace", { days: pace.days, monthly })}
+        {smaller
+          ? m("paceOver", { smaller: smaller.label, smallerEvents: formatCompact(smaller.monthlyEvents), recommended: recommended.label })
+          : m("paceFits", { recommended: recommended.label, events: formatCompact(recommended.monthlyEvents) })}
       </span>
     </span>
   );
@@ -51,11 +131,12 @@ export function PlanPicker({
   return (
     <SettingsCard
       id="plans"
-      title="選擇方案"
+      title={m("choosePlan")}
       description={pace && recommended ? <Recommendation plans={plans} pace={pace} recommended={recommended} /> : undefined}
       footer={
         <LockedNote>
-          {isOwner ? null : "只有擁有者可以訂閱或變更方案。"}付款由 <PolarLink /> 處理。
+          {isOwner ? null : m("ownersOnly")}
+          {m.rich("paidBy", { polar: <PolarLink /> })}
         </LockedNote>
       }
     >
@@ -73,26 +154,26 @@ export function PlanPicker({
             >
               {pick ? (
                 <Badge tone="green" className="absolute top-3.5 right-3.5">
-                  建議
+                  {m("recommended")}
                 </Badge>
               ) : null}
               <h4 className="text-14 font-medium text-ink">{plan.label}</h4>
               <div className="flex items-baseline gap-1">
                 <b className="text-24 font-semibold tracking-[-0.02em] text-ink">{priceOf(plan)}</b>
-                <span className="text-12.5 text-mute-2">/ 月</span>
+                <span className="text-12.5 text-mute-2">{m("perMonth")}</span>
               </div>
               <ul className="grid gap-[7px] text-12.5 text-ink-2">
-                <Feature>每月 {formatNumber(plan.monthlyEvents)} 個事件</Feature>
-                <LimitFeature max={plan.maxSites} used={limits.sites.used} allowed={sitesAllowed} unit="個" />
-                <LimitFeature max={plan.maxMembers} used={limits.members.used} allowed={membersAllowed} unit="位" />
-                <Feature>資料保留 {retentionMonths(plan.retentionDays)} 個月</Feature>
-                {runsOut !== null ? <Feature warn>照目前用量，每月約第 {runsOut} 天會暫停收集</Feature> : null}
+                <Feature>{m("monthlyEvents", { n: formatNumber(plan.monthlyEvents) })}</Feature>
+                <LimitFeature max={plan.maxSites} used={limits.sites.used} allowed={sitesAllowed} current={(n) => m("currentSites", { n })} />
+                <LimitFeature max={plan.maxMembers} used={limits.members.used} allowed={membersAllowed} current={(n) => m("currentMembers", { n })} />
+                <Feature>{m("retention", { n: retentionMonths(plan.retentionDays) })}</Feature>
+                {runsOut !== null ? <Feature warn>{m("runsOut", { n: runsOut })}</Feature> : null}
               </ul>
               {isOwner ? (
                 <Button className="mt-auto w-full" variant={pick ? "primary" : "secondary"} disabled={checkout.pending} loading={checkout.startingPlan === plan.id} onClick={() => {
                     if (plan.id !== "trial") checkout.start(plan.id);
                   }}>
-                  選擇 {plan.label}
+                  {m("choose", { plan: plan.label })}
                 </Button>
               ) : null}
             </div>
@@ -105,12 +186,12 @@ export function PlanPicker({
 }
 
 /** A plan's site or member limit, flagged with the org's count when it has more than the plan allows. */
-function LimitFeature({ max, used, allowed, unit }: { readonly max: number | null; readonly used: number; readonly allowed: (max: number | null) => string; readonly unit: string }) {
+function LimitFeature({ max, used, allowed, current }: { readonly max: number | null; readonly used: number; readonly allowed: (max: number | null) => string; readonly current: (used: string) => string }) {
   const over = max !== null && used > max;
   return (
     <Feature warn={over}>
       {allowed(max)}
-      {over ? <span className="whitespace-nowrap">(目前 {formatNumber(used)} {unit})</span> : null}
+      {over ? <span className="whitespace-nowrap">{current(formatNumber(used))}</span> : null}
     </Feature>
   );
 }
@@ -136,8 +217,8 @@ export function PlanChange({ billing, plans, isOwner }: { readonly billing: Bill
   };
   return (
     <SettingsCard
-      title="更換方案"
-      description={`換方案在 Polar 的訂閱管理頁完成，新方案從下一個計費週期 (${monthDay(billing.period.end)}) 開始生效。${isOwner ? "" : "只有擁有者可以變更方案。"}`}
+      title={m("changePlan")}
+      description={`${m("changeBody", { date: monthDay(billing.period.end) })}${isOwner ? "" : m("ownersOnlyChange")}`}
     >
       {portal.error ? <FormError error={portal.error} /> : null}
       <ul className="-mx-5 -mt-1 -mb-5 border-t border-line-2">
@@ -154,15 +235,15 @@ export function PlanChange({ billing, plans, isOwner }: { readonly billing: Bill
             >
               <b className="text-13.5 font-medium text-ink">{plan.label}</b>
               <span className="hidden truncate text-mute-2 @2xl/main:block">
-                每月 {formatNumber(plan.monthlyEvents)} 個事件 · {sitesAllowed(plan.maxSites)} · {membersAllowed(plan.maxMembers)}
+                {m("monthlyEvents", { n: formatNumber(plan.monthlyEvents) })} · {sitesAllowed(plan.maxSites)} · {membersAllowed(plan.maxMembers)}
               </span>
-              <span className="text-right text-ink-2">{priceOf(plan)} / 月</span>
+              <span className="text-right text-ink-2">{m("price", { price: priceOf(plan) })}</span>
               <span className="flex justify-end">
                 {isCurrent ? (
-                  <Badge tone="green">目前方案</Badge>
+                  <Badge tone="green">{m("current")}</Badge>
                 ) : canChange ? (
                   <Button size="xs" variant={upgrade ? "secondary" : "ghost"} disabled={portal.pending} loading={portal.opening("plans") && shrinking === null} onClick={() => change(plan)}>
-                    {upgrade ? `升級到 ${plan.label}` : `轉換至 ${plan.label}`}
+                    {upgrade ? m("upgradeTo", { plan: plan.label }) : m("switchTo", { plan: plan.label })}
                   </Button>
                 ) : null}
               </span>
@@ -209,27 +290,27 @@ function ShrinkDialog({
   const starts = monthDay(billing.period.end);
   const rows = plan
     ? [
-        { label: "網站", now: billing.limits.sites.used, next: plan.maxSites, over: over.sites > 0 },
-        { label: "成員與邀請", now: billing.limits.members.used, next: plan.maxMembers, over: over.members > 0 },
-        { label: "每月事件", now: billing.plan.monthlyEvents, next: plan.monthlyEvents, over: false },
+        { label: m("sites"), now: billing.limits.sites.used, next: plan.maxSites, over: over.sites > 0 },
+        { label: m("membersInvites"), now: billing.limits.members.used, next: plan.maxMembers, over: over.members > 0 },
+        { label: m("events"), now: billing.plan.monthlyEvents, next: plan.monthlyEvents, over: false },
       ]
     : [];
-  const goes = [over.sites > 0 ? `封存 ${over.sites} 個網站` : null, over.members > 0 ? `移除 ${over.members} 位成員` : null].filter(Boolean).join("、");
+  const goes = listAnd([over.sites > 0 ? m("archiveSites", { n: over.sites }) : null, over.members > 0 ? m("removeMembers", { n: over.members }) : null].filter((part): part is string => part !== null));
   return (
     <Dialog
       open={plan !== null}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={plan ? `轉換至 ${plan.label}` : ""}
-      description={plan ? `${plan.label} 從 ${starts} 開始生效。目前的${[over.sites > 0 ? "網站" : null, over.members > 0 ? "成員" : null].filter(Boolean).join("和")}超過 ${plan.label} 的上限，生效時會請你選出要保留的。` : undefined}
+      title={plan ? m("switchTo", { plan: plan.label }) : ""}
+      description={plan ? m("shrinkBody", { plan: plan.label, date: starts, what: listAnd([over.sites > 0 ? m("shrinkSites") : null, over.members > 0 ? m("shrinkMembers") : null].filter((part): part is string => part !== null)) }) : undefined}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            取消
+            {m("cancel")}
           </Button>
           <Button variant="primary" icon={LinkSquare02Icon} disabled={disabled} loading={opening} onClick={onConfirm}>
-            到 Polar 轉換至 {plan?.label}
+            {m("switchInPolar", { plan: plan?.label ?? "" })}
           </Button>
         </>
       }
@@ -239,9 +320,9 @@ function ShrinkDialog({
           <thead>
             <tr className="bg-sunk text-12 text-mute-2">
               <th className="px-3 py-2 text-left font-normal">
-                <span className="sr-only">項目</span>
+                <span className="sr-only">{m("item")}</span>
               </th>
-              <th className="w-[104px] px-3 py-2 text-right font-normal">目前</th>
+              <th className="w-[104px] px-3 py-2 text-right font-normal">{m("now")}</th>
               <th className="w-[104px] px-3 py-2 text-right font-normal">{plan?.label}</th>
             </tr>
           </thead>
@@ -250,13 +331,13 @@ function ShrinkDialog({
               <tr key={row.label} className="border-t border-line-2">
                 <td className="px-3 py-2 text-ink-2">{row.label}</td>
                 <td className={cx("px-3 py-2 text-right tabular-nums", row.over ? "font-semibold text-danger" : "text-ink-2")}>{formatNumber(row.now)}</td>
-                <td className="px-3 py-2 text-right text-ink-2 tabular-nums">{row.next === null ? "不限" : formatNumber(row.next)}</td>
+                <td className="px-3 py-2 text-right text-ink-2 tabular-nums">{row.next === null ? m("unlimited") : formatNumber(row.next)}</td>
               </tr>
             ))}
           </tbody>
         </table>
         <Notice tone="info">
-          {starts} 起要<b className="font-medium">{goes}</b>。封存的網站停止收集、資料保留，之後可以還原。
+          {m.rich("goes", { date: starts, goes: <b className="font-medium">{goes}</b> })}
         </Notice>
       </div>
     </Dialog>

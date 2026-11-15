@@ -10,11 +10,77 @@ import type { ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { messages } from "../i18n/index.js";
 import { cx } from "../lib/cx.js";
 import { chatUi } from "./chat-ui-catalog.js";
 import { CHAT_UI } from "./chat-ui.js";
 import { ConfirmationCard, focusComposer } from "./confirmation-card.js";
 import { CheckIcon, CloseIcon, MinusIcon } from "./icons.js";
+
+const m = messages({
+  "zh-TW": {
+    interrupted: "已中斷",
+    unrenderable: "這段內容無法顯示",
+    working: "處理中",
+    deviceRejected: "這個裝置尚未獲准",
+    agentStarted: "AI 已啟動",
+    agentExited: "AI 已結束",
+    agentSwitched: "已切換 AI",
+    hostLost: "與電腦的連線中斷",
+    turnFailed: "這次回覆失敗",
+    answerRejected: "你的回覆未被接受",
+    failExited: "AI 在回覆前結束了",
+    failUnavailable: "這個 AI 目前無法使用",
+    failDevice: "這個裝置未獲准傳送訊息",
+    failSignature: "訊息簽章無效，請重新傳送",
+    failExpired: "{host} 沒有及時接收這則訊息",
+    failHostLost: "與 {host} 的連線中斷",
+    yourComputer: "你的電腦",
+    queued: "排隊中",
+    stopped: "已停止",
+    sendFailed: "傳送失敗",
+    resend: "重新傳送",
+    pending: "等待中",
+    running: "執行中",
+    done: "完成",
+    failed: "失敗",
+    answered: "已回覆",
+    noLongerNeeded: "已不需要回覆",
+    approveOn: "請在 {host} 上核准",
+    answerLine: "{answer}：{question}",
+  },
+  en: {
+    interrupted: "Interrupted",
+    unrenderable: "This content can't be displayed",
+    working: "Working",
+    deviceRejected: "This device isn't approved yet",
+    agentStarted: "AI started",
+    agentExited: "AI exited",
+    agentSwitched: "Switched AI",
+    hostLost: "Lost connection to the computer",
+    turnFailed: "This reply failed",
+    answerRejected: "Your answer wasn't accepted",
+    failExited: "The AI exited before replying",
+    failUnavailable: "This AI isn't available right now",
+    failDevice: "This device isn't approved to send messages",
+    failSignature: "The message signature is invalid. Please send it again",
+    failExpired: "{host} didn't pick up this message in time",
+    failHostLost: "Lost connection to {host}",
+    yourComputer: "your computer",
+    queued: "Queued",
+    stopped: "Stopped",
+    sendFailed: "Failed to send",
+    resend: "Resend",
+    pending: "Waiting",
+    running: "Running",
+    done: "Done",
+    failed: "Failed",
+    answered: "Answered",
+    noLongerNeeded: "No longer needed",
+    approveOn: "Approve on {host}",
+    answerLine: "{answer}: {question}",
+  },
+});
 
 type Item = ChatItem<AgentConfirmation>;
 type PromptItem = Extract<Item, { kind: "prompt" }>;
@@ -35,7 +101,7 @@ export function ChatItemView({ item, latest }: { readonly item: Item; readonly l
       return (
         <div>
           <Reply text={item.text} streaming={item.streaming} />
-          {item.interrupted ? <Meta>已中斷</Meta> : null}
+          {item.interrupted ? <Meta>{m("interrupted")}</Meta> : null}
         </div>
       );
     case "reasoning":
@@ -68,7 +134,7 @@ export function ChatItemView({ item, latest }: { readonly item: Item; readonly l
           spec={item.spec}
           catalog={chatUi}
           components={CHAT_UI}
-          fallback={<p className="text-12 text-mute-2">這段內容無法顯示</p>}
+          fallback={<p className="text-12 text-mute-2">{m("unrenderable")}</p>}
         />
       );
     case "ask":
@@ -91,7 +157,7 @@ const PLAN_MARK = { pending: "○", in_progress: "◐", completed: "●" } as co
 /** Where the next line of a running turn will land. */
 export function Working() {
   return (
-    <div role="status" aria-label="處理中" className="flex h-5 items-center">
+    <div role="status" aria-label={m("working")} className="flex h-5 items-center">
       <span aria-hidden="true" className="flex items-center gap-[3px]">
         {[0, 160, 320].map((delay) => (
           <span key={delay} style={{ animationDelay: `${delay}ms` }} className="agent-dot size-1 rounded-full bg-mute-2" />
@@ -102,42 +168,42 @@ export function Working() {
 }
 
 const EVENTS = {
-  device_rejected: "這個裝置尚未獲准",
-  agent_started: "AI 已啟動",
-  agent_exited: "AI 已結束",
-  agent_switched: "已切換 AI",
-  host_lost: "與電腦的連線中斷",
-  turn_failed: "這次回覆失敗",
-  answer_rejected: "你的回覆未被接受",
-} as const;
+  device_rejected: m("deviceRejected"),
+  agent_started: m("agentStarted"),
+  agent_exited: m("agentExited"),
+  agent_switched: m("agentSwitched"),
+  host_lost: m("hostLost"),
+  turn_failed: m("turnFailed"),
+  answer_rejected: m("answerRejected"),
+};
 
 function Meta({ children, className }: { readonly children: ReactNode; readonly className?: string }) {
   return <p className={cx("mt-1 text-12 text-mute-2", className)}>{children}</p>;
 }
 
 const FAILURES: Record<TurnFailure, (host: string) => string> = {
-  agent_exited: () => "AI 在回覆前結束了",
-  agent_unavailable: () => "這個 AI 目前無法使用",
-  device_rejected: () => "這個裝置未獲准傳送訊息",
-  signature_invalid: () => "訊息簽章無效，請重新傳送",
-  prompt_expired: (host) => `${host} 沒有及時接收這則訊息`,
-  host_lost: (host) => `與 ${host} 的連線中斷`,
+  agent_exited: () => m("failExited"),
+  agent_unavailable: () => m("failUnavailable"),
+  device_rejected: () => m("failDevice"),
+  signature_invalid: () => m("failSignature"),
+  prompt_expired: (host) => m("failExpired", { host }),
+  host_lost: (host) => m("failHostLost", { host }),
 };
 
 function Prompt({ item }: { readonly item: PromptItem }) {
   const { hosts, items, resend } = useChat();
-  const host = hosts.find((candidate) => candidate.id === item.agent.hostId)?.name ?? "你的電腦";
+  const host = hosts.find((candidate) => candidate.id === item.agent.hostId)?.name ?? m("yourComputer");
   const meta =
     item.state === "queued"
       ? !item.sending && isBehindAnotherTurn(items, item)
-        ? "排隊中"
+        ? m("queued")
         : undefined
       : item.state === "cancelled"
-        ? "已停止"
+        ? m("stopped")
         : item.state === "failed"
           ? item.failure
             ? FAILURES[item.failure](host)
-            : "傳送失敗"
+            : m("sendFailed")
           : undefined;
   return (
     <div className="flex flex-col items-end">
@@ -149,7 +215,7 @@ function Prompt({ item }: { readonly item: PromptItem }) {
           {meta}
           {item.failure === "prompt_expired" ? (
             <button type="button" onClick={() => void resend(item.id)} className="ml-1 underline underline-offset-2">
-              重新傳送
+              {m("resend")}
             </button>
           ) : null}
         </Meta>
@@ -192,11 +258,11 @@ function Thought({ text }: { readonly text: string }) {
 }
 
 const TOOL_STATE: Record<ToolItem["status"], string> = {
-  pending: "等待中",
-  running: "執行中",
-  done: "完成",
-  failed: "失敗",
-  cancelled: "已停止",
+  pending: m("pending"),
+  running: m("running"),
+  done: m("done"),
+  failed: m("failed"),
+  cancelled: m("stopped"),
 };
 
 function ToolMark({ status }: { readonly status: ToolItem["status"] }) {
@@ -254,20 +320,20 @@ function AskCard({ item }: { readonly item: AskItem }) {
   const prompt = items.find(
     (candidate): candidate is PromptItem => candidate.kind === "prompt" && candidate.turnId === item.turnId,
   );
-  const host = hosts.find((candidate) => candidate.id === prompt?.agent.hostId)?.name ?? "你的電腦";
+  const host = hosts.find((candidate) => candidate.id === prompt?.agent.hostId)?.name ?? m("yourComputer");
   if (item.answer.state !== "open") {
     const answer = item.answer;
     const chosen =
       answer.state === "answered"
-        ? (item.choices.find((choice) => choice.id === answer.choice)?.label ?? "已回覆")
-        : "已不需要回覆";
+        ? (item.choices.find((choice) => choice.id === answer.choice)?.label ?? m("answered"))
+        : m("noLongerNeeded");
     return (
       <div data-line title={item.question} className="flex min-w-0 items-center gap-2 text-12 text-mute-2">
         <span className="grid w-3 shrink-0 place-items-center text-faint">
           <CheckIcon size={12} strokeWidth={2.4} />
         </span>
         <span className="min-w-0 truncate">
-          {chosen}：{item.question}
+          {m("answerLine", { answer: chosen, question: item.question })}
         </span>
       </div>
     );
@@ -280,7 +346,7 @@ function AskCard({ item }: { readonly item: AskItem }) {
       <p title={item.question} className="line-clamp-4 text-12.5 leading-relaxed text-ink wrap-anywhere">
         {item.question}
       </p>
-      {item.approval === "computer" ? <Meta>{`請在 ${host} 上核准`}</Meta> : null}
+      {item.approval === "computer" ? <Meta>{m("approveOn", { host })}</Meta> : null}
       {item.form ? (
         <Chat.AskForm className="mt-2 [&_fieldset]:flex [&_fieldset]:flex-col [&_fieldset]:gap-2 [&_input:not([type=checkbox])]:h-9 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-md [&_input:not([type=checkbox])]:border [&_input:not([type=checkbox])]:border-line-3 [&_input:not([type=checkbox])]:px-2.5 [&_label]:flex [&_label]:flex-col [&_label]:gap-1 [&_label]:text-12 [&_label]:text-mute-2">
           <AskActions item={item} />

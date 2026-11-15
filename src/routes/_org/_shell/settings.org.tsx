@@ -2,8 +2,14 @@ import { ensureActionQueryData } from "@parlor/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { SettingsPaneHeader } from "../../../components/ui/settings-layout.js";
+import { messages } from "../../../i18n/index.js";
 import { useCurrentOrg } from "../../../lib/active-org.js";
 import { DeleteOrgCard, OrgProfileCard } from "../../../features/settings/org.js";
+
+const m = messages({
+  "zh-TW": { title: "組織設定", description: "{org}的頭像、名稱，以及刪除組織。" },
+  en: { title: "Organization settings", description: "{org}'s avatar and name, and deleting the organization." },
+});
 
 export const Route = createFileRoute("/_org/_shell/settings/org")({
   staticData: {
@@ -18,7 +24,7 @@ function OrgSettings() {
   const org = useCurrentOrg();
   return (
     <>
-      <SettingsPaneHeader title="組織設定" description={`${org.name}的頭像、名稱，以及刪除組織。`} />
+      <SettingsPaneHeader title={m("title")} description={m("description", { org: org.name })} />
       <OrgProfileCard key={org.id} />
       <DeleteOrgCard />
     </>

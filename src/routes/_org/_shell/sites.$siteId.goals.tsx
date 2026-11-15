@@ -17,9 +17,12 @@ import { type Goal, useEventStats, useGoalTrends, useTopSources } from "../../..
 import { Freshness } from "../../../features/report/freshness.js";
 import { COMPARE_KEYS, RANGE_KEYS, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
+import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { errorMessage } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({ "zh-TW": { title: "事件與目標", create: "建立目標" }, en: { title: "Events & goals", create: "Create goal" } });
 
 const goalsView = defineAgentView({
   name: "goals",
@@ -94,7 +97,7 @@ function GoalsPage() {
   return (
     <Page>
       <div ref={ref}>
-        <PageHeader title="事件與目標" status={<Freshness results={[...trends.results, events.result]} />} />
+        <PageHeader title={m("title")} status={<Freshness results={[...trends.results, events.result]} />} />
         <ReportToolbar
           siteId={siteId}
           search={search}
@@ -103,7 +106,7 @@ function GoalsPage() {
           end={
             canAdmin ? (
               <Button variant="primary" icon={PlusIcon} onClick={() => openCreate()}>
-                建立目標
+                {m("create")}
               </Button>
             ) : undefined
           }

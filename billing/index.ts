@@ -45,5 +45,5 @@ export {
   planFit,
   requireRoom,
 } from "./seats.js";
-export { deletedNotice, runUsageCycle, type UsageDeps } from "./usage.js";
+export { deletedNotices, runUsageCycle, type UsageDeps } from "./usage.js";
 export { handlePolarWebhook } from "./webhook.js";

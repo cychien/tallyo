@@ -2,8 +2,11 @@ import { useActionMutation } from "@parlor/client/react";
 import { useState } from "react";
 
 import type { PaidPlanId } from "../../../billing/index.js";
+import { messages } from "../../i18n/index.js";
 
-const POLAR_DOWN = new Error("暫時連不上 Polar，請稍後再試");
+const m = messages({ "zh-TW": { polarDown: "暫時連不上 Polar，請稍後再試" }, en: { polarDown: "Can't reach Polar right now. Please try again later" } });
+
+const POLAR_DOWN = new Error(m("polarDown"));
 
 /** Polar failing surfaces as an internal error; say what it means instead. */
 function polarError(error: { readonly code: string } | null): unknown {

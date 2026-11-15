@@ -8,6 +8,7 @@ import {
   type DetectDeps,
   isOn,
   KIND_IDS,
+  kindCopy,
   type KindId,
   kindOf,
   linkOf,
@@ -19,6 +20,7 @@ import {
   webPushChannel,
   publish,
 } from "../notifications/index.js";
+import { callerLocale } from "../i18n/preferences.js";
 import { platform, rootDatabase } from "../platform/index.js";
 import { memberships, notifications, notificationSettings, pushSubscriptions } from "../schema/index.js";
 import { callerOf, type OrgId } from "../tenancy/index.js";
@@ -71,12 +73,13 @@ export const notificationActions = {
         .orderBy(desc(notifications.lastAt))
         .limit(LIST_LIMIT);
       const names = await namesOf(ctx.db, rows.map((row) => row.notification));
+      const locale = await callerLocale(ctx.db, ctx.request, userId);
       return {
         items: rows.flatMap(({ notification: row }) => {
           const kind = kindOf(row.kind);
           if (!kind) return [];
           const orgId = row.scope.slice(4) as OrgId;
-          const rendered = kind.render(row.facts as never, row.count);
+          const rendered = kind.render(row.facts as never, row.count, locale);
           return [
             {
               id: row.id,
@@ -135,10 +138,11 @@ export const notificationActions = {
         ctx.db.select({ scope: memberships.scope }).from(memberships).where(and(eq(memberships.userId, userId), eq(memberships.role, "owner"))).limit(1),
       ]);
       const choices = settings[0]?.kinds ?? {};
+      const locale = await callerLocale(ctx.db, ctx.request, userId);
       return {
         kinds: KIND_IDS.map((id) => kindOf(id)!)
           .filter((kind) => kind.audience === "members" || owner.length > 0)
-          .map((kind) => ({ id: kind.id, label: kind.label, example: kind.example, on: isOn(kind, choices) })),
+          .map((kind) => ({ id: kind.id, ...kindCopy(kind.id, locale), on: isOn(kind, choices) })),
         devices: devices.map((device) => ({ id: device.id, device: device.device, createdAt: device.createdAt.toISOString() })),
         thisDevice: devices.find((device) => device.endpoint === endpoint)?.id ?? null,
         pushKey: process.env.VAPID_PUBLIC_KEY ?? null,
@@ -179,8 +183,9 @@ export const notificationActions = {
         .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId, scope: `user:${userId}`, p256dh, auth, device } })
         .returning();
       const outside = platform();
+      const locale = await callerLocale(ctx.db, ctx.request, userId);
       outside.background(
-        pushWelcome({ db: rootDatabase(), vapid: vapidFromEnv(outside.origin), now: outside.now }, row!).catch((error: unknown) =>
+        pushWelcome({ db: rootDatabase(), vapid: vapidFromEnv(outside.origin), now: outside.now }, row!, locale).catch((error: unknown) =>
           console.error(JSON.stringify({ event: "push_welcome_failed", error: String(error) })),
         ),
       );

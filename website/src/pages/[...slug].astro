@@ -1,23 +1,12 @@
 ---
-import Base from "../layouts/Base.astro";
-import Footer from "../components/Footer.astro";
-import Nav from "../components/Nav.astro";
-import Placeholder from "../components/Placeholder.astro";
-import { UPCOMING } from "../lib/links";
+import Upcoming from "../components/Upcoming.astro";
+import { UPCOMING_KEYS, UPCOMING_PATHS, type UpcomingKey } from "../lib/links";
 
 export function getStaticPaths() {
-  return Object.values(UPCOMING).map((page) => ({ params: { slug: page.href.slice(1) }, props: { title: page.title } }));
+  return UPCOMING_KEYS.map((page) => ({ params: { slug: UPCOMING_PATHS[page].slice(1) }, props: { page } }));
 }
 
-const { title } = Astro.props;
+const { page } = Astro.props as { page: UpcomingKey };
 ---
 
-<Base noindex title={`${title} · Tallyo`} description={`Tallyo 的「${title}」頁面即將推出。`}>
-  <Nav />
-  <Placeholder
-    kicker="即將推出"
-    title={title}
-    body="這一頁還在準備中。想先看看 Tallyo 怎麼回答你最在意的問題，可以先免費試用，不用信用卡。"
-  />
-  <Footer />
-</Base>
+<Upcoming page={page} />

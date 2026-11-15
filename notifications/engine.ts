@@ -3,6 +3,8 @@ import type { Database } from "@parlor/data";
 import { and, eq, getTableName, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 
 import { lockedOrgs } from "../billing/index.js";
+import { DEFAULT_LOCALE } from "../i18n/index.js";
+import { storedLocales } from "../i18n/preferences.js";
 import { memberships, notifications, notificationSettings, notificationSignals, orgs, sites } from "../schema/index.js";
 import type { OrgId, Role, SiteId } from "../tenancy/index.js";
 import { type Facts, isOn, kindOf, type KindId, type Rendered } from "./kinds.js";
@@ -231,6 +233,7 @@ async function deliver(deps: EngineDeps, rows: readonly Row[], summary: boolean)
 
 export async function toDeliveries(db: Database, rows: readonly Row[], summary: boolean): Promise<Delivery[]> {
   const names = await namesOf(db, rows);
+  const locales = await storedLocales(db, [...new Set(rows.map((row) => row.userId))]);
   return rows.flatMap((row) => {
     const kind = kindOf(row.kind);
     if (!kind) return [];
@@ -244,7 +247,7 @@ export async function toDeliveries(db: Database, rows: readonly Row[], summary: 
         orgId,
         siteId: row.siteId as SiteId | null,
         about: (row.siteId ? names.sites.get(row.siteId) : undefined) ?? names.orgs.get(row.scope) ?? "Tallyo",
-        rendered: kind.render(row.facts as never, row.count),
+        rendered: kind.render(row.facts as never, row.count, locales.get(row.userId) ?? DEFAULT_LOCALE),
         url: linkOf(kind.id, orgId, row.siteId),
         summary,
       },

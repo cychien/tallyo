@@ -1,10 +1,16 @@
 import { PlusIcon } from "@hugeicons/core-free-icons";
 import { type ChangeEvent, useRef, useState } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { resizeImage } from "../../lib/image.js";
 import { Icon, type IconData } from "../icon.js";
 import { Button } from "./button.js";
+
+const m = messages({
+  "zh-TW": { unreadable: "無法讀取這張圖片", uploadPhoto: "上傳照片", uploadImage: "上傳圖片", remove: "移除" },
+  en: { unreadable: "Couldn't read this image", uploadPhoto: "Upload photo", uploadImage: "Upload image", remove: "Remove" },
+});
 
 const TONES = [
   "bg-tone-green-bg text-tone-green-fg",
@@ -133,7 +139,7 @@ export function AvatarUploader({
     try {
       save(await resizeImage(file, 256));
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "無法讀取這張圖片");
+      setError(failure instanceof Error ? failure.message : m("unreadable"));
     }
   };
   return (
@@ -142,11 +148,11 @@ export function AvatarUploader({
       <div className="grid gap-2">
         <div className="flex flex-wrap gap-0.5">
           <Button icon={PlusIcon} onClick={() => input.current?.click()} disabled={disabled || saving} loading={saving && choice?.image !== null}>
-            {kind === "person" ? "上傳照片" : "上傳圖片"}
+            {kind === "person" ? m("uploadPhoto") : m("uploadImage")}
           </Button>
           {saved || choice?.image ? (
             <Button variant="ghost" onClick={() => save(null)} disabled={disabled || saving} loading={saving && choice?.image === null}>
-              移除
+              {m("remove")}
             </Button>
           ) : null}
         </div>

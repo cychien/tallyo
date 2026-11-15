@@ -11,12 +11,15 @@ import { NotificationBell } from "../features/notifications/bell.js";
 import { EnablePushSheet } from "../features/notifications/enable-sheet.js";
 import { TooltipProvider } from "../components/ui/overlay.js";
 import { IN_DEMO } from "../demo.js";
+import { messages } from "../i18n/index.js";
 import { cx } from "../lib/cx.js";
 import { warmImagesWhenIdle } from "../lib/warm-images.js";
 import { AppSidebar } from "./app-sidebar.js";
 import { DemoAskTallyo } from "./demo-parts.js";
 import { ON_DEMAND_ART } from "./on-demand-art.js";
 import { lastSite, useLastSite, useSidebarCollapsed } from "./preferences.js";
+
+const m = messages({ "zh-TW": { navigation: "導覽", open: "開啟導覽" }, en: { navigation: "Navigation", open: "Open navigation" } });
 
 const DrawerContext = createContext<() => void>(() => {});
 
@@ -70,7 +73,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
               <BaseDialog.Portal>
                 <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-ink/30 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0 lg:hidden" />
                 <BaseDialog.Popup className="fixed inset-y-0 left-0 z-50 shadow-dialog outline-none transition-transform duration-200 data-ending-style:-translate-x-full data-starting-style:-translate-x-full lg:hidden">
-                  <BaseDialog.Title className="sr-only">導覽</BaseDialog.Title>
+                  <BaseDialog.Title className="sr-only">{m("navigation")}</BaseDialog.Title>
                   <AppSidebar siteId={siteId} collapsed={false} inDrawer onNavigate={() => setDrawer(false)} />
                 </BaseDialog.Popup>
               </BaseDialog.Portal>
@@ -108,7 +111,7 @@ export function PageHeader({ title, actions, status, className }: { readonly tit
       className="border-b border-sidebar-edge bg-paper transition-shadow duration-200 data-scrolled:shadow-[0_1px_3px_rgb(28_27_25/0.05)]"
     >
       <div className={cx("mx-auto flex min-h-[51px] w-full max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-[9px] pb-2 @3xl/main:px-8", className)}>
-        <IconButton icon={Menu01Icon} label="開啟導覽" onClick={openDrawer} className="-ml-1.5 lg:hidden" />
+        <IconButton icon={Menu01Icon} label={m("open")} onClick={openDrawer} className="-ml-1.5 lg:hidden" />
         <div className="flex min-w-0 grow items-center gap-3 pb-px text-15 font-semibold tracking-[-0.01em] text-ink [&_h1]:truncate">{typeof title === "string" ? <h1>{title}</h1> : title}</div>
         <div className="flex shrink-0 flex-wrap items-center gap-2.5">
           {actions}

@@ -7,10 +7,12 @@ import { z } from "zod";
 
 import { authApi, authSecret, googleCredentials, joinGoogleIdentity } from "../auth.js";
 import { avatarSchema, setUserAvatar, userImage } from "../avatars/index.js";
+import { isLocale, type Locale, LOCALES } from "../i18n/index.js";
+import { storeLocale } from "../i18n/preferences.js";
 import { readPendingLink } from "../linking.js";
 import { PASSWORD_ERROR_CODES, PASSWORD_MAX, PASSWORD_MIN, passwordProblem } from "../password.js";
 import { platform } from "../platform/index.js";
-import { account, user, userAvatars } from "../schema/index.js";
+import { account, user, userAvatars, userPreferences } from "../schema/index.js";
 import { callerOf } from "../tenancy/index.js";
 import { publicAction, userAction } from "./define.js";
 
@@ -26,6 +28,8 @@ export interface Profile {
   readonly createdAt: string;
   /** False for an account that signs in only with Google: it sets a password rather than changing one. */
   readonly hasPassword: boolean;
+  /** The language Tallyo last ran in for this person, which their emails and push notifications use; null before the app first reports it. */
+  readonly locale: Locale | null;
 }
 
 function personOf(ctx: ActionContext): string {
@@ -37,9 +41,10 @@ function personOf(ctx: ActionContext): string {
 
 async function profileOf(db: Database, userId: string): Promise<Profile> {
   const [row] = await db
-    .select({ id: user.id, name: user.name, email: user.email, providerImage: user.image, avatarHash: userAvatars.hash, createdAt: user.createdAt })
+    .select({ id: user.id, name: user.name, email: user.email, providerImage: user.image, avatarHash: userAvatars.hash, createdAt: user.createdAt, locale: userPreferences.locale })
     .from(user)
     .leftJoin(userAvatars, eq(userAvatars.userId, user.id))
+    .leftJoin(userPreferences, eq(userPreferences.userId, user.id))
     .where(eq(user.id, userId))
     .limit(1);
   if (!row) throw new ActionError("not_found", "No such account.");
@@ -55,6 +60,7 @@ async function profileOf(db: Database, userId: string): Promise<Profile> {
     image: userImage(row.id, row.avatarHash, row.providerImage),
     createdAt: row.createdAt.toISOString(),
     hasPassword: credential !== undefined,
+    locale: isLocale(row.locale) ? row.locale : null,
   };
 }
 
@@ -116,19 +122,22 @@ export const accountActions = {
   }),
 
   getProfile: userAction({
-    description: "Your own account: name, email, the avatar image's URL and when you joined.",
+    description: "Your own account: name, email, the avatar image's URL, when you joined, and the language Tallyo uses for your emails and notifications.",
     input: z.object({}),
-    reads: [user, userAvatars],
+    reads: [user, userAvatars, userPreferences],
     run: (_input, ctx): Promise<Profile> => profileOf(ctx.db, personOf(ctx)),
   }),
 
   updateProfile: userAction({
-    description: "Change your display name or avatar image. Other members see both in the member list.",
-    input: z.object({ name: z.string().trim().min(1).max(80).optional(), image: avatarSchema.optional() }),
-    writes: [user, userAvatars],
+    description:
+      "Change your display name, avatar image or language. Other members see the name and avatar in the member list; " +
+      "the language (zh-TW or en) is what your emails and push notifications are written in.",
+    input: z.object({ name: z.string().trim().min(1).max(80).optional(), image: avatarSchema.optional(), locale: z.enum(LOCALES).optional() }),
+    writes: [user, userAvatars, userPreferences],
     notifies: "account",
-    run: async ({ name, image }, ctx): Promise<Profile> => {
+    run: async ({ name, image, locale }, ctx): Promise<Profile> => {
       const userId = personOf(ctx);
+      if (locale !== undefined) await storeLocale(ctx.db, userId, locale);
       if (image !== undefined) await setUserAvatar(ctx.db, userId, image);
       if (name !== undefined || image !== undefined) {
         // An upload or a removal also drops the sign-in provider's picture, so removing leaves no image.

@@ -13,7 +13,49 @@ import { redirectIfLocked } from "../../features/billing/lock.js";
 import { engineerEmail, installPrompt, visitSummary } from "../../features/onboarding/install.js";
 import { InstallArt } from "../../features/onboarding/install-art.js";
 import { OnboardingFooter, StepDots } from "../../features/onboarding/steps.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "安裝追蹤碼",
+    pasteInto: "貼到 {domain} 每一頁的 {head} 裡就完成了。",
+    firstVisitor: "偵測到第一位訪客！",
+    firstEvent: "收到第一個事件！",
+    waiting: "等待第一位訪客…",
+    goNow: "馬上前往總覽",
+    copied: "已複製",
+    copySnippet: "複製安裝碼",
+    promptCopied: "已複製 prompt",
+    copyPrompt: "複製 prompt 給 AI",
+    emailCopied: "信件內容已複製",
+    emailEngineer: "寄給工程師",
+    collecting: "已經在收集數據了。",
+    later: "晚點再裝？",
+    toOverview: "前往總覽 →",
+    peek: "先進總覽看看 →",
+    entering: "正在進入總覽",
+  },
+  en: {
+    title: "Install the snippet",
+    pasteInto: "Paste it into the {head} of every page on {domain} and you're done.",
+    firstVisitor: "First visitor detected!",
+    firstEvent: "First event received!",
+    waiting: "Waiting for the first visitor…",
+    goNow: "Go to the overview now",
+    copied: "Copied",
+    copySnippet: "Copy snippet",
+    promptCopied: "Prompt copied",
+    copyPrompt: "Copy AI prompt",
+    emailCopied: "Email copied",
+    emailEngineer: "Send to a developer",
+    collecting: "Already collecting data. ",
+    later: "Install it later? ",
+    toOverview: "Go to the overview →",
+    peek: "Look around the overview first →",
+    entering: "Opening the overview",
+  },
+});
 
 export const Route = createFileRoute("/_org/sites/$siteId/install")({
   staticData: {
@@ -55,8 +97,8 @@ function Install() {
   return (
     <SplitLayout art={<InstallArt siteName={site.name} domain={site.domain} snippet={snippet} />} legal={false} footer={<OnboardingFooter />}>
       <StepDots step={first ? 3 : 2} total={first ? 3 : 2} />
-      <SplitHeading title="安裝追蹤碼">
-        貼到 {site.domain} 每一頁的 <code className="rounded-xs bg-line-2 px-[5px] py-px font-mono text-12.5 text-ink-2">&lt;head&gt;</code> 裡就完成了。
+      <SplitHeading title={m("title")}>
+        {m.rich("pasteInto", { domain: site.domain, head: <code className="rounded-xs bg-line-2 px-[5px] py-px font-mono text-12.5 text-ink-2">&lt;head&gt;</code> })}
       </SplitHeading>
       <div className="mt-6 overflow-hidden rounded-xl border border-line-3 bg-white sm:-mx-10">
         <pre className="overflow-x-auto px-[18px] py-4 font-mono text-12.5 leading-[22px] whitespace-pre text-ink-2">
@@ -69,7 +111,7 @@ function Install() {
                 <Icon icon={CheckIcon} size={11} strokeWidth={2.8} />
               </span>
               <span className="min-w-0">
-                <b className="mr-2 font-medium text-brand-ink">{activity.data?.firstVisit ? "偵測到第一位訪客！" : "收到第一個事件！"}</b>
+                <b className="mr-2 font-medium text-brand-ink">{activity.data?.firstVisit ? m("firstVisitor") : m("firstEvent")}</b>
                 {visitSummary(activity.data?.firstVisit ?? null)}
               </span>
             </>
@@ -77,7 +119,7 @@ function Install() {
             <>
               <Radar />
               <span>
-                <b className="font-medium text-ink-2">等待第一位訪客…</b>
+                <b className="font-medium text-ink-2">{m("waiting")}</b>
               </span>
             </>
           )}
@@ -87,17 +129,17 @@ function Install() {
         <>
           <Advance />
           <Button variant="primary" size="lg" iconEnd={ArrowRight02Icon} onClick={openOverview} className="mt-4 w-full">
-            馬上前往總覽
+            {m("goNow")}
           </Button>
         </>
       ) : (
         <>
           <div className="mt-4 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
             <Button variant="primary" size="lg" icon={snippetCopy.copied ? CheckIcon : Copy01Icon} onClick={() => snippetCopy.copy(snippet)}>
-              {snippetCopy.copied ? "已複製" : "複製安裝碼"}
+              {snippetCopy.copied ? m("copied") : m("copySnippet")}
             </Button>
             <Button size="lg" icon={promptCopy.copied ? CheckIcon : AiMagicIcon} onClick={() => promptCopy.copy(installPrompt(site.domain, snippet))} className="[&_svg]:!size-3.5 [&_svg]:!text-brand">
-              {promptCopy.copied ? "已複製 prompt" : "複製 prompt 給 AI"}
+              {promptCopy.copied ? m("promptCopied") : m("copyPrompt")}
             </Button>
           </div>
           <div className="mt-4 flex justify-center text-12.5">
@@ -107,13 +149,13 @@ function Install() {
               className="flex items-center gap-1.5 rounded-sm font-medium text-[#5e5b54] hover:text-ink [&_svg]:text-mute-2"
             >
               <Icon icon={emailCopy.copied ? CheckIcon : Mail01Icon} size={14} />
-              {emailCopy.copied ? "信件內容已複製" : "寄給工程師"}
+              {emailCopy.copied ? m("emailCopied") : m("emailEngineer")}
             </a>
           </div>
           <p className="mt-5 text-center text-13 text-mute-2">
-            {detected ? "已經在收集數據了。" : "晚點再裝？"}
+            {detected ? m("collecting") : m("later")}
             <Link to="/sites/$siteId" params={{ siteId }} className="rounded-sm font-medium text-[#5e5b54] hover:text-ink">
-              {detected ? "前往總覽 →" : "先進總覽看看 →"}
+              {detected ? m("toOverview") : m("peek")}
             </Link>
           </p>
         </>
@@ -151,7 +193,7 @@ function Advance() {
   }, []);
   return (
     <div className="mt-[18px] flex items-center gap-2.5 text-12 text-[#5e7a6e]">
-      <span>正在進入總覽</span>
+      <span>{m("entering")}</span>
       <i className="h-1 flex-1 overflow-hidden rounded-[2px] bg-[#dcebe2]">
         <b ref={bar} className="block h-full w-0 rounded-[2px] bg-brand" />
       </i>

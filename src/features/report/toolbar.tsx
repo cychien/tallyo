@@ -9,12 +9,49 @@ import { Field, Input } from "../../components/ui/field.js";
 import { Menu, MenuCheckItem, Popover, PopoverClose } from "../../components/ui/overlay.js";
 import { Select } from "../../components/ui/select.js";
 import { sourceText } from "../../components/ui/source-label.js";
+import { locale, messages, t } from "../../i18n/index.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
-import { formatMonthDay } from "../../lib/format.js";
-import { t } from "../../i18n/index.js";
+import { formatMonthDay, formatNumber } from "../../lib/format.js";
 import { ANY_LINK_VALUE, isLinkFilterDimension, useLinkLabels } from "../links/labels.js";
 import { COMPARE_KEYS, COMPARE_LABELS, type CompareKey, type FilterSearch, RANGE_KEYS, RANGE_LABELS, type RangeKey, rangeOf, type ReportSearch } from "./search.js";
+
+const m = messages({
+  "zh-TW": {
+    range: "期間",
+    compare: "比較",
+    vs: "對比",
+    property: "屬性 {name}",
+    removeFilter: "移除篩選 {filter}",
+    addFilter: "新增篩選",
+    filter: "篩選",
+    dimension: "維度",
+    op: "條件",
+    regexPlaceholder: "例如 ^/products/",
+    valuePlaceholder: "輸入或選擇一個值",
+    anyTraffic: "{what}的流量",
+    blank: "(空白)",
+    cancel: "取消",
+    add: "加入篩選",
+  },
+  en: {
+    range: "Period",
+    compare: "Compare",
+    vs: "Compare",
+    property: "Property {name}",
+    removeFilter: "Remove filter {filter}",
+    addFilter: "Add filter",
+    filter: "Filter",
+    dimension: "Dimension",
+    op: "Condition",
+    regexPlaceholder: "e.g. ^/products/",
+    valuePlaceholder: "Type or pick a value",
+    anyTraffic: "Traffic {what}",
+    blank: "(blank)",
+    cancel: "Cancel",
+    add: "Add filter",
+  },
+});
 
 const TOOLBAR_BUTTON =
   "flex h-8 items-center gap-[7px] rounded-md bg-white pr-[9px] pl-2.5 text-13 whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-line-3),0_1px_1px_rgb(28_27_25/0.03)] outline-none hover:bg-sunk focus-visible:shadow-focus data-[popup-open]:shadow-focus [&>svg]:pixel-center";
@@ -23,7 +60,7 @@ const TOOLBAR_BUTTON =
 export function RangePicker({ value, onChange, resolved }: { readonly value: RangeKey; readonly onChange: (range: RangeKey) => void; readonly resolved?: { readonly from: string; readonly to: string } | undefined }) {
   return (
     <Menu
-      label="期間"
+      label={m("range")}
       width={200}
       triggerClassName={TOOLBAR_BUTTON}
       trigger={
@@ -51,13 +88,13 @@ export function RangePicker({ value, onChange, resolved }: { readonly value: Ran
 export function ComparePicker({ value, onChange }: { readonly value: CompareKey; readonly onChange: (compare: CompareKey) => void }) {
   return (
     <Menu
-      label="比較"
+      label={m("compare")}
       width={170}
       triggerClassName={TOOLBAR_BUTTON}
       trigger={
         <>
           <Icon icon={Activity02Icon} size={15} className="text-mute-2" />
-          對比
+          {m("vs")}
           <em className="not-italic text-mute-2">{COMPARE_LABELS[value]}</em>
           <Icon icon={ArrowDown01Icon} size={13} className="text-faint" />
         </>
@@ -73,7 +110,7 @@ export function ComparePicker({ value, onChange }: { readonly value: CompareKey;
 }
 
 export function dimensionLabel(dimension: FilterSearch["dimension"]): string {
-  return typeof dimension === "string" ? t(`dimension.${dimension}`) : `屬性 ${dimension.property}`;
+  return typeof dimension === "string" ? t(`dimension.${dimension}`) : m("property", { name: dimension.property });
 }
 
 /** A filter value as people read it: a country by name, a source as "Google · Organic Search". */
@@ -117,7 +154,7 @@ export function FilterChips({ filters, onChange, labelOf }: { readonly filters: 
           )}
           <button
             type="button"
-            aria-label={`移除篩選 ${filterText(filter, labelOf)}`}
+            aria-label={m("removeFilter", { filter: filterText(filter, labelOf) })}
             onClick={() => onChange(filters.filter((_, i) => i !== index))}
             className="grid size-5 place-items-center rounded-sm text-[#5e7a6e] hover:bg-white/70 hover:text-brand-ink"
           >
@@ -156,13 +193,13 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
     <Popover
       open={open}
       onOpenChange={setOpen}
-      label="新增篩選"
+      label={m("addFilter")}
       className="w-[320px]"
       triggerClassName="flex h-8 items-center gap-1.5 rounded-md border border-dashed border-line-4 px-2.5 text-13 text-mute outline-none hover:border-mute-2 hover:bg-sunk hover:text-ink focus-visible:shadow-focus data-[popup-open]:border-solid data-[popup-open]:bg-white"
       trigger={
         <>
           <Icon icon={PlusIcon} size={14} />
-          篩選
+          {m("filter")}
         </>
       }
     >
@@ -175,7 +212,7 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
       >
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <Select
-            label="維度"
+            label={m("dimension")}
             value={dimension}
             onChange={(next) => {
               setDimension(next);
@@ -183,10 +220,10 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
             }}
             options={FILTER_DIMENSIONS.map((name) => ({ value: name, label: t(`dimension.${name}`) }))}
           />
-          <Select label="條件" value={op} onChange={setOp} options={OPERATORS.map((name) => ({ value: name, label: t(`op.${name}`) }))} />
+          <Select label={m("op")} value={op} onChange={setOp} options={OPERATORS.map((name) => ({ value: name, label: t(`op.${name}`) }))} />
         </div>
         <Field>
-          <Input autoFocus value={value} onChange={(event) => setValue(event.target.value)} placeholder={op === "regex" ? "例如 ^/products/" : "輸入或選擇一個值"} />
+          <Input autoFocus value={value} onChange={(event) => setValue(event.target.value)} placeholder={op === "regex" ? m("regexPlaceholder") : m("valuePlaceholder")} />
         </Field>
         {linkDimension && op === "is" ? (
           <button
@@ -197,7 +234,7 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
             }}
             className="-mx-1 flex h-[30px] items-center gap-2 rounded-[7px] px-2 text-left text-13 font-medium text-brand-ink hover:bg-well"
           >
-            {ANY_LINK_VALUE[linkDimension]}的流量
+            {m("anyTraffic", { what: locale === "zh-TW" ? ANY_LINK_VALUE[linkDimension] : ANY_LINK_VALUE[linkDimension].toLowerCase() })}
           </button>
         ) : null}
         {op !== "regex" && (suggestions.data?.length ?? 0) > 0 ? (
@@ -205,17 +242,17 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
             {suggestions.data!.slice(0, 12).map((suggestion) => (
               <li key={suggestion.name}>
                 <button type="button" onClick={() => submit(suggestion.name)} className="flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2 text-left text-13 text-ink-2 hover:bg-well active:scale-none active:bg-well-2">
-                  <span className="min-w-0 flex-1 truncate">{labelOf(dimension, suggestion.name) ?? (suggestion.name || "(空白)")}</span>
-                  <span className="text-12 text-faint">{suggestion.events.toLocaleString("zh-TW")}</span>
+                  <span className="min-w-0 flex-1 truncate">{labelOf(dimension, suggestion.name) ?? (suggestion.name || m("blank"))}</span>
+                  <span className="text-12 text-faint">{formatNumber(suggestion.events)}</span>
                 </button>
               </li>
             ))}
           </ul>
         ) : null}
         <div className="flex justify-end gap-1">
-          <PopoverClose render={<Button variant="ghost" />}>取消</PopoverClose>
+          <PopoverClose render={<Button variant="ghost" />}>{m("cancel")}</PopoverClose>
           <Button type="submit" variant="primary" disabled={!value.trim()}>
-            加入篩選
+            {m("add")}
           </Button>
         </div>
       </form>

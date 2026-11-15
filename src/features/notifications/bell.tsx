@@ -7,18 +7,53 @@ import type { NotificationItem } from "../../../actions/notifications.js";
 import mascotLookout from "../../assets/brand/mascot-lookout.webp";
 import { Icon } from "../../components/icon.js";
 import { Popover } from "../../components/ui/overlay.js";
+import { intlLocale, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { activeOrg, setActiveOrg } from "../../org.js";
 import { KindIcon } from "./kind-icon.js";
 import { onPushOpen } from "./push.js";
+import { monthDay } from "../settings/dates.js";
+
+const m = messages({
+  "zh-TW": {
+    all: "全部",
+    order: "訂單",
+    source: "來源",
+    goal: "目標",
+    notifications: "通知",
+    settings: "通知設定",
+    unread: "未讀",
+    emptyFiltered: "這一類還沒有消息",
+    empty: "還沒有消息",
+    emptyBody: "有新訂單、新來源或流量暴衝時，會在這裡告訴你。",
+    today: "今天",
+    yesterday: "昨天",
+    earlier: "更早",
+  },
+  en: {
+    all: "All",
+    order: "Orders",
+    source: "Sources",
+    goal: "Goals",
+    notifications: "Notifications",
+    settings: "Notification settings",
+    unread: "Unread",
+    emptyFiltered: "Nothing in this category yet",
+    empty: "No news yet",
+    emptyBody: "New orders, new sources and traffic spikes show up here.",
+    today: "Today",
+    yesterday: "Yesterday",
+    earlier: "Earlier",
+  },
+});
 
 type Tab = "all" | "order" | "source" | "goal";
 
 const TABS: readonly { readonly id: Tab; readonly label: string }[] = [
-  { id: "all", label: "全部" },
-  { id: "order", label: "訂單" },
-  { id: "source", label: "來源" },
-  { id: "goal", label: "目標" },
+  { id: "all", label: m("all") },
+  { id: "order", label: m("order") },
+  { id: "source", label: m("source") },
+  { id: "goal", label: m("goal") },
 ];
 
 /**
@@ -35,7 +70,7 @@ export function NotificationBell() {
       open={open}
       onOpenChange={setOpen}
       align="end"
-      label="通知"
+      label={m("notifications")}
       triggerClassName="relative grid size-8 shrink-0 place-items-center rounded-md text-faint transition-colors outline-none hover:bg-ink/[0.05] hover:text-ink focus-visible:shadow-focus data-[popup-open]:bg-well data-[popup-open]:text-ink"
       trigger={
         <>
@@ -75,8 +110,8 @@ function Inbox({ onOpen }: { readonly onOpen: (url: string) => void }) {
   return (
     <div className="flex max-h-[min(640px,calc(100dvh-80px))] flex-col">
       <div className="flex items-center gap-2 pt-3 pr-2.5 pb-2 pl-4">
-        <h2 className="text-15 font-semibold text-ink">通知</h2>
-        <Link to="/settings/notifications" aria-label="通知設定" title="通知設定" className="ml-auto grid size-7 place-items-center rounded-md text-mute-2 hover:bg-ink/[0.05] hover:text-ink">
+        <h2 className="text-15 font-semibold text-ink">{m("notifications")}</h2>
+        <Link to="/settings/notifications" aria-label={m("settings")} title={m("settings")} className="ml-auto grid size-7 place-items-center rounded-md text-mute-2 hover:bg-ink/[0.05] hover:text-ink">
           <Icon icon={Settings02Icon} size={16} />
         </Link>
       </div>
@@ -112,7 +147,7 @@ function Inbox({ onOpen }: { readonly onOpen: (url: string) => void }) {
       </div>
       <div className="surface-noise flex items-center rounded-b-xl border-t border-line-2 bg-footer px-4 py-2.5">
         <Link to="/settings/notifications" className="ml-auto text-12 font-medium text-brand hover:underline">
-          通知設定
+          {m("settings")}
         </Link>
       </div>
     </div>
@@ -125,7 +160,7 @@ function Row({ item, unread, showAbout, onOpen }: { readonly item: NotificationI
       onClick={() => onOpen(item.url)}
       className={cx("relative flex w-full gap-3 px-4 py-2.5 text-left transition-colors hover:bg-ink/[0.025]", unread && "bg-brand-tint/60")}
     >
-      {unread ? <span aria-label="未讀" className="absolute top-[22px] left-[7px] size-1.5 rounded-full bg-brand" /> : null}
+      {unread ? <span aria-label={m("unread")} className="absolute top-[22px] left-[7px] size-1.5 rounded-full bg-brand" /> : null}
       <KindIcon kind={item.kind} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
@@ -145,8 +180,8 @@ function Empty({ filtered }: { readonly filtered: boolean }) {
   return (
     <div className="grid justify-items-center gap-1.5 px-6 pt-6 pb-8 text-center">
       <img src={mascotLookout} alt="" width={288} height={288} decoding="async" className="size-24" />
-      <b className="text-13.5 font-semibold text-ink">{filtered ? "這一類還沒有消息" : "還沒有消息"}</b>
-      <p className="text-12.5 text-mute">有新訂單、新來源或流量暴衝時，會在這裡告訴你。</p>
+      <b className="text-13.5 font-semibold text-ink">{filtered ? m("emptyFiltered") : m("empty")}</b>
+      <p className="text-12.5 text-mute">{m("emptyBody")}</p>
     </div>
   );
 }
@@ -177,7 +212,7 @@ function groupsOf(items: readonly NotificationItem[]): [string, NotificationItem
   const groups = new Map<string, NotificationItem[]>();
   for (const item of items) {
     const day = dayOf(new Date(item.at));
-    const label = day === today ? "今天" : day === yesterday ? "昨天" : "更早";
+    const label = day === today ? m("today") : day === yesterday ? m("yesterday") : m("earlier");
     groups.set(label, [...(groups.get(label) ?? []), item]);
   }
   return [...groups];
@@ -189,6 +224,6 @@ function dayOf(date: Date): string {
 
 function timeOf(iso: string): string {
   const date = new Date(iso);
-  if (dayOf(date) === dayOf(new Date())) return date.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
-  return `${date.getMonth() + 1}/${date.getDate()}`;
+  if (dayOf(date) === dayOf(new Date())) return date.toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit", hour12: false });
+  return monthDay(iso);
 }

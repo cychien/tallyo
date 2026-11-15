@@ -1,6 +1,12 @@
 import type { Condition, ReportDefinitionInput } from "../../../analytics/index.js";
 import { EVENT_NAME, PAGEVIEW_EVENT } from "../../../ingest/vocabulary.js";
 import type { GoalId } from "../../../tenancy/index.js";
+import { messages } from "../../i18n/index.js";
+
+const m = messages({
+  "zh-TW": { deletedGoal: "已刪除的目標", anyPageview: "任一頁面瀏覽", urlContains: "網址包含 {value}", home: "瀏覽首頁", flow: "{name}流程", browsing: "瀏覽流程" },
+  en: { deletedGoal: "Deleted goal", anyPageview: "Any pageview", urlContains: "URL contains {value}", home: "View home page", flow: "{name} flow", browsing: "Browsing flow" },
+});
 
 export type FunnelSpec = Extract<ReportDefinitionInput["report"], { kind: "funnel" }>;
 export type FunnelStepInput = FunnelSpec["steps"][number];
@@ -99,11 +105,11 @@ export function kindOf(step: FunnelStepInput): StepKind {
 
 /** What a step reads as on the page: its own name, its goal's, or what it matches. */
 export function stepLabel(step: FunnelStepInput, goals: readonly GoalRef[], fallback?: string): string {
-  if ("goal" in step) return goals.find((goal) => goal.id === step.goal)?.name ?? fallback ?? "已刪除的目標";
+  if ("goal" in step) return goals.find((goal) => goal.id === step.goal)?.name ?? fallback ?? m("deletedGoal");
   if (step.label) return step.label;
-  if (step.match.kind === "event") return step.match.event === PAGEVIEW_EVENT ? "任一頁面瀏覽" : step.match.event;
+  if (step.match.kind === "event") return step.match.event === PAGEVIEW_EVENT ? m("anyPageview") : step.match.event;
   const { pageOp, value } = fromPathPattern(step.match.path);
-  return pageOp === "contains" && !value.includes("*") ? `網址包含 ${value}` : value;
+  return pageOp === "contains" && !value.includes("*") ? m("urlContains", { value }) : value;
 }
 
 /**
@@ -112,7 +118,7 @@ export function stepLabel(step: FunnelStepInput, goals: readonly GoalRef[], fall
  */
 export function exampleFunnel(goals: readonly GoalRef[], topPages: readonly string[]): { readonly name: string; readonly steps: readonly StepDraft[] } {
   const entry = topPages[0] ?? "/";
-  const steps: StepDraft[] = [{ ...emptyStep("page"), pageOp: "is", value: entry, label: entry === "/" ? "瀏覽首頁" : "" }];
+  const steps: StepDraft[] = [{ ...emptyStep("page"), pageOp: "is", value: entry, label: entry === "/" ? m("home") : "" }];
   for (const goal of goals.slice(-3)) steps.push({ ...emptyStep("goal"), goalId: goal.id });
   for (const page of topPages.slice(1)) {
     if (steps.length >= MIN_STEPS) break;
@@ -120,5 +126,5 @@ export function exampleFunnel(goals: readonly GoalRef[], topPages: readonly stri
   }
   if (steps.length < MIN_STEPS) steps.push(emptyStep("page"));
   const last = goals.at(-1);
-  return { name: last ? `${last.name}流程` : "瀏覽流程", steps };
+  return { name: last ? m("flow", { name: last.name }) : m("browsing"), steps };
 }

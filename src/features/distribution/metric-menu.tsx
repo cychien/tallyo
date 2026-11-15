@@ -5,7 +5,10 @@ import type { GoalSummary } from "../../../actions/goals.js";
 import { Icon } from "../../components/icon.js";
 import { Menu, MenuCheckItem, MenuLabel, MenuSeparator } from "../../components/ui/overlay.js";
 import { CHIP_TRIGGER } from "../../components/ui/select.js";
+import { messages } from "../../i18n/index.js";
 import { goalIdOf, labelOf } from "./metrics.js";
+
+const m = messages({ "zh-TW": { metrics: "指標", goals: "目標" }, en: { metrics: "Metrics", goals: "Goals" } });
 
 /** A card's metric picker (訪客 ⌄), as the overview's: the metrics, then the goals under their own heading. */
 export function MetricMenu({
@@ -35,7 +38,7 @@ export function MetricMenu({
         </>
       }
     >
-      <MenuLabel>指標</MenuLabel>
+      <MenuLabel>{m("metrics")}</MenuLabel>
       {metrics.map((key) => (
         <MenuCheckItem key={key} checked={key === value} onSelect={() => onChange(key)}>
           {labelOf(key, goals)}
@@ -44,7 +47,7 @@ export function MetricMenu({
       {goalMetrics.length > 0 ? (
         <>
           <MenuSeparator />
-          <MenuLabel>目標</MenuLabel>
+          <MenuLabel>{m("goals")}</MenuLabel>
           {goalMetrics.map((key) => (
             <MenuCheckItem key={key} checked={key === value} onSelect={() => onChange(key)} leading={<Icon icon={Target02Icon} size={13} className="!text-brand" />}>
               {labelOf(key, goals)}

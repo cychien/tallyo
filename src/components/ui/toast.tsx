@@ -2,7 +2,10 @@ import { Toast } from "@base-ui/react/toast";
 import { Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { Icon } from "../icon.js";
+
+const m = messages({ "zh-TW": { close: "關閉", notifications: "通知" }, en: { close: "Close", notifications: "Notifications" } });
 
 const manager = Toast.createToastManager();
 
@@ -49,7 +52,7 @@ function ToastList() {
       </Toast.Content>
       <div className="flex shrink-0 items-center gap-0.5">
         <Toast.Action className="h-7 cursor-pointer rounded-md px-2 text-13 font-medium text-brand hover:bg-brand-soft" />
-        <Toast.Close aria-label="關閉" className="grid size-7 cursor-pointer place-items-center rounded-md text-mute-2 hover:bg-well hover:text-ink">
+        <Toast.Close aria-label={m("close")} className="grid size-7 cursor-pointer place-items-center rounded-md text-mute-2 hover:bg-well hover:text-ink">
           <Icon icon={Cancel01Icon} size={14} />
         </Toast.Close>
       </div>
@@ -61,7 +64,7 @@ export function Toaster() {
   return (
     <Toast.Provider toastManager={manager}>
       <Toast.Portal>
-        <Toast.Viewport aria-label="通知" className="fixed top-4 left-1/2 z-[60] flex w-[min(480px,calc(100vw-24px))] -translate-x-1/2 pointer-events-none flex-col items-center gap-2 outline-none">
+        <Toast.Viewport aria-label={m("notifications")} className="fixed top-4 left-1/2 z-[60] flex w-[min(480px,calc(100vw-24px))] -translate-x-1/2 pointer-events-none flex-col items-center gap-2 outline-none">
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>

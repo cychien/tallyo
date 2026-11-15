@@ -7,8 +7,30 @@ import type { SiteDetail } from "../../../../actions/sites.js";
 import { Button } from "../../../components/ui/button.js";
 import { FooterEnd, SettingsCard } from "../../../components/ui/card.js";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog.js";
+import { messages } from "../../../i18n/index.js";
 import { lastSite } from "../../../shell/preferences.js";
 import { LockedNote } from "../save-status.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "刪除網站",
+    body: "一分鐘內停止收集，這個網站的目標、已存報表與所有資料一併刪除，無法復原。",
+    ownersOnly: "只有擁有者可以刪除",
+    delete: "刪除{name}",
+    confirmTitle: "刪除{name}？",
+    confirmBody: "{domain} 會在一分鐘內停止收集，目標、已存報表與所有資料一併刪除，無法復原。",
+    confirm: "永久刪除網站",
+  },
+  en: {
+    title: "Delete site",
+    body: "Collection stops within a minute, and this site's goals, saved reports and all its data are deleted. This can't be undone.",
+    ownersOnly: "Only owners can delete it",
+    delete: "Delete {name}",
+    confirmTitle: "Delete {name}?",
+    confirmBody: "{domain} stops collecting within a minute, and its goals, saved reports and all data are deleted. This can't be undone.",
+    confirm: "Delete site permanently",
+  },
+});
 
 export function DeleteSiteSection({ site, isOwner }: { readonly site: SiteDetail; readonly isOwner: boolean }) {
   const [open, setOpen] = useState(false);
@@ -19,14 +41,14 @@ export function DeleteSiteSection({ site, isOwner }: { readonly site: SiteDetail
       <SettingsCard
         id="delete"
         tone="danger"
-        title="刪除網站"
-        description="一分鐘內停止收集，這個網站的目標、已存報表與所有資料一併刪除，無法復原。"
+        title={m("title")}
+        description={m("body")}
         footer={
           <>
-            {isOwner ? null : <LockedNote>只有擁有者可以刪除</LockedNote>}
+            {isOwner ? null : <LockedNote>{m("ownersOnly")}</LockedNote>}
             <FooterEnd>
               <Button variant="danger" icon={Delete02Icon} disabled={!isOwner} onClick={() => setOpen(true)}>
-                刪除{site.name}
+                {m("delete", { name: site.name })}
               </Button>
             </FooterEnd>
           </>
@@ -38,9 +60,9 @@ export function DeleteSiteSection({ site, isOwner }: { readonly site: SiteDetail
           setOpen(next);
           if (!next) remove.reset();
         }}
-        title={`刪除${site.name}？`}
-        description={`${site.domain} 會在一分鐘內停止收集，目標、已存報表與所有資料一併刪除，無法復原。`}
-        confirmLabel="永久刪除網站"
+        title={m("confirmTitle", { name: site.name })}
+        description={m("confirmBody", { domain: site.domain })}
+        confirmLabel={m("confirm")}
         typeToConfirm={site.name}
         busy={remove.isPending}
         error={remove.error}

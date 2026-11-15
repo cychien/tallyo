@@ -12,6 +12,9 @@ https://cychien.github.io/parlor/llms.txt (every page, as Markdown) before chang
 - Every table has a `scope` column and every action filters by `ctx.scope`.
 - An action that changes data declares `writes`; one that reads declares `reads`. That is how
   pages refresh when an agent changes something.
+- Every word a person reads is in Traditional Chinese and English: the app's in `messages({ "zh-TW", en })`
+  (`src/i18n`), the website's and the server's in `defineMessages` (`i18n/`). Server copy (emails, push,
+  person-facing errors) takes the reader's locale from `requestLocale`/`callerLocale`/`storedLocale`.
 - After changing `schema/`, run `pnpm db:generate` and commit the migration.
 - `.parlor/` is generated. Never edit it. There is no `vite.config.ts`: Vite options go in the
   `vite` field of `parlor.config.ts`.

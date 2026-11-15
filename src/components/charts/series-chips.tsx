@@ -1,7 +1,10 @@
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon } from "../icon.js";
+
+const m = messages({ "zh-TW": { remove: "從圖表移除 {label}" }, en: { remove: "Remove {label} from the chart" } });
 
 export interface SeriesChip {
   readonly key: string;
@@ -19,7 +22,7 @@ export function SeriesChips({ series, onRemove, className }: { readonly series: 
           <span className="min-w-0 truncate">{item.label}</span>
           <button
             type="button"
-            aria-label={`從圖表移除 ${item.label}`}
+            aria-label={m("remove", { label: item.label })}
             onClick={() => onRemove(item.key)}
             className="grid size-[18px] shrink-0 place-items-center rounded-[5px] text-faint hover:bg-white hover:text-ink-2"
           >

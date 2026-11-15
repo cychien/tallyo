@@ -8,12 +8,18 @@ import { Icon } from "../../components/icon.js";
 import { Card } from "../../components/ui/card.js";
 import { EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { sourceText } from "../../components/ui/source-label.js";
+import { messages } from "../../i18n/index.js";
 import { errorMessage } from "../../lib/format.js";
 import { formatMetric, formatMetricAxis, isMoney, isRate, metricRefOf } from "../report/metrics.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
 import { isSettling, settling, useSettled } from "../report/settling.js";
 import { isLive, liveRefresh, rangeOf, type ReportSearch } from "../report/search.js";
 import { bucketTick, bucketTitle, currentBucket } from "../report/trend.js";
+
+const m = messages({
+  "zh-TW": { compared: "比較中的來源", stop: "不再比較 {source}", title: "來源趨勢比較", empty: "在下方排行勾選來源，比較它們的走勢" },
+  en: { compared: "Sources being compared", stop: "Stop comparing {source}", title: "Sources compared over time", empty: "Check sources in the ranking below to compare their trends" },
+});
 
 export interface ComparedSource {
   readonly source: string;
@@ -114,14 +120,14 @@ export function SourceTrendCard({
         {choosing ? (
           <Skeleton className="h-[26px] w-48 rounded-[7px]" />
         ) : sources.length > 0 ? (
-          <ul aria-label="比較中的來源" className="flex min-w-0 flex-wrap gap-1.5">
+          <ul aria-label={m("compared")} className="flex min-w-0 flex-wrap gap-1.5">
             {sources.map(({ source, color }) => (
               <li key={source} className="flex h-[26px] min-w-0 items-center gap-1.5 rounded-[7px] bg-well pr-1.5 pl-[9px] text-12.5 font-medium text-ink">
                 <i className="size-2 shrink-0 rounded-[2px]" style={{ background: color }} />
                 <span className="truncate">{textOf(source)}</span>
                 <button
                   type="button"
-                  aria-label={`不再比較 ${textOf(source)}`}
+                  aria-label={m("stop", { source: textOf(source) })}
                   onClick={() => onRemove(source)}
                   className="grid size-4 shrink-0 place-items-center rounded-[4px] text-faint hover:bg-white hover:text-ink"
                 >
@@ -131,15 +137,15 @@ export function SourceTrendCard({
             ))}
           </ul>
         ) : (
-          <h2 className="text-14 font-medium text-ink">來源趨勢比較</h2>
+          <h2 className="text-14 font-medium text-ink">{m("title")}</h2>
         )}
-        {onSave ? <SaveChartButton chart="來源趨勢比較" onClick={onSave} className="absolute top-2.5 right-3.5" /> : null}
+        {onSave ? <SaveChartButton chart={m("title")} onClick={onSave} className="absolute top-2.5 right-3.5" /> : null}
       </header>
       <div className="px-[18px] pt-1 pb-3">
         {choosing ? (
           <Skeleton className="h-[200px]" />
         ) : sources.length === 0 ? (
-          <EmptyState icon={ChartLineData01Icon} title="在下方排行勾選來源，比較它們的走勢" className="h-[200px] content-center py-0" />
+          <EmptyState icon={ChartLineData01Icon} title={m("empty")} className="h-[200px] content-center py-0" />
         ) : error && !loaded ? (
           <div className="grid h-[200px] place-items-center text-13 text-danger">{errorMessage(error)}</div>
         ) : !results.some((result) => result !== undefined) ? (

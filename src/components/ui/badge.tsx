@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { channelColor } from "../../lib/channels.js";
+
+const m = messages({ "zh-TW": { soon: "即將推出" }, en: { soon: "Coming soon" } });
 
 export type BadgeTone = "neutral" | "green" | "brand" | "amber" | "red" | "outline";
 
@@ -75,6 +78,6 @@ export function Chip({ children, className }: { readonly children: ReactNode; re
 }
 
 /** The sidebar's "即將推出" tag. */
-export function SoonTag({ children = "即將推出" }: { readonly children?: ReactNode }) {
+export function SoonTag({ children = m("soon") }: { readonly children?: ReactNode }) {
   return <em className="ml-auto h-[18px] rounded-xs bg-sidebar-chip px-1.5 text-10.5 leading-[18px] font-medium not-italic text-mute-2">{children}</em>;
 }

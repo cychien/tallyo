@@ -11,6 +11,7 @@ import { Menu, MenuCheckboxItem, MenuLabel } from "../../components/ui/overlay.j
 import { Pagination } from "../../components/ui/pagination.js";
 import { SortTh, Table, Td, Th } from "../../components/ui/table.js";
 import { toast } from "../../components/ui/toast.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber } from "../../lib/format.js";
 import { formatMetric, type MetricLabelContext, metricLabel } from "../report/metrics.js";
@@ -18,19 +19,68 @@ import { type GoalColumn, isGoalColumn } from "../sources/model.js";
 import { settling } from "../report/settling.js";
 import { COLUMN_LABELS, COLUMN_ORDER, type LinkColumn, type LinkRow, type LinkTab, type LinkView, type SortKey } from "./model.js";
 
+const m = messages({
+  "zh-TW": {
+    link: "連結",
+    owner: "對象",
+    tag: "標籤",
+    archived: "已封存",
+    totalLinks: "共 {n} 條連結",
+    totalOwners: "共 {n} 個對象",
+    totalTags: "共 {n} 個標籤",
+    view: "檢視",
+    columns: "欄位",
+    shownColumns: "顯示的欄位",
+    goals: "目標",
+    actions: "動作",
+    noClicks: "還沒有點擊",
+    copied: "已複製短網址",
+    copyFailed: "無法複製",
+    blocked: "已停用",
+    copyShort: "複製短網址",
+    linkCount: "{n} 條連結",
+    more: "更多",
+    emptyTitle: "還沒有追蹤連結",
+    emptyBody: "給網紅、媒體或你自己的 LINE、電子報各一條專屬連結，點擊、訪客和訂單都會記在那條連結上。",
+  },
+  en: {
+    link: "Links",
+    owner: "Partners",
+    tag: "Tags",
+    archived: "Archived",
+    totalLinks: { one: "{n} link", other: "{n} links" },
+    totalOwners: { one: "{n} partner", other: "{n} partners" },
+    totalTags: { one: "{n} tag", other: "{n} tags" },
+    view: "View",
+    columns: "Columns",
+    shownColumns: "Shown columns",
+    goals: "Goals",
+    actions: "Actions",
+    noClicks: "No clicks yet",
+    copied: "Short link copied",
+    copyFailed: "Couldn't copy",
+    blocked: "Disabled",
+    copyShort: "Copy short link",
+    linkCount: { one: "{n} link", other: "{n} links" },
+    more: "More",
+    emptyTitle: "No tracked links yet",
+    emptyBody: "Give each influencer, publication, or your own LINE and newsletter a link of its own; clicks, visitors and orders are all recorded on that link.",
+  },
+});
+
 export const PAGE_SIZE = 10;
 
 const TOOLBAR_BUTTON =
   "flex h-8 items-center gap-[7px] rounded-md bg-white pr-[9px] pl-2.5 text-13 whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-line-3),0_1px_1px_rgb(28_27_25/0.03)] outline-none hover:bg-sunk focus-visible:shadow-focus data-[popup-open]:shadow-focus [&>svg]:pixel-center";
 
 const TAB_OPTIONS = [
-  { value: "link", label: "連結" },
-  { value: "owner", label: "對象" },
-  { value: "tag", label: "標籤" },
-  { value: "archived", label: "已封存" },
+  { value: "link", label: m("link") },
+  { value: "owner", label: m("owner") },
+  { value: "tag", label: m("tag") },
+  { value: "archived", label: m("archived") },
 ] as const;
 
-const VIEW_NOUN: Record<LinkView, string> = { link: "條連結", owner: "個對象", tag: "個標籤" };
+const VIEW_TOTAL = { link: "totalLinks", owner: "totalOwners", tag: "totalTags" } as const satisfies Record<LinkView, string>;
 
 export function LinksCard({
   tab,
@@ -86,28 +136,28 @@ export function LinksCard({
   return (
     <Card className="mt-4">
       <header className="flex min-h-[52px] flex-wrap items-center gap-x-2 gap-y-1 px-[18px] py-2">
-        <Segmented label="檢視" size="sm" value={tab} onChange={onTab} options={TAB_OPTIONS} />
+        <Segmented label={m("view")} size="sm" value={tab} onChange={onTab} options={TAB_OPTIONS} />
         <div className="ml-auto flex items-center gap-2">
           <Menu
-            label="欄位"
+            label={m("columns")}
             align="end"
             width={196}
             triggerClassName={TOOLBAR_BUTTON}
             trigger={
               <>
                 <Icon icon={GridViewIcon} size={15} className="text-mute-2" />
-                欄位
+                {m("columns")}
                 <Icon icon={ArrowDown01Icon} size={13} className="text-faint" />
               </>
             }
           >
-            <MenuLabel>顯示的欄位</MenuLabel>
+            <MenuLabel>{m("shownColumns")}</MenuLabel>
             {COLUMN_ORDER.map((column) => (
               <MenuCheckboxItem key={column} checked={columns.includes(column)} onChange={(checked) => onColumns(checked ? [...columns, column] : columns.filter((key) => key !== column))}>
                 {labelOf(column)}
               </MenuCheckboxItem>
             ))}
-            {goalColumns.length > 0 ? <MenuLabel>目標</MenuLabel> : null}
+            {goalColumns.length > 0 ? <MenuLabel>{m("goals")}</MenuLabel> : null}
             {goalColumns.map((column) => (
               <MenuCheckboxItem key={column} checked={columns.includes(column)} onChange={(checked) => onColumns(checked ? [...columns, column] : columns.filter((key) => key !== column))}>
                 {labelOf(column)}
@@ -129,11 +179,11 @@ export function LinksCard({
           <Table className="[&_td]:h-[58px] [&_td]:py-2">
             <thead>
               <tr>
-                <Th align="left">{view === "link" ? "連結" : view === "owner" ? "對象" : "標籤"}</Th>
+                <Th align="left">{m(view)}</Th>
                 {shownColumns.map((column) =>
                   column === "owner" ? (
                     <Th key={column} align="left">
-                      對象
+                      {m("owner")}
                     </Th>
                   ) : column === "trend" ? (
                     <Th key={column} align="left">
@@ -143,7 +193,7 @@ export function LinksCard({
                     sortHeader(column)
                   ),
                 )}
-                <Th className="w-11" aria-label="動作" />
+                <Th className="w-11" aria-label={m("actions")} />
               </tr>
             </thead>
             <tbody>
@@ -153,7 +203,7 @@ export function LinksCard({
                   {shownColumns.map((column) => {
                     if (column === "owner") return <Td key={column} align="left">{row.link?.owner ? <span className="text-13 text-ink-2">{row.link.owner.name}</span> : <span className="text-faint">–</span>}</Td>;
                     if (column === "clicks") return <Td key={column}>{formatNumber(row.clicks)}</Td>;
-                    if (column === "trend") return <Td key={column} align="left" className="w-[112px]">{row.daily.some((count) => count > 0) ? <Sparkline values={row.daily} width={88} height={26} area /> : <span className="text-12 text-faint">還沒有點擊</span>}</Td>;
+                    if (column === "trend") return <Td key={column} align="left" className="w-[112px]">{row.daily.some((count) => count > 0) ? <Sparkline values={row.daily} width={88} height={26} area /> : <span className="text-12 text-faint">{m("noClicks")}</span>}</Td>;
                     return metricCell(row, column);
                   })}
                   <Td className="w-11 pr-3">{rowMenu(row)}</Td>
@@ -161,7 +211,7 @@ export function LinksCard({
               ))}
             </tbody>
           </Table>
-          <Pagination page={current} pages={pages} onPage={onPage} summary={<>共 {formatNumber(rows.length)} {VIEW_NOUN[view]}</>} />
+          <Pagination page={current} pages={pages} onPage={onPage} summary={m(VIEW_TOTAL[view], { n: formatNumber(rows.length), count: rows.length })} />
         </div>
       )}
     </Card>
@@ -170,8 +220,8 @@ export function LinksCard({
 
 export function copyShortUrl(url: string) {
   void navigator.clipboard.writeText(url).then(
-    () => toast({ title: "已複製短網址", description: url }),
-    () => toast({ title: "無法複製", description: url }),
+    () => toast({ title: m("copied"), description: url }),
+    () => toast({ title: m("copyFailed"), description: url }),
   );
 }
 
@@ -181,11 +231,11 @@ function LinkName({ link }: { readonly link: LinkSummary }) {
     <span className="grid min-w-0">
       <span className="flex min-w-0 items-center gap-2">
         <b className="truncate text-13.5 leading-5 font-medium text-ink">{link.name}</b>
-        {link.blocked ? <span className="rounded-[5px] bg-danger-soft px-1.5 py-px text-11 text-danger">已停用</span> : null}
+        {link.blocked ? <span className="rounded-[5px] bg-danger-soft px-1.5 py-px text-11 text-danger">{m("blocked")}</span> : null}
       </span>
       <span className="flex items-center gap-1.5">
         {short ? (
-          <button type="button" onClick={() => copyShortUrl(link.shortUrl!)} title="複製短網址" className="shrink-0 font-mono text-11 text-mute-2 hover:text-ink">
+          <button type="button" onClick={() => copyShortUrl(link.shortUrl!)} title={m("copyShort")} className="shrink-0 font-mono text-11 text-mute-2 hover:text-ink">
             {short}
           </button>
         ) : null}
@@ -241,7 +291,7 @@ function GroupName({ row, view }: { readonly row: LinkRow; readonly view: LinkVi
   return (
     <span className="flex min-w-0 items-center gap-2">
       {view === "tag" ? <span className="rounded-md bg-well px-2 py-0.5 text-12.5 text-ink-2">{row.label}</span> : <b className="truncate text-13.5 font-medium text-ink">{row.label}</b>}
-      <span className="text-12 text-mute-2">{row.linkCount} 條連結</span>
+      <span className="text-12 text-mute-2">{m("linkCount", { n: row.linkCount })}</span>
     </span>
   );
 }
@@ -249,7 +299,7 @@ function GroupName({ row, view }: { readonly row: LinkRow; readonly view: LinkVi
 export function RowMenuTrigger({ children }: { readonly children: ReactNode }) {
   return (
     <Menu
-      label="更多"
+      label={m("more")}
       align="end"
       width={200}
       triggerClassName="grid size-7 place-items-center rounded-md text-faint outline-none hover:bg-well hover:text-ink focus-visible:shadow-focus data-[popup-open]:bg-well data-[popup-open]:text-ink"
@@ -262,8 +312,8 @@ export function RowMenuTrigger({ children }: { readonly children: ReactNode }) {
 
 export function NoLinks({ action }: { readonly action: ReactNode }) {
   return (
-    <EmptyState icon={Link01Icon} title="還沒有追蹤連結" action={action}>
-      給網紅、媒體或你自己的 LINE、電子報各一條專屬連結，點擊、訪客和訂單都會記在那條連結上。
+    <EmptyState icon={Link01Icon} title={m("emptyTitle")} action={action}>
+      {m("emptyBody")}
     </EmptyState>
   );
 }

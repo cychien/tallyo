@@ -2,6 +2,7 @@
 import type { GoalSummary } from "../../../actions/goals.js";
 import { Badge } from "../../components/ui/badge.js";
 import { Card } from "../../components/ui/card.js";
+import { messages } from "../../i18n/index.js";
 import { formatMetric, metricLabel } from "../report/metrics.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
 import { isSettling, useSettledView } from "../report/settling.js";
@@ -11,11 +12,17 @@ import { EVENT_METRICS } from "./metrics.js";
 import type { DistributionPage } from "./page.js";
 import { type CardRanking, RankingBars, rankingRows, useRanking } from "./ranking.js";
 import type { DistributionState } from "./view.js";
+import { joinList } from "../../lib/format.js";
+
+const m = messages({
+  "zh-TW": { ranking: "事件排行", goal: "目標", metric: "事件排行的指標", events: "事件" },
+  en: { ranking: "Top events", goal: "Goal", metric: "Metric for the event ranking", events: "Events" },
+});
 
 const PAGEVIEW_EVENT = "$pageview";
 
 /** One more than the 50 shown, since pageviews come out of the list. */
-export const EVENTS_RANKING: CardRanking = { dimension: "event", options: { extra: ["events"], limit: 51 }, label: "事件排行" };
+export const EVENTS_RANKING: CardRanking = { dimension: "event", options: { extra: ["events"], limit: 51 }, label: m("ranking") };
 
 /** The goals an event completes on its own: event goals on that name. */
 function goalsOf(goals: readonly GoalSummary[], event: string): readonly GoalSummary[] {
@@ -43,14 +50,14 @@ export function EventsCard({
     tag: (event) =>
       goalsOf(page.goals, event).length > 0 ? (
         <Badge tone="green" size="sm" className="font-medium text-brand-ink">
-          目標
+          {m("goal")}
         </Badge>
       ) : null,
     extraTip: (row) => {
       const goals = goalsOf(page.goals, row.value);
       return [
         { muted: true, label: metricLabel(other), value: formatMetric(other, row.values[other], ranking.data?.meta.currency ?? "TWD") },
-        ...(goals.length > 0 ? [{ muted: true, divided: true, label: "目標", value: goals.map((goal) => goal.name).join("、") }] : []),
+        ...(goals.length > 0 ? [{ muted: true, divided: true, label: m("goal"), value: joinList(goals.map((goal) => goal.name)) }] : []),
       ];
     },
   });
@@ -60,13 +67,13 @@ export function EventsCard({
         end={
           <>
             {onSave ? <SaveChartButton chart={EVENTS_RANKING.label} onClick={onSave} /> : null}
-            <MetricMenu label="事件排行的指標" value={metric} onChange={(next) => onChange({ eventsMetric: next === "events" ? "events" : "visitors" })} choices={EVENT_METRICS} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ eventsMetric: next === "events" ? "events" : "visitors" })} choices={EVENT_METRICS} goals={page.goals} />
           </>
         }
       >
-        <CardTitle>事件</CardTitle>
+        <CardTitle>{m("events")}</CardTitle>
       </CardBar>
-      <RankingBars page={page} dimension="event" metric={shownMetric} result={result} loading={ranking.isPending} stale={stale} rows={rows} labelHeader="事件" />
+      <RankingBars page={page} dimension="event" metric={shownMetric} result={result} loading={ranking.isPending} stale={stale} rows={rows} labelHeader={m("events")} />
     </Card>
   );
 }

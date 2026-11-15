@@ -1,11 +1,18 @@
 import { PlusIcon } from "@hugeicons/core-free-icons";
 
+import { HTML_LANG } from "../../../i18n/index.js";
 import { Mark, Wordmark } from "../../components/brand.js";
 import { Icon } from "../../components/icon.js";
 import { initialOf } from "../../components/ui/avatar.js";
 import { type TagToken, TagTokens, tagLines } from "../../components/ui/snippet.js";
+import { locale, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { ArtStage, Glass, GridArt } from "./art.js";
+
+const m = messages({
+  "zh-TW": { pasteHere: "貼在這裡", visitor: "訪客", realtime: "每一次造訪都會即時送到 Tallyo" },
+  en: { pasteHere: "Paste here", visitor: "Visitor", realtime: "Every visit reaches Tallyo in real time" },
+});
 
 const t = (kind: TagToken["kind"], text: string): TagToken => ({ kind, text });
 const open = (name: string, ...attrs: TagToken[]): TagToken[] => [t("punct", "<"), t("tag", name), ...attrs, t("punct", ">")];
@@ -15,7 +22,7 @@ export function InstallArt({ siteName, domain, snippet }: { readonly siteName: s
   const [scriptOpen = [], scriptRest = []] = tagLines(snippet, { breakBefore: ["data-site"], indent: "      " });
   const lines: { readonly tokens: TagToken[]; readonly look?: "dim" | "add" }[] = [
     { tokens: [t("punct", "<!"), t("tag", "doctype"), t("text", " html"), t("punct", ">")], look: "dim" },
-    { tokens: open("html", t("text", " "), t("attr", "lang"), t("punct", "="), t("text", '"zh-Hant"')), look: "dim" },
+    { tokens: open("html", t("text", " "), t("attr", "lang"), t("punct", "="), t("text", `"${HTML_LANG[locale]}"`)), look: "dim" },
     { tokens: open("head") },
     { tokens: [t("text", "  "), ...open("meta", t("text", " "), t("attr", "charset"), t("punct", "="), t("text", '"utf-8"'))], look: "dim" },
     { tokens: [t("text", "  "), ...open("title"), t("text", siteName), t("punct", "</"), t("tag", "title"), t("punct", ">")], look: "dim" },
@@ -49,7 +56,7 @@ export function InstallArt({ siteName, domain, snippet }: { readonly siteName: s
               ))}
               <span className="absolute top-[157px] right-3.5 flex h-[22px] items-center gap-[5px] rounded-full bg-brand px-[9px] font-sans text-11 font-medium text-white shadow-[0_4px_10px_-4px_rgb(47_107_85/0.6)]">
                 <Icon icon={PlusIcon} size={11} strokeWidth={2.6} />
-                貼在這裡
+                {m("pasteHere")}
               </span>
             </div>
           </div>
@@ -58,7 +65,7 @@ export function InstallArt({ siteName, domain, snippet }: { readonly siteName: s
           <Glass className="!rounded-dialog !p-[5px]">
             <div className="flex items-center gap-2 rounded-[11px] bg-white py-[7px] pr-3 pl-[7px] text-12.5 font-medium whitespace-nowrap shadow-[0_0_0_1px_rgb(28_27_25/0.06)]">
               <span className="grid size-6 place-items-center rounded-[7px] bg-tone-green-bg text-11 text-tone-green-fg">{initialOf(siteName)}</span>
-              訪客
+              {m("visitor")}
               <small className="max-w-[160px] truncate text-11 font-normal text-mute-2">{domain}</small>
             </div>
           </Glass>
@@ -72,7 +79,7 @@ export function InstallArt({ siteName, domain, snippet }: { readonly siteName: s
             </div>
           </Glass>
         </div>
-        <p className="mt-2.5 text-center text-12 text-mute-2">每一次造訪都會即時送到 Tallyo</p>
+        <p className="mt-2.5 text-center text-12 text-mute-2">{m("realtime")}</p>
       </ArtStage>
     </GridArt>
   );

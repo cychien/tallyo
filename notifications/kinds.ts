@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, defineMessages, INTL_LOCALE, type Locale } from "../i18n/index.js";
 import { parseSource, sourceName } from "../ingest/source-names.js";
 
 /**
@@ -33,111 +34,227 @@ export interface Rendered {
 
 export interface Kind<K extends KindId> {
   readonly id: K;
-  readonly label: string;
-  /** A one-line example in settings. */
-  readonly example: string;
   readonly category: Category;
   readonly audience: "members" | "owners";
   readonly defaultOn: boolean;
   /** Folds a later signal of the same group into the open notification; absent: each stands alone. */
   readonly merge?: (into: Facts[K], next: Facts[K]) => Facts[K];
-  readonly render: (facts: Facts[K], count: number) => Rendered;
+  readonly render: (facts: Facts[K], count: number, locale: Locale) => Rendered;
 }
 
 type Kinds = { readonly [K in KindId]: Kind<K> };
 
+const copy = defineMessages({
+  "zh-TW": {
+    "order.label": "新訂單",
+    "order.example": "NT$1,280 · 來自 Instagram",
+    "goal.label": "目標達成",
+    "goal.example": "有人加入會員 · 來自 Google",
+    "returning.label": "回頭客成交",
+    "returning.example": "23 天前的訪客回來下單 NT$2,400",
+    "newSource.label": "新來源出現",
+    "newSource.example": "Dcard 開始帶人過來，已 14 位",
+    "firstConversion.label": "來源第一次成交",
+    "firstConversion.example": "Threads 帶來第一張訂單",
+    "surge.label": "流量暴衝",
+    "surge.example": "47 人在線，平常的 5 倍",
+    "record.label": "紀錄與里程碑",
+    "record.example": "訪客最多的一天：412 位",
+    "memberJoined.label": "成員加入",
+    "memberJoined.example": "陳小明接受邀請，成為檢視者",
+    newOrder: "新訂單",
+    newOrders: "新訂單 ×{n}",
+    orderBody: "{money} · 來自 {source}",
+    ordersBody: "共 {totals} · 最新一筆來自 {source}",
+    goalOne: "有人完成 · 來自 {source}",
+    goalMany: "{goal} ×{n}",
+    goalLatest: "最新一位來自 {source}",
+    returning: "回頭客成交",
+    returningMany: "回頭客成交 ×{n}",
+    returningBody: "{days} 天前從 {source} 來的訪客回來下單 {money}",
+    total: "共 {totals}",
+    newSource: "新來源出現",
+    newSourceBody: "{source} 開始帶人過來，已 {n} 位",
+    firstOrder: "第一張訂單",
+    firstOrderFrom: "{source} 帶來第一張訂單",
+    surge: "流量暴衝",
+    surgeBody: "{n} 人在線，平常的 {ratio}",
+    surgeRatio: "{n} 倍",
+    surgeTen: "10 倍以上",
+    surgeSource: " · 多數來自 {source}",
+    record: "訪客最多的一天",
+    recordBody: "今天已 {n} 位，還在增加",
+    memberJoined: "新成員加入",
+    membersJoined: "{n} 位新成員加入",
+    memberBody: "{name}接受邀請，成為{role}",
+    owner: "擁有者",
+    admin: "管理員",
+    viewer: "檢視者",
+    separator: "、",
+    direct: "直接造訪",
+    email: "電子報",
+  },
+  en: {
+    "order.label": "New orders",
+    "order.example": "NT$1,280 · from Instagram",
+    "goal.label": "Goals reached",
+    "goal.example": "Someone signed up · from Google",
+    "returning.label": "Returning customers",
+    "returning.example": "A visitor from 23 days ago came back and ordered NT$2,400",
+    "newSource.label": "New sources",
+    "newSource.example": "Dcard started sending visitors, 14 so far",
+    "firstConversion.label": "A source's first sale",
+    "firstConversion.example": "Threads brought its first order",
+    "surge.label": "Traffic spikes",
+    "surge.example": "47 online, 5× the usual",
+    "record.label": "Records and milestones",
+    "record.example": "Busiest day yet: 412 visitors",
+    "memberJoined.label": "Members joining",
+    "memberJoined.example": "Alex Chen accepted the invitation as a viewer",
+    newOrder: "New order",
+    newOrders: "New orders ×{n}",
+    orderBody: "{money} · from {source}",
+    ordersBody: "{totals} in total · latest from {source}",
+    goalOne: "Someone completed it · from {source}",
+    goalMany: "{goal} ×{n}",
+    goalLatest: "Latest from {source}",
+    returning: "Returning customer",
+    returningMany: "Returning customers ×{n}",
+    returningBody: { one: "A visitor who came from {source} {days} day ago came back and ordered {money}", other: "A visitor who came from {source} {days} days ago came back and ordered {money}" },
+    total: "{totals} in total",
+    newSource: "New source",
+    newSourceBody: "{source} started sending visitors, {n} so far",
+    firstOrder: "First order",
+    firstOrderFrom: "{source} brought its first order",
+    surge: "Traffic spike",
+    surgeBody: "{n} online, {ratio} the usual",
+    surgeRatio: "{n}×",
+    surgeTen: "over 10×",
+    surgeSource: " · mostly from {source}",
+    record: "Busiest day yet",
+    recordBody: "{n} visitors today and counting",
+    memberJoined: "New member",
+    membersJoined: "{n} new members",
+    memberBody: "{name} accepted the invitation as {role}",
+    owner: "an owner",
+    admin: "an admin",
+    viewer: "a viewer",
+    separator: ", ",
+    direct: "Direct",
+    email: "Newsletter",
+  },
+});
+
+/** A kind's name and one-line example in settings, in `locale`. */
+export function kindCopy(id: KindId, locale: Locale): { readonly label: string; readonly example: string } {
+  const t = copy.in(locale);
+  return { label: t(`${id}.label`), example: t(`${id}.example`) };
+}
+
+/** Sources are named when detected, in Traditional Chinese for the two without a domain; another language renames those. */
+function sourceIn(source: string, locale: Locale): string {
+  if (source === "直接造訪") return copy.in(locale)("direct");
+  if (source === "電子報") return copy.in(locale)("email");
+  return source;
+}
+
 export const KINDS: Kinds = {
   order: {
     id: "order",
-    label: "新訂單",
-    example: "NT$1,280 · 來自 Instagram",
     category: "order",
     audience: "members",
     defaultOn: true,
     merge: (into, next) => ({ orders: into.orders + next.orders, totals: addTotals(into.totals, next.totals), latest: next.latest }),
-    render: (facts) =>
-      facts.orders === 1
-        ? { title: "新訂單", body: `${money(facts.latest)} · 來自 ${facts.latest.source}` }
-        : { title: `新訂單 ×${facts.orders}`, body: `共 ${totals(facts.totals)} · 最新一筆來自 ${facts.latest.source}` },
+    render: (facts, _count, locale) => {
+      const t = copy.in(locale);
+      const source = sourceIn(facts.latest.source, locale);
+      return facts.orders === 1
+        ? { title: t("newOrder"), body: t("orderBody", { money: money(facts.latest, locale), source }) }
+        : { title: t("newOrders", { n: facts.orders }), body: t("ordersBody", { totals: totals(facts.totals, locale), source }) };
+    },
   },
   goal: {
     id: "goal",
-    label: "目標達成",
-    example: "有人加入會員 · 來自 Google",
     category: "goal",
     audience: "members",
     defaultOn: true,
     merge: (_into, next) => next,
-    render: (facts, count) =>
-      count === 1 ? { title: facts.goal, body: `有人完成 · 來自 ${facts.source}` } : { title: `${facts.goal} ×${count}`, body: `最新一位來自 ${facts.source}` },
+    render: (facts, count, locale) => {
+      const t = copy.in(locale);
+      const source = sourceIn(facts.source, locale);
+      return count === 1 ? { title: facts.goal, body: t("goalOne", { source }) } : { title: t("goalMany", { goal: facts.goal, n: count }), body: t("goalLatest", { source }) };
+    },
   },
   returning: {
     id: "returning",
-    label: "回頭客成交",
-    example: "23 天前的訪客回來下單 NT$2,400",
     category: "order",
     audience: "members",
     defaultOn: true,
     merge: (into, next) => ({ orders: into.orders + next.orders, totals: addTotals(into.totals, next.totals), latest: next.latest }),
-    render: (facts) =>
-      facts.orders === 1
-        ? { title: "回頭客成交", body: `${facts.latest.days} 天前從 ${facts.latest.source} 來的訪客回來下單 ${money(facts.latest)}` }
-        : { title: `回頭客成交 ×${facts.orders}`, body: `共 ${totals(facts.totals)}` },
+    render: (facts, _count, locale) => {
+      const t = copy.in(locale);
+      return facts.orders === 1
+        ? { title: t("returning"), body: t("returningBody", { count: facts.latest.days, days: facts.latest.days, source: sourceIn(facts.latest.source, locale), money: money(facts.latest, locale) }) }
+        : { title: t("returningMany", { n: facts.orders }), body: t("total", { totals: totals(facts.totals, locale) }) };
+    },
   },
   newSource: {
     id: "newSource",
-    label: "新來源出現",
-    example: "Dcard 開始帶人過來，已 14 位",
     category: "source",
     audience: "members",
     defaultOn: true,
-    render: (facts) => ({ title: "新來源出現", body: `${facts.source} 開始帶人過來，已 ${facts.visitors} 位` }),
+    render: (facts, _count, locale) => {
+      const t = copy.in(locale);
+      return { title: t("newSource"), body: t("newSourceBody", { source: sourceIn(facts.source, locale), n: facts.visitors }) };
+    },
   },
   firstConversion: {
     id: "firstConversion",
-    label: "來源第一次成交",
-    example: "Threads 帶來第一張訂單",
     category: "source",
     audience: "members",
     defaultOn: true,
-    render: (facts) =>
-      facts.siteFirst
-        ? { title: "第一張訂單", body: `${money(facts)} · 來自 ${facts.source}` }
-        : { title: `${facts.source} 帶來第一張訂單`, body: money(facts) },
+    render: (facts, _count, locale) => {
+      const t = copy.in(locale);
+      const source = sourceIn(facts.source, locale);
+      return facts.siteFirst
+        ? { title: t("firstOrder"), body: t("orderBody", { money: money(facts, locale), source }) }
+        : { title: t("firstOrderFrom", { source }), body: money(facts, locale) };
+    },
   },
   surge: {
     id: "surge",
-    label: "流量暴衝",
-    example: "47 人在線，平常的 5 倍",
     category: "source",
     audience: "members",
     defaultOn: true,
-    render: (facts) => ({
-      title: "流量暴衝",
-      body: `${facts.visitors} 人在線，平常的 ${facts.ratio >= 10 ? "10 倍以上" : `${facts.ratio} 倍`}${facts.source ? ` · 多數來自 ${facts.source}` : ""}`,
-    }),
+    render: (facts, _count, locale) => {
+      const t = copy.in(locale);
+      const ratio = facts.ratio >= 10 ? t("surgeTen") : t("surgeRatio", { n: facts.ratio });
+      return { title: t("surge"), body: `${t("surgeBody", { n: facts.visitors, ratio })}${facts.source ? t("surgeSource", { source: sourceIn(facts.source, locale) }) : ""}` };
+    },
   },
   record: {
     id: "record",
-    label: "紀錄與里程碑",
-    example: "訪客最多的一天：412 位",
     category: "source",
     audience: "members",
     defaultOn: false,
-    render: (facts) => ({ title: "訪客最多的一天", body: `今天已 ${facts.visitors} 位，還在增加` }),
+    render: (facts, _count, locale) => {
+      const t = copy.in(locale);
+      return { title: t("record"), body: t("recordBody", { n: facts.visitors }) };
+    },
   },
   memberJoined: {
     id: "memberJoined",
-    label: "成員加入",
-    example: "陳小明接受邀請，成為檢視者",
     category: "system",
     audience: "owners",
     defaultOn: true,
     merge: (into, next) => ({ names: [...into.names, ...next.names], role: next.role }),
-    render: (facts) =>
-      facts.names.length === 1
-        ? { title: "新成員加入", body: `${facts.names[0]}接受邀請，成為${ROLE_LABELS[facts.role] ?? facts.role}` }
-        : { title: `${facts.names.length} 位新成員加入`, body: facts.names.join("、") },
+    render: (facts, _count, locale) => {
+      const t = copy.in(locale);
+      const role = facts.role === "owner" || facts.role === "admin" || facts.role === "viewer" ? t(facts.role) : facts.role;
+      return facts.names.length === 1
+        ? { title: t("memberJoined"), body: t("memberBody", { name: facts.names[0]!, role }) }
+        : { title: t("membersJoined", { n: facts.names.length }), body: facts.names.join(t("separator")) };
+    },
   },
 };
 
@@ -154,20 +271,19 @@ export function sourceLabel(domain: string, channel: string): string {
   return sourceName(parseSource(domain ? `${domain} · ${channel}` : channel));
 }
 
-const ROLE_LABELS: Readonly<Record<string, string>> = { owner: "擁有者", admin: "管理員", viewer: "檢視者" };
-
 const WHOLE_UNIT_CURRENCIES = new Set(["TWD", "JPY", "KRW"]);
 
 /** NT$ for TWD, as the app's pages write it (src/lib/format.ts). */
-export function money({ amount, currency }: Money): string {
+export function money({ amount, currency }: Money, locale: Locale = DEFAULT_LOCALE): string {
   const digits = WHOLE_UNIT_CURRENCIES.has(currency) ? 0 : 2;
-  if (currency === "TWD") return `NT$${new Intl.NumberFormat("zh-TW", { maximumFractionDigits: digits }).format(amount)}`;
-  return new Intl.NumberFormat("zh-TW", { style: "currency", currency, maximumFractionDigits: digits }).format(amount);
+  const tag = INTL_LOCALE[locale];
+  if (currency === "TWD") return `NT$${new Intl.NumberFormat(tag, { maximumFractionDigits: digits }).format(amount)}`;
+  return new Intl.NumberFormat(tag, { style: "currency", currency, maximumFractionDigits: digits }).format(amount);
 }
 
-function totals(byCurrency: Readonly<Record<string, number>>): string {
+function totals(byCurrency: Readonly<Record<string, number>>, locale: Locale): string {
   return Object.entries(byCurrency)
-    .map(([currency, amount]) => money({ amount, currency }))
+    .map(([currency, amount]) => money({ amount, currency }, locale))
     .join(" + ");
 }
 

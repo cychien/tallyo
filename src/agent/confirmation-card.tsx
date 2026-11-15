@@ -1,5 +1,11 @@
 import { type AgentConfirmation, Chat } from "@parlor/client/react";
 import type { MouseEvent } from "react";
+import { messages } from "../i18n/index.js";
+
+const m = messages({
+  "zh-TW": { wants: "{agent} 想要執行 {action}", details: "詳細內容", approve: "核准", decline: "拒絕" },
+  en: { wants: "{agent} wants to run {action}", details: "Details", approve: "Approve", decline: "Decline" },
+});
 
 export function focusComposer(event: MouseEvent<HTMLElement>) {
   event.currentTarget.closest("section")?.querySelector("textarea")?.focus();
@@ -13,12 +19,14 @@ export function ConfirmationCard({ confirmation }: { readonly confirmation: Agen
       className="rounded-xl bg-white p-3.5 text-13 shadow-xs ring-1 ring-warn-line outline-none"
     >
       <Chat.ConfirmLabel className="text-12.5 text-ink">
-        <span className="font-medium">{agent}</span> 想要執行{" "}
-        <code className="rounded bg-well px-1 py-0.5 font-mono text-12">{confirmation.action}</code>
+        {m.rich("wants", {
+          agent: <span className="font-medium">{agent}</span>,
+          action: <code className="rounded bg-well px-1 py-0.5 font-mono text-12">{confirmation.action}</code>,
+        })}
       </Chat.ConfirmLabel>
       <p className="mt-1 text-mute">{confirmation.description}</p>
       <details className="mt-2">
-        <summary className="cursor-pointer text-12 text-mute-2">詳細內容</summary>
+        <summary className="cursor-pointer text-12 text-mute-2">{m("details")}</summary>
         <pre className="mt-1 overflow-x-auto rounded-md bg-sunk p-2 font-mono text-12">
           {JSON.stringify(confirmation.input, null, 2)}
         </pre>
@@ -28,13 +36,13 @@ export function ConfirmationCard({ confirmation }: { readonly confirmation: Agen
           onClick={focusComposer}
           className="rounded-md bg-brand px-3 py-1.5 text-12 font-medium text-white hover:bg-brand-edge"
         >
-          核准
+          {m("approve")}
         </Chat.Approve>
         <Chat.Decline
           onClick={focusComposer}
           className="rounded-md border border-line-3 bg-white px-3 py-1.5 text-12 font-medium text-ink hover:bg-sunk"
         >
-          拒絕
+          {m("decline")}
         </Chat.Decline>
       </div>
     </Chat.Confirm>

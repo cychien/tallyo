@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { DIMENSIONS, type DimensionName, type MetricKey, type MetricName, type RankingResult, type ReportDefinitionInput, supportsFirstTouch } from "../../../analytics/index.js";
 import { BarList, type BarListRow } from "../../components/charts/bar-list.js";
 import { TipCard, type TipRow } from "../../components/charts/hover-tip.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatPercent } from "../../lib/format.js";
 import { formatMetric, metricLabel } from "../report/metrics.js";
@@ -10,8 +11,13 @@ import { type Computed, useSiteReport } from "../report/queries.js";
 import { rangeOf, type ReportSearch } from "../report/search.js";
 import { settling } from "../report/settling.js";
 import { describeValue } from "./dimension-values.js";
-import { hasShare, labelOf, metricRef, REVENUE_DETAIL, shareBase, shareHeader, uniqueMetrics } from "./metrics.js";
+import { hasShare, labelOf, metricRef, REVENUE_DETAIL, shareBase, shareHeader, shareOfAllHeader, uniqueMetrics } from "./metrics.js";
 import type { DistributionPage } from "./page.js";
+
+const m = messages({
+  "zh-TW": { collapse: "收合", more: "再顯示 {n} 筆" },
+  en: { collapse: "Show less", more: "Show {n} more" },
+});
 
 export type RankingDetail = "revenue" | "plain";
 
@@ -70,7 +76,7 @@ export function rankingRows(page: DistributionPage, dimension: DimensionName, me
     const described = describeValue(dimension, row.value, options.cityCountries?.[row.value]);
     const share = base !== null && value !== null ? value / base : null;
     const tip: TipRow[] = [{ color: VALUE_COLOR, label: labelOf(metric, page.goals), value: formatMetric(metric, value, currency) }];
-    if (share !== null) tip.push({ muted: true, label: shareHeader(metric, page.goals).replace(/^佔/, "佔全部"), value: formatPercent(share) });
+    if (share !== null) tip.push({ muted: true, label: shareOfAllHeader(metric, page.goals), value: formatPercent(share) });
     if (options.detail === "revenue") {
       if (metric !== "visitors") tip.push({ color: VALUE_COLOR, label: metricLabel("visitors"), value: formatMetric("visitors", row.values.visitors, currency) });
       if (metric !== "revenue") tip.push({ color: REVENUE_COLOR, label: metricLabel("revenue"), value: formatMetric("revenue", row.values.revenue, currency) });
@@ -147,7 +153,7 @@ export function RankingBars({
           onClick={() => setExpanded((open) => !open)}
           className="mt-0.5 ml-3 h-7 self-start rounded-md px-1.5 text-12 font-medium text-mute-2 hover:bg-well hover:text-ink-2"
         >
-          {expanded ? "收合" : `再顯示 ${hidden}${result?.truncated ? "+" : ""} 筆`}
+          {expanded ? m("collapse") : m("more", { n: `${hidden}${result?.truncated ? "+" : ""}` })}
         </button>
       ) : null}
     </div>

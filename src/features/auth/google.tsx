@@ -2,8 +2,11 @@ import { type ReactNode, useState } from "react";
 
 import { auth } from "../../auth/client.js";
 import { Button } from "../../components/ui/button.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { failureMessage } from "./flow.js";
+
+const m = messages({ "zh-TW": { continue: "使用 Google 繼續" }, en: { continue: "Continue with Google" } });
 
 /** Google's own multicolor mark: a brand logo, which its guidelines ask to keep as is. */
 function GoogleMark() {
@@ -33,7 +36,7 @@ export function GoogleButton({ callbackURL, onError, className }: { readonly cal
   return (
     <Button size="lg" loading={busy} onClick={() => void start()} className={cx("w-full gap-2.5 font-medium", className)}>
       {busy ? null : <GoogleMark />}
-      使用 Google 繼續
+      {m("continue")}
     </Button>
   );
 }

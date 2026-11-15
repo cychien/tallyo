@@ -8,7 +8,7 @@ import { ChannelTag } from "../../components/ui/badge.js";
 import { Card, CardHeader } from "../../components/ui/card.js";
 import { EmptyState, ShareBar } from "../../components/ui/feedback.js";
 import { Rank, SortTh, Table, Td, Th, Tr } from "../../components/ui/table.js";
-import { t } from "../../i18n/index.js";
+import { locale, messages, t } from "../../i18n/index.js";
 import { parseSource } from "../../lib/channels.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
@@ -20,8 +20,45 @@ import { formatMetric, formatMetricAxis, isMoney, metricLabel, type MetricLabelC
 import { bucketTick, bucketTitle, trendRows } from "../report/trend.js";
 import { dimensionValueText, formatConversion, rankingSortKey, rowLabels } from "./describe.js";
 
+const m = messages({
+  "zh-TW": {
+    property: "屬性 {name}",
+    attributedBy: "轉換依 {model} 歸因",
+    period: "。",
+    ranking: "依{dimension}排行",
+    top: "前 {n} 個",
+    count: "{n} 個",
+    empty: "這段期間沒有資料",
+    rank: "名次",
+    entered: "{n} 人進入漏斗",
+    funnelSub: "{completed} 人完成 · 整體轉換率 {rate} · {days} 天內依序完成",
+    nobody: "這段期間沒有人進入漏斗",
+    nobodyBody: "沒有訪客完成第一步「{step}」。",
+    breakdown: "依{dimension}細分",
+    rate: "轉換率",
+  },
+  en: {
+    property: "Property {name}",
+    attributedBy: "Conversions attributed by {model}",
+    period: ". ",
+    ranking: "By {dimension}",
+    top: "Top {n}",
+    count: "{n}",
+    empty: "No data for this period",
+    rank: "Rank",
+    entered: "{n} entered the funnel",
+    funnelSub: "{completed} completed · overall conversion {rate} · completed in order within {days} days",
+    nobody: "Nobody entered the funnel in this period",
+    nobodyBody: "No visitor completed the first step, “{step}”.",
+    breakdown: "Broken down by {dimension}",
+    rate: "Conversion rate",
+  },
+});
+
+const lower = (text: string) => (locale === "zh-TW" ? text : text.toLowerCase());
+
 function dimensionTitle(dimension: string): string {
-  return dimension.startsWith("property:") ? `屬性 ${dimension.slice(9)}` : t(`dimension.${dimension}`);
+  return dimension.startsWith("property:") ? m("property", { name: dimension.slice(9) }) : t(`dimension.${dimension}`);
 }
 
 /** Who gets credit for the conversions, under any number that credits them (D49). */
@@ -31,10 +68,10 @@ function AttributionNote({ result }: { readonly result: RankingResult | FunnelRe
   const share = result.kind === "ranking" && direct && lookbackDays !== undefined && direct.onlyDirect !== null && direct.fromEarlierSource !== null ? direct : null;
   return (
     <p className="border-t border-line-2 px-[18px] py-[11px] text-12 leading-relaxed text-mute-2">
-      轉換依 <b className="font-medium text-ink-2">{t(`attribution.${attribution}`)}</b> 歸因
+      {m.rich("attributedBy", { model: <b className="font-medium text-ink-2">{t(`attribution.${attribution}`)}</b> })}
       {lookbackDays !== undefined ? ` · ${t("attribution.lookback", { days: lookbackDays })}` : ""}
       {share
-        ? `。${t("attribution.direct_share", { days: lookbackDays ?? 90, onlyDirect: formatPercent(share.onlyDirect), fromEarlierSource: formatPercent(share.fromEarlierSource) })}`
+        ? `${m("period")}${t("attribution.direct_share", { days: lookbackDays ?? 90, onlyDirect: formatPercent(share.onlyDirect), fromEarlierSource: formatPercent(share.fromEarlierSource) })}`
         : ""}
     </p>
   );
@@ -121,14 +158,14 @@ export function RankingResultView({ definition, result, labels }: { readonly def
   const labelOf = rowLabels(result.dimension, result.rows.map((row) => row.value));
   return (
     <Card>
-      <CardHeader title={`依${dimensionTitle(result.dimension)}排行`} sub={result.truncated ? `前 ${formatNumber(result.rows.length)} 個` : `${formatNumber(result.rows.length)} 個`} />
+      <CardHeader title={m("ranking", { dimension: lower(dimensionTitle(result.dimension)) })} sub={result.truncated ? m("top", { n: formatNumber(result.rows.length) }) : m("count", { n: formatNumber(result.rows.length) })} />
       {result.rows.length === 0 ? (
-        <p className="border-t border-line-2 px-[18px] py-10 text-center text-12.5 text-mute-2">這段期間沒有資料</p>
+        <p className="border-t border-line-2 px-[18px] py-10 text-center text-12.5 text-mute-2">{m("empty")}</p>
       ) : (
         <Table>
           <thead>
             <tr>
-              <Th align="left" className="w-11 !pr-2" aria-label="名次" />
+              <Th align="left" className="w-11 !pr-2" aria-label={m("rank")} />
               <Th align="left" className="!pl-0">
                 {dimensionTitle(result.dimension)}
               </Th>
@@ -184,8 +221,8 @@ export function FunnelResultView({ definition, result }: { readonly definition: 
     <div className="grid gap-4">
       <Card>
         <CardHeader
-          title={`${formatNumber(entered)} 人進入漏斗`}
-          sub={`${formatNumber(result.total.counts[result.total.counts.length - 1] ?? 0)} 人完成 · 整體轉換率 ${formatConversion(result.total.conversion)} · ${result.meta.windowDays ?? 30} 天內依序完成`}
+          title={m("entered", { n: formatNumber(entered) })}
+          sub={m("funnelSub", { completed: formatNumber(result.total.counts[result.total.counts.length - 1] ?? 0), rate: formatConversion(result.total.conversion), days: result.meta.windowDays ?? 30 })}
         />
         {entered > 0 ? (
           <FunnelChart
@@ -195,8 +232,8 @@ export function FunnelResultView({ definition, result }: { readonly definition: 
             })}
           />
         ) : (
-          <EmptyState icon={FilterIcon} title="這段期間沒有人進入漏斗" className="pt-6 pb-12">
-            沒有訪客完成第一步「{labels[0]}」。
+          <EmptyState icon={FilterIcon} title={m("nobody")} className="pt-6 pb-12">
+            {m("nobodyBody", { step: labels[0] ?? "" })}
           </EmptyState>
         )}
       </Card>
@@ -209,7 +246,7 @@ export function FunnelResultView({ definition, result }: { readonly definition: 
 function FunnelBreakdown({ result, breakdown }: { readonly result: FunnelResult; readonly breakdown: NonNullable<FunnelResult["breakdown"]> }) {
   return (
     <Card>
-      <CardHeader title={`依${dimensionTitle(breakdown.dimension)}細分`} sub={`${formatNumber(breakdown.rows.length)} 個`} />
+      <CardHeader title={m("breakdown", { dimension: lower(dimensionTitle(breakdown.dimension)) })} sub={m("count", { n: formatNumber(breakdown.rows.length) })} />
       <Table>
         <thead>
           <tr>
@@ -219,7 +256,7 @@ function FunnelBreakdown({ result, breakdown }: { readonly result: FunnelResult;
                 {index + 1}. {step.label}
               </Th>
             ))}
-            <Th>轉換率</Th>
+            <Th>{m("rate")}</Th>
           </tr>
         </thead>
         <tbody>

@@ -7,6 +7,7 @@ import { TipCard } from "../../components/charts/hover-tip.js";
 import { HeatLegend } from "../../components/charts/small-charts.js";
 import { Card, CardHeader } from "../../components/ui/card.js";
 import { Notice, Skeleton } from "../../components/ui/feedback.js";
+import { intlLocale, locale, messages } from "../../i18n/index.js";
 import { errorMessage, formatMoney } from "../../lib/format.js";
 import { isMoney } from "../report/metrics.js";
 import type { Computed } from "../report/queries.js";
@@ -17,6 +18,35 @@ import { isSettling, settling, useSettledView } from "../report/settling.js";
 import { MetricMenu } from "./metric-menu.js";
 import { HEATMAP_METRICS, labelOf, metricChoices, metricRef } from "./metrics.js";
 import type { DistributionPage } from "./page.js";
+
+const m = messages({
+  "zh-TW": {
+    heatmap: "熱力圖",
+    savesAs30d: "存成近 30 天",
+    timezone: "時區 {timezone} ({offset})",
+    clipped: " · 每小時資料最多 31 天，這裡只計最近 31 天",
+    metric: "熱力圖的指標",
+    weekLabel: "每週各時段的平均每小時{metric}",
+    perHour: "平均每小時{metric}",
+    over: "平均自",
+    hours: "{n} 個小時",
+    peak: "高峰在 {when}，平均每小時{metric} {value}",
+    empty: "這段期間沒有資料",
+  },
+  en: {
+    heatmap: "Heatmap",
+    savesAs30d: "Saved as the last 30 days",
+    timezone: "Timezone {timezone} ({offset})",
+    clipped: " · Hourly data covers at most 31 days, so only the last 31 days count here",
+    metric: "Heatmap metric",
+    weekLabel: "Average {metric} per hour, by weekday and hour",
+    perHour: "Average {metric} per hour",
+    over: "Averaged over",
+    hours: { one: "{n} hour", other: "{n} hours" },
+    peak: "Peak at {when}, averaging {value} {metric} per hour",
+    empty: "No data for this period",
+  },
+});
 
 /** Ranges an hourly trend accepts as they are; longer ones use their last 31 days. */
 const HOURLY_RANGES: readonly RangeKey[] = ["today", "yesterday", "7d", "30d", "this_month", "last_month"];
@@ -32,7 +62,7 @@ function heatmapRange(page: DistributionPage): { readonly range: Range; readonly
   return from > resolved.from ? { range: { from, to: resolved.to }, clipped: true } : { range: { from: resolved.from, to: resolved.to }, clipped: false };
 }
 
-export const HEATMAP_LABEL = "熱力圖";
+export const HEATMAP_LABEL = m("heatmap");
 
 /**
  * The heatmap as a report to save. A range an hourly trend cannot cover shows its last 31 days on
@@ -42,13 +72,13 @@ export function heatmapChart(search: ReportSearch, metric: MetricKey): { readonl
   const fits = HOURLY_RANGES.includes(search.range);
   return {
     definition: { range: fits ? rangeOf(search.range) : { last: "30d" }, filters: search.filters, attribution: search.attribution, report: { kind: "trend", interval: "hour", metrics: [metricRef(metric)] } },
-    note: fits ? undefined : "存成近 30 天",
+    note: fits ? undefined : m("savesAs30d"),
   };
 }
 
 function formatAverage(metric: MetricKey, value: number, currency: string): string {
   if (isMoney(metric)) return formatMoney(value, currency);
-  return new Intl.NumberFormat("zh-TW", { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
+  return new Intl.NumberFormat(intlLocale, { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value);
 }
 
 function hourSpan(hour: number): string {
@@ -91,15 +121,15 @@ export function HeatmapCard({
         sub={
           timezone ? (
             <>
-              時區 {timezone} ({utcOffsetLabel(timezone)})
-              {span?.clipped ? " · 每小時資料最多 31 天，這裡只計最近 31 天" : null}
+              {m("timezone", { timezone, offset: utcOffsetLabel(timezone) })}
+              {span?.clipped ? m("clipped") : null}
             </>
           ) : null
         }
         actions={
           <div className="flex items-center">
             {onSave ? <SaveChartButton chart={HEATMAP_LABEL} onClick={onSave} /> : null}
-            <MetricMenu label="熱力圖的指標" value={metric} onChange={onChange} choices={metricChoices(HEATMAP_METRICS, page.goals, true)} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={onChange} choices={metricChoices(HEATMAP_METRICS, page.goals, true)} goals={page.goals} />
           </div>
         }
       />
@@ -123,7 +153,7 @@ export function HourOfWeekHeatmap({ result, metric, label, stale = false }: { re
       <div className="px-[18px] pt-1.5">
         {grid ? (
           <Heatmap
-            label={`每週各時段的平均每小時${label}`}
+            label={m("weekLabel", { metric: label })}
             rowLabels={WEEKDAY_LABELS}
             columnLabels={HOUR_TICKS}
             values={grid.means}
@@ -131,8 +161,8 @@ export function HourOfWeekHeatmap({ result, metric, label, stale = false }: { re
               <TipCard
                 title={`${WEEKDAY_LABELS[weekday]} ${hourSpan(hour)}`}
                 rows={[
-                  { color, label: `平均每小時${label}`, value: formatAverage(metric, value, currency) },
-                  { muted: true, label: "平均自", value: `${grid.counts[weekday]![hour]} 個小時` },
+                  { color, label: m("perHour", { metric: label }), value: formatAverage(metric, value, currency) },
+                  { muted: true, label: m("over"), value: m("hours", { n: grid.counts[weekday]![hour]! }) },
                 ]}
               />
             )}
@@ -145,10 +175,10 @@ export function HourOfWeekHeatmap({ result, metric, label, stale = false }: { re
         <p className="min-w-64 flex-1 text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink">
           {grid?.peak ? (
             <>
-              高峰在 <b>{WEEKDAY_LABELS[grid.peak.weekday]} {hourSpan(grid.peak.hour)}</b>，平均每小時{label} <b>{formatAverage(metric, grid.peak.value, currency)}</b>
+              {m.rich("peak", { when: <b>{WEEKDAY_LABELS[grid.peak.weekday]} {hourSpan(grid.peak.hour)}</b>, metric: locale === "zh-TW" ? label : label.toLowerCase(), value: <b>{formatAverage(metric, grid.peak.value, currency)}</b> })}
             </>
           ) : grid ? (
-            "這段期間沒有資料"
+            m("empty")
           ) : null}
         </p>
         <HeatLegend className="ml-auto" />

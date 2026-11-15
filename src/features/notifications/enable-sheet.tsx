@@ -3,8 +3,14 @@ import { useEffect, useState } from "react";
 
 import cheer from "../../assets/brand/mascot-cheer.webp";
 import { Button } from "../../components/ui/button.js";
+import { messages } from "../../i18n/index.js";
 import { isStandalone } from "./push.js";
 import { usePhonePush } from "./settings.js";
+
+const m = messages({
+  "zh-TW": { title: "最後一步：開啟通知", body: "有新訂單、新來源時，馬上推播到這支手機。", enable: "開啟通知", later: "之後再說" },
+  en: { title: "One last step: turn on notifications", body: "Get a push on this phone the moment a new order or source comes in.", enable: "Turn on notifications", later: "Maybe later" },
+});
 
 const DISMISSED = "tallyo:push-prompt-dismissed";
 
@@ -47,8 +53,8 @@ export function EnablePushSheet() {
           <div className="mx-auto h-[5px] w-9 rounded-full bg-line-3" />
           <div className="grid justify-items-center gap-2.5 pt-2.5 text-center">
             <img src={cheer} alt="" width={288} height={288} decoding="async" className="-mb-1 w-[92px]" />
-            <BaseDialog.Title className="text-17 font-semibold tracking-[-0.01em] text-ink">最後一步：開啟通知</BaseDialog.Title>
-            <BaseDialog.Description className="text-13 text-mute">有新訂單、新來源時，馬上推播到這支手機。</BaseDialog.Description>
+            <BaseDialog.Title className="text-17 font-semibold tracking-[-0.01em] text-ink">{m("title")}</BaseDialog.Title>
+            <BaseDialog.Description className="text-13 text-mute">{m("body")}</BaseDialog.Description>
             {push.error ? (
               <p role="alert" className="text-12.5 text-danger">
                 {push.error}
@@ -64,10 +70,10 @@ export function EnablePushSheet() {
                 if (Notification.permission !== "default") setOpen(false);
               }}
             >
-              開啟通知
+              {m("enable")}
             </Button>
             <Button variant="ghost" onClick={later}>
-              之後再說
+              {m("later")}
             </Button>
           </div>
         </BaseDialog.Popup>

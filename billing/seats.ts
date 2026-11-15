@@ -4,6 +4,8 @@ import { and, count, eq, gt, inArray, isNull, max } from "drizzle-orm";
 
 import { avatarUrl, userImage } from "../avatars/index.js";
 import type { ClickHouseHttp } from "../clickhouse/http.js";
+import { defineMessages } from "../i18n/index.js";
+import { storedLocales } from "../i18n/preferences.js";
 import { bold, button, paragraph, renderEmail } from "../platform/email.js";
 import type { Mailer } from "../platform/mailer.js";
 import { billingAccounts, invitations, memberships, orgs, session, siteAvatars, sites, user, userAvatars } from "../schema/index.js";
@@ -268,16 +270,20 @@ export async function applyFit(
   await db.update(billingAccounts).set({ overLimitSince: null }).where(eq(billingAccounts.scope, scope));
   if (removed.length > 0) {
     const [org] = await db.select({ name: orgs.name }).from(orgs).where(eq(orgs.scope, scope)).limit(1);
+    const locales = await storedLocales(db, removed.map((member) => member.userId));
     for (const member of removed) {
-      const orgName = org?.name ?? "這個組織";
+      const locale = locales.get(member.userId) ?? "zh-TW";
+      const t = mails.in(locale);
+      const orgName = org?.name ?? t("thisOrg");
       await deps.mailer.send({
         to: [member.email],
         ...renderEmail(
           {
-            subject: `Tallyo：你已不在 ${orgName}`,
-            preview: "有問題請聯絡組織的擁有者。",
-            heading: `你已不在 ${orgName}`,
-            blocks: [paragraph(bold(orgName), " 換到人數較少的方案，你已無法再查看它的網站與報表。有問題請聯絡組織的擁有者。")],
+            locale,
+            subject: t("removedSubject", { org: orgName }),
+            preview: t("removedPreview"),
+            heading: t("removedHeading", { org: orgName }),
+            blocks: [paragraph(...t.parts("removedBody", { org: bold(orgName) }))],
           },
           deps.origin,
         ),
@@ -321,23 +327,83 @@ export async function trackFit(
   return { overdue };
 }
 
+const mails = defineMessages({
+  "zh-TW": {
+    thisOrg: "這個組織",
+    removedSubject: "Tallyo：你已不在 {org}",
+    removedPreview: "有問題請聯絡組織的擁有者。",
+    removedHeading: "你已不在 {org}",
+    removedBody: "{org} 換到人數較少的方案，你已無法再查看它的網站與報表。有問題請聯絡組織的擁有者。",
+    fitSubject: "Tallyo：請選出 {org} 要保留的網站與成員",
+    fitPreview: "請在 {deadline} 前選好。",
+    fitHeading: "請選出 {org} 要保留的網站與成員",
+    fitLimits: "{plan} 方案最多 {caps}，目前有 {have} (含待接受的邀請)。",
+    haveSites: "{n} 個網站",
+    haveMembers: "{n} 位成員",
+    fitCaps: "{sites} 個網站、{members} 位成員",
+    unlimited: "不限",
+    fitBy: "請在 {deadline} 前選出要保留的。選好之前，擁有者暫時無法查看報表。",
+    fitButton: "選擇要保留的",
+    archivedSites: "封存的網站",
+    removedMembers: "移除的成員",
+    revokedInvites: "撤回的邀請",
+    invites: "{n} 筆",
+    separator: "、",
+    autoSubject: "Tallyo：已調整 {org} 的網站與成員",
+    autoPreview: "{days} 天內沒有選出，Tallyo 已自動調整。",
+    autoHeading: "已調整 {org} 的網站與成員",
+    autoBody: "{days} 天內沒有選出要保留的網站與成員，Tallyo 依近 30 天的事件數與最近使用時間自動調整了：",
+    autoArchived: "封存的網站停止收集，資料保留，可以在「設定 · 已封存的網站」還原。",
+    viewPlan: "查看方案",
+  },
+  en: {
+    thisOrg: "this organization",
+    removedSubject: "Tallyo: you're no longer in {org}",
+    removedPreview: "If you have questions, contact the organization's owners.",
+    removedHeading: "You're no longer in {org}",
+    removedBody: "{org} moved to a plan with fewer members, so you can no longer see its sites and reports. If you have questions, contact the organization's owners.",
+    fitSubject: "Tallyo: choose which sites and members {org} keeps",
+    fitPreview: "Please choose by {deadline}.",
+    fitHeading: "Choose which sites and members {org} keeps",
+    fitLimits: "The {plan} plan allows {caps}; you have {have} (pending invitations included).",
+    haveSites: { one: "{n} site", other: "{n} sites" },
+    haveMembers: { one: "{n} member", other: "{n} members" },
+    fitCaps: "{sites} sites and {members} members",
+    unlimited: "unlimited",
+    fitBy: "Please choose what to keep by {deadline}. Until then, owners can't view reports.",
+    fitButton: "Choose what to keep",
+    archivedSites: "Archived sites",
+    removedMembers: "Removed members",
+    revokedInvites: "Revoked invitations",
+    invites: "{n}",
+    separator: ", ",
+    autoSubject: "Tallyo: {org}'s sites and members were adjusted",
+    autoPreview: "Nothing was chosen within {days} days, so Tallyo adjusted automatically.",
+    autoHeading: "{org}'s sites and members were adjusted",
+    autoBody: "No sites and members were chosen within {days} days, so Tallyo adjusted automatically, by events in the last 30 days and recent activity:",
+    autoArchived: "Archived sites stop collecting but keep their data, and can be restored under Settings · Archived sites.",
+    viewPlan: "View plan",
+  },
+});
+
 function fitText(planId: PlanId, seats: Seats, by: Date): Notice {
   const plan = PLANS[planId];
   const deadline = taipei(by);
-  return (org, link) => ({
-    subject: `Tallyo：請選出 ${org} 要保留的網站與成員`,
-    preview: `請在 ${deadline} 前選好。`,
-    heading: `請選出 ${org} 要保留的網站與成員`,
-    blocks: [
-      paragraph(
-        `${plan.label} 方案最多 `,
-        bold(`${plan.maxSites ?? "不限"} 個網站、${plan.maxMembers ?? "不限"} 位成員`),
-        `，目前有 ${seats.sites} 個網站、${seats.members} 位成員 (含待接受的邀請)。`,
-      ),
-      paragraph("請在 ", bold(deadline), " 前選出要保留的。選好之前，擁有者暫時無法查看報表。"),
-      button("選擇要保留的", link),
-    ],
-  });
+  return (org, link, locale) => {
+    const t = mails.in(locale);
+    const caps = t("fitCaps", { sites: plan.maxSites ?? t("unlimited"), members: plan.maxMembers ?? t("unlimited") });
+    return {
+      locale,
+      subject: t("fitSubject", { org }),
+      preview: t("fitPreview", { deadline }),
+      heading: t("fitHeading", { org }),
+      blocks: [
+        paragraph(...t.parts("fitLimits", { plan: plan.label, caps: bold(caps), have: `${t("haveSites", { n: seats.sites })}${t("separator")}${t("haveMembers", { n: seats.members })}` })),
+        paragraph(...t.parts("fitBy", { deadline: bold(deadline) })),
+        button(t("fitButton"), link),
+      ],
+    };
+  };
 }
 
 /** After FIT_DAYS without a choice: keeps the suggestion (`planFit`) and tells the owners what went. */
@@ -346,21 +412,25 @@ export async function autoFit(deps: FitDeps, scope: string, now: Date): Promise<
   if (!fit.over) return { changed: false };
   const result = await applyFit(deps, scope, fit.suggested, now, null);
   const names = (ids: readonly string[]) => fit.sites.filter((site) => ids.includes(site.id)).map((site) => site.name);
-  const facts: (readonly [string, string])[] = [
-    ...(result.archived.length > 0 ? [["封存的網站", names(result.archived).join("、")] as const] : []),
-    ...(result.removed.length > 0 ? [["移除的成員", result.removed.map((member) => member.name || member.email).join("、")] as const] : []),
-    ...(result.revoked.length > 0 ? [["撤回的邀請", `${result.revoked.length} 筆`] as const] : []),
-  ];
-  await notifyOwners(deps, scope, (org, link) => ({
-    subject: `Tallyo：已調整 ${org} 的網站與成員`,
-    preview: `${FIT_DAYS} 天內沒有選出，Tallyo 已自動調整。`,
-    heading: `已調整 ${org} 的網站與成員`,
-    blocks: [
-      paragraph(`${FIT_DAYS} 天內沒有選出要保留的網站與成員，Tallyo 依近 30 天的事件數與最近使用時間自動調整了：`),
-      { facts },
-      ...(result.archived.length > 0 ? [paragraph("封存的網站停止收集，資料保留，可以在「設定 · 已封存的網站」還原。")] : []),
-      button("查看方案", link),
-    ],
-  }));
+  await notifyOwners(deps, scope, (org, link, locale) => {
+    const t = mails.in(locale);
+    const facts: (readonly [string, string])[] = [
+      ...(result.archived.length > 0 ? [[t("archivedSites"), names(result.archived).join(t("separator"))] as const] : []),
+      ...(result.removed.length > 0 ? [[t("removedMembers"), result.removed.map((member) => member.name || member.email).join(t("separator"))] as const] : []),
+      ...(result.revoked.length > 0 ? [[t("revokedInvites"), t("invites", { n: result.revoked.length })] as const] : []),
+    ];
+    return {
+      locale,
+      subject: t("autoSubject", { org }),
+      preview: t("autoPreview", { days: FIT_DAYS }),
+      heading: t("autoHeading", { org }),
+      blocks: [
+        paragraph(t("autoBody", { days: FIT_DAYS })),
+        { facts },
+        ...(result.archived.length > 0 ? [paragraph(t("autoArchived"))] : []),
+        button(t("viewPlan"), link),
+      ],
+    };
+  });
   return { changed: true };
 }

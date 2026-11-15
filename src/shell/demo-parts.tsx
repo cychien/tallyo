@@ -5,7 +5,13 @@ import { Icon, type IconData } from "../components/icon.js";
 import { buttonClass } from "../components/ui/button.js";
 import { Tooltip } from "../components/ui/overlay.js";
 import { DEMO_LOCKED_HINT, demoSignUpUrl } from "../demo.js";
+import { messages } from "../i18n/index.js";
 import { cx } from "../lib/cx.js";
+
+const m = messages({
+  "zh-TW": { ask: "問 Tallyo", title: "這是 Demo 資料", body: "數字是模擬的，會持續更新。可以隨意瀏覽，但不能修改。", trial: "免費試用 14 天" },
+  en: { ask: "Ask Tallyo", title: "This is demo data", body: "The numbers are simulated and keep updating. Look around freely; nothing can be changed.", trial: "Try free for 14 days" },
+});
 
 /** A sidebar page the demo does not open: shown, so a visitor sees it exists, but not a link. */
 export function DemoLockedItem({ icon, label, collapsed, className }: { readonly icon: IconData; readonly label: string; readonly collapsed: boolean; readonly className: string }) {
@@ -30,7 +36,7 @@ export function DemoAskTallyo() {
     <Tooltip content={DEMO_LOCKED_HINT} side="bottom">
       <span aria-disabled className="btn-secondary-fill inline-flex h-8 shrink-0 cursor-default items-center gap-[5px] rounded-[9px] pr-[9px] pl-1.5 text-13 font-medium text-mute">
         <AskTallyoMark />
-        問 Tallyo
+        {m("ask")}
         <Icon icon={SquareLock02Icon} size={13} className="text-faint" />
       </span>
     </Tooltip>
@@ -43,11 +49,11 @@ export function DemoCard({ collapsed }: { readonly collapsed: boolean }) {
   return (
     <div className="grid gap-2.5 rounded-lg bg-white/70 p-3 shadow-raised">
       <div className="grid gap-0.5">
-        <b className="text-13 font-medium text-ink">這是 Demo 資料</b>
-        <p className="text-12 leading-[18px] text-mute-2">數字是模擬的，會持續更新。可以隨意瀏覽，但不能修改。</p>
+        <b className="text-13 font-medium text-ink">{m("title")}</b>
+        <p className="text-12 leading-[18px] text-mute-2">{m("body")}</p>
       </div>
       <a href={demoSignUpUrl()} target="_top" className={buttonClass({ variant: "primary", size: "sm", className: "w-full" })}>
-        免費試用 14 天
+        {m("trial")}
         <Icon icon={ArrowRight02Icon} />
       </a>
     </div>

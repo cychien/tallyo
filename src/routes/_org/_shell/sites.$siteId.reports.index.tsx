@@ -16,9 +16,49 @@ import { Freshness } from "../../../features/report/freshness.js";
 import type { Computed } from "../../../features/report/queries.js";
 import { CATEGORIES, compareReports, type ReportCategory, reportCategory, type ReportSort } from "../../../features/reports/describe.js";
 import { isFunnel } from "../../../features/funnels/steps.js";
+import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { ReportCard } from "../../../features/reports/report-card.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({
+  "zh-TW": {
+    all: "全部",
+    pinned: "已釘選",
+    updated: "最近更新",
+    name: "名稱",
+    title: "已存報表",
+    empty: "還沒有報表",
+    toSources: "前往來源分析",
+    toFunnels: "前往漏斗分析",
+    search: "搜尋報表",
+    byPage: "依頁面篩選",
+    pinnedOnly: "只看釘選",
+    sort: "排序",
+    noMatch: "沒有符合的報表",
+    clear: "清除篩選",
+    noPinned: "還沒有釘選的報表符合這些條件。",
+    tryAgain: "換個關鍵字或分類再試試。",
+  },
+  en: {
+    all: "All",
+    pinned: "Pinned",
+    updated: "Recently updated",
+    name: "Name",
+    title: "Saved reports",
+    empty: "No reports yet",
+    toSources: "Go to Sources",
+    toFunnels: "Go to Funnels",
+    search: "Search reports",
+    byPage: "Filter by page",
+    pinnedOnly: "Pinned only",
+    sort: "Sort",
+    noMatch: "No matching reports",
+    clear: "Clear filters",
+    noPinned: "No pinned reports match these conditions yet.",
+    tryAgain: "Try another keyword or category.",
+  },
+});
 
 const CATEGORY_KEYS = ["all", "distribution", "sources", "funnels"] as const;
 type CategoryFilter = (typeof CATEGORY_KEYS)[number];
@@ -50,14 +90,14 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/reports/")({
   component: SavedReports,
 });
 
-const CATEGORY_OPTIONS = CATEGORY_KEYS.map((key) => ({ value: key, label: key === "all" ? "全部" : CATEGORIES[key].label }));
+const CATEGORY_OPTIONS = CATEGORY_KEYS.map((key) => ({ value: key, label: key === "all" ? m("all") : CATEGORIES[key].label }));
 const SHOW_OPTIONS = [
-  { value: "all", label: "全部" },
-  { value: "pinned", label: "已釘選" },
+  { value: "all", label: m("all") },
+  { value: "pinned", label: m("pinned") },
 ] as const;
 const SORT_OPTIONS = [
-  { value: "updated", label: "最近更新" },
-  { value: "name", label: "名稱" },
+  { value: "updated", label: m("updated") },
+  { value: "name", label: m("name") },
 ] as const;
 
 function SavedReports() {
@@ -98,20 +138,20 @@ function SavedReports() {
 
   return (
     <Page>
-      <PageHeader title="已存報表" status={<Freshness results={results.map((result) => result.data as Computed | undefined)} />} />
+      <PageHeader title={m("title")} status={<Freshness results={results.map((result) => result.data as Computed | undefined)} />} />
       {reports.length === 0 ? (
         <Card>
           <EmptyState
             icon={Bookmark01Icon}
-            title="還沒有報表"
+            title={m("empty")}
             className="py-14"
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <ButtonLink to="/sites/$siteId/sources" params={{ siteId }} search={(previous) => previous} icon={ChartHistogramIcon}>
-                  前往來源分析
+                  {m("toSources")}
                 </ButtonLink>
                 <ButtonLink to="/sites/$siteId/funnels" params={{ siteId }} search={(previous) => previous} icon={FilterIcon}>
-                  前往漏斗分析
+                  {m("toFunnels")}
                 </ButtonLink>
               </div>
             }
@@ -120,22 +160,22 @@ function SavedReports() {
       ) : (
         <div ref={ref}>
           <div className="flex flex-wrap items-center gap-2">
-            <SearchInput value={query} onChange={(q) => update({ q: q || undefined })} placeholder="搜尋報表" className="w-full @4xl/main:w-[200px]" />
-            <Segmented label="依頁面篩選" value={category} onChange={(next) => update({ category: next === "all" ? undefined : next })} options={CATEGORY_OPTIONS} />
-            <Segmented label="只看釘選" value={pinnedOnly ? "pinned" : "all"} onChange={(next) => update({ pinned: next === "pinned" || undefined })} options={SHOW_OPTIONS} />
-            <Select label="排序" look="toolbar" align="end" value={sort} onChange={(next) => update({ sort: next === "updated" ? undefined : next })} options={SORT_OPTIONS} className="ml-auto" />
+            <SearchInput value={query} onChange={(q) => update({ q: q || undefined })} placeholder={m("search")} className="w-full @4xl/main:w-[200px]" />
+            <Segmented label={m("byPage")} value={category} onChange={(next) => update({ category: next === "all" ? undefined : next })} options={CATEGORY_OPTIONS} />
+            <Segmented label={m("pinnedOnly")} value={pinnedOnly ? "pinned" : "all"} onChange={(next) => update({ pinned: next === "pinned" || undefined })} options={SHOW_OPTIONS} />
+            <Select label={m("sort")} look="toolbar" align="end" value={sort} onChange={(next) => update({ sort: next === "updated" ? undefined : next })} options={SORT_OPTIONS} className="ml-auto" />
           </div>
           {shown.length === 0 ? (
             <Card className="mt-4">
               <EmptyState
-                title="沒有符合的報表"
+                title={m("noMatch")}
                 action={
                   <Button size="sm" onClick={() => update({ q: undefined, category: undefined, pinned: undefined })}>
-                    清除篩選
+                    {m("clear")}
                   </Button>
                 }
               >
-                {pinnedOnly ? "還沒有釘選的報表符合這些條件。" : "換個關鍵字或分類再試試。"}
+                {pinnedOnly ? m("noPinned") : m("tryAgain")}
               </EmptyState>
             </Card>
           ) : (

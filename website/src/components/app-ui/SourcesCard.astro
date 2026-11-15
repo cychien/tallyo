@@ -4,6 +4,17 @@
  * in plain HTML with the demo store's numbers for 10/16 to 11/14.
  */
 const CHANNEL = { social: "#8E4F72", search: "#2F6B55", paidSocial: "#D19235", email: "#4A78B8", direct: "#A3A098" } as const;
+const t = defineMessages({
+  "zh-TW": {
+    email: "電子報", direct: "直接造訪", label: "Tallyo 的來源排行：依營收排序", title: "來源排行", revenue: "營收", source: "來源", change: "較前期", share: "佔比",
+    others: "其他 15 個來源 · NT$354,508", attribution: "依 {model} 歸因", model: "最近一次非直接來源", details: "詳細成效",
+  },
+  en: {
+    email: "Newsletter", direct: "Direct", label: "Tallyo's source ranking, by revenue", title: "Top sources", revenue: "Revenue", source: "Source", change: "vs previous", share: "Share",
+    others: "15 other sources · NT$354,508", attribution: "{model} attribution", model: "Last non-direct source", details: "Details",
+  },
+}).in(localeOf(Astro));
+const [beforeModel, afterModel] = t("attribution").split("{model}");
 const mix = [
   { name: "Organic Social", share: 43, color: CHANNEL.social },
   { name: "Organic Search", share: 19, color: CHANNEL.search },
@@ -22,23 +33,24 @@ const rows = [
   { name: "Organic Social", channel: "Organic Social", color: CHANNEL.social, revenue: "NT$358,428", delta: "23.9%", bar: 100 },
   { name: "Paid Social", channel: "Paid Social", color: CHANNEL.paidSocial, revenue: "NT$132,669", delta: "122.5%", bar: 37 },
   { name: "Google", channel: "Organic Search", color: CHANNEL.search, revenue: "NT$123,952", delta: "36.3%", bar: 35 },
-  { name: "電子報", channel: "Email", color: CHANNEL.email, revenue: "NT$111,074", delta: "95.9%", bar: 31 },
-  { name: "直接造訪", channel: "Direct", color: CHANNEL.direct, revenue: "NT$78,658", delta: "39.4%", bar: 22 },
+  { name: t("email"), channel: "Email", color: CHANNEL.email, revenue: "NT$111,074", delta: "95.9%", bar: 31 },
+  { name: t("direct"), channel: "Direct", color: CHANNEL.direct, revenue: "NT$78,658", delta: "39.4%", bar: 22 },
   { name: "Instagram", channel: "Organic Social", color: CHANNEL.social, revenue: "NT$59,314", delta: "135.7%", bar: 17 },
 ];
+import { defineMessages, localeOf } from "../../lib/i18n";
 ---
 
-<section class="card" aria-label="Tallyo 的來源排行：依營收排序">
+<section class="card" aria-label={t("label")}>
   <header>
-    <h3>來源排行</h3>
-    <span class="pick">營收<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg></span>
+    <h3>{t("title")}</h3>
+    <span class="pick">{t("revenue")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg></span>
   </header>
   <div class="mix">
     <div class="bar">{[...mix, ...rest].map((part) => <i style={`width:${part.share}%;background:${part.color}`}></i>)}</div>
     <div class="keys">{mix.map((part) => <span><i style={`background:${part.color}`}></i>{part.name}<b>{part.share}%</b></span>)}</div>
   </div>
   <table>
-    <thead><tr><th>來源</th><th class="r sorted">營收<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg></th><th class="r">較前期</th><th class="r share">佔比</th></tr></thead>
+    <thead><tr><th>{t("source")}</th><th class="r sorted">{t("revenue")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg></th><th class="r">{t("change")}</th><th class="r share">{t("share")}</th></tr></thead>
     <tbody>
       {rows.map((row, index) => (
         <tr>
@@ -50,8 +62,8 @@ const rows = [
       ))}
     </tbody>
   </table>
-  <div class="more">其他 15 個來源 · NT$354,508</div>
-  <footer><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" /></svg>依 <b>最近一次非直接來源</b> 歸因</span><span class="link">詳細成效<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></footer>
+  <div class="more">{t("others")}</div>
+  <footer><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8h.01" /></svg>{beforeModel}<b>{t("model")}</b>{afterModel}</span><span class="link">{t("details")}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></span></footer>
 </section>
 
 <style>

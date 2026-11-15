@@ -7,25 +7,103 @@ import askSrc from "../assets/illustrations/ask.webp";
 const appIcon = await art(appIconSrc, 34);
 const links = await art(linksSrc, 220);
 const ask = await art(askSrc, 200);
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    kicker: "更多強大功能",
+    title: "完整行銷功能，<br>幫助你隨心所欲探索與追蹤",
+    push: "推播通知",
+    pushTitle: "消息直接推到手機",
+    pushBody: "不用一直盯著後台，網站消息直接通知你",
+    lockDate: "11月14日 星期五",
+    now: "現在",
+    n1Title: "營收創新高",
+    n1Body: "今天營收突破 NT$50,000，比上週同一天多 32%",
+    ago12: "12 分鐘前",
+    n2Title: "流量暴衝",
+    n2Body: "Threads 的訪客是平常的 6 倍，來自一則貼文",
+    ago1h: "1 小時前",
+    n3Title: "新訂單",
+    n3Body: "tallyo.link/rui-fall 帶來第 50 筆訂單",
+    links: "追蹤連結",
+    linksTitle: "短連結生成工具",
+    linksBody: "在 tallyo.link 建立短連結，幫助你掌握連結績效。",
+    owner: "對象",
+    orders: "訂單",
+    revenue: "營收",
+    owner1: "芮芮的日常",
+    owner2: "小鹿媽咪團購",
+    ask: "問 Tallyo",
+    askTitle: "Tallyo AI 直接給你 insight",
+    askBody: "內建 Tallyo AI 功能，讓你問任何問題或代你操作。用你電腦上的 Claude Code 或 Codex，不用另外申請 API key。",
+    reports: "自訂報表",
+    reportsTitle: "客製化報表儲存",
+    reportsBody: "任何頁面的日期、篩選和指標都能存成報表，釘在側欄一鍵打開。",
+    funnels: "漏斗分析",
+    saved: "已存報表",
+    pinned: "釘選的報表",
+    r1: "IG／LINE 加入購物車比較",
+    r2: "結帳流程 · 依渠道",
+    r3: "電子報營收趨勢",
+  },
+  en: {
+    kicker: "More powerful features",
+    title: "A complete marketing toolkit<br>to explore and track as you like",
+    push: "Push notifications",
+    pushTitle: "News pushed straight to your phone",
+    pushBody: "No need to keep watching the dashboard: your site's news comes to you",
+    lockDate: "Friday, November 14",
+    now: "now",
+    n1Title: "Record revenue",
+    n1Body: "Revenue passed NT$50,000 today, 32% more than the same day last week",
+    ago12: "12m ago",
+    n2Title: "Traffic spike",
+    n2Body: "Visitors from Threads are at 6× the usual, from a single post",
+    ago1h: "1h ago",
+    n3Title: "New order",
+    n3Body: "tallyo.link/rui-fall brought its 50th order",
+    links: "Tracked links",
+    linksTitle: "A short link builder",
+    linksBody: "Create short links on tallyo.link and see how each one performs.",
+    owner: "Partner",
+    orders: "Orders",
+    revenue: "Revenue",
+    owner1: "Rui's Everyday",
+    owner2: "Fawn Mom Group Buy",
+    ask: "Ask Tallyo",
+    askTitle: "Tallyo AI gives you insights directly",
+    askBody: "Built-in Tallyo AI answers any question or takes actions for you. It uses Claude Code or Codex on your computer, with no separate API key needed.",
+    reports: "Custom reports",
+    reportsTitle: "Save custom reports",
+    reportsBody: "Save any page's dates, filters and metrics as a report, pinned to the sidebar and one click away.",
+    funnels: "Funnels",
+    saved: "Saved reports",
+    pinned: "Pinned reports",
+    r1: "IG vs LINE add-to-cart",
+    r2: "Checkout flow · by channel",
+    r3: "Newsletter revenue trend",
+  },
+}).in(localeOf(Astro));
 ---
 
 <section class="blk" id="more">
-<div class="sh c"><div class="kick">更多強大功能</div><h2>完整行銷功能，<br>幫助你隨心所欲探索與追蹤</h2></div>
+<div class="sh c"><div class="kick">{t("kicker")}</div><h2 set:html={t("title")} /></div>
 <div class="bento">
-<div class="bx push"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></i>推播通知</span>
-<h3>消息直接推到手機</h3><p>不用一直盯著後台，網站消息直接通知你</p>
-<div class="iph"><i class="btn-a"></i><i class="btn-b"></i><i class="btn-c"></i><div class="scr"><div class="sb2"><b>9:41</b><span class="di"></span><span class="ic"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".7"/><rect x="5" y="5.5" width="3" height="6.5" rx=".7"/><rect x="10" y="3" width="3" height="9" rx=".7"/><rect x="15" y="0" width="3" height="12" rx=".7"/></svg><svg viewBox="0 0 16 12"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.2 10.2 0 0 0 8 .4 10.2 10.2 0 0 0 .8 3.3L2 4.6a8.5 8.5 0 0 1 6-2.4zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.8 6.8 0 0 0 8 4 6.8 6.8 0 0 0 3.4 5.8l1.2 1.3A5 5 0 0 1 8 5.8zm0 3.5c-.4 0-.8.2-1.1.4L8 11l1.1-1.3c-.3-.2-.7-.4-1.1-.4z"/></svg><span class="bat"><i></i></span></span></div><div class="lk"><div class="date">11月14日 星期五</div><div class="time">9:41</div></div><div class="nts"><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>現在</span></div><b class="tt">營收創新高</b><p>今天營收突破 NT$50,000，比上週同一天多 32%</p></div></div><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>12 分鐘前</span></div><b class="tt">流量暴衝</b><p>Threads 的訪客是平常的 6 倍，來自一則貼文</p></div></div><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>1 小時前</span></div><b class="tt">新訂單</b><p>tallyo.link/rui-fall 帶來第 50 筆訂單</p></div></div></div></div></div>
+<div class="bx push"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></i>{t("push")}</span>
+<h3>{t("pushTitle")}</h3><p>{t("pushBody")}</p>
+<div class="iph"><i class="btn-a"></i><i class="btn-b"></i><i class="btn-c"></i><div class="scr"><div class="sb2"><b>9:41</b><span class="di"></span><span class="ic"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".7"/><rect x="5" y="5.5" width="3" height="6.5" rx=".7"/><rect x="10" y="3" width="3" height="9" rx=".7"/><rect x="15" y="0" width="3" height="12" rx=".7"/></svg><svg viewBox="0 0 16 12"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.2 10.2 0 0 0 8 .4 10.2 10.2 0 0 0 .8 3.3L2 4.6a8.5 8.5 0 0 1 6-2.4zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.8 6.8 0 0 0 8 4 6.8 6.8 0 0 0 3.4 5.8l1.2 1.3A5 5 0 0 1 8 5.8zm0 3.5c-.4 0-.8.2-1.1.4L8 11l1.1-1.3c-.3-.2-.7-.4-1.1-.4z"/></svg><span class="bat"><i></i></span></span></div><div class="lk"><div class="date">{t("lockDate")}</div><div class="time">9:41</div></div><div class="nts"><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>{t("now")}</span></div><b class="tt">{t("n1Title")}</b><p>{t("n1Body")}</p></div></div><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>{t("ago12")}</span></div><b class="tt">{t("n2Title")}</b><p>{t("n2Body")}</p></div></div><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>{t("ago1h")}</span></div><b class="tt">{t("n3Title")}</b><p>{t("n3Body")}</p></div></div></div></div></div>
 </div>
-<div class="bx links"><div><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i>追蹤連結</span>
-<h3>短連結生成工具</h3><p>在 tallyo.link 建立短連結，幫助你掌握連結績效。</p>
-<div class="minil"><div><span>對象</span><span class="r">訂單</span><span class="r">營收</span></div><div><span>芮芮的日常<small>tallyo.link/rui-fall</small></span><span class="r">96</span><span class="r m">NT$218,400</span></div><div><span>小鹿媽咪團購<small>tallyo.link/deer-group</small></span><span class="r">74</span><span class="r m">NT$126,300</span></div></div></div>
+<div class="bx links"><div><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i>{t("links")}</span>
+<h3>{t("linksTitle")}</h3><p>{t("linksBody")}</p>
+<div class="minil"><div><span>{t("owner")}</span><span class="r">{t("orders")}</span><span class="r">{t("revenue")}</span></div><div><span>{t("owner1")}<small>tallyo.link/rui-fall</small></span><span class="r">96</span><span class="r m">NT$218,400</span></div><div><span>{t("owner2")}<small>tallyo.link/deer-group</small></span><span class="r">74</span><span class="r m">NT$126,300</span></div></div></div>
 <div class="art"><img loading="lazy" decoding="async" src={links.src} srcset={links.srcset} alt=""></div></div>
-<div class="bx askq"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 13.9 8a2 2 0 0 0 1.1 1.1l4.5 1.9-4.5 1.9a2 2 0 0 0-1.1 1.1L12 18.5 10.1 14a2 2 0 0 0-1.1-1.1L4.5 11 9 9.1A2 2 0 0 0 10.1 8z"/></svg></i>問 Tallyo</span>
-<h3>Tallyo AI 直接給你 insight</h3><p>內建 Tallyo AI 功能，讓你問任何問題或代你操作。用你電腦上的 Claude Code 或 Codex，不用另外申請 API key。</p>
+<div class="bx askq"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 13.9 8a2 2 0 0 0 1.1 1.1l4.5 1.9-4.5 1.9a2 2 0 0 0-1.1 1.1L12 18.5 10.1 14a2 2 0 0 0-1.1-1.1L4.5 11 9 9.1A2 2 0 0 0 10.1 8z"/></svg></i>{t("ask")}</span>
+<h3>{t("askTitle")}</h3><p>{t("askBody")}</p>
 <div class="art"><img loading="lazy" decoding="async" src={ask.src} srcset={ask.srcset} alt=""></div></div>
-<div class="bx tw"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></i>自訂報表</span>
-<h3>客製化報表儲存</h3><p>任何頁面的日期、篩選和指標都能存成報表，釘在側欄一鍵打開。</p>
-<div class="sbp" aria-hidden="true"><span class="sn"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg>漏斗分析</span><span class="sn"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>已存報表</span><span class="sl">釘選的報表</span><span class="pr on"><i></i>IG／LINE 加入購物車比較</span><span class="pr"><i></i>結帳流程 · 依渠道</span><span class="pr"><i></i>電子報營收趨勢</span></div></div>
+<div class="bx tw"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></i>{t("reports")}</span>
+<h3>{t("reportsTitle")}</h3><p>{t("reportsBody")}</p>
+<div class="sbp" aria-hidden="true"><span class="sn"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4 1.5v-8z"/></svg>{t("funnels")}</span><span class="sn"><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>{t("saved")}</span><span class="sl">{t("pinned")}</span><span class="pr on"><i></i>{t("r1")}</span><span class="pr"><i></i>{t("r2")}</span><span class="pr"><i></i>{t("r3")}</span></div></div>
 </div>
 </section>
 

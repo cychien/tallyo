@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, type Locale } from "../i18n/index.js";
+
 /**
  * How a source reads to a person, shared by the app's pages and the notifications the server
  * writes: the `source` dimension's values are "<referrer domain> · <channel>" or just "<channel>".
@@ -53,10 +55,13 @@ export function parseSource(value: string): SourceParts {
   return cut === -1 ? { domain: null, channel: value } : { domain: value.slice(0, cut), channel: value.slice(cut + 3) };
 }
 
-/** The headline of a source row: a friendly name for the domain, 直接造訪 for Direct, else the channel. */
-export function sourceName({ domain, channel }: SourceParts): string {
+const CHANNEL_NAMES: Readonly<Record<Locale, Readonly<Record<string, string>>>> = {
+  "zh-TW": { Direct: "直接造訪", Email: "電子報" },
+  en: { Direct: "Direct", Email: "Newsletter" },
+};
+
+/** The headline of a source row: a friendly name for the domain, 直接造訪 (Direct) for Direct, else the channel. */
+export function sourceName({ domain, channel }: SourceParts, locale: Locale = DEFAULT_LOCALE): string {
   if (domain) return SOURCE_NAMES[domain.replace(/^www\./, "")] ?? domain.replace(/^www\./, "");
-  if (channel === "Direct") return "直接造訪";
-  if (channel === "Email") return "電子報";
-  return channel;
+  return CHANNEL_NAMES[locale][channel] ?? channel;
 }

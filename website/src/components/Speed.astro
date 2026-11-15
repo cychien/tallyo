@@ -1,10 +1,43 @@
+---
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    kicker: "良好使用者體驗",
+    title: "數據收集穩，資料呈現快又即時",
+    body: "Tallyo 的架構是為了「查得快」特別設計的：事件在邊緣節點收下，存進專為分析打造的欄式資料庫，常用指標再預先彙總，打開報表不必每次重算所有原始事件。",
+    stableTitle: "收得穩，不漏資料",
+    stableBody: "從離訪客最近的地方接收，流量突然暴增也會先存好再處理；裝了擋廣告的訪客也收得到。",
+    scaleTitle: "資料再多也很快",
+    scaleBody: "用專門為數據分析打造的資料庫，就算累積幾百萬筆造訪紀錄，查起來一樣快。",
+    fastTitle: "打開報表不用等",
+    fastBody: "常看的數字事先算好，打開報表就直接看到結果。",
+    liveTitle: "即時看得到",
+    liveBody: "訪客一進站，幾秒內就看得到；現在有多少人在線上，每分鐘更新。",
+  },
+  en: {
+    kicker: "A great experience",
+    title: "Reliable collection, fast and live reporting",
+    body: "Tallyo is built to answer fast: events are received at edge locations, stored in a columnar database made for analytics, and common metrics are pre-aggregated, so opening a report never means recounting every raw event.",
+    stableTitle: "Reliable, with nothing lost",
+    stableBody: "Events are received close to each visitor and stored before processing, even when traffic suddenly spikes, and visitors with ad blockers still count.",
+    scaleTitle: "Fast however much data you have",
+    scaleBody: "A database built for analytics stays just as fast with millions of visits on record.",
+    fastTitle: "Reports open without waiting",
+    fastBody: "The numbers you check often are computed ahead of time, so results are there the moment you open a report.",
+    liveTitle: "See it live",
+    liveBody: "Visitors show up within seconds of arriving, and the count of who's online updates every minute.",
+  },
+}).in(localeOf(Astro));
+---
+
 <section class="blk">
-<div class="sh c"><div class="kick">良好使用者體驗</div><h2>數據收集穩，資料呈現快又即時</h2><p>Tallyo 的架構是為了「查得快」特別設計的：事件在邊緣節點收下，存進專為分析打造的欄式資料庫，常用指標再預先彙總，打開報表不必每次重算所有原始事件。</p></div>
+<div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p>{t("body")}</p></div>
 <div class="trust">
-<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/></svg></span><b>收得穩，不漏資料</b><p>從離訪客最近的地方接收，流量突然暴增也會先存好再處理；裝了擋廣告的訪客也收得到。</p></div>
-<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span><b>資料再多也很快</b><p>用專門為數據分析打造的資料庫，就算累積幾百萬筆造訪紀錄，查起來一樣快。</p></div>
-<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l9-11.5h-6z"/></svg></span><b>打開報表不用等</b><p>常看的數字事先算好，打開報表就直接看到結果。</p></div>
-<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><b>即時看得到</b><p>訪客一進站，幾秒內就看得到；現在有多少人在線上，每分鐘更新。</p></div>
+<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/></svg></span><b>{t("stableTitle")}</b><p>{t("stableBody")}</p></div>
+<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span><b>{t("scaleTitle")}</b><p>{t("scaleBody")}</p></div>
+<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><path d="M13 3 5 13.5h6L10 21l9-11.5h-6z"/></svg></span><b>{t("fastTitle")}</b><p>{t("fastBody")}</p></div>
+<div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><b>{t("liveTitle")}</b><p>{t("liveBody")}</p></div>
 </div>
 </section>
 

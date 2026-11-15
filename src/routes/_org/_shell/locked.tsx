@@ -3,8 +3,11 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 import { lockedNow } from "../../../features/billing/lock.js";
 import { LockedPage } from "../../../features/billing/locked.js";
+import { messages } from "../../../i18n/index.js";
 import { useCurrentOrg } from "../../../lib/active-org.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({ "zh-TW": { title: "報表已暫停使用" }, en: { title: "Reports are paused" } });
 
 /** Rechecks while it is open, so a payment made elsewhere (or by another owner) brings the reports back. */
 const RECHECK_MS = 15_000;
@@ -35,7 +38,7 @@ function Locked() {
   if (!lockedNow(billing, Date.now())) return <Navigate to="/" replace />;
   return (
     <Page>
-      <PageHeader title="報表已暫停使用" />
+      <PageHeader title={m("title")} />
       <LockedPage org={org} billing={billing} plans={plans} members={members} siteCount={sites.length} isOwner={org.role === "owner"} />
     </Page>
   );

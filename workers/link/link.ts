@@ -1,3 +1,4 @@
+import { defineMessages, HTML_LANG, requestLocale } from "../../i18n/index.js";
 import {
   type LinkClickMessage,
   type LinkNamespace,
@@ -59,14 +60,14 @@ export const link = {
     const parts = url.pathname.split("/").filter((part) => part !== "");
     if (parts.length === 0) return Response.redirect("https://gettallyo.com", 302);
     if (parts.length === 1 && parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
-    if (parts.length !== 2) return page(404, NOT_FOUND);
+    if (parts.length !== 2) return page(request, 404, "notFound");
     const siteCode = parts[0]!.toLowerCase();
     const code = parts[1]!.toLowerCase();
     const namespace = await lookup<LinkNamespace>(env, linkNamespaceKey(siteCode));
-    if (!namespace) return page(404, NOT_FOUND);
+    if (!namespace) return page(request, 404, "notFound");
     const route = await lookup<LinkRoute>(env, linkRouteKey(namespace.siteId, code));
-    if (!route) return page(404, NOT_FOUND);
-    if (route.blocked) return page(451, BLOCKED);
+    if (!route) return page(request, 404, "notFound");
+    if (route.blocked) return page(request, 451, "blocked");
 
     const cookie = `tl_${route.linkId}`;
     const repeat = (request.headers.get("cookie") ?? "").split(/;\s*/).some((pair) => pair.startsWith(`${cookie}=`));
@@ -91,12 +92,28 @@ export function isPerson(request: Request): boolean {
   return agent !== "" && !NOT_A_PERSON.test(agent);
 }
 
-const NOT_FOUND = { title: "找不到這個連結", body: "這個連結不存在，或網址打錯了。請向分享連結的人確認。" };
-const BLOCKED = { title: "這個連結已停用", body: "這個連結的目的地被列為不安全的網站，為了保護你，Tallyo 已停止轉址。" };
+const pages = defineMessages({
+  "zh-TW": {
+    notFoundTitle: "找不到這個連結",
+    notFoundBody: "這個連結不存在，或網址打錯了。請向分享連結的人確認。",
+    blockedTitle: "這個連結已停用",
+    blockedBody: "這個連結的目的地被列為不安全的網站，為了保護你，Tallyo 已停止轉址。",
+  },
+  en: {
+    notFoundTitle: "Link not found",
+    notFoundBody: "This link doesn't exist, or the address was mistyped. Please check with whoever shared it.",
+    blockedTitle: "This link is disabled",
+    blockedBody: "This link's destination is listed as unsafe, so Tallyo stopped redirecting to protect you.",
+  },
+});
 
-function page(status: number, text: { readonly title: string; readonly body: string }): Response {
-  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${text.title}</title>
+/** A visitor of a customer's link reads it in the language their browser asks for. */
+function page(request: Request, status: number, which: "notFound" | "blocked"): Response {
+  const locale = requestLocale(request);
+  const t = pages.in(locale);
+  const text = { title: t(`${which}Title`), body: t(`${which}Body`) };
+  const html = `<!doctype html><html lang="${HTML_LANG[locale]}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${text.title}</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FAFAF8;color:#1C1B19;font:15px/1.6 system-ui,-apple-system,"Noto Sans TC",sans-serif}main{max-width:360px;padding:24px;text-align:center}h1{margin:0 0 8px;font-size:19px;font-weight:600}p{margin:0;color:#6B6860}</style>
 </head><body><main><h1>${text.title}</h1><p>${text.body}</p></main></body></html>`;
-  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex", vary: "Accept-Language" } });
 }

@@ -1,9 +1,59 @@
 ---
 import { art } from "../lib/art";
-import { DEMO, SIGN_UP } from "../lib/links";
+import { linksFor } from "../lib/links";
 import lookoutSrc from "../assets/illustrations/lookout.webp";
 
 const lookout = await art(lookoutSrc, 160);
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const locale = localeOf(Astro);
+const { demo, signUp } = linksFor(locale);
+const t = defineMessages({
+  "zh-TW": {
+    headlineMark: "簡單易用",
+    headlineRest: "的",
+    headlineLine2: "網站流量追蹤工具",
+    sub1: "收集你的網站流量，為你找到屬於你的網站轉化 insight。",
+    sub2: "另內建推播與 AI 助理，讓你輕鬆掌握流量動向。",
+    q1: "最近的趨勢，跟過去比起來如何？",
+    q2: "哪個渠道最值得發力？不同目標下各渠道表現如何？",
+    q3: "關鍵流程卡在哪一步？哪些人卡住？",
+    trial: "免費試用 14 天",
+    demo: "看示範數據",
+    noCard: "不用信用卡",
+    oneLine: "貼一行程式碼就能裝",
+    anySite: "電商、課程網站、SaaS 都能用",
+    closeDemo: "關閉放大的 Demo",
+    expand: "放大",
+    collapse: "收合",
+    expandDemo: "放大 Demo",
+    collapseDemo: "收合 Demo",
+    loading: "正在載入 Demo",
+    frameTitle: "Tallyo Demo：一間選物店的真實介面與模擬數據",
+  },
+  en: {
+    headlineMark: "Simple",
+    headlineRest: " website",
+    headlineLine2: "traffic analytics",
+    sub1: "Collect your site's traffic and find the conversion insights that are yours.",
+    sub2: "Push notifications and an AI assistant built in, so you always know where your traffic is heading.",
+    q1: "How do recent trends compare with the past?",
+    q2: "Which channel deserves more effort, and which wins for each goal?",
+    q3: "Where does the key flow get stuck, and who gets stuck?",
+    trial: "Try free for 14 days",
+    demo: "See the live demo",
+    noCard: "No credit card",
+    oneLine: "One line of code to install",
+    anySite: "For stores, course sites and SaaS",
+    closeDemo: "Close the expanded demo",
+    expand: "Expand",
+    collapse: "Collapse",
+    expandDemo: "Expand demo",
+    collapseDemo: "Collapse demo",
+    loading: "Loading demo",
+    frameTitle: "Tallyo demo: the real app with simulated data for a lifestyle store",
+  },
+}).in(locale);
 ---
 
 <section class="hero gridbg">
@@ -11,17 +61,17 @@ const lookout = await art(lookoutSrc, 160);
 <img class="perch" src={lookout.src} srcset={lookout.srcset} alt="">
 <div class="hgrid">
 <div>
-<h1><mark class="hl">簡單易用</mark>的<br>網站流量追蹤工具</h1>
-<p class="sub"><span class="ln">收集你的網站流量，為你找到屬於你的網站轉化 insight。</span><br class="dk"><span class="ln">另內建推播與 AI 助理，讓你輕鬆掌握流量動向。</span></p>
-<ul class="qs"><li><b>1</b>最近的趨勢，跟過去比起來如何？</li><li><b>2</b>哪個渠道最值得發力？不同目標下各渠道表現如何？</li><li><b>3</b>關鍵流程卡在哪一步？哪些人卡住？</li></ul>
-<div class="ctas"><a class="btn pri lg" href={SIGN_UP}>免費試用 14 天<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg demo" href={DEMO} data-demo-open>看示範數據</a></div>
-<div class="fine"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>不用信用卡</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>貼一行程式碼就能裝</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>電商、課程網站、SaaS 都能用</span></div>
+<h1><mark class="hl">{t("headlineMark")}</mark>{t("headlineRest")}<br>{t("headlineLine2")}</h1>
+<p class="sub"><span class="ln">{t("sub1")}</span><br class="dk"><span class="ln">{t("sub2")}</span></p>
+<ul class="qs"><li><b>1</b>{t("q1")}</li><li><b>2</b>{t("q2")}</li><li><b>3</b>{t("q3")}</li></ul>
+<div class="ctas"><a class="btn pri lg" href={signUp}>{t("trial")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg demo" href={demo} data-demo-open>{t("demo")}</a></div>
+<div class="fine"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("noCard")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("oneLine")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("anySite")}</span></div>
 </div>
 </div>
-<div class="shot" data-demo>
-<button class="scrim" type="button" tabindex="-1" aria-label="關閉放大的 Demo" data-demo-close></button>
-<div class="winwrap"><button class="zoom" type="button" aria-expanded="false" data-demo-toggle><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>放大</span></button><div class="win" role="region" aria-label="Tallyo Demo">
-<div class="screen"><div class="loading" aria-hidden="true"><i></i>正在載入 Demo</div><iframe src={DEMO} title="Tallyo Demo：一間選物店的真實介面與模擬數據" data-demo-frame></iframe><button class="tap" type="button" aria-label="放大 Demo" data-demo-open></button></div>
+<div class="shot" data-demo data-expand={t("expand")} data-collapse={t("collapse")} data-expand-label={t("expandDemo")} data-collapse-label={t("collapseDemo")}>
+<button class="scrim" type="button" tabindex="-1" aria-label={t("closeDemo")} data-demo-close></button>
+<div class="winwrap"><button class="zoom" type="button" aria-expanded="false" data-demo-toggle><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>{t("expand")}</span></button><div class="win" role="region" aria-label="Tallyo Demo">
+<div class="screen"><div class="loading" aria-hidden="true"><i></i>{t("loading")}</div><iframe src={demo} title={t("frameTitle")} data-demo-frame></iframe><button class="tap" type="button" aria-label={t("expandDemo")} data-demo-open></button></div>
 </div></div>
 </div>
 
@@ -77,8 +127,8 @@ const lookout = await art(lookoutSrc, 160);
     shot.classList.toggle("open", open);
     lockScroll(open);
     toggle.setAttribute("aria-expanded", String(open));
-    toggle.querySelector("span")!.textContent = open ? "收合" : "放大";
-    toggle.setAttribute("aria-label", open ? "收合 Demo" : "放大 Demo");
+    toggle.querySelector("span")!.textContent = (open ? shot.dataset["collapse"] : shot.dataset["expand"]) ?? "";
+    toggle.setAttribute("aria-label", (open ? shot.dataset["collapseLabel"] : shot.dataset["expandLabel"]) ?? "");
     fit();
     if (open) frame.focus();
   };

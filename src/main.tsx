@@ -4,14 +4,19 @@ import { createParlorRouter, mount } from "@parlor/client/router";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 
+import { HTML_LANG } from "../i18n/index.js";
 import { auth } from "./auth/client.js";
 import { announceDemoReady, DEMO_BASEPATH, demoApiUrl, IN_DEMO } from "./demo.js";
+import { locale } from "./i18n/index.js";
+import { adoptLocaleFromUrl } from "./i18n/switch.js";
 import { activeOrg, adoptOrgFromUrl } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
 import { preventFocusZoomOnIos } from "./lib/viewport.js";
 import { RouteError } from "./shell/route-error.js";
 
 preventFocusZoomOnIos();
+adoptLocaleFromUrl();
+document.documentElement.lang = HTML_LANG[locale];
 if (!IN_DEMO) adoptOrgFromUrl();
 
 const client = IN_DEMO

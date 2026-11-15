@@ -1,7 +1,10 @@
 import type { Interval, MetricKey, MetricName, RankingResult } from "../../../analytics/index.js";
+import { messages } from "../../i18n/index.js";
 import { changeOf } from "../../lib/format.js";
 import { changeKind, isRate, type MetricLabelContext, metricLabel } from "../report/metrics.js";
 import { intervalOf, type RangeKey, type ReportSearch } from "../report/search.js";
+
+const m = messages({ "zh-TW": { change: "較前期", share: "佔比" }, en: { change: "vs previous", share: "Share" } });
 
 export const MAX_COMPARED_SOURCES = 6;
 export const DEFAULT_COMPARED_SOURCES = 3;
@@ -45,8 +48,8 @@ export function columnsFor(metric: MetricKey, picked: readonly ColumnKey[], comp
 }
 
 export function columnLabel(column: ColumnKey, labels?: MetricLabelContext): string {
-  if (column === "change") return "較前期";
-  if (column === "share") return "佔比";
+  if (column === "change") return m("change");
+  if (column === "share") return m("share");
   return metricLabel(column, labels);
 }
 

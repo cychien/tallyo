@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { ContactEmail, LegalList, LegalPage, LegalSection } from "../components/legal.js";
+import { locale } from "../i18n/index.js";
 
 export const Route = createFileRoute("/privacy")({
   staticData: {
@@ -10,6 +11,10 @@ export const Route = createFileRoute("/privacy")({
 });
 
 function Privacy() {
+  return locale === "zh-TW" ? <PrivacyZhTW /> : <PrivacyEn />;
+}
+
+function PrivacyZhTW() {
   return (
     <LegalPage
       title="隱私權政策"
@@ -115,6 +120,137 @@ function Privacy() {
       <LegalSection title="十一、聯絡我們">
         <p>
           對這份政策有任何問題，請寄信到 <ContactEmail />。
+        </p>
+      </LegalSection>
+    </LegalPage>
+  );
+}
+
+function PrivacyEn() {
+  return (
+    <LegalPage
+      title="Privacy Policy"
+      intro={
+        <p>
+          Tallyo (&ldquo;we&rdquo;) provides website traffic and revenue analytics. This policy explains how we collect, use and protect two kinds of data: data about you when you use a
+          Tallyo account, and data about your website&rsquo;s visitors that we process on your behalf once you install the Tallyo snippet on your site. By using Tallyo you confirm that
+          you have read and agree to this policy and our <Link to="/terms" className="text-brand underline decoration-brand-line underline-offset-2">Terms of Service</Link>.
+        </p>
+      }
+    >
+      <LegalSection title="1. Two roles">
+        <p>
+          For <b>your account data</b>, we are the controller and handle it under this policy. For <b>your website visitors&rsquo; data</b>, you are the controller; we process it only
+          according to your settings and instructions, to produce your reports, and never use it for anything else, link it across sites, or sell it.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="2. Account data we collect">
+        <LegalList>
+          <li>Sign-up details: name, email, password (stored only as a hash; we never see the original) and any avatar you upload.</li>
+          <li>When you sign in with Google, the name, email and picture Google provides.</li>
+          <li>Content you create: organizations, sites, goals, funnels, saved reports, members and invitations, and API keys (stored only as hashes).</li>
+          <li>Sign-in sessions: your browser&rsquo;s User-Agent, so you can recognize and sign out other devices. We don&rsquo;t store your IP address in sessions.</li>
+          <li>Billing: Polar processes subscription payments; we store only your plan, subscription status and usage, never card numbers.</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="3. Visitor data we process on your behalf">
+        <p>Once you install the snippet on your site, Tallyo processes the following:</p>
+        <LegalList>
+          <li>
+            An anonymous visitor ID, generated randomly on the first visit and stored in the visitor&rsquo;s browser localStorage. If you proxy through your own domain and turn on the
+            cookie option, a first-party cookie (tly_id, up to 400 days) is also set.
+          </li>
+          <li>Visit details: page URL, referring site, UTM parameters, search keywords, event names and the event properties you send.</li>
+          <li>Revenue: the order IDs, amounts and currencies you send.</li>
+          <li>Approximate location: country, region and city derived from the connection by our network provider.</li>
+          <li>Member IDs you send with identify.</li>
+        </LegalList>
+        <p>To protect visitors, we:</p>
+        <LegalList>
+          <li>
+            Use IP addresses only at the moment a request arrives, to derive approximate location and filter bots and IPs you exclude. <b>IP addresses are never stored.</b>
+          </li>
+          <li>Use the User-Agent only to recognize bots and in-app browsers (such as LINE), without storing it in full.</li>
+          <li>Hash emails found in events at the collector and drop the original; we never store visitors&rsquo; emails.</li>
+          <li>Offer a consent mode: until a visitor consents, the snippet keeps data in memory only and writes nothing to the browser.</li>
+        </LegalList>
+        <p>
+          Informing visitors and obtaining consent where required by law is the website operator&rsquo;s responsibility. Please mention in your site&rsquo;s privacy policy that you use
+          Tallyo for website analytics.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="4. How we use data">
+        <LegalList>
+          <li>To provide, maintain and improve the service, including producing reports, measuring usage and billing.</li>
+          <li>To send service-related notices, such as invitations, usage-limit alerts and billing reminders.</li>
+          <li>To keep accounts and the service secure, and to detect and prevent abuse.</li>
+          <li>To comply with legal obligations.</li>
+        </LegalList>
+        <p>We never sell your data, and we never use your data or your visitors&rsquo; data for advertising.</p>
+      </LegalSection>
+
+      <LegalSection title="5. Vendors that help us provide the service">
+        <p>We share only the data needed to provide the service with these vendors, and require them to protect it:</p>
+        <LegalList>
+          <li>Cloudflare: hosting, collecting tracking data and sending email.</li>
+          <li>Amazon Web Services: hosting the analytics database (Singapore region).</li>
+          <li>Neon: the account and settings database (Singapore region).</li>
+          <li>Polar: subscription payments and invoices.</li>
+          <li>Google: when you choose to sign in with Google.</li>
+        </LegalList>
+        <p>Your data may therefore be stored and processed outside Taiwan.</p>
+      </LegalSection>
+
+      <LegalSection title="6. AI assistant">
+        <p>
+          Tallyo&rsquo;s AI assistant runs on your own computer and reads only the data you have access to, through the devices you link. Our servers never send your data to
+          third-party AI services. The AI services you use in the assistant handle data under their own terms and policies.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="7. Data retention">
+        <LegalList>
+          <li>Website visitor data is kept for 25 months on every plan (including the trial) and deleted automatically after that.</li>
+          <li>
+            After a trial ends, a payment fails or a subscription is canceled, an organization&rsquo;s data is kept for 90 days. If payment doesn&rsquo;t resume by then, the
+            organization, its sites and all visitor data are deleted together; owners are emailed 7 days before deletion.
+          </li>
+          <li>When a site or organization is deleted, its visitor data is deleted with it.</li>
+          <li>
+            Account data is kept while you use the service. When you ask us to delete your account, we delete or de-identify it, except records we must keep by law (such as
+            transaction records).
+          </li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="8. Your rights">
+        <p>
+          Under Taiwan&rsquo;s Personal Data Protection Act, you may access, review, copy, supplement or correct your personal data, ask us to stop collecting, processing or using it,
+          and ask us to delete it. Most data can be changed directly in Settings. For other requests, email <ContactEmail /> and we&rsquo;ll reply within a reasonable time. Website
+          visitors who want to exercise their rights should contact the website&rsquo;s operator, and we will help the operator handle the request.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="9. Security">
+        <p>
+          We transmit data over encrypted connections, store passwords and API keys only as hashes, and isolate each customer&rsquo;s data by organization. No transmission over the
+          internet is perfectly secure, however; if a security incident affects your data, we will notify you as required by law.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="10. Changes to this policy">
+        <p>
+          We may update this policy. We&rsquo;ll notify you of material changes by email or in the service before they take effect; the &ldquo;Last updated&rdquo; date at the top
+          shows the current version.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="11. Contact us">
+        <p>
+          If you have any questions about this policy, email <ContactEmail />.
         </p>
       </LegalSection>
     </LegalPage>

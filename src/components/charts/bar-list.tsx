@@ -1,8 +1,11 @@
 import type { MouseEvent, ReactNode } from "react";
 
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Skeleton } from "../ui/feedback.js";
 import { useHoverTip } from "./hover-tip.js";
+
+const m = messages({ "zh-TW": { empty: "這段期間沒有資料" }, en: { empty: "No data for this period" } });
 
 export interface BarListRow {
   readonly key: string;
@@ -35,7 +38,7 @@ export function BarList({
   onSelect,
   loading = false,
   skeletonRows = 7,
-  empty = "這段期間沒有資料",
+  empty = m("empty"),
   className,
 }: {
   readonly rows: readonly BarListRow[];

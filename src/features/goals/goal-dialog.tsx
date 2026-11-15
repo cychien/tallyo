@@ -10,7 +10,61 @@ import { Button } from "../../components/ui/button.js";
 import { CheckboxField, RadioGroup } from "../../components/ui/choice.js";
 import { Field, FormError, Input } from "../../components/ui/field.js";
 import { Dialog } from "../../components/ui/overlay.js";
+import { messages } from "../../i18n/index.js";
 import { errorMessage, formatNumber } from "../../lib/format.js";
+
+const m = messages({
+  "zh-TW": {
+    eventMissing: "請輸入事件名稱",
+    pathMissing: "請輸入頁面路徑",
+    eventInvalid: "事件名稱是英文、數字、_ . : - / 和空白，最長 64 字",
+    pathInvalid: "路徑以 / 開頭，例如 /pricing*",
+    nameMissing: "請輸入名稱",
+    edit: "修改目標",
+    create: "建立目標",
+    cancel: "取消",
+    done: "完成",
+    save: "儲存",
+    name: "名稱",
+    namePlaceholder: "例如：完成註冊",
+    condition: "完成條件",
+    pageview: "瀏覽頁面",
+    event: "觸發事件",
+    pin: "釘選到總覽",
+    pinFailed: "目標已建立，但沒能釘選到總覽：{error}",
+    last30: "近 30 天 {n} 次",
+    eventName: "事件名稱",
+    eventPlaceholder: "例如 sign_up",
+    path: "頁面路徑",
+    pathPlaceholder: "例如 /pricing 或 /blog/*",
+    wildcard: "* 代表任意字元，例如 /pricing* 或 /blog/*/comments。",
+  },
+  en: {
+    eventMissing: "Enter an event name",
+    pathMissing: "Enter a page path",
+    eventInvalid: "Event names use letters, numbers, _ . : - / and spaces, up to 64 characters",
+    pathInvalid: "Paths start with /, e.g. /pricing*",
+    nameMissing: "Enter a name",
+    edit: "Edit goal",
+    create: "Create goal",
+    cancel: "Cancel",
+    done: "Done",
+    save: "Save",
+    name: "Name",
+    namePlaceholder: "e.g. Completed sign-up",
+    condition: "Completed when",
+    pageview: "A page is viewed",
+    event: "An event fires",
+    pin: "Pin to overview",
+    pinFailed: "The goal was created but couldn't be pinned to the overview: {error}",
+    last30: { one: "{n} time in the last 30 days", other: "{n} times in the last 30 days" },
+    eventName: "Event name",
+    eventPlaceholder: "e.g. sign_up",
+    path: "Page path",
+    pathPlaceholder: "e.g. /pricing or /blog/*",
+    wildcard: "* matches anything, e.g. /pricing* or /blog/*/comments.",
+  },
+});
 
 export interface GoalPrefill {
   readonly name?: string | undefined;
@@ -68,16 +122,16 @@ function GoalForm({ siteId, open, onOpenChange, prefill, editing, onCreated }: G
   const target = kind === "event" ? event.trim() : path.trim();
   const targetError = !target
     ? kind === "event"
-      ? "請輸入事件名稱"
-      : "請輸入頁面路徑"
+      ? m("eventMissing")
+      : m("pathMissing")
     : kind === "event"
       ? EVENT_NAME.test(target)
         ? null
-        : "事件名稱是英文、數字、_ . : - / 和空白，最長 64 字"
+        : m("eventInvalid")
       : target.startsWith("/")
         ? null
-        : "路徑以 / 開頭，例如 /pricing*";
-  const nameError = name.trim() ? null : "請輸入名稱";
+        : m("pathInvalid");
+  const nameError = name.trim() ? null : m("nameMissing");
 
   const submit = async (submitEvent: FormEvent) => {
     submitEvent.preventDefault();
@@ -113,41 +167,41 @@ function GoalForm({ siteId, open, onOpenChange, prefill, editing, onCreated }: G
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? "修改目標" : "建立目標"}
+      title={editing ? m("edit") : m("create")}
       footer={
         <>
           {created ? null : (
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              取消
+              {m("cancel")}
             </Button>
           )}
           <Button type="submit" form={formId} variant="primary" loading={busy}>
-            {created ? "完成" : editing ? "儲存" : "建立目標"}
+            {created ? m("done") : editing ? m("save") : m("create")}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={(submitEvent) => void submit(submitEvent)} noValidate className="grid gap-3.5">
-        <Field label="名稱" htmlFor={`${formId}-name`} error={attempted ? nameError : null}>
+        <Field label={m("name")} htmlFor={`${formId}-name`} error={attempted ? nameError : null}>
           <Input
             id={`${formId}-name`}
             value={name}
             onChange={(change) => setName(change.target.value)}
-            placeholder="例如：完成註冊"
+            placeholder={m("namePlaceholder")}
             maxLength={80}
             autoFocus
             disabled={Boolean(created)}
             aria-invalid={attempted && nameError ? true : undefined}
           />
         </Field>
-        <Field label="完成條件" error={attempted ? targetError : null}>
+        <Field label={m("condition")} error={attempted ? targetError : null}>
           <RadioGroup<Kind>
-            label="完成條件"
+            label={m("condition")}
             value={kind}
             onChange={setKind}
             options={[
-              { value: "pageview", label: "瀏覽頁面" },
-              { value: "event", label: "觸發事件" },
+              { value: "pageview", label: m("pageview") },
+              { value: "event", label: m("event") },
             ]}
             className="mb-[3px]"
           />
@@ -159,10 +213,10 @@ function GoalForm({ siteId, open, onOpenChange, prefill, editing, onCreated }: G
         </Field>
         {editing ? null : (
           <CheckboxField checked={pin} onChange={setPin} disabled={Boolean(created)}>
-            釘選到總覽
+            {m("pin")}
           </CheckboxField>
         )}
-        {created && pinGoals.error ? <FormError error={new Error(`目標已建立，但沒能釘選到總覽：${errorMessage(pinGoals.error)}`)} /> : <FormError error={editing ? update.error : create.error} />}
+        {created && pinGoals.error ? <FormError error={new Error(m("pinFailed", { error: errorMessage(pinGoals.error) }))} /> : <FormError error={editing ? update.error : create.error} />}
       </form>
     </Dialog>
   );
@@ -178,7 +232,7 @@ function useDebounced(value: string, ms = 200): string {
 }
 
 function countHint(count: number | undefined) {
-  return count === undefined ? undefined : `近 30 天 ${formatNumber(count)} 次`;
+  return count === undefined ? undefined : m("last30", { n: formatNumber(count), count });
 }
 
 function EventInput({ siteId, value, onChange, invalid }: { readonly siteId: string; readonly value: string; readonly onChange: (value: string) => void; readonly invalid: boolean }) {
@@ -186,7 +240,7 @@ function EventInput({ siteId, value, onChange, invalid }: { readonly siteId: str
   const events = (names.data ?? []).filter((item) => !item.name.startsWith("$"));
   const items: AutocompleteItem[] = events.map((item) => ({ value: item.name, hint: formatNumber(item.events) }));
   const exact = events.find((item) => item.name === value.trim());
-  return <Autocomplete label="事件名稱" value={value} onChange={onChange} items={items} placeholder="例如 sign_up" invalid={invalid} suffix={countHint(exact?.events)} />;
+  return <Autocomplete label={m("eventName")} value={value} onChange={onChange} items={items} placeholder={m("eventPlaceholder")} invalid={invalid} suffix={countHint(exact?.events)} />;
 }
 
 function PathInput({ siteId, value, onChange, invalid }: { readonly siteId: string; readonly value: string; readonly onChange: (value: string) => void; readonly invalid: boolean }) {
@@ -196,8 +250,8 @@ function PathInput({ siteId, value, onChange, invalid }: { readonly siteId: stri
   const exact = pages.data?.find((item) => item.name === value.trim());
   return (
     <div className="grid gap-[7px]">
-      <Autocomplete label="頁面路徑" value={value} onChange={onChange} items={items} placeholder="例如 /pricing 或 /blog/*" invalid={invalid} suffix={countHint(exact?.events)} />
-      <p className="text-12 leading-[18px] text-mute-2">* 代表任意字元，例如 /pricing* 或 /blog/*/comments。</p>
+      <Autocomplete label={m("path")} value={value} onChange={onChange} items={items} placeholder={m("pathPlaceholder")} invalid={invalid} suffix={countHint(exact?.events)} />
+      <p className="text-12 leading-[18px] text-mute-2">{m("wildcard")}</p>
     </div>
   );
 }

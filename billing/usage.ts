@@ -3,9 +3,10 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import type { AnalyticsClickHouse } from "../analytics/index.js";
 import type { ClickHouseHttp } from "../clickhouse/http.js";
+import { defineMessages, type Locale } from "../i18n/index.js";
 import { type Block, bold, button, type Email, paragraph, renderEmail } from "../platform/email.js";
 import type { Mailer } from "../platform/mailer.js";
-import { type Notice, notifyOwners, ownersOf, taipei } from "./mail.js";
+import { type Notice, notifyOwners, ownersByLocale, taipei } from "./mail.js";
 import { billingAccounts, orgs, sites } from "../schema/index.js";
 import type { OrgId } from "../tenancy/index.js";
 import { accountOf } from "./account.js";
@@ -204,11 +205,11 @@ async function headEventsBySite(
 /** A trial's own days; otherwise the 30 days up to when the org stopped paying, or up to now. */
 function valueWindow(account: BillingAccount, now: Date): ValueWindow {
   if (account.trialEndsAt !== null && account.status === "trialing") {
-    return { from: new Date(account.trialEndsAt.getTime() - TRIAL_DAYS * DAY), to: new Date(Math.min(now.getTime(), account.trialEndsAt.getTime() - 1)), label: `的 ${TRIAL_DAYS} 天試用` };
+    return { from: new Date(account.trialEndsAt.getTime() - TRIAL_DAYS * DAY), to: new Date(Math.min(now.getTime(), account.trialEndsAt.getTime() - 1)), span: { kind: "trial", days: TRIAL_DAYS } };
   }
   const stopped = unpaidSince(account, now);
   const to = stopped !== null && stopped < now ? stopped : now;
-  return { from: new Date(to.getTime() - (VALUE_DAYS - 1) * DAY), to, label: to < now ? `停止付費前的 ${VALUE_DAYS} 天` : `最近 ${VALUE_DAYS} 天` };
+  return { from: new Date(to.getTime() - (VALUE_DAYS - 1) * DAY), to, span: { kind: to < now ? "before_stop" : "recent", days: VALUE_DAYS } };
 }
 
 /** The emails go out without the panel when ClickHouse cannot answer: telling the owners matters more. */
@@ -222,93 +223,184 @@ async function valueOf(deps: UsageDeps, scope: string, window: ValueWindow, now:
 }
 
 /** The value panel goes right after the opening paragraph. */
-function withValue(blocks: readonly Block[], value: ValueSummary | null, org: string): Block[] {
-  return value ? [blocks[0]!, valueBlock(value, org), ...blocks.slice(1)] : [...blocks];
+function withValue(blocks: readonly Block[], value: ValueSummary | null, org: string, locale: Locale): Block[] {
+  return value ? [blocks[0]!, valueBlock(value, org, locale), ...blocks.slice(1)] : [...blocks];
 }
+
+const mails = defineMessages({
+  "zh-TW": {
+    trialSubject: "Tallyo：{org} 的試用即將結束",
+    trialPreview: "{ends} 前選擇方案，資料收集就不會中斷。",
+    trialHeading: "{org} 的試用即將結束",
+    trialBody: "{org} 的 14 天試用將在 {ends} 結束。在那之前選擇方案，資料收集和報表都不會中斷。",
+    trialAfter: "沒有選擇的話，Tallyo 會在試用結束時暫停收集新資料，報表可以再查看 {days} 天。",
+    choosePlan: "選擇方案",
+    upgrade: "升級方案",
+    resubscribe: "重新訂閱",
+    updatePayment: "更新付款方式",
+    whyOverQuota: "本期的事件數已達方案上限",
+    whyTrial: "14 天試用已結束",
+    whyEnded: "訂閱已結束",
+    whyPastDue: "上次扣款沒有成功",
+    reportsUntil: "報表可以查看到 {grace}，之後要有方案才能查看；資料保留到 {deletion}，之後會連同組織一起刪除。",
+    reportsStay: "既有報表仍可查看。",
+    stopSubject: "Tallyo：{org} 已暫停收集資料",
+    stopPreview: "{fix}後一分鐘內恢復。",
+    stopHeading: "{org} 已暫停收集資料",
+    stopBody: "{why}，Tallyo 已暫停收集 {org} 的新資料。{fix}後一分鐘內恢復。",
+    kept: "資料保留到 {deletes}，之後會連同組織、網站和所有報表一起刪除，無法復原。",
+    deletingSubject: "Tallyo：{org} 將在 {deletes} 刪除",
+    deletingPreview: "在那之前{fix}，資料就會完整保留。",
+    deletingHeading: "{org} 將在 {deletes} 刪除",
+    deletingBody: "{why}，{org} 的報表已暫停使用。{deletes} 之後，以下內容都會刪除，無法復原：",
+    factOrg: "組織",
+    factSites: "網站",
+    noSites: "沒有網站",
+    factData: "收集的資料",
+    allData: "所有事件與報表",
+    siteSeparator: "、",
+    lockedSubject: "Tallyo：{org} 的報表已暫停使用",
+    lockedPreview: "{fix}後立刻恢復。",
+    lockedHeading: "{org} 的報表已暫停使用",
+    lockedBody: "{why}，寬限期已在 {grace} 結束，組織成員暫時無法查看報表，AI 助理和 API 也無法讀取網站資料。{fix}後立刻恢復。",
+    warnSubject: "Tallyo：{org} 的報表將在 {grace} 暫停使用",
+    warnPreview: "{grace} 之後，組織成員將無法查看報表。",
+    warnHeading: "{org} 的報表將在 {grace} 暫停使用",
+    warnBody: "{why}。{grace} 之後，組織成員將無法查看報表，AI 助理和 API 也無法讀取網站資料。",
+    deletedSubject: "Tallyo：{org} 已刪除",
+    deletedPreview: "之後想再使用 Tallyo，可以建立新的組織。",
+    deletedHeading: "{org} 已刪除",
+    deletedBody: "{org} 停止付費已超過 {days} 天，這個組織、它的網站和所有收集的資料都已刪除。之後想再使用 Tallyo，可以建立新的組織。",
+    goToTallyo: "前往 Tallyo",
+  },
+  en: {
+    trialSubject: "Tallyo: {org}'s trial is ending soon",
+    trialPreview: "Choose a plan before {ends} and data collection won't be interrupted.",
+    trialHeading: "{org}'s trial is ending soon",
+    trialBody: "{org}'s 14-day trial ends on {ends}. Choose a plan before then and data collection and reports carry on without interruption.",
+    trialAfter: "If you don't choose one, Tallyo pauses collecting new data when the trial ends, and reports stay readable for {days} more days.",
+    choosePlan: "Choose a plan",
+    upgrade: "Upgrade plan",
+    resubscribe: "Resubscribe",
+    updatePayment: "Update payment method",
+    whyOverQuota: "This period's events reached the plan's limit",
+    whyTrial: "The 14-day trial has ended",
+    whyEnded: "The subscription has ended",
+    whyPastDue: "The last payment didn't go through",
+    reportsUntil: "Reports stay readable until {grace}, after which a plan is needed to view them; data is kept until {deletion} and then deleted along with the organization.",
+    reportsStay: "Existing reports are still readable.",
+    stopSubject: "Tallyo: data collection paused for {org}",
+    stopPreview: "{fix} and it resumes within a minute.",
+    stopHeading: "Data collection paused for {org}",
+    stopBody: "{why}, so Tallyo has paused collecting new data for {org}. {fix} and it resumes within a minute.",
+    kept: "Data is kept until {deletes}; after that it's deleted along with the organization, its sites and all reports, and can't be recovered.",
+    deletingSubject: "Tallyo: {org} will be deleted on {deletes}",
+    deletingPreview: "{fix} before then and your data is kept in full.",
+    deletingHeading: "{org} will be deleted on {deletes}",
+    deletingBody: "{why}, so {org}'s reports are paused. After {deletes}, all of the following is deleted and can't be recovered:",
+    factOrg: "Organization",
+    factSites: "Sites",
+    noSites: "No sites",
+    factData: "Collected data",
+    allData: "All events and reports",
+    siteSeparator: ", ",
+    lockedSubject: "Tallyo: {org}'s reports are paused",
+    lockedPreview: "{fix} and they come back right away.",
+    lockedHeading: "{org}'s reports are paused",
+    lockedBody: "{why}, and the grace period ended on {grace}. Members can't view reports for now, and the AI assistant and API can't read site data. {fix} and everything comes back right away.",
+    warnSubject: "Tallyo: {org}'s reports will be paused on {grace}",
+    warnPreview: "After {grace}, members won't be able to view reports.",
+    warnHeading: "{org}'s reports will be paused on {grace}",
+    warnBody: "{why}. After {grace}, members won't be able to view reports, and the AI assistant and API won't be able to read site data.",
+    deletedSubject: "Tallyo: {org} was deleted",
+    deletedPreview: "To use Tallyo again, create a new organization.",
+    deletedHeading: "{org} was deleted",
+    deletedBody: "{org} stopped paying more than {days} days ago, so the organization, its sites and all collected data have been deleted. To use Tallyo again, create a new organization.",
+    goToTallyo: "Go to Tallyo",
+  },
+});
 
 function trialReminderText(trialEnd: Date, value: ValueSummary | null): Notice {
   const ends = taipei(trialEnd);
-  return (org, link) => ({
-    subject: `Tallyo：${org} 的試用即將結束`,
-    preview: `${ends} 前選擇方案，資料收集就不會中斷。`,
-    heading: `${org} 的試用即將結束`,
-    blocks: withValue(
-      [
-        paragraph(bold(org), " 的 14 天試用將在 ", bold(ends), " 結束。在那之前選擇方案，資料收集和報表都不會中斷。"),
-        paragraph(`沒有選擇的話，Tallyo 會在試用結束時暫停收集新資料，報表可以再查看 ${GRACE_DAYS} 天。`),
-        button("選擇方案", link),
-      ],
-      value,
-      org,
-    ),
-  });
+  return (org, link, locale) => {
+    const t = mails.in(locale);
+    return {
+      locale,
+      subject: t("trialSubject", { org }),
+      preview: t("trialPreview", { ends }),
+      heading: t("trialHeading", { org }),
+      blocks: withValue(
+        [paragraph(...t.parts("trialBody", { org: bold(org), ends: bold(ends) })), paragraph(t("trialAfter", { days: GRACE_DAYS })), button(t("choosePlan"), link)],
+        value,
+        org,
+        locale,
+      ),
+    };
+  };
 }
 
 function stopText(reason: StopReason, graceEnd: Date | null, deletion: Date | null, value: ValueSummary | null): Notice {
-  const stopped: Record<StopReason, { readonly why: string; readonly fix: string }> = {
-    over_quota: { why: "本期的事件數已達方案上限", fix: "升級方案" },
-    trial_ended: { why: "14 天試用已結束", fix: "選擇方案" },
-    no_plan: { why: "訂閱已結束", fix: "重新訂閱" },
+  const stopped = { over_quota: ["whyOverQuota", "upgrade"], trial_ended: ["whyTrial", "choosePlan"], no_plan: ["whyEnded", "resubscribe"] } as const satisfies Record<StopReason, readonly [string, string]>;
+  return (org, link, locale) => {
+    const t = mails.in(locale);
+    const [why, fix] = [t(stopped[reason][0]), t(stopped[reason][1])];
+    const reports =
+      graceEnd && deletion ? paragraph(...t.parts("reportsUntil", { grace: bold(taipei(graceEnd)), deletion: bold(taipei(deletion)) })) : paragraph(t("reportsStay"));
+    return {
+      locale,
+      subject: t("stopSubject", { org }),
+      preview: t("stopPreview", { fix }),
+      heading: t("stopHeading", { org }),
+      blocks: withValue([paragraph(...t.parts("stopBody", { why, org: bold(org), fix })), reports, button(fix, link)], value, org, locale),
+    };
   };
-  const { why, fix } = stopped[reason];
-  const reports =
-    graceEnd && deletion
-      ? paragraph("報表可以查看到 ", bold(taipei(graceEnd)), "，之後要有方案才能查看；資料保留到 ", bold(taipei(deletion)), "，之後會連同組織一起刪除。")
-      : paragraph("既有報表仍可查看。");
-  return (org, link) => ({
-    subject: `Tallyo：${org} 已暫停收集資料`,
-    preview: `${fix}後一分鐘內恢復。`,
-    heading: `${org} 已暫停收集資料`,
-    blocks: withValue([paragraph(`${why}，Tallyo 已暫停收集 `, bold(org), ` 的新資料。${fix}後一分鐘內恢復。`), reports, button(fix, link)], value, org),
-  });
 }
 
 function lockText(account: BillingAccount, notice: LockNotice, graceEnd: Date, deletion: Date, siteNames: readonly string[], value: ValueSummary | null): Notice {
-  const fix = account.status === "past_due" ? "更新付款方式" : account.status === "canceled" ? "重新訂閱" : "選擇方案";
-  const why = account.status === "past_due" ? "上次扣款沒有成功" : account.status === "canceled" ? "訂閱已結束" : "14 天試用已結束";
+  const fixKey = account.status === "past_due" ? "updatePayment" : account.status === "canceled" ? "resubscribe" : "choosePlan";
+  const whyKey = account.status === "past_due" ? "whyPastDue" : account.status === "canceled" ? "whyEnded" : "whyTrial";
   const [grace, deletes] = [taipei(graceEnd), taipei(deletion)];
-  const kept = paragraph("資料保留到 ", bold(deletes), "，之後會連同組織、網站和所有報表一起刪除，無法復原。");
-  if (notice === "deleting") {
-    return (org, link) => ({
-      subject: `Tallyo：${org} 將在 ${deletes} 刪除`,
-      preview: `在那之前${fix}，資料就會完整保留。`,
-      heading: `${org} 將在 ${deletes} 刪除`,
-      blocks: [
-        paragraph(`${why}，`, bold(org), " 的報表已暫停使用。", bold(deletes), " 之後，以下內容都會刪除，無法復原："),
-        {
-          facts: [
-            ["組織", org],
-            ["網站", siteNames.length > 0 ? siteNames.join("、") : "沒有網站"],
-            ["收集的資料", "所有事件與報表"],
-          ],
-        },
-        paragraph(`在那之前${fix}，資料就會完整保留。`),
-        button(fix, link),
-      ],
-    });
-  }
-  if (notice === "locked") {
-    return (org, link) => ({
-      subject: `Tallyo：${org} 的報表已暫停使用`,
-      preview: `${fix}後立刻恢復。`,
-      heading: `${org} 的報表已暫停使用`,
-      blocks: withValue(
-        [
-          paragraph(`${why}，寬限期已在 `, bold(grace), ` 結束，組織成員暫時無法查看報表，AI 助理和 API 也無法讀取網站資料。${fix}後立刻恢復。`),
-          kept,
+  return (org, link, locale) => {
+    const t = mails.in(locale);
+    const [fix, why] = [t(fixKey), t(whyKey)];
+    const kept = paragraph(...t.parts("kept", { deletes: bold(deletes) }));
+    if (notice === "deleting") {
+      return {
+        locale,
+        subject: t("deletingSubject", { org, deletes }),
+        preview: t("deletingPreview", { fix }),
+        heading: t("deletingHeading", { org, deletes }),
+        blocks: [
+          paragraph(...t.parts("deletingBody", { why, org: bold(org), deletes: bold(deletes) })),
+          {
+            facts: [
+              [t("factOrg"), org],
+              [t("factSites"), siteNames.length > 0 ? siteNames.join(t("siteSeparator")) : t("noSites")],
+              [t("factData"), t("allData")],
+            ],
+          },
+          paragraph(t("deletingPreview", { fix })),
           button(fix, link),
         ],
-        value,
-        org,
-      ),
-    });
-  }
-  return (org, link) => ({
-    subject: `Tallyo：${org} 的報表將在 ${grace} 暫停使用`,
-    preview: `${grace} 之後，組織成員將無法查看報表。`,
-    heading: `${org} 的報表將在 ${grace} 暫停使用`,
-    blocks: withValue([paragraph(`${why}。`, bold(grace), " 之後，組織成員將無法查看報表，AI 助理和 API 也無法讀取網站資料。"), kept, button(fix, link)], value, org),
-  });
+      };
+    }
+    if (notice === "locked") {
+      return {
+        locale,
+        subject: t("lockedSubject", { org }),
+        preview: t("lockedPreview", { fix }),
+        heading: t("lockedHeading", { org }),
+        blocks: withValue([paragraph(...t.parts("lockedBody", { why, grace: bold(grace), fix })), kept, button(fix, link)], value, org, locale),
+      };
+    }
+    return {
+      locale,
+      subject: t("warnSubject", { org, grace }),
+      preview: t("warnPreview", { grace }),
+      heading: t("warnHeading", { org, grace }),
+      blocks: withValue([paragraph(...t.parts("warnBody", { why, grace: bold(grace) })), kept, button(fix, link)], value, org, locale),
+    };
+  };
 }
 
 /** Every site the org still has, archived ones included: what its deletion takes with it. */
@@ -318,21 +410,22 @@ async function siteNamesOf(db: Database, scope: string): Promise<string[]> {
 }
 
 /**
- * The email that tells an org's owners it was deleted, read before the deletion takes its members
- * with it; null when it has no owner left to tell.
+ * The emails that tell an org's owners it was deleted, one per language they read, read before the
+ * deletion takes its members with it; empty when it has no owner left to tell.
  */
-export async function deletedNotice(db: Database, orgId: OrgId, origin: string): Promise<Parameters<Mailer["send"]>[0] | null> {
-  const owners = await ownersOf(db, `org:${orgId}`);
-  if (owners.length === 0) return null;
-  const org = owners[0]!.org;
-  const email: Email = {
-    subject: `Tallyo：${org} 已刪除`,
-    preview: "之後想再使用 Tallyo，可以建立新的組織。",
-    heading: `${org} 已刪除`,
-    blocks: [
-      paragraph(bold(org), ` 停止付費已超過 ${DELETE_AFTER_DAYS} 天，這個組織、它的網站和所有收集的資料都已刪除。之後想再使用 Tallyo，可以建立新的組織。`),
-      button("前往 Tallyo", origin),
-    ],
-  };
-  return { to: owners.map((owner) => owner.email), ...renderEmail(email, origin) };
+export async function deletedNotices(db: Database, orgId: OrgId, origin: string): Promise<Parameters<Mailer["send"]>[0][]> {
+  const owners = await ownersByLocale(db, `org:${orgId}`);
+  if (!owners) return [];
+  const org = owners.org;
+  return [...owners.groups].map(([locale, to]) => {
+    const t = mails.in(locale);
+    const email: Email = {
+      locale,
+      subject: t("deletedSubject", { org }),
+      preview: t("deletedPreview"),
+      heading: t("deletedHeading", { org }),
+      blocks: [paragraph(...t.parts("deletedBody", { org: bold(org), days: DELETE_AFTER_DAYS })), button(t("goToTallyo"), origin)],
+    };
+    return { to: [...to], ...renderEmail(email, origin) };
+  });
 }

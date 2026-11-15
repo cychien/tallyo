@@ -3,7 +3,119 @@ import { type CSSProperties, type ReactNode, useId } from "react";
 
 import mascotPeek from "../../assets/brand/mascot-peek.webp";
 import { Icon } from "../../components/icon.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
+
+const m = messages({
+  "zh-TW": {
+    liveNow: "現在線上",
+    visitorsUnit: "位訪客",
+    goals: "目標轉換",
+    paid: "完成付款",
+    joined: "加入會員",
+    newsletter: "訂閱電子報",
+    googleSearch: "Google 搜尋",
+    emailNewsletter: "電子報",
+    taipei: "台北",
+    newTaipei: "新北",
+    taichung: "台中",
+    kaohsiung: "高雄",
+    tainan: "台南",
+    kw1: "保溫杯 推薦",
+    kw2: "不鏽鋼 便當盒",
+    kw3: "露營 餐具",
+    kw4: "品牌名稱",
+    productPage: "商品頁",
+    addToCart: "加入購物車",
+    checkout: "結帳",
+    checkoutFunnel: "結帳漏斗",
+    askQuestion: "上週營收為什麼下滑？",
+    askAnswer: "LINE 訪客少了 {percent}，其他渠道持平。",
+    revenueTrend: "營收趨勢",
+    thisMonth: "本月",
+    lastMonth: "上月",
+    uniqueVisitors: "不重複訪客",
+    revenue: "營收",
+    payments: "付費數",
+    paidRate: "付費轉換率",
+    trafficOverview: "流量總覽",
+    vsLastMonth: "vs 上月",
+    campaigns: "活動成效",
+    c1: "雙11早鳥",
+    c2: "LINE 推播 11/2",
+    c3: "IG 限動抽獎",
+    saved: "儲存的報表",
+    s1: "每週渠道營收",
+    s2: "雙11 活動追蹤",
+    s3: "會員轉換漏斗",
+    landings: "熱門落地頁",
+    keywords: "搜尋關鍵字",
+    regions: "訪客地區",
+    channelRevenue: "渠道營收排行",
+    f1: "流量與營收總覽、期間比較",
+    f2: "渠道營收排行",
+    f3: "轉換漏斗分析",
+    f4: "AI 數據助理",
+    trial: "14 天免費試用",
+    pitch: "3 分鐘，替網站裝上數據分析",
+    fit: "適用於電商 · 品牌 · SaaS 網站",
+    more: "還有更多…",
+  },
+  en: {
+    liveNow: "Online now",
+    visitorsUnit: "visitors",
+    goals: "Goal conversions",
+    paid: "Purchase",
+    joined: "Sign-up",
+    newsletter: "Newsletter",
+    googleSearch: "Google Search",
+    emailNewsletter: "Newsletter",
+    taipei: "Taipei",
+    newTaipei: "New Taipei",
+    taichung: "Taichung",
+    kaohsiung: "Kaohsiung",
+    tainan: "Tainan",
+    kw1: "best tumbler",
+    kw2: "steel lunch box",
+    kw3: "camping cookware",
+    kw4: "brand name",
+    productPage: "Product",
+    addToCart: "Add to cart",
+    checkout: "Checkout",
+    checkoutFunnel: "Checkout funnel",
+    askQuestion: "Why did revenue drop last week?",
+    askAnswer: "LINE visitors fell {percent}; other channels held steady.",
+    revenueTrend: "Revenue trend",
+    thisMonth: "This month",
+    lastMonth: "Last month",
+    uniqueVisitors: "Unique visitors",
+    revenue: "Revenue",
+    payments: "Purchases",
+    paidRate: "Purchase rate",
+    trafficOverview: "Traffic overview",
+    vsLastMonth: "vs last month",
+    campaigns: "Campaign results",
+    c1: "11.11 early bird",
+    c2: "LINE push 11/2",
+    c3: "IG story giveaway",
+    saved: "Saved reports",
+    s1: "Weekly channel revenue",
+    s2: "11.11 campaign tracking",
+    s3: "Sign-up funnel",
+    landings: "Top landing pages",
+    keywords: "Search keywords",
+    regions: "Visitor regions",
+    channelRevenue: "Revenue by channel",
+    f1: "Traffic and revenue overview, period comparison",
+    f2: "Revenue by channel",
+    f3: "Conversion funnels",
+    f4: "AI data assistant",
+    trial: "14-day free trial",
+    pitch: "Add analytics to your site in 3 minutes",
+    fit: "For e-commerce · brand · SaaS sites",
+    more: "And more…",
+  },
+});
 
 /*
  * The sign-in and sign-up decoration: a wall of report cards in Tallyo's look. It is a picture
@@ -63,12 +175,12 @@ function Live() {
       title={
         <>
           <span className="size-[7px] rounded-full bg-brand shadow-[0_0_0_3px_var(--color-mist)]" />
-          現在線上
+          {m("liveNow")}
         </>
       }
     >
       <div className="text-26 font-semibold tracking-[-0.02em]">
-        23<small className="ml-[5px] text-11 font-medium tracking-normal text-mute">位訪客</small>
+        23<small className="ml-[5px] text-11 font-medium tracking-normal text-mute">{m("visitorsUnit")}</small>
       </div>
       <div className="mt-1.5 flex h-[30px] items-end gap-[3px]">
         {[30, 45, 38, 60, 52, 74, 66, 58, 80, 70, 88, 100].map((height, i, all) => (
@@ -95,12 +207,12 @@ function Rows({ title, rows }: { readonly title: string; readonly rows: readonly
 
 function Goals() {
   return (
-    <WallCard title="目標轉換">
+    <WallCard title={m("goals")}>
       {(
         [
-          ["完成付款", "3.2%"],
-          ["加入會員", "8.6%"],
-          ["訂閱電子報", "4.1%"],
+          [m("paid"), "3.2%"],
+          [m("joined"), "8.6%"],
+          [m("newsletter"), "4.1%"],
         ] as const
       ).map(([label, rate], i) => (
         <div key={label} className={cx("grid grid-cols-[1fr_60px_38px] items-center gap-2 py-1", i > 0 && "border-t border-well")}>
@@ -131,23 +243,23 @@ function Bars({ title, rows, hot }: { readonly title: string; readonly rows: rea
 
 const CHANNELS = [
   ["LINE", "NT$142K", 100],
-  ["Google 搜尋", "NT$98K", 69],
+  [m("googleSearch"), "NT$98K", 69],
   ["Facebook", "NT$61K", 43],
   ["Instagram", "NT$44K", 31],
-  ["電子報", "NT$22K", 16],
+  [m("emailNewsletter"), "NT$22K", 16],
 ] as const;
 const REGIONS = [
-  ["台北", "38%", 100],
-  ["新北", "17%", 45],
-  ["台中", "13%", 34],
-  ["高雄", "10%", 26],
-  ["台南", "7%", 18],
+  [m("taipei"), "38%", 100],
+  [m("newTaipei"), "17%", 45],
+  [m("taichung"), "13%", 34],
+  [m("kaohsiung"), "10%", 26],
+  [m("tainan"), "7%", 18],
 ] as const;
 const KEYWORDS = [
-  ["保溫杯 推薦", "1,240"],
-  ["不鏽鋼 便當盒", "860"],
-  ["露營 餐具", "530"],
-  ["品牌名稱", "410"],
+  [m("kw1"), "1,240"],
+  [m("kw2"), "860"],
+  [m("kw3"), "530"],
+  [m("kw4"), "410"],
 ] as const;
 const LANDINGS = [
   ["/products/tumbler", "2,180"],
@@ -157,13 +269,13 @@ const LANDINGS = [
 
 function Funnel() {
   const steps = [
-    ["商品頁", 100, "bg-brand", "↓ 62%"],
-    ["加入購物車", 38, "bg-[#6fa48c]", "↓ 45%"],
-    ["結帳", 21, "bg-[#9dc3b0]", "↓ 33%"],
-    ["完成付款", 14, "bg-[#c3dbcf]", null],
+    [m("productPage"), 100, "bg-brand", "↓ 62%"],
+    [m("addToCart"), 38, "bg-[#6fa48c]", "↓ 45%"],
+    [m("checkout"), 21, "bg-[#9dc3b0]", "↓ 33%"],
+    [m("paid"), 14, "bg-[#c3dbcf]", null],
   ] as const;
   return (
-    <WallCard title="結帳漏斗">
+    <WallCard title={m("checkoutFunnel")}>
       {steps.map(([label, share, color, drop], i) => (
         <div key={label}>
           <div className="grid grid-cols-[62px_1fr_28px] items-center gap-1.5">
@@ -181,13 +293,13 @@ function Funnel() {
 function Ask() {
   return (
     <WallCard>
-      <div className="ml-auto w-max rounded-[10px_10px_3px_10px] bg-well px-2.5 py-1.5">上週營收為什麼下滑？</div>
+      <div className="ml-auto w-max rounded-[10px_10px_3px_10px] bg-well px-2.5 py-1.5">{m("askQuestion")}</div>
       <div className="mt-2 flex gap-2 leading-[18px]">
         <span className="grid size-5 flex-none place-items-center rounded-sm bg-brand text-white">
           <Icon icon={SparklesIcon} size={12} />
         </span>
         <span>
-          LINE 訪客少了 <b className="font-medium text-ink">31%</b>，其他渠道持平。
+          {m.rich("askAnswer", { percent: <b className="font-medium text-ink">31%</b> })}
         </span>
       </div>
     </WallCard>
@@ -199,12 +311,12 @@ function RevenueTrend() {
     <WallCard
       title={
         <>
-          營收趨勢
+          {m("revenueTrend")}
           <span className="ml-auto flex items-center gap-[5px] text-10 font-normal text-faint">
             <i className="block w-2.5 border-t-2 border-brand" />
-            本月
+            {m("thisMonth")}
             <i className="ml-1 block w-2.5 border-t-[1.5px] border-dashed border-sand" />
-            上月
+            {m("lastMonth")}
           </span>
         </>
       }
@@ -216,10 +328,10 @@ function RevenueTrend() {
 
 function Overview({ mascot }: { readonly mascot: boolean }) {
   const kpis = [
-    ["不重複訪客", "12,480", "↑ 18%"],
-    ["營收", "NT$386K", "↑ 24%"],
-    ["付費數", "399", "↑ 35%"],
-    ["付費轉換率", "3.2%", "↑ 0.4 pt"],
+    [m("uniqueVisitors"), "12,480", "↑ 18%"],
+    [m("revenue"), "NT$386K", "↑ 24%"],
+    [m("payments"), "399", "↑ 35%"],
+    [m("paidRate"), "3.2%", "↑ 0.4 pt"],
   ] as const;
   return (
     <div className="relative z-[3]">
@@ -228,7 +340,7 @@ function Overview({ mascot }: { readonly mascot: boolean }) {
       ) : null}
       <div className="relative rounded-card border border-line bg-white px-[13px] py-3 text-11.5 text-ink-2 shadow-[0_1px_2px_rgb(28_27_25/0.04),0_10px_24px_-18px_rgb(28_27_25/0.3)]">
         <div className="mb-4 flex items-center gap-1.5 text-12 font-medium whitespace-nowrap">
-          流量總覽<span className="rounded-xs bg-well px-1.5 py-px text-10 font-medium text-mute">vs 上月</span>
+          {m("trafficOverview")}<span className="rounded-xs bg-well px-1.5 py-px text-10 font-medium text-mute">{m("vsLastMonth")}</span>
         </div>
         <div className="grid grid-cols-2 gap-x-2.5 gap-y-[9px]">
           {kpis.map(([label, value, change]) => (
@@ -248,18 +360,18 @@ function Overview({ mascot }: { readonly mascot: boolean }) {
 function Campaigns() {
   return (
     <Rows
-      title="活動成效"
+      title={m("campaigns")}
       rows={[
-        ["雙11早鳥", "NT$58K", "4.8%"],
-        ["LINE 推播 11/2", "NT$31K", "3.9%"],
-        ["IG 限動抽獎", "NT$19K", "2.7%"],
+        [m("c1"), "NT$58K", "4.8%"],
+        [m("c2"), "NT$31K", "3.9%"],
+        [m("c3"), "NT$19K", "2.7%"],
       ]}
     />
   );
 }
 
 function Saved() {
-  return <Rows title="儲存的報表" rows={[["每週渠道營收", "", "↻"], ["雙11 活動追蹤", "", "↻"], ["會員轉換漏斗", "", "↻"]]} />;
+  return <Rows title={m("saved")} rows={[[m("s1"), "", "↻"], [m("s2"), "", "↻"], [m("s3"), "", "↻"]]} />;
 }
 
 function Column({ left, top, children }: { readonly left: string; readonly top: number; readonly children: ReactNode }) {
@@ -285,40 +397,40 @@ export function CardWall({ variant }: { readonly variant: "sign-in" | "sign-up" 
     >
       <div className="absolute inset-0" style={{ zoom: 1.3, "--hero": `min(100% - ${2 * (PEEK + GAP)}px, ${HERO_MAX}px)` } as CSSProperties}>
         <Column left={`calc(50% - var(--hero) / 2 - ${GAP + SIDE_WIDTH}px)`} top={-600}>
-          <Rows title="熱門落地頁" rows={LANDINGS} />
+          <Rows title={m("landings")} rows={LANDINGS} />
           <Live />
-          <Rows title="搜尋關鍵字" rows={KEYWORDS} />
+          <Rows title={m("keywords")} rows={KEYWORDS} />
           <Goals />
-          <Rows title="熱門落地頁" rows={LANDINGS} />
+          <Rows title={m("landings")} rows={LANDINGS} />
           <Ask />
-          <Bars title="訪客地區" rows={REGIONS} />
+          <Bars title={m("regions")} rows={REGIONS} />
           <Funnel />
           <Campaigns />
         </Column>
         <Column left={`calc(50% + var(--hero) / 2 + ${GAP}px)`} top={-560}>
-          <Bars title="訪客地區" rows={REGIONS} />
+          <Bars title={m("regions")} rows={REGIONS} />
           <Funnel />
           <Campaigns />
-          <Rows title="搜尋關鍵字" rows={KEYWORDS} />
+          <Rows title={m("keywords")} rows={KEYWORDS} />
           <Goals />
           <Live />
-          <Rows title="熱門落地頁" rows={LANDINGS} />
+          <Rows title={m("landings")} rows={LANDINGS} />
           <Ask />
         </Column>
         <Column left={`calc(50% + var(--hero) / 2 + ${2 * GAP + SIDE_WIDTH}px)`} top={-640}>
           <Funnel />
           <Live />
-          <Bars title="渠道營收排行" rows={CHANNELS} hot="Instagram" />
-          <Rows title="熱門落地頁" rows={LANDINGS} />
+          <Bars title={m("channelRevenue")} rows={CHANNELS} hot="Instagram" />
+          <Rows title={m("landings")} rows={LANDINGS} />
           <Goals />
-          <Bars title="訪客地區" rows={REGIONS} />
+          <Bars title={m("regions")} rows={REGIONS} />
           <Ask />
           <Campaigns />
         </Column>
         <div className={cx("absolute left-[calc(50%-var(--hero)/2)] w-(--hero)", signUp ? "top-[330px]" : "top-1/2 -translate-y-1/2")}>
           <div className="absolute inset-x-0 bottom-full">
             <Campaigns />
-            <Bars title="渠道營收排行" rows={CHANNELS} hot="Instagram" />
+            <Bars title={m("channelRevenue")} rows={CHANNELS} hot="Instagram" />
             <RevenueTrend />
           </div>
           <Overview mascot={signUp} />
@@ -335,7 +447,7 @@ export function CardWall({ variant }: { readonly variant: "sign-in" | "sign-up" 
   );
 }
 
-const FEATURES = ["流量與營收總覽、期間比較", "渠道營收排行", "轉換漏斗分析", "AI 數據助理"];
+const FEATURES = [m("f1"), m("f2"), m("f3"), m("f4")];
 
 function SignUpPitch() {
   return (
@@ -344,10 +456,10 @@ function SignUpPitch() {
       <div className="relative z-[2] px-11 pt-[60px]">
         <span className="inline-flex items-center gap-[7px] rounded-full border border-line-3 bg-white/75 py-1 pr-[11px] pl-[9px] text-12 font-medium text-[#5e5b54]">
           <Icon icon={CheckIcon} size={12} className="text-brand" />
-          14 天免費試用
+          {m("trial")}
         </span>
-        <h2 className="mt-3 text-22 leading-[27px] font-semibold tracking-[-0.01em] whitespace-nowrap text-ink-2">3 分鐘，替網站裝上數據分析</h2>
-        <p className="mt-2 text-15 leading-normal text-[#5e5b54]">適用於電商 · 品牌 · SaaS 網站</p>
+        <h2 className="mt-3 text-22 leading-[27px] font-semibold tracking-[-0.01em] whitespace-nowrap text-ink-2">{m("pitch")}</h2>
+        <p className="mt-2 text-15 leading-normal text-[#5e5b54]">{m("fit")}</p>
         <div className="mt-5 grid max-w-[552px] grid-cols-2 gap-x-6 gap-y-2.5">
           {FEATURES.map((feature) => (
             <div key={feature} className="flex items-center gap-2.5 text-13.5 text-mute">
@@ -357,7 +469,7 @@ function SignUpPitch() {
           ))}
           <div className="flex items-center gap-2.5 text-13.5 text-faint">
             <Icon icon={PlusIcon} size={14} strokeWidth={2} className="text-[#b3b0a8]" />
-            還有更多…
+            {m("more")}
           </div>
         </div>
       </div>

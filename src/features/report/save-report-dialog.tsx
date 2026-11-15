@@ -13,12 +13,52 @@ import { FormError, Input } from "../../components/ui/field.js";
 import { Dialog, Tooltip } from "../../components/ui/overlay.js";
 import { sourceText } from "../../components/ui/source-label.js";
 import { toast } from "../../components/ui/toast.js";
-import { t } from "../../i18n/index.js";
+import { locale, messages, t } from "../../i18n/index.js";
+import { joinList } from "../../lib/format.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
 import { dimensionLabel } from "./toolbar.js";
 import { type FilterSearch, RANGE_LABELS, type ReportSearch } from "./search.js";
 import { DEMO_LOCKED_HINT, IN_DEMO } from "../../demo.js";
+
+const m = messages({
+  "zh-TW": {
+    audienceName: "{audience}訪客的{name}",
+    save: "存成報表",
+    adminsOnly: "只有管理員可以存成報表",
+    saveChart: "把{chart}存成報表",
+    saved: "已存成報表「{name}」",
+    open: "打開報表",
+    pin: "釘選到側欄",
+    cancel: "取消",
+    submit: "儲存",
+    name: "名稱",
+    optional: "選填",
+    description: "說明",
+    descriptionPlaceholder: "例如：每週一回顧上週的流量與營收變化",
+    conditions: "條件",
+    attribution: "歸因 {model}",
+    charts: "包含的圖表",
+  },
+  en: {
+    audienceName: "{name} ({audience} visitors)",
+    save: "Save as report",
+    adminsOnly: "Only admins can save reports",
+    saveChart: "Save {chart} as a report",
+    saved: "Saved as the report “{name}”",
+    open: "Open report",
+    pin: "Pin to sidebar",
+    cancel: "Cancel",
+    submit: "Save",
+    name: "Name",
+    optional: "Optional",
+    description: "Description",
+    descriptionPlaceholder: "e.g. Every Monday, review last week's traffic and revenue",
+    conditions: "Conditions",
+    attribution: "Attribution: {model}",
+    charts: "Charts included",
+  },
+});
 
 /** One chart a page offers to save; the picked ones are saved together as one report. */
 export interface SaveableChart {
@@ -44,13 +84,13 @@ export function filterValueText(dimension: FilterSearch["dimension"], value: str
 }
 
 /** 「香港訪客的」 when the filters narrow the audience by value, so a suggested name says whose numbers they are. */
-function audiencePrefix(filters: readonly FilterSearch[]): string {
+function suggestedName(name: string, filters: readonly FilterSearch[]): string {
   const audience = filters.filter((filter) => filter.op === "is" && filter.dimension !== "source").flatMap((filter) => filter.values.map((value) => filterValueText(filter.dimension, value)));
-  return audience.length > 0 ? `${audience.join("、")}訪客的` : "";
+  return audience.length > 0 ? m("audienceName", { audience: joinList(audience), name }) : name;
 }
 
 function conditionText(filter: FilterSearch): string {
-  return `${dimensionLabel(filter.dimension)} ${t(`op.${filter.op}`)} ${filter.values.map((value) => filterValueText(filter.dimension, value)).join("、")}`;
+  return `${dimensionLabel(filter.dimension)} ${t(`op.${filter.op}`)} ${filter.values.map((value) => filterValueText(filter.dimension, value)).join(locale === "zh-TW" ? "、" : ", ")}`;
 }
 
 function Label({ children, aside, htmlFor, first = false }: { readonly children: ReactNode; readonly aside?: ReactNode; readonly htmlFor?: string; readonly first?: boolean }) {
@@ -68,12 +108,12 @@ const CONDITION = "h-[26px] rounded-[7px] px-[9px]";
 export function SaveReportButton({ canAdmin, onClick }: { readonly canAdmin: boolean; readonly onClick: () => void }) {
   const button = (
     <Button icon={Bookmark01Icon} disabled={!canAdmin} onClick={onClick}>
-      存成報表
+      {m("save")}
     </Button>
   );
   if (canAdmin) return button;
   return (
-    <Tooltip content={IN_DEMO ? DEMO_LOCKED_HINT : "只有管理員可以存成報表"}>
+    <Tooltip content={IN_DEMO ? DEMO_LOCKED_HINT : m("adminsOnly")}>
       <span tabIndex={0}>{button}</span>
     </Tooltip>
   );
@@ -81,7 +121,7 @@ export function SaveReportButton({ canAdmin, onClick }: { readonly canAdmin: boo
 
 /** The quiet bookmark at a chart's top right that saves just that chart. */
 export function SaveChartButton({ chart, onClick, className }: { readonly chart: string; readonly onClick: () => void; readonly className?: string | undefined }) {
-  const label = `把${chart}存成報表`;
+  const label = m("saveChart", { chart });
   return (
     <button
       type="button"
@@ -135,7 +175,7 @@ export function SaveReportDialog({
   useEffect(() => {
     if (!open) return;
     const initial = charts.length === 1 ? charts : charts.filter((chart) => chart.defaultChecked);
-    setName(`${audiencePrefix(search.filters)}${initial.length === 1 ? initial[0]!.label : pageName}`);
+    setName(suggestedName(initial.length === 1 ? initial[0]!.label : pageName, search.filters));
     setDescription("");
     setPicked(initial.map((chart) => chart.key));
     setPinned(true);
@@ -157,8 +197,8 @@ export function SaveReportDialog({
     });
     onOpenChange(false);
     toast({
-      title: `已存成報表「${report.name}」`,
-      action: { label: "打開報表", onClick: () => void navigate({ to: "/sites/$siteId/reports/$reportId", params: { siteId, reportId: report.id } }) },
+      title: m("saved", { name: report.name }),
+      action: { label: m("open"), onClick: () => void navigate({ to: "/sites/$siteId/reports/$reportId", params: { siteId, reportId: report.id } }) },
     });
   };
 
@@ -166,18 +206,18 @@ export function SaveReportDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="存成報表"
+      title={m("save")}
       footer={
         <>
           <label className="mr-auto flex h-5 cursor-pointer items-center gap-2 text-13 text-ink-2 select-none">
             <Checkbox checked={pinned} onChange={setPinned} />
-            釘選到側欄
+            {m("pin")}
           </label>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            取消
+            {m("cancel")}
           </Button>
           <Button type="submit" form="save-report" variant="primary" disabled={!trimmed || chosen.length === 0} loading={save.isPending}>
-            儲存
+            {m("submit")}
           </Button>
         </>
       }
@@ -190,7 +230,7 @@ export function SaveReportDialog({
         }}
       >
         <Label htmlFor="save-report-name" first>
-          名稱
+          {m("name")}
         </Label>
         <Input
           id="save-report-name"
@@ -200,18 +240,18 @@ export function SaveReportDialog({
           onChange={(event) => setName(event.target.value)}
           className="h-[34px] rounded-md px-2.5 !text-13"
         />
-        <Label htmlFor="save-report-description" aside="選填">
-          說明
+        <Label htmlFor="save-report-description" aside={m("optional")}>
+          {m("description")}
         </Label>
         <Input
           id="save-report-description"
           maxLength={500}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
-          placeholder="例如：每週一回顧上週的流量與營收變化"
+          placeholder={m("descriptionPlaceholder")}
           className="h-[34px] rounded-md px-2.5 !text-13"
         />
-        <Label>條件</Label>
+        <Label>{m("conditions")}</Label>
         <div className="flex flex-wrap gap-1.5">
           <Chip className={CONDITION}>
             <Icon icon={Calendar03Icon} size={13} className="text-mute-2" />
@@ -222,7 +262,7 @@ export function SaveReportDialog({
               <span className="max-w-72 truncate">{conditionText(filter)}</span>
             </Chip>
           ))}
-          {search.attribution !== DEFAULT_ATTRIBUTION ? <Chip className={CONDITION}>歸因 {t(`attribution.${search.attribution}`)}</Chip> : null}
+          {search.attribution !== DEFAULT_ATTRIBUTION ? <Chip className={CONDITION}>{m("attribution", { model: t(`attribution.${search.attribution}`) })}</Chip> : null}
           {details.map((detail, index) => (
             <Chip key={`detail-${index}`} className={CONDITION}>
               {detail}
@@ -231,7 +271,7 @@ export function SaveReportDialog({
         </div>
         {charts.length > 1 ? (
           <>
-            <Label>包含的圖表</Label>
+            <Label>{m("charts")}</Label>
             <div className="grid gap-0.5">
               {charts.map((chart) => (
                 <label key={chart.key} className="flex h-[30px] cursor-pointer items-center gap-[9px] text-13 text-ink select-none">

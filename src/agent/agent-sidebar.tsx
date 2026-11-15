@@ -11,6 +11,7 @@ import { BubbleChatAddIcon, HistoryIcon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Icon } from "../components/icon.js";
+import { messages } from "../i18n/index.js";
 import { cx } from "../lib/cx.js";
 import { AgentPicker, OptionPicker, UsageMeter } from "./agent-options.js";
 import { AskTallyoMark } from "./ask-mark.js";
@@ -22,6 +23,105 @@ import { ArrowUpIcon, CloseIcon, ComputerIcon, SparkIcon, Spinner, StopIcon } fr
 import { ChoiceText, Menu, MenuItem, MenuLabel, MenuRadioItem, MenuSeparator } from "./menu.js";
 import { CommandBlock } from "./panel.js";
 import { sidebarView } from "./sidebar-view.js";
+
+const m = messages({
+  "zh-TW": {
+    ask: "問 Tallyo",
+    newThread: "新對話",
+    close: "關閉",
+    justNow: "剛剛",
+    minutesAgo: "{n} 分鐘前",
+    hoursAgo: "{n} 小時前",
+    yesterday: "昨天",
+    daysAgo: "{n} 天前",
+    more: "更多",
+    history: "對話紀錄",
+    loadOlder: "載入更早的對話",
+    linkDevice: "連結其他裝置…",
+    devices: "已連結的裝置…",
+    disconnect: "中斷連線…",
+    noSignInTitle: "這裡還不能問 Tallyo",
+    noSignInBody: "伺服器沒有啟用登入，登入後才能問 Tallyo。",
+    forbiddenTitle: "你的帳號不能問 Tallyo",
+    forbiddenBody: "這個帳號沒有使用問 Tallyo 的權限。",
+    notFoundTitle: "這裡沒有啟用問 Tallyo",
+    notFoundBody: "伺服器沒有安裝問 Tallyo 的對話服務。",
+    signedOutTitle: "請重新登入",
+    signedOutBody: "登入狀態已失效，重新登入後就能問 Tallyo。",
+    errorTitle: "暫時連不上 Tallyo",
+    errorBody: "正在自動重試，請稍候。",
+    noAgentTitle: "電腦上沒有可用的 AI",
+    noAgentBody: "已連接 {hosts}，但上面沒有可用的 Claude Code 或 Codex。請在電腦上安裝並登入其中一個，或確認電腦已開機連線。",
+    hostSeparator: "、",
+    connectTitle: "連接你的電腦",
+    connectBody: "Tallyo 使用你電腦本機的 local agent (Claude Code / Codex)。在終端機輸入以下指令以連接：",
+    conversation: "對話",
+    showOlder: "顯示更早的訊息",
+    suggestion1: "比較這週和上週的訪客",
+    suggestion2: "哪個管道帶來最多營收？",
+    suggestion3: "最近 30 天最熱門的頁面是哪些？",
+    emptyTitle: "需要幫忙嗎？",
+    emptyBody: "Tallyo 看得到你目前的頁面，可以幫你查數據、建立目標或報表。",
+    waitingPasskey: "等待通行金鑰…",
+    unlinked: "連結這個裝置後才能傳送訊息",
+    waitingOnline: "等待 {host} 上線",
+    waitingApproval: "等待 {host} 核准這個裝置",
+    presence: "傳送時會要求 Face ID 或 Touch ID",
+    tooLong: "訊息太長了，請縮短後再傳送",
+    message: "訊息",
+    placeholder: "請 Tallyo 幫你…",
+    stop: "停止",
+    send: "傳送",
+  },
+  en: {
+    ask: "Ask Tallyo",
+    newThread: "New conversation",
+    close: "Close",
+    justNow: "Just now",
+    minutesAgo: "{n}m ago",
+    hoursAgo: "{n}h ago",
+    yesterday: "Yesterday",
+    daysAgo: "{n}d ago",
+    more: "More",
+    history: "Conversations",
+    loadOlder: "Load earlier conversations",
+    linkDevice: "Link another device…",
+    devices: "Linked devices…",
+    disconnect: "Disconnect…",
+    noSignInTitle: "Ask Tallyo isn't available here",
+    noSignInBody: "The server doesn't have sign-in enabled; Ask Tallyo needs you to be signed in.",
+    forbiddenTitle: "Your account can't use Ask Tallyo",
+    forbiddenBody: "This account doesn't have permission to use Ask Tallyo.",
+    notFoundTitle: "Ask Tallyo isn't enabled here",
+    notFoundBody: "The server doesn't have Ask Tallyo's chat service installed.",
+    signedOutTitle: "Please sign in again",
+    signedOutBody: "Your session has expired. Sign in again to use Ask Tallyo.",
+    errorTitle: "Can't reach Tallyo right now",
+    errorBody: "Retrying automatically. Hang tight.",
+    noAgentTitle: "No AI available on your computer",
+    noAgentBody: "Connected to {hosts}, but there's no Claude Code or Codex available on it. Install and sign in to one of them, or make sure the computer is on and online.",
+    hostSeparator: ", ",
+    connectTitle: "Connect your computer",
+    connectBody: "Tallyo uses the local agent on your computer (Claude Code / Codex). Run this command in a terminal to connect:",
+    conversation: "Conversation",
+    showOlder: "Show earlier messages",
+    suggestion1: "Compare visitors this week with last week",
+    suggestion2: "Which channel brings in the most revenue?",
+    suggestion3: "What were the top pages in the last 30 days?",
+    emptyTitle: "Need a hand?",
+    emptyBody: "Tallyo can see the page you're on, and can look up numbers or create goals and reports for you.",
+    waitingPasskey: "Waiting for passkey…",
+    unlinked: "Link this device to send messages",
+    waitingOnline: "Waiting for {host} to come online",
+    waitingApproval: "Waiting for {host} to approve this device",
+    presence: "Sending will ask for Face ID or Touch ID",
+    tooLong: "The message is too long. Shorten it and send again",
+    message: "Message",
+    placeholder: "Ask Tallyo to…",
+    stop: "Stop",
+    send: "Send",
+  },
+});
 
 type Task = "link" | "devices" | "disconnect";
 
@@ -66,16 +166,16 @@ function Header({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <AskTallyoMark />
         <h2 id={titleId} className="truncate text-14 font-medium">
-          {thread?.title ?? "問 Tallyo"}
+          {thread?.title ?? m("ask")}
         </h2>
       </div>
       {available ? (
-        <button type="button" aria-label="新對話" title="新對話" onClick={newThread} disabled={thread === undefined} className={ICON_BUTTON}>
+        <button type="button" aria-label={m("newThread")} title={m("newThread")} onClick={newThread} disabled={thread === undefined} className={ICON_BUTTON}>
           <Icon icon={BubbleChatAddIcon} size={17} />
         </button>
       ) : null}
       {available ? <MoreMenu onTask={onTask} /> : null}
-      <button type="button" aria-label="關閉" title="關閉" onClick={onClose} className={ICON_BUTTON}>
+      <button type="button" aria-label={m("close")} title={m("close")} onClick={onClose} className={ICON_BUTTON}>
         <CloseIcon size={17} />
       </button>
     </header>
@@ -84,13 +184,13 @@ function Header({
 
 function relativeTime(at: number, now = Date.now()): string {
   const minutes = Math.floor((now - at) / 60_000);
-  if (minutes < 1) return "剛剛";
-  if (minutes < 60) return `${minutes} 分鐘前`;
+  if (minutes < 1) return m("justNow");
+  if (minutes < 60) return m("minutesAgo", { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} 小時前`;
+  if (hours < 24) return m("hoursAgo", { n: hours });
   const days = Math.floor(hours / 24);
-  if (days === 1) return "昨天";
-  if (days < 7) return `${days} 天前`;
+  if (days === 1) return m("yesterday");
+  if (days < 7) return m("daysAgo", { n: days });
   const date = new Date(at);
   return `${date.getMonth() + 1}/${date.getDate()}`;
 }
@@ -103,7 +203,7 @@ function MoreMenu({ onTask }: { readonly onTask: (task: Task) => void }) {
   const linked = link.status === "linked";
   return (
     <Menu
-      label="更多"
+      label={m("more")}
       align="end"
       className="w-72"
       triggerClassName={ICON_BUTTON}
@@ -111,7 +211,7 @@ function MoreMenu({ onTask }: { readonly onTask: (task: Task) => void }) {
     >
       {threads.length > 0 ? (
         <>
-          <MenuLabel>對話紀錄</MenuLabel>
+          <MenuLabel>{m("history")}</MenuLabel>
           {threads.map((choice) => (
             <MenuRadioItem key={choice.id} checked={choice.id === thread?.id} onSelect={() => openThread(choice.id)}>
               <ChoiceText name={choice.title} detail={relativeTime(choice.updatedAt)} />
@@ -121,7 +221,7 @@ function MoreMenu({ onTask }: { readonly onTask: (task: Task) => void }) {
             <MenuItem keepOpen disabled={loadingOlder} onSelect={() => void loadMoreThreads()}>
               <span className="flex items-center gap-2 text-mute-2">
                 {loadingOlder ? <Spinner size={14} /> : null}
-                載入更早的對話
+                {m("loadOlder")}
               </span>
             </MenuItem>
           ) : null}
@@ -131,10 +231,10 @@ function MoreMenu({ onTask }: { readonly onTask: (task: Task) => void }) {
         <>
           {threads.length > 0 ? <MenuSeparator /> : null}
           <ComputerSummary />
-          {linked && linking.available ? <MenuItem onSelect={() => onTask("link")}>連結其他裝置…</MenuItem> : null}
-          {linked && devices.available ? <MenuItem onSelect={() => onTask("devices")}>已連結的裝置…</MenuItem> : null}
+          {linked && linking.available ? <MenuItem onSelect={() => onTask("link")}>{m("linkDevice")}</MenuItem> : null}
+          {linked && devices.available ? <MenuItem onSelect={() => onTask("devices")}>{m("devices")}</MenuItem> : null}
           <MenuItem onSelect={() => onTask("disconnect")}>
-            <span className="text-danger">中斷連線…</span>
+            <span className="text-danger">{m("disconnect")}</span>
           </MenuItem>
         </>
       ) : null}
@@ -154,8 +254,8 @@ function Body({ task, onTaskDone }: { readonly task: Task | undefined; readonly 
   if (unavailable) return <Unavailable reason={unavailable.reason} />;
   if (status === "unavailable") {
     return (
-      <Notice icon={<SparkIcon size={20} />} title="這裡還不能問 Tallyo">
-        <p>伺服器沒有啟用登入，登入後才能問 Tallyo。</p>
+      <Notice icon={<SparkIcon size={20} />} title={m("noSignInTitle")}>
+        <p>{m("noSignInBody")}</p>
       </Notice>
     );
   }
@@ -186,10 +286,10 @@ function Notice({ icon, title, busy = false, children }: { readonly icon: ReactN
 }
 
 const UNAVAILABLE: Record<NonNullable<ChatState["unavailable"]>["reason"], { title: string; body: string }> = {
-  forbidden: { title: "你的帳號不能問 Tallyo", body: "這個帳號沒有使用問 Tallyo 的權限。" },
-  not_found: { title: "這裡沒有啟用問 Tallyo", body: "伺服器沒有安裝問 Tallyo 的對話服務。" },
-  unauthenticated: { title: "請重新登入", body: "登入狀態已失效，重新登入後就能問 Tallyo。" },
-  error: { title: "暫時連不上 Tallyo", body: "正在自動重試，請稍候。" },
+  forbidden: { title: m("forbiddenTitle"), body: m("forbiddenBody") },
+  not_found: { title: m("notFoundTitle"), body: m("notFoundBody") },
+  unauthenticated: { title: m("signedOutTitle"), body: m("signedOutBody") },
+  error: { title: m("errorTitle"), body: m("errorBody") },
 };
 
 function Unavailable({ reason }: { readonly reason: NonNullable<ChatState["unavailable"]>["reason"] }) {
@@ -205,20 +305,20 @@ function ConnectComputer() {
   const { hosts, connect } = useChat();
   if (hosts.length > 0) {
     return (
-      <Notice icon={<ComputerIcon size={20} />} title="電腦上沒有可用的 AI">
+      <Notice icon={<ComputerIcon size={20} />} title={m("noAgentTitle")}>
         <p>
-          已連接 {hosts.map((host) => host.name).join("、")}，但上面沒有可用的 Claude Code 或 Codex。請在電腦上安裝並登入其中一個，或確認電腦已開機連線。
+          {m("noAgentBody", { hosts: hosts.map((host) => host.name).join(m("hostSeparator")) })}
         </p>
       </Notice>
     );
   }
   return (
-    <Notice icon={<ComputerIcon size={20} />} title="連接你的電腦">
+    <Notice icon={<ComputerIcon size={20} />} title={m("connectTitle")}>
       {connect.kind === "here" ? (
         <ConnectHere start={connect.start} />
       ) : (
         <>
-          <p>Tallyo 使用你電腦本機的 local agent (Claude Code / Codex)。在終端機輸入以下指令以連接：</p>
+          <p>{m("connectBody")}</p>
           <CommandBlock command={connect.command} />
         </>
       )}
@@ -267,12 +367,12 @@ function Conversation() {
       >
         <Chat.Thread
           ref={fades.ref}
-          aria-label="對話"
+          aria-label={m("conversation")}
           className="relative flex min-h-0 flex-1 flex-col gap-2.5 overflow-x-hidden overflow-y-auto px-4 py-4 empty:hidden [&>li]:min-w-0 [&>li:empty]:hidden [&>li:has(>[data-line])+li:empty+li:has(>[data-line])]:-mt-1.5 [&>li:has(>[data-line])+li:has(>[data-line])]:-mt-1.5 [&>li:not([data-kind=prompt])+li[data-kind=prompt]]:mt-2.5 [&>li[data-kind=prompt]+li:not([data-kind=prompt])]:mt-2.5"
           empty={<ThreadEmpty />}
           older={
             <div className="flex justify-center">
-              <Chat.LoadOlder className="rounded-md px-2 py-1 text-12 text-mute-2 hover:bg-well">顯示更早的訊息</Chat.LoadOlder>
+              <Chat.LoadOlder className="rounded-md px-2 py-1 text-12 text-mute-2 hover:bg-well">{m("showOlder")}</Chat.LoadOlder>
             </div>
           }
         >
@@ -298,7 +398,7 @@ function Conversation() {
   );
 }
 
-const SUGGESTIONS = ["比較這週和上週的訪客", "哪個管道帶來最多營收？", "最近 30 天最熱門的頁面是哪些？"];
+const SUGGESTIONS = [m("suggestion1"), m("suggestion2"), m("suggestion3")];
 
 function ThreadEmpty() {
   const { setDraft, send, link, agent } = useChat();
@@ -309,9 +409,9 @@ function ThreadEmpty() {
   };
   return (
     <div className="flex flex-1 flex-col justify-end px-4 pb-4">
-      <p className="text-15 font-medium text-ink">需要幫忙嗎？</p>
+      <p className="text-15 font-medium text-ink">{m("emptyTitle")}</p>
       <p className="mt-1.5 text-12 leading-relaxed text-mute-2">
-        Tallyo 看得到你目前的頁面，可以幫你查數據、建立目標或報表。
+        {m("emptyBody")}
         <OutsideHint />
       </p>
       <div className="mt-4 flex flex-col items-start gap-1.5">
@@ -331,10 +431,10 @@ function ThreadEmpty() {
 }
 
 function statusText({ wait, setup, link, presenceDue }: ChatState): string {
-  if (setup?.step === "passkey") return "等待通行金鑰…";
-  if (link.status === "unlinked") return "連結這個裝置後才能傳送訊息";
-  if (wait) return wait.reason === "offline" ? `等待 ${wait.hostName} 上線` : `等待 ${wait.hostName} 核准這個裝置`;
-  if (presenceDue) return "傳送時會要求 Face ID 或 Touch ID";
+  if (setup?.step === "passkey") return m("waitingPasskey");
+  if (link.status === "unlinked") return m("unlinked");
+  if (wait) return wait.reason === "offline" ? m("waitingOnline", { host: wait.hostName }) : m("waitingApproval", { host: wait.hostName });
+  if (presenceDue) return m("presence");
   return "";
 }
 
@@ -342,7 +442,7 @@ const ROUND = "grid size-7 shrink-0 place-items-center rounded-[8px] disabled:cu
 
 function Composer() {
   const chat = useChat();
-  const problem = isPromptTooLong(chat.draft) ? "訊息太長了，請縮短後再傳送" : chat.error;
+  const problem = isPromptTooLong(chat.draft) ? m("tooLong") : chat.error;
   const status = statusText(chat);
   return (
     <div className="shrink-0 px-3 pt-1 pb-3">
@@ -354,8 +454,8 @@ function Composer() {
       <Chat.Composer className="rounded-2xl border border-line-3 bg-white shadow-xs transition-[box-shadow,border-color] focus-within:border-brand focus-within:ring-3 focus-within:ring-mist">
         <Chat.Input
           name="message"
-          aria-label="訊息"
-          placeholder="請 Tallyo 幫你…"
+          aria-label={m("message")}
+          placeholder={m("placeholder")}
           rows={2}
           className="block field-sizing-content max-h-48 min-h-16 w-full resize-none bg-transparent px-3.5 pt-3 text-13 leading-[20px] outline-none placeholder:text-faint disabled:cursor-not-allowed"
         />
@@ -366,10 +466,10 @@ function Composer() {
             <span className="truncate">{status}</span>
           </Chat.Status>
           <UsageMeter />
-          <Chat.Stop aria-label="停止" title="停止" className={cx(ROUND, "bg-white text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-3)] hover:bg-sunk")}>
+          <Chat.Stop aria-label={m("stop")} title={m("stop")} className={cx(ROUND, "bg-white text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-3)] hover:bg-sunk")}>
             <StopIcon size={18} />
           </Chat.Stop>
-          <Chat.Send aria-label="傳送" title="傳送" className={cx(ROUND, "bg-ink text-white enabled:hover:bg-ink-2")}>
+          <Chat.Send aria-label={m("send")} title={m("send")} className={cx(ROUND, "bg-ink text-white enabled:hover:bg-ink-2")}>
             {chat.status === "sending" ? <Spinner size={16} /> : <ArrowUpIcon size={16} strokeWidth={2.2} />}
           </Chat.Send>
         </div>

@@ -7,7 +7,37 @@ import { Badge } from "../../../components/ui/badge.js";
 import { Button } from "../../../components/ui/button.js";
 import { SettingsCard } from "../../../components/ui/card.js";
 import { CodeBlock, CopyButton, Notice } from "../../../components/ui/feedback.js";
+import { messages } from "../../../i18n/index.js";
 import { SaveStatus } from "../save-status.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "伺服器 API",
+    description: "從你的伺服器回報付款、訂單等事件時，用這把金鑰驗證。",
+    rotateHint: "產生新金鑰後，前一把在下次輪替前仍然有效，可以從容替換伺服器的環境變數。",
+    endpoint: "端點",
+    key: "伺服器金鑰",
+    generated: "已產生",
+    notGenerated: "尚未產生",
+    rotate: "產生新金鑰",
+    generate: "產生金鑰",
+    onceTitle: "這把金鑰只會顯示這一次",
+    onceBody: "請現在存到伺服器的環境變數。前一把金鑰在下次輪替前仍然有效。",
+  },
+  en: {
+    title: "Server API",
+    description: "Authenticates events your server reports, such as payments and orders.",
+    rotateHint: "After you generate a new key, the previous one keeps working until the next rotation, so you can update your server's environment variables at your own pace.",
+    endpoint: "Endpoint",
+    key: "Server key",
+    generated: "Generated",
+    notGenerated: "Not generated",
+    rotate: "Generate new key",
+    generate: "Generate key",
+    onceTitle: "This key is shown only once",
+    onceBody: "Save it to your server's environment variables now. The previous key keeps working until the next rotation.",
+  },
+});
 
 const ROW = "grid items-center gap-x-3.5 gap-y-2 border-t border-line-2 py-3 text-13 first:border-t-0 first:pt-0 last:pb-0 grid-cols-[minmax(0,1fr)_auto] @2xl/main:grid-cols-[120px_minmax(0,1fr)_auto]";
 
@@ -17,39 +47,39 @@ export function ServerApiSection({ site, editable }: { readonly site: SiteDetail
   return (
     <SettingsCard
       id="server"
-      title="伺服器 API"
-      description="從你的伺服器回報付款、訂單等事件時，用這把金鑰驗證。"
+      title={m("title")}
+      description={m("description")}
       footer={
         rotate.error ? (
           <SaveStatus error={rotate.error} />
         ) : (
           <span className="inline-flex items-start gap-1.5">
             <Icon icon={InformationCircleIcon} size={14} className="mt-px shrink-0 text-faint" />
-            產生新金鑰後，前一把在下次輪替前仍然有效，可以從容替換伺服器的環境變數。
+            {m("rotateHint")}
           </span>
         )
       }
     >
       <dl>
         <div className={ROW}>
-          <dt className="col-span-2 text-mute-2 @2xl/main:col-span-1">端點</dt>
+          <dt className="col-span-2 text-mute-2 @2xl/main:col-span-1">{m("endpoint")}</dt>
           <dd className="min-w-0 truncate text-12.5 text-ink">{endpoint}</dd>
           <CopyButton value={site.serverApi.endpoint} variant="ghost" size="sm" />
         </div>
         <div className={ROW}>
-          <dt className="col-span-2 text-mute-2 @2xl/main:col-span-1">伺服器金鑰</dt>
+          <dt className="col-span-2 text-mute-2 @2xl/main:col-span-1">{m("key")}</dt>
           <dd className="flex min-w-0 flex-wrap items-center gap-2">
             {site.serverApi.hasKey ? (
               <Badge tone="green" dot>
-                已產生
+                {m("generated")}
               </Badge>
             ) : (
-              <Badge>尚未產生</Badge>
+              <Badge>{m("notGenerated")}</Badge>
             )}
           </dd>
           {editable ? (
             <Button icon={Refresh01Icon} loading={rotate.isPending} onClick={() => rotate.mutate({ siteId: site.id })}>
-              {site.serverApi.hasKey ? "產生新金鑰" : "產生金鑰"}
+              {site.serverApi.hasKey ? m("rotate") : m("generate")}
             </Button>
           ) : (
             <span />
@@ -58,10 +88,10 @@ export function ServerApiSection({ site, editable }: { readonly site: SiteDetail
       </dl>
       {rotate.data ? (
         <div className="grid gap-3">
-          <Notice tone="warn" title="這把金鑰只會顯示這一次">
-            請現在存到伺服器的環境變數。前一把金鑰在下次輪替前仍然有效。
+          <Notice tone="warn" title={m("onceTitle")}>
+            {m("onceBody")}
           </Notice>
-          <CodeBlock title="伺服器金鑰" value={rotate.data.key} wrap />
+          <CodeBlock title={m("key")} value={rotate.data.key} wrap />
         </div>
       ) : null}
     </SettingsCard>

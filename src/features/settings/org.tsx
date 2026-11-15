@@ -7,11 +7,45 @@ import { Button } from "../../components/ui/button.js";
 import { FooterEnd, SettingsCard } from "../../components/ui/card.js";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog.js";
 import { Field, Input } from "../../components/ui/field.js";
+import { messages } from "../../i18n/index.js";
 import { setActiveOrg } from "../../org.js";
 import { lastSite } from "../../shell/preferences.js";
 import { canAdmin, useCurrentOrg } from "../../lib/active-org.js";
 import { useDraft } from "./draft.js";
 import { LockedNote, SaveStatus } from "./save-status.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "組織資料",
+    adminsOnly: "只有管理員和擁有者可以修改組織資料",
+    save: "儲存",
+    avatarHint: "PNG、JPG 或 SVG，建議 256 × 256 以上。",
+    name: "組織名稱",
+    nameHint: "通常是公司或品牌名稱。",
+    delete: "刪除組織",
+    deleteBody: "{org}的 {n} 個網站、目標、報表、金鑰與資料一併刪除，無法復原。",
+    deleteBodyNoSites: "{org}的目標、報表、金鑰與資料一併刪除，無法復原。",
+    ownersOnly: "只有擁有者可以刪除",
+    deleteTitle: "刪除{org}？",
+    deleteConfirmBody: "組織裡的網站、目標、報表、金鑰與資料一併刪除，所有成員都會失去存取，無法復原。訂閱會立即取消，不再扣款。",
+    deleteConfirm: "永久刪除組織",
+  },
+  en: {
+    title: "Organization details",
+    adminsOnly: "Only admins and owners can edit the organization's details",
+    save: "Save",
+    avatarHint: "PNG, JPG or SVG, at least 256 × 256 recommended.",
+    name: "Organization name",
+    nameHint: "Usually your company or brand name.",
+    delete: "Delete organization",
+    deleteBody: { one: "{org}'s {n} site, goals, reports, keys and data are deleted with it, and can't be recovered.", other: "{org}'s {n} sites, goals, reports, keys and data are deleted with it, and can't be recovered." },
+    deleteBodyNoSites: "{org}'s goals, reports, keys and data are deleted with it, and can't be recovered.",
+    ownersOnly: "Only owners can delete it",
+    deleteTitle: "Delete {org}?",
+    deleteConfirmBody: "The organization's sites, goals, reports, keys and data are deleted, every member loses access, and it can't be recovered. The subscription is canceled immediately, with no further charges.",
+    deleteConfirm: "Delete organization permanently",
+  },
+});
 
 export function OrgProfileCard() {
   const org = useCurrentOrg();
@@ -26,14 +60,14 @@ export function OrgProfileCard() {
   };
   return (
     <SettingsCard
-      title="組織資料"
+      title={m("title")}
       footer={
         <>
-          <SaveStatus error={update.error ?? avatar.error} saved={update.isSuccess && !dirty} hint={editable ? undefined : "只有管理員和擁有者可以修改組織資料"} />
+          <SaveStatus error={update.error ?? avatar.error} saved={update.isSuccess && !dirty} hint={editable ? undefined : m("adminsOnly")} />
           {editable ? (
             <FooterEnd>
               <Button type="submit" form={formId} variant="primary" disabled={!dirty || !name.trim()} loading={update.isPending}>
-                儲存
+                {m("save")}
               </Button>
             </FooterEnd>
           ) : null}
@@ -44,12 +78,12 @@ export function OrgProfileCard() {
         kind="org"
         name={org.name}
         image={org.avatar}
-        hint="PNG、JPG 或 SVG，建議 256 × 256 以上。"
+        hint={m("avatarHint")}
         disabled={!editable}
         onChange={(image) => avatar.mutateAsync({ avatar: image })}
       />
       <form id={formId} onSubmit={save}>
-        <Field label="組織名稱" hint="通常是公司或品牌名稱。" htmlFor={`${formId}-name`} className="max-w-[420px]">
+        <Field label={m("name")} hint={m("nameHint")} htmlFor={`${formId}-name`} className="max-w-[420px]">
           <Input id={`${formId}-name`} value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} disabled={!editable} />
         </Field>
       </form>
@@ -63,19 +97,18 @@ export function DeleteOrgCard() {
   const [open, setOpen] = useState(false);
   const remove = useActionMutation("deleteOrg");
   const isOwner = org.role === "owner";
-  const siteCount = sites.length > 0 ? `的 ${sites.length} 個網站、` : "的";
   return (
     <>
       <SettingsCard
         tone="danger"
-        title="刪除組織"
-        description={`${org.name}${siteCount}目標、報表、金鑰與資料一併刪除，無法復原。`}
+        title={m("delete")}
+        description={sites.length > 0 ? m("deleteBody", { org: org.name, n: sites.length }) : m("deleteBodyNoSites", { org: org.name })}
         footer={
           <>
-            {isOwner ? null : <LockedNote>只有擁有者可以刪除</LockedNote>}
+            {isOwner ? null : <LockedNote>{m("ownersOnly")}</LockedNote>}
             <FooterEnd>
               <Button variant="danger" icon={Delete02Icon} disabled={!isOwner} onClick={() => setOpen(true)}>
-                刪除組織
+                {m("delete")}
               </Button>
             </FooterEnd>
           </>
@@ -87,9 +120,9 @@ export function DeleteOrgCard() {
           setOpen(next);
           if (!next) remove.reset();
         }}
-        title={`刪除${org.name}？`}
-        description="組織裡的網站、目標、報表、金鑰與資料一併刪除，所有成員都會失去存取，無法復原。訂閱會立即取消，不再扣款。"
-        confirmLabel="永久刪除組織"
+        title={m("deleteTitle", { org: org.name })}
+        description={m("deleteConfirmBody")}
+        confirmLabel={m("deleteConfirm")}
         typeToConfirm={org.name}
         busy={remove.isPending}
         error={remove.error}

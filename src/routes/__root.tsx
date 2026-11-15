@@ -5,6 +5,7 @@ import { agentPanel } from "../agent/views.js";
 import { withSignIn } from "../auth/sign-in-gate.js";
 import { Toaster } from "../components/ui/toast.js";
 import { IN_DEMO } from "../demo.js";
+import { useLocaleSync } from "../i18n/switch.js";
 
 export const Route = createRootRouteWithContext<ParlorRouterContext>()({
   staticData: {
@@ -14,7 +15,12 @@ export const Route = createRootRouteWithContext<ParlorRouterContext>()({
   component: Root,
 });
 
-const Gated = withSignIn(() => <Outlet />);
+const Gated = withSignIn(SignedIn);
+
+function SignedIn() {
+  useLocaleSync();
+  return <Outlet />;
+}
 
 function Root() {
   return (

@@ -8,6 +8,12 @@ import {
   OPERATORS,
   type Range,
 } from "../../../analytics/index.js";
+import { messages, t } from "../../i18n/index.js";
+
+const m = messages({
+  "zh-TW": { previous: "前一期間", none: "不比較", minute: "每分鐘", hour: "每小時", day: "每日", week: "每週", month: "每月" },
+  en: { previous: "Previous period", none: "No comparison", minute: "Per minute", hour: "Hourly", day: "Daily", week: "Weekly", month: "Monthly" },
+});
 
 /**
  * What every site page shares, kept in the URL so a view can be linked, reloaded or set by an
@@ -17,20 +23,20 @@ export const RANGE_KEYS = ["today", "yesterday", "7d", "30d", "90d", "this_month
 export type RangeKey = (typeof RANGE_KEYS)[number];
 
 export const RANGE_LABELS: Readonly<Record<RangeKey, string>> = {
-  today: "今天",
-  yesterday: "昨天",
-  "7d": "近 7 天",
-  "30d": "近 30 天",
-  "90d": "近 90 天",
-  this_month: "本月",
-  last_month: "上個月",
-  "12mo": "近 12 個月",
-  all_time: "全部時間",
+  today: t("range.today"),
+  yesterday: t("range.yesterday"),
+  "7d": t("range.7d"),
+  "30d": t("range.30d"),
+  "90d": t("range.90d"),
+  this_month: t("range.this_month"),
+  last_month: t("range.last_month"),
+  "12mo": t("range.12mo"),
+  all_time: t("range.all_time"),
 };
 
 export const COMPARE_KEYS = ["previous", "none"] as const;
 export type CompareKey = (typeof COMPARE_KEYS)[number];
-export const COMPARE_LABELS: Readonly<Record<CompareKey, string>> = { previous: "前一期間", none: "不比較" };
+export const COMPARE_LABELS: Readonly<Record<CompareKey, string>> = { previous: m("previous"), none: m("none") };
 
 export function rangeOf(key: RangeKey): Range {
   switch (key) {
@@ -62,7 +68,7 @@ export function intervalOf(search: Pick<ReportSearch, "range">): Interval {
   return RANGE_INTERVALS[search.range];
 }
 
-export const INTERVAL_LABELS: Readonly<Record<Interval, string>> = { minute: "每分鐘", hour: "每小時", day: "每日", week: "每週", month: "每月" };
+export const INTERVAL_LABELS: Readonly<Record<Interval, string>> = { minute: m("minute"), hour: m("hour"), day: m("day"), week: m("week"), month: m("month") };
 
 /** Ranges that include today keep refreshing while open. */
 export function isLive(range: RangeKey): boolean {

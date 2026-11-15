@@ -8,6 +8,7 @@ import { Button, ButtonLink } from "../../components/ui/button.js";
 import type { NoticeTone } from "../../components/ui/feedback.js";
 import { FormError } from "../../components/ui/field.js";
 import { BANNER_TONES, PageBanner } from "../../components/ui/page-banner.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber } from "../../lib/format.js";
 import { activeOrg } from "../../org.js";
@@ -16,6 +17,53 @@ import { clock, monthDay } from "../settings/dates.js";
 import { lockDeadline, lockedNow } from "./lock.js";
 import { daysUntil } from "./pace.js";
 import { scrollToPlans, usePortal } from "./redirects.js";
+
+const m = messages({
+  "zh-TW": {
+    checkoutDone: "付款完成，正在等 Polar 確認",
+    overQuotaTrial: "試用的 {n} 個事件已用完，資料收集已暫停",
+    overQuotaPeriod: "本期的 {n} 個事件已用完，資料收集已暫停",
+    upgrade: "升級方案",
+    choosePlan: "選擇方案",
+    atLimit: "已達方案上限",
+    canceling: "訂閱會在 {date} 結束",
+    resume: "恢復訂閱",
+    trialEnding: "試用還剩 {n} 天，{date} {time} 結束",
+    trialEnded: "試用已結束",
+    paymentFailed: "上次扣款失敗",
+    ended: "訂閱已結束",
+    retrying: "Polar 正在重試",
+    stopped: "資料收集已暫停",
+    updatePayment: "更新付款方式",
+    resubscribe: "重新訂閱",
+    locked: "{what}，報表已暫停使用",
+    lockedDeletes: "{what}，報表已暫停使用，資料將在 {date} 刪除",
+    countdown: "{what}，{meanwhile}，{deadline}將無法查看報表",
+    show: "{reminder}，顯示提示",
+  },
+  en: {
+    checkoutDone: "Payment complete. Waiting for Polar to confirm",
+    overQuotaTrial: "The trial's {n} events are used up, so data collection is paused",
+    overQuotaPeriod: "This period's {n} events are used up, so data collection is paused",
+    upgrade: "Upgrade plan",
+    choosePlan: "Choose a plan",
+    atLimit: "Plan limit reached",
+    canceling: "Your subscription ends on {date}",
+    resume: "Resume subscription",
+    trialEnding: { one: "{n} day left in your trial; it ends {date} {time}", other: "{n} days left in your trial; it ends {date} {time}" },
+    trialEnded: "Trial ended",
+    paymentFailed: "Last payment failed",
+    ended: "Subscription ended",
+    retrying: "Polar is retrying",
+    stopped: "data collection is paused",
+    updatePayment: "Update payment method",
+    resubscribe: "Resubscribe",
+    locked: "{what}, so reports are paused",
+    lockedDeletes: "{what}, so reports are paused. Data will be deleted on {date}",
+    countdown: "{what}: {meanwhile}, and reports become unavailable {deadline}",
+    show: "{reminder}, show notice",
+  },
+});
 
 const TRIAL_ENDING_MS = 3 * 86_400_000;
 
@@ -38,7 +86,7 @@ const isSubscribed = (billing: BillingSummary) => billing.status === "active" ||
 export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number, checkoutDone = false): BannerState | null {
   const owner = <T,>(value: T) => (isOwner ? value : undefined);
   if (checkoutDone && !isSubscribed(billing)) {
-    return { key: "checkout_done", tone: "ok", icon: CheckmarkCircle02Icon, title: "付款完成，正在等 Polar 確認", pinned: false };
+    return { key: "checkout_done", tone: "ok", icon: CheckmarkCircle02Icon, title: m("checkoutDone"), pinned: false };
   }
   if (billing.graceEndsAt) return unpaidBanner(billing, billing.graceEndsAt, isOwner, now);
   if (!billing.collecting && billing.stopReason === "over_quota") {
@@ -47,10 +95,10 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
       key: `over_quota:${billing.period.start}`,
       tone: "error",
       icon: PauseCircleIcon,
-      title: `${billing.status === "trialing" ? "試用" : "本期"}的 ${formatNumber(billing.plan.monthlyEvents)} 個事件已用完，資料收集已暫停`,
-      action: owner({ label: subscribed ? "升級方案" : "選擇方案", kind: "plans", look: "primary" } as const),
+      title: m(billing.status === "trialing" ? "overQuotaTrial" : "overQuotaPeriod", { n: formatNumber(billing.plan.monthlyEvents) }),
+      action: owner({ label: subscribed ? m("upgrade") : m("choosePlan"), kind: "plans", look: "primary" } as const),
       pinned: false,
-      reminder: "已達方案上限",
+      reminder: m("atLimit"),
     };
   }
   if (billing.status === "active" && billing.cancelAtPeriodEnd) {
@@ -58,8 +106,8 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
       key: `canceling:${billing.period.end}`,
       tone: "info",
       icon: InformationCircleIcon,
-      title: `訂閱會在 ${monthDay(billing.period.end)} 結束`,
-      action: billing.canManageInPortal ? owner({ label: "恢復訂閱", kind: "portal", look: "secondary" } as const) : undefined,
+      title: m("canceling", { date: monthDay(billing.period.end) }),
+      action: billing.canManageInPortal ? owner({ label: m("resume"), kind: "portal", look: "secondary" } as const) : undefined,
       pinned: false,
     };
   }
@@ -70,8 +118,8 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
         key: `trial_ending:${billing.trialEndsAt}`,
         tone: "warn",
         icon: Clock01Icon,
-        title: `試用還剩 ${daysUntil(billing.trialEndsAt, now)} 天，${monthDay(billing.trialEndsAt)} ${clock(billing.trialEndsAt)} 結束`,
-        action: { label: "選擇方案", kind: "plans", look: "primary" },
+        title: m("trialEnding", { n: daysUntil(billing.trialEndsAt, now), date: monthDay(billing.trialEndsAt), time: clock(billing.trialEndsAt) }),
+        action: { label: m("choosePlan"), kind: "plans", look: "primary" },
         pinned: false,
       };
     }
@@ -85,21 +133,23 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
  */
 function unpaidBanner(billing: BillingSummary, graceEndsAt: string, isOwner: boolean, now: number): BannerState {
   const pastDue = billing.status === "past_due";
-  const what = billing.status === "trialing" ? "試用已結束" : pastDue ? "上次扣款失敗" : "訂閱已結束";
-  const meanwhile = pastDue ? "Polar 正在重試" : "資料收集已暫停";
+  const what = billing.status === "trialing" ? m("trialEnded") : pastDue ? m("paymentFailed") : m("ended");
+  const meanwhile = pastDue ? m("retrying") : m("stopped");
   const locked = lockedNow(billing, now);
   const fix: BannerState["action"] = pastDue
     ? billing.canManageInPortal
-      ? { label: "更新付款方式", kind: "portal", look: "primary" }
+      ? { label: m("updatePayment"), kind: "portal", look: "primary" }
       : undefined
-    : { label: billing.status === "canceled" ? "重新訂閱" : "選擇方案", kind: "plans", look: "primary" };
+    : { label: billing.status === "canceled" ? m("resubscribe") : m("choosePlan"), kind: "plans", look: "primary" };
   return {
     key: `unpaid:${graceEndsAt}`,
     tone: "error",
     icon: locked ? SquareLock02Icon : pastDue ? CreditCardIcon : PauseCircleIcon,
     title: locked
-      ? `${what}，報表已暫停使用${billing.deletesAt ? `，資料將在 ${monthDay(billing.deletesAt)} 刪除` : ""}`
-      : `${what}，${meanwhile}，${lockDeadline(graceEndsAt, now)}將無法查看報表`,
+      ? billing.deletesAt
+        ? m("lockedDeletes", { what, date: monthDay(billing.deletesAt) })
+        : m("locked", { what })
+      : m("countdown", { what, meanwhile, deadline: lockDeadline(graceEndsAt, now) }),
     action: isOwner ? fix : undefined,
     pinned: true,
   };
@@ -162,7 +212,7 @@ export function BillingReminder() {
     <button
       type="button"
       onClick={notice.restore}
-      aria-label={`${notice.state.reminder}，顯示提示`}
+      aria-label={m("show", { reminder: notice.state.reminder ?? "" })}
       className={cx("inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-12.5 font-medium outline-none focus-visible:shadow-focus", look.pill)}
     >
       <Icon icon={notice.state.icon} size={15} className={cx("pixel-center", look.icon)} />

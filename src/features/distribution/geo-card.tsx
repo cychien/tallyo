@@ -8,6 +8,7 @@ import { WorldMap } from "../../components/charts/world-map.js";
 import { Card } from "../../components/ui/card.js";
 import { Segmented } from "../../components/ui/choice.js";
 import { Skeleton } from "../../components/ui/feedback.js";
+import { messages } from "../../i18n/index.js";
 import { countryName, flagEmoji } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
 import { formatPercent } from "../../lib/format.js";
@@ -22,13 +23,26 @@ import type { DistributionPage } from "./page.js";
 import { type CardRanking, RankingBars, rankingRows, useRanking } from "./ranking.js";
 import type { GeoTab } from "./view.js";
 
-const TAB_LABELS: Readonly<Record<GeoTab, string>> = { map: "地圖", country: "國家", region: "地區", city: "城市" };
+const m = messages({
+  "zh-TW": {
+    map: "地圖", country: "國家", region: "地區", city: "城市",
+    countryRanking: "國家排行", regionRanking: "地區排行", cityRanking: "城市排行",
+    metric: "地區的指標", dimension: "地區維度", mapLabel: "各國{metric}地圖",
+  },
+  en: {
+    map: "Map", country: "Country", region: "Region", city: "City",
+    countryRanking: "Top countries", regionRanking: "Top regions", cityRanking: "Top cities",
+    metric: "Metric for locations", dimension: "Location dimension", mapLabel: "{metric} by country",
+  },
+});
+
+const TAB_LABELS: Readonly<Record<GeoTab, string>> = { map: m("map"), country: m("country"), region: m("region"), city: m("city") };
 const COUNTRY_LIMIT = 250;
 
 /** The map is the country ranking drawn on a map, so it saves as that ranking. */
 export function geoRanking(tab: GeoTab): CardRanking {
   const dimension = tab === "map" ? "country" : tab;
-  return { dimension, options: { detail: "revenue", limit: dimension === "country" ? COUNTRY_LIMIT : 50 }, label: `${TAB_LABELS[dimension]}排行` };
+  return { dimension, options: { detail: "revenue", limit: dimension === "country" ? COUNTRY_LIMIT : 50 }, label: m(dimension === "country" ? "countryRanking" : dimension === "region" ? "regionRanking" : "cityRanking") };
 }
 
 /** Where visitors are: a world map of countries, or countries, regions or cities ranked. */
@@ -62,13 +76,13 @@ export function GeoCard({
         end={
           <>
             {onSave ? <SaveChartButton chart={spec.label} onClick={onSave} /> : null}
-            <MetricMenu label="地區的指標" value={metric} onChange={(next) => onChange({ geoMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ geoMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
           </>
         }
       >
         <Segmented
           size="sm"
-          label="地區維度"
+          label={m("dimension")}
           value={tab}
           onChange={(next) => onChange({ geo: next })}
           options={(Object.keys(TAB_LABELS) as GeoTab[]).map((value) => ({ value, label: TAB_LABELS[value] }))}
@@ -106,7 +120,7 @@ function MapBody({
   return (
     <div aria-busy={stale || undefined} className={cx("flex flex-1 flex-col", settling(stale))}>
       <WorldMap
-        label={`各國${labelOf(metric, page.goals)}地圖`}
+        label={m("mapLabel", { metric: labelOf(metric, page.goals) })}
         values={values}
         marker={leader ? { code: leader.value, label: `${countryName(leader.value)} ${summary(leader.values[metric])}` } : undefined}
         onSelect={(code) => page.filterBy("country", code)}

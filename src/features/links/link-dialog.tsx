@@ -11,8 +11,70 @@ import { Disclosure } from "../../components/ui/disclosure.js";
 import { Field, FormError, Input } from "../../components/ui/field.js";
 import { Dialog } from "../../components/ui/overlay.js";
 import { toast } from "../../components/ui/toast.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { downloadQr, LinkQr } from "./qr.js";
+
+const m = messages({
+  "zh-TW": {
+    nameMissing: "請輸入名稱",
+    codeInvalid: "只能用小寫英文、數字和 -，頭尾不能是 -",
+    codeTaken: "這個短網址已經有連結了",
+    saved: "已儲存",
+    savedHint: "已經分享出去的短網址會跟著更新。",
+    createdCopied: "連結已建立並複製",
+    created: "連結已建立",
+    edit: "編輯追蹤連結",
+    create: "建立追蹤連結",
+    cancel: "取消",
+    save: "儲存",
+    createCopy: "建立並複製連結",
+    destination: "點下去會到哪",
+    name: "名稱",
+    namePlaceholder: "Mia 雙 11 限動",
+    owner: "對象",
+    optional: "選填",
+    ownerLinks: "{n} 條",
+    ownerPlaceholder: "網紅、媒體或你的渠道",
+    tags: "標籤",
+    utm: "UTM 參數",
+    shared: "分享出去的連結",
+    available: "· 可以使用",
+    shortUrl: "短網址",
+    removeTag: "移除標籤 {tag}",
+    addTag: "新增標籤",
+    tagsPlaceholder: "網紅、雙 11",
+  },
+  en: {
+    nameMissing: "Enter a name",
+    codeInvalid: "Use only lowercase letters, numbers and -, not starting or ending with -",
+    codeTaken: "This short link is already taken",
+    saved: "Saved",
+    savedHint: "Short links already shared update along with it.",
+    createdCopied: "Link created and copied",
+    created: "Link created",
+    edit: "Edit tracked link",
+    create: "Create tracked link",
+    cancel: "Cancel",
+    save: "Save",
+    createCopy: "Create and copy link",
+    destination: "Where it goes",
+    name: "Name",
+    namePlaceholder: "Mia's 11.11 story",
+    owner: "Partner",
+    optional: "Optional",
+    ownerLinks: { one: "{n} link", other: "{n} links" },
+    ownerPlaceholder: "An influencer, a publication or your own channel",
+    tags: "Tags",
+    utm: "UTM parameters",
+    shared: "The link you share",
+    available: "· Available",
+    shortUrl: "Short link",
+    removeTag: "Remove tag {tag}",
+    addTag: "Add tag",
+    tagsPlaceholder: "influencer, 11.11",
+  },
+});
 
 interface LinkDialogProps {
   readonly siteId: string;
@@ -75,8 +137,8 @@ function LinkForm({ siteId, siteDomain, list, open, onOpenChange, editing }: Lin
   const full = /^https?:\/\//i.test(destination.trim());
   const domain = siteDomain.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
 
-  const nameError = name.trim() ? null : "請輸入名稱";
-  const codeError = editing ? null : !codeValid ? "只能用小寫英文、數字和 -，頭尾不能是 -" : availability.data?.available === false && checked === code ? "這個短網址已經有連結了" : null;
+  const nameError = name.trim() ? null : m("nameMissing");
+  const codeError = editing ? null : !codeValid ? m("codeInvalid") : availability.data?.available === false && checked === code ? m("codeTaken") : null;
   const shown = (error: string | null) => (attempted ? error : null);
 
   const submit = async (event: FormEvent) => {
@@ -93,13 +155,13 @@ function LinkForm({ siteId, siteDomain, list, open, onOpenChange, editing }: Lin
     };
     if (editing) {
       await update.mutateAsync({ ...common, linkId: editing.id });
-      toast({ title: "已儲存", description: "已經分享出去的短網址會跟著更新。" });
+      toast({ title: m("saved"), description: m("savedHint") });
       onOpenChange(false);
       return;
     }
     const created = await create.mutateAsync({ ...common, code });
     const copied = created.shortUrl ? await navigator.clipboard.writeText(created.shortUrl).then(() => true, () => false) : false;
-    toast({ title: copied ? "連結已建立並複製" : "連結已建立", description: created.shortUrl ?? undefined });
+    toast({ title: copied ? m("createdCopied") : m("created"), description: created.shortUrl ?? undefined });
     onOpenChange(false);
   };
 
@@ -107,21 +169,21 @@ function LinkForm({ siteId, siteDomain, list, open, onOpenChange, editing }: Lin
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? "編輯追蹤連結" : "建立追蹤連結"}
+      title={editing ? m("edit") : m("create")}
       width={560}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            取消
+            {m("cancel")}
           </Button>
           <Button variant="primary" type="submit" form={formId} loading={busy}>
-            {editing ? "儲存" : "建立並複製連結"}
+            {editing ? m("save") : m("createCopy")}
           </Button>
         </>
       }
     >
       <form id={formId} onSubmit={(event) => void submit(event).catch(() => {})} className="grid gap-[18px]">
-        <Field label="點下去會到哪" htmlFor={`${formId}-destination`}>
+        <Field label={m("destination")} htmlFor={`${formId}-destination`}>
           <Input
             id={`${formId}-destination`}
             size="lg"
@@ -132,25 +194,25 @@ function LinkForm({ siteId, siteDomain, list, open, onOpenChange, editing }: Lin
             placeholder={full ? undefined : "collections/sale"}
           />
         </Field>
-        <Field label="名稱" htmlFor={`${formId}-name`} error={shown(nameError)}>
-          <Input id={`${formId}-name`} value={name} onChange={(event) => setName(event.target.value)} placeholder="Mia 雙 11 限動" aria-invalid={Boolean(shown(nameError))} maxLength={120} />
+        <Field label={m("name")} htmlFor={`${formId}-name`} error={shown(nameError)}>
+          <Input id={`${formId}-name`} value={name} onChange={(event) => setName(event.target.value)} placeholder={m("namePlaceholder")} aria-invalid={Boolean(shown(nameError))} maxLength={120} />
         </Field>
         <div className="grid gap-[18px] sm:grid-cols-2">
-          <Field label="對象" optional="選填" htmlFor={`${formId}-owner`}>
+          <Field label={m("owner")} optional={m("optional")} htmlFor={`${formId}-owner`}>
             <Autocomplete
               id={`${formId}-owner`}
               value={owner}
               onChange={setOwner}
-              items={list.owners.map((item) => ({ value: item.name, hint: `${item.links} 條` }))}
-              placeholder="網紅、媒體或你的渠道"
-              label="對象"
+              items={list.owners.map((item) => ({ value: item.name, hint: m("ownerLinks", { n: item.links }) }))}
+              placeholder={m("ownerPlaceholder")}
+              label={m("owner")}
             />
           </Field>
-          <Field label="標籤" optional="選填">
+          <Field label={m("tags")} optional={m("optional")}>
             <TagsInput tags={tags} onChange={setTags} />
           </Field>
         </div>
-        <Disclosure icon={Tag01Icon} title="UTM 參數" optional="選填" defaultOpen={UTM_FIELDS.some((field) => utm[field] !== "")}>
+        <Disclosure icon={Tag01Icon} title={m("utm")} optional={m("optional")} defaultOpen={UTM_FIELDS.some((field) => utm[field] !== "")}>
           <div className="grid gap-3 sm:grid-cols-2">
             {UTM_FIELDS.map((field) => (
               <Field key={field} label={<span className="font-mono text-12">utm_{field}</span>} htmlFor={`${formId}-utm-${field}`}>
@@ -163,8 +225,8 @@ function LinkForm({ siteId, siteDomain, list, open, onOpenChange, editing }: Lin
           <LinkQr value={shortUrl} className="size-[76px] shrink-0 rounded-lg p-1 shadow-[inset_0_0_0_1px_var(--color-line-3)]" />
           <div className="grid min-w-0 flex-1 gap-1">
             <span className="flex items-center gap-2 text-12 text-mute-2">
-              分享出去的連結
-              {!editing && codeValid && availability.data?.available && checked === code ? <span className="text-brand-ink">· 可以使用</span> : null}
+              {m("shared")}
+              {!editing && codeValid && availability.data?.available && checked === code ? <span className="text-brand-ink">{m("available")}</span> : null}
             </span>
             <span className="flex min-w-0 items-center font-mono text-13.5">
               <span className="shrink-0 text-mute-2">
@@ -174,7 +236,7 @@ function LinkForm({ siteId, siteDomain, list, open, onOpenChange, editing }: Lin
                 <span className="truncate font-medium text-ink">{editing.code}</span>
               ) : (
                 <input
-                  aria-label="短網址"
+                  aria-label={m("shortUrl")}
                   value={code}
                   onChange={(event) => setCode(event.target.value.toLowerCase())}
                   className={cx("ml-0.5 h-7 min-w-0 flex-1 rounded-md bg-white px-1.5 font-medium text-ink shadow-field outline-none focus:shadow-focus", shown(codeError) && "shadow-[inset_0_0_0_1px_var(--color-danger)]")}
@@ -217,18 +279,18 @@ function TagsInput({ tags, onChange }: { readonly tags: readonly string[]; reado
         {tags.map((tag) => (
           <span key={tag} className="flex h-6 items-center gap-1 rounded-md bg-well pr-1 pl-2 text-12.5 text-ink-2">
             {tag}
-            <button type="button" aria-label={`移除標籤 ${tag}`} onClick={() => onChange(tags.filter((item) => item !== tag))} className="grid size-4 place-items-center rounded-sm text-faint hover:text-ink">
+            <button type="button" aria-label={m("removeTag", { tag })} onClick={() => onChange(tags.filter((item) => item !== tag))} className="grid size-4 place-items-center rounded-sm text-faint hover:text-ink">
               ×
             </button>
           </span>
         ))}
         <input
-          aria-label="新增標籤"
+          aria-label={m("addTag")}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
           onBlur={() => add(text)}
-          placeholder={tags.length === 0 ? "網紅、雙 11" : ""}
+          placeholder={tags.length === 0 ? m("tagsPlaceholder") : ""}
           className="h-7 min-w-16 flex-1 bg-transparent text-13.5 outline-none placeholder:text-faint"
         />
     </div>

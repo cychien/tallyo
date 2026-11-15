@@ -6,8 +6,60 @@ import { SplitHeading, SplitNote } from "../../components/split-layout.js";
 import { Button, ButtonLink } from "../../components/ui/button.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { Field, Input, PasswordInput } from "../../components/ui/field.js";
+import { messages } from "../../i18n/index.js";
 import { failureMessage, newPasswordError } from "./flow.js";
 import { PasswordRules } from "./password-rules.js";
+
+const m = messages({
+  "zh-TW": {
+    checkInbox: "請查看你的信箱",
+    sent: "如果 {email} 有 Tallyo 帳號，重設連結已經寄出，1 小時內有效。",
+    notReceived: "沒收到的話，看看垃圾郵件匣，或 {resend}。",
+    resend: "重新寄送",
+    backToSignIn: "回到登入",
+    resetTitle: "重設密碼",
+    resetBody: "輸入你的 Email，我們會寄一封重設連結給你。",
+    sendLink: "寄送重設連結",
+    remembered: "想起密碼了？",
+    signIn: "登入",
+    expiredTitle: "這個連結已失效",
+    expiredBody: "重設連結 1 小時內有效，而且只能用一次。請重新寄一封。",
+    resendLink: "重新寄送重設連結",
+    doneTitle: "密碼已重設",
+    doneBody: "其他裝置上的登入都已登出。用新密碼登入吧。",
+    toSignIn: "前往登入",
+    newTitle: "設定新密碼",
+    newBody: "設定後，其他裝置上的登入都會登出。",
+    newPassword: "新密碼",
+    again: "再輸入一次新密碼",
+    mismatch: "兩次輸入的密碼不一樣",
+    confirm: "確認新密碼",
+  },
+  en: {
+    checkInbox: "Check your inbox",
+    sent: "If {email} has a Tallyo account, a reset link is on its way. It's valid for 1 hour.",
+    notReceived: "Didn't get it? Check your spam folder, or {resend}.",
+    resend: "send it again",
+    backToSignIn: "Back to sign in",
+    resetTitle: "Reset your password",
+    resetBody: "Enter your email and we'll send you a reset link.",
+    sendLink: "Send reset link",
+    remembered: "Remembered your password?",
+    signIn: "Sign in",
+    expiredTitle: "This link is no longer valid",
+    expiredBody: "Reset links are valid for 1 hour and work only once. Request a new one.",
+    resendLink: "Send a new reset link",
+    doneTitle: "Password reset",
+    doneBody: "You've been signed out on other devices. Sign in with your new password.",
+    toSignIn: "Go to sign in",
+    newTitle: "Set a new password",
+    newBody: "Once it's set, you'll be signed out on other devices.",
+    newPassword: "New password",
+    again: "Enter the new password again",
+    mismatch: "The passwords don't match",
+    confirm: "Confirm new password",
+  },
+});
 
 /** Asks for the address and mails a reset link; says the same whether or not it has an account. */
 export function ForgotPassword({ email: prefill }: { readonly email: string | undefined }) {
@@ -34,15 +86,17 @@ export function ForgotPassword({ email: prefill }: { readonly email: string | un
   if (sentTo) {
     return (
       <>
-        <SplitHeading title="請查看你的信箱">
-          如果 <b className="font-semibold text-ink">{sentTo}</b> 有 Tallyo 帳號，重設連結已經寄出，1 小時內有效。
+        <SplitHeading title={m("checkInbox")}>
+          {m.rich("sent", { email: <b className="font-semibold text-ink">{sentTo}</b> })}
         </SplitHeading>
         <p className="mt-5 text-13.5 leading-[22px] text-mute">
-          沒收到的話，看看垃圾郵件匣，或{" "}
-          <button type="button" disabled={busy} onClick={() => void send(sentTo)} className="font-medium text-brand hover:underline underline-offset-2 disabled:opacity-50">
-            重新寄送
-          </button>
-          。
+          {m.rich("notReceived", {
+            resend: (
+              <button type="button" disabled={busy} onClick={() => void send(sentTo)} className="font-medium text-brand hover:underline underline-offset-2 disabled:opacity-50">
+                {m("resend")}
+              </button>
+            ),
+          })}
         </p>
         {error ? (
           <Notice tone="error" className="mt-[18px]">
@@ -50,14 +104,14 @@ export function ForgotPassword({ email: prefill }: { readonly email: string | un
           </Notice>
         ) : null}
         <ButtonLink to="/sign-in" search={{ email: sentTo }} size="lg" className="mt-7 w-full">
-          回到登入
+          {m("backToSignIn")}
         </ButtonLink>
       </>
     );
   }
   return (
     <>
-      <SplitHeading title="重設密碼">輸入你的 Email，我們會寄一封重設連結給你。</SplitHeading>
+      <SplitHeading title={m("resetTitle")}>{m("resetBody")}</SplitHeading>
       <form onSubmit={submit} className="mt-7">
         <Field label="Email" htmlFor="forgot-email">
           <Input id="forgot-email" name="email" type="email" size="lg" placeholder="you@company.com" autoComplete="email" defaultValue={prefill} autoFocus required />
@@ -68,11 +122,11 @@ export function ForgotPassword({ email: prefill }: { readonly email: string | un
           </Notice>
         ) : null}
         <Button type="submit" variant="primary" size="lg" loading={busy} className="mt-6 w-full">
-          寄送重設連結
+          {m("sendLink")}
         </Button>
       </form>
       <SplitNote>
-        想起密碼了？ <Link to="/sign-in" search={{ email: prefill }}>登入</Link>
+        {m("remembered")} <Link to="/sign-in" search={{ email: prefill }}>{m("signIn")}</Link>
       </SplitNote>
     </>
   );
@@ -91,12 +145,12 @@ export function ResetPassword({ token, error: linkError }: { readonly token: str
   if (!token || linkError) {
     return (
       <>
-        <SplitHeading title="這個連結已失效">重設連結 1 小時內有效，而且只能用一次。請重新寄一封。</SplitHeading>
+        <SplitHeading title={m("expiredTitle")}>{m("expiredBody")}</SplitHeading>
         <ButtonLink to="/forgot-password" variant="primary" size="lg" className="mt-7 w-full">
-          重新寄送重設連結
+          {m("resendLink")}
         </ButtonLink>
         <SplitNote>
-          想起密碼了？ <Link to="/sign-in">登入</Link>
+          {m("remembered")} <Link to="/sign-in">{m("signIn")}</Link>
         </SplitNote>
       </>
     );
@@ -104,9 +158,9 @@ export function ResetPassword({ token, error: linkError }: { readonly token: str
   if (done) {
     return (
       <>
-        <SplitHeading title="密碼已重設">其他裝置上的登入都已登出。用新密碼登入吧。</SplitHeading>
+        <SplitHeading title={m("doneTitle")}>{m("doneBody")}</SplitHeading>
         <ButtonLink to="/sign-in" variant="primary" size="lg" className="mt-7 w-full">
-          前往登入
+          {m("toSignIn")}
         </ButtonLink>
       </>
     );
@@ -127,18 +181,18 @@ export function ResetPassword({ token, error: linkError }: { readonly token: str
   };
   return (
     <>
-      <SplitHeading title="設定新密碼">設定後，其他裝置上的登入都會登出。</SplitHeading>
+      <SplitHeading title={m("newTitle")}>{m("newBody")}</SplitHeading>
       <form onSubmit={(event) => void submit(event)} className="mt-7 grid gap-4">
-        <Field label="新密碼" htmlFor="reset-password" error={weak && password.length >= 8 ? weak : undefined}>
-          <PasswordInput id="reset-password" size="lg" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="設定新密碼" autoComplete="new-password" autoFocus required />
+        <Field label={m("newPassword")} htmlFor="reset-password" error={weak && password.length >= 8 ? weak : undefined}>
+          <PasswordInput id="reset-password" size="lg" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={m("newTitle")} autoComplete="new-password" autoFocus required />
           {weak && password.length >= 8 ? null : <PasswordRules password={password} />}
         </Field>
-        <Field label="再輸入一次新密碼" htmlFor="reset-again" error={mismatch ? "兩次輸入的密碼不一樣" : undefined}>
-          <PasswordInput id="reset-again" size="lg" value={again} onChange={(event) => setAgain(event.target.value)} placeholder="確認新密碼" autoComplete="new-password" aria-invalid={mismatch} required />
+        <Field label={m("again")} htmlFor="reset-again" error={mismatch ? m("mismatch") : undefined}>
+          <PasswordInput id="reset-again" size="lg" value={again} onChange={(event) => setAgain(event.target.value)} placeholder={m("confirm")} autoComplete="new-password" aria-invalid={mismatch} required />
         </Field>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <Button type="submit" variant="primary" size="lg" loading={busy} disabled={!password || Boolean(weak) || again !== password} className="mt-2 w-full">
-          設定新密碼
+          {m("newTitle")}
         </Button>
       </form>
     </>

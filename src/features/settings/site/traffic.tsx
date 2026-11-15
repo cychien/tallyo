@@ -6,10 +6,57 @@ import { Button } from "../../../components/ui/button.js";
 import { FooterEnd, SettingsCard } from "../../../components/ui/card.js";
 import { Field, Textarea } from "../../../components/ui/field.js";
 import { Tooltip } from "../../../components/ui/overlay.js";
+import { messages } from "../../../i18n/index.js";
 import { useDraft } from "../draft.js";
 import { listFieldError } from "../issues.js";
 import { SaveStatus } from "../save-status.js";
 import { referrerServices } from "./referrer-services.js";
+import { joinList } from "../../../lib/format.js";
+
+const m = messages({
+  "zh-TW": {
+    ipWhat: " IP 或 CIDR",
+    hostWhat: "主機名稱",
+    domainWhat: "網域",
+    title: "排除的流量",
+    description: "這些造訪不會算進報表。機器人與資料中心的流量已經自動排除。",
+    appliesSoon: "儲存後一分鐘內生效",
+    adminsOnly: "只有管理員和擁有者可以修改網站設定",
+    save: "儲存",
+    ips: "排除的 IP",
+    ipsOptional: "一行一個 IP 或 CIDR",
+    ipsHint: "例如公司網路，讓同事自己逛網站不會算成訪客。",
+    ipsPlaceholder: "例如 203.0.113.0/24",
+    hosts: "排除的主機名稱",
+    hostsHint: "例如測試站。",
+    hostsPlaceholder: "例如 staging.example.com",
+    referrers: "不算來源的網域",
+    referrersPlaceholder: "例如 sso.example.com",
+    referrersBody: "訪客付款或登入時，會先跳到金流或登入頁再回到網站。如果把這些網域算成來源，訂單就會記在綠界、LINE Pay 名下，而不是真正帶來訪客的 IG、Google 等渠道。下面這些常見服務已經預先排除，你只要加上自己用到、但不在清單裡的服務：",
+    builtIn: "已預先排除的服務",
+  },
+  en: {
+    ipWhat: "an IP or CIDR",
+    hostWhat: "a hostname",
+    domainWhat: "a domain",
+    title: "Excluded traffic",
+    description: "These visits don't count in reports. Bots and data-center traffic are already excluded automatically.",
+    appliesSoon: "Takes effect within a minute of saving",
+    adminsOnly: "Only admins and owners can change site settings",
+    save: "Save",
+    ips: "Excluded IPs",
+    ipsOptional: "One IP or CIDR per line",
+    ipsHint: "E.g. your office network, so coworkers browsing the site don't count as visitors.",
+    ipsPlaceholder: "e.g. 203.0.113.0/24",
+    hosts: "Excluded hostnames",
+    hostsHint: "E.g. a staging site.",
+    hostsPlaceholder: "e.g. staging.example.com",
+    referrers: "Domains that don't count as sources",
+    referrersPlaceholder: "e.g. sso.example.com",
+    referrersBody: "When visitors pay or sign in, they hop to a payment or sign-in page and back. If those domains counted as sources, orders would be credited to ECPay or LINE Pay instead of the channel that actually brought the visitor, like IG or Google. These common services are already excluded; just add any you use that aren't listed:",
+    builtIn: "Services already excluded",
+  },
+});
 
 const lines = (text: string) =>
   text
@@ -30,26 +77,26 @@ export function TrafficSection({ site, editable }: { readonly site: SiteDetail; 
     update.mutate({ siteId: site.id, excludedIps: lines(draft.ips), excludedHostnames: lines(draft.hosts), unwantedReferrers: lines(draft.referrers) });
   };
   const sent = update.variables;
-  const ipError = listFieldError(update.error, "excludedIps", sent?.excludedIps ?? [], " IP 或 CIDR");
-  const hostError = listFieldError(update.error, "excludedHostnames", sent?.excludedHostnames ?? [], "主機名稱");
-  const referrerError = listFieldError(update.error, "unwantedReferrers", sent?.unwantedReferrers ?? [], "網域");
+  const ipError = listFieldError(update.error, "excludedIps", sent?.excludedIps ?? [], m("ipWhat"));
+  const hostError = listFieldError(update.error, "excludedHostnames", sent?.excludedHostnames ?? [], m("hostWhat"));
+  const referrerError = listFieldError(update.error, "unwantedReferrers", sent?.unwantedReferrers ?? [], m("domainWhat"));
   const rows = (text: string, min: number) => Math.max(min, text.split("\n").length);
   return (
     <SettingsCard
       id="traffic"
-      title="排除的流量"
-      description="這些造訪不會算進報表。機器人與資料中心的流量已經自動排除。"
+      title={m("title")}
+      description={m("description")}
       footer={
         <>
           <SaveStatus
             error={update.error}
             saved={update.isSuccess && !dirty}
-            hint={editable ? "儲存後一分鐘內生效" : "只有管理員和擁有者可以修改網站設定"}
+            hint={editable ? m("appliesSoon") : m("adminsOnly")}
           />
           {editable ? (
             <FooterEnd>
               <Button type="submit" form={formId} variant="primary" disabled={!dirty} loading={update.isPending}>
-                儲存
+                {m("save")}
               </Button>
             </FooterEnd>
           ) : null}
@@ -57,23 +104,23 @@ export function TrafficSection({ site, editable }: { readonly site: SiteDetail; 
       }
     >
       <form id={formId} onSubmit={save} className="grid gap-[18px]">
-        <Field label="排除的 IP" optional="一行一個 IP 或 CIDR" hint="例如公司網路，讓同事自己逛網站不會算成訪客。" error={ipError} htmlFor={`${formId}-ips`}>
-          <Textarea id={`${formId}-ips`} rows={rows(draft.ips, 2)} value={draft.ips} onChange={(event) => setDraft({ ...draft, ips: event.target.value })} placeholder="例如 203.0.113.0/24" aria-invalid={ipError !== undefined} disabled={!editable} spellCheck={false} className="disabled:bg-sunk disabled:text-mute" />
+        <Field label={m("ips")} optional={m("ipsOptional")} hint={m("ipsHint")} error={ipError} htmlFor={`${formId}-ips`}>
+          <Textarea id={`${formId}-ips`} rows={rows(draft.ips, 2)} value={draft.ips} onChange={(event) => setDraft({ ...draft, ips: event.target.value })} placeholder={m("ipsPlaceholder")} aria-invalid={ipError !== undefined} disabled={!editable} spellCheck={false} className="disabled:bg-sunk disabled:text-mute" />
         </Field>
-        <Field label="排除的主機名稱" hint="例如測試站。" error={hostError} htmlFor={`${formId}-hosts`}>
-          <Textarea id={`${formId}-hosts`} rows={rows(draft.hosts, 1)} value={draft.hosts} onChange={(event) => setDraft({ ...draft, hosts: event.target.value })} placeholder="例如 staging.example.com" aria-invalid={hostError !== undefined} disabled={!editable} spellCheck={false} className="disabled:bg-sunk disabled:text-mute" />
+        <Field label={m("hosts")} hint={m("hostsHint")} error={hostError} htmlFor={`${formId}-hosts`}>
+          <Textarea id={`${formId}-hosts`} rows={rows(draft.hosts, 1)} value={draft.hosts} onChange={(event) => setDraft({ ...draft, hosts: event.target.value })} placeholder={m("hostsPlaceholder")} aria-invalid={hostError !== undefined} disabled={!editable} spellCheck={false} className="disabled:bg-sunk disabled:text-mute" />
         </Field>
         <div className="grid gap-[7px]">
-          <Field label="不算來源的網域" error={referrerError} htmlFor={`${formId}-referrers`}>
-            <Textarea id={`${formId}-referrers`} rows={rows(draft.referrers, 1)} value={draft.referrers} onChange={(event) => setDraft({ ...draft, referrers: event.target.value })} placeholder="例如 sso.example.com" aria-invalid={referrerError !== undefined} disabled={!editable} spellCheck={false} className="disabled:bg-sunk disabled:text-mute" />
+          <Field label={m("referrers")} error={referrerError} htmlFor={`${formId}-referrers`}>
+            <Textarea id={`${formId}-referrers`} rows={rows(draft.referrers, 1)} value={draft.referrers} onChange={(event) => setDraft({ ...draft, referrers: event.target.value })} placeholder={m("referrersPlaceholder")} aria-invalid={referrerError !== undefined} disabled={!editable} spellCheck={false} className="disabled:bg-sunk disabled:text-mute" />
           </Field>
           <p className="text-12 leading-[18px] text-mute-2">
-            訪客付款或登入時，會先跳到金流或登入頁再回到網站。如果把這些網域算成來源，訂單就會記在綠界、LINE Pay 名下，而不是真正帶來訪客的 IG、Google 等渠道。下面這些常見服務已經預先排除，你只要加上自己用到、但不在清單裡的服務：
+            {m("referrersBody")}
           </p>
-          <ul aria-label="已預先排除的服務" className="flex flex-wrap gap-1.5">
+          <ul aria-label={m("builtIn")} className="flex flex-wrap gap-1.5">
             {referrerServices(site.unwantedReferrers.builtIn).map((service) => (
               <li key={service.label}>
-                <Tooltip content={service.hosts.join("、")}>
+                <Tooltip content={joinList(service.hosts)}>
                   <span tabIndex={0} className="inline-flex h-6 cursor-default items-center rounded-sm bg-well px-2 text-11.5 text-mute outline-none focus-visible:shadow-focus">
                     {service.label}
                   </span>

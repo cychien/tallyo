@@ -3,18 +3,52 @@ import { art } from "../lib/art";
 import peekSrc from "../../../src/assets/brand/mascot-peek.webp";
 
 const peek = await art(peekSrc, 140);
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    kicker: "安裝",
+    title: "貼一行程式碼就能開始",
+    body: "在網站 &lt;head&gt; 加上追蹤碼即可，也可以請 AI agent 直接幫你安裝。",
+    s1Title: "新增你的網站",
+    s1Body: "輸入網址，Tallyo 幫你準備好專屬的追蹤碼。",
+    url: "網址",
+    s2Title: "貼上一行程式碼",
+    s2Body: "放進網站的 &lt;head&gt; 裡，每一頁都會載入。",
+    copy: "複製",
+    s3Title: "看到第一位訪客",
+    s3Body: "打開自己的網站，幾秒內就會出現在 Tallyo。",
+    firstVisitor: "第一位訪客來了",
+    justNow: "剛剛",
+  },
+  en: {
+    kicker: "Install",
+    title: "One line of code to get started",
+    body: "Add the snippet to your site's &lt;head&gt;, or have an AI agent install it for you.",
+    s1Title: "Add your site",
+    s1Body: "Enter its address and Tallyo prepares your own snippet.",
+    url: "URL",
+    s2Title: "Paste one line of code",
+    s2Body: "Put it in your site's &lt;head&gt; and every page loads it.",
+    copy: "Copy",
+    s3Title: "See your first visitor",
+    s3Body: "Open your own site and you'll show up in Tallyo within seconds.",
+    firstVisitor: "Your first visitor is here",
+    justNow: "just now",
+  },
+}).in(localeOf(Astro));
 ---
 
 <section class="blk">
-<div class="sh c"><div class="kick">安裝</div><h2>貼一行程式碼就能開始</h2><p>在網站 &lt;head&gt; 加上追蹤碼即可，也可以請 AI agent 直接幫你安裝。</p></div>
+<div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p set:html={t("body")} /></div>
 <div class="inst">
-<div class="step"><span class="no">1</span><b>新增你的網站</b><p>輸入網址，Tallyo 幫你準備好專屬的追蹤碼。</p><div class="inp2">shop.senmori.tw<span class="cur"></span><small>網址</small></div></div>
-<div class="step"><span class="no">2</span><b>貼上一行程式碼</b><p>放進網站的 &lt;head&gt; 裡，每一頁都會載入。</p>
-<div class="code"><div class="cbh">HTML<span class="btn sec"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>複製</span></div>
+<div class="step"><span class="no">1</span><b>{t("s1Title")}</b><p>{t("s1Body")}</p><div class="inp2">shop.senmori.tw<span class="cur"></span><small>{t("url")}</small></div></div>
+<div class="step"><span class="no">2</span><b>{t("s2Title")}</b><p set:html={t("s2Body")} />
+<div class="code"><div class="cbh">HTML<span class="btn sec"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>{t("copy")}</span></div>
 <pre><span class="p">&lt;</span><span class="t">script</span> <span class="a">defer</span>
   <span class="a">src</span><span class="p">=</span>"https://t.gettallyo.com/t.js"
   <span class="a">data-site</span><span class="p">=</span>"ts_8fK2mQ"<span class="p">&gt;&lt;/</span><span class="t">script</span><span class="p">&gt;</span></pre></div></div>
-<div class="step"><span class="no">3</span><b>看到第一位訪客</b><p>打開自己的網站，幾秒內就會出現在 Tallyo。</p><div class="live"><i></i>第一位訪客來了<span>剛剛</span></div><img loading="lazy" decoding="async" class="peek" src={peek.src} srcset={peek.srcset} alt=""></div>
+<div class="step"><span class="no">3</span><b>{t("s3Title")}</b><p>{t("s3Body")}</p><div class="live"><i></i>{t("firstVisitor")}<span>{t("justNow")}</span></div><img loading="lazy" decoding="async" class="peek" src={peek.src} srcset={peek.srcset} alt=""></div>
 </div>
 
 </section>

@@ -1,0 +1,35 @@
+---
+import Base from "../layouts/Base.astro";
+import Footer from "./Footer.astro";
+import Nav from "./Nav.astro";
+import Placeholder from "./Placeholder.astro";
+import { defineMessages, localeOf } from "../lib/i18n";
+import { linksFor, type UpcomingKey } from "../lib/links";
+
+interface Props {
+  page: UpcomingKey;
+}
+
+const locale = localeOf(Astro);
+const { title } = linksFor(locale).upcoming[Astro.props.page];
+const t = defineMessages({
+  "zh-TW": {
+    pageTitle: "{title} · Tallyo",
+    description: "Tallyo 的「{title}」頁面即將推出。",
+    kicker: "即將推出",
+    body: "這一頁還在準備中。想先看看 Tallyo 怎麼回答你最在意的問題，可以先免費試用，不用信用卡。",
+  },
+  en: {
+    pageTitle: "{title} · Tallyo",
+    description: "Tallyo's “{title}” page is coming soon.",
+    kicker: "Coming soon",
+    body: "This page is still in the works. To see how Tallyo answers the questions you care about most, try it free first. No credit card needed.",
+  },
+}).in(locale);
+---
+
+<Base noindex title={t("pageTitle", { title })} description={t("description", { title })}>
+  <Nav />
+  <Placeholder kicker={t("kicker")} title={title} body={t("body")} />
+  <Footer />
+</Base>

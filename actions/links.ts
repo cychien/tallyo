@@ -20,6 +20,7 @@ import {
   siteCodeCandidates,
   targetUrl,
 } from "../links/index.js";
+import { defineMessages, requestLocale } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
 import { linkOwners, links, type LinkUtm, siteLinkCodes } from "../schema/index.js";
 import {
@@ -34,6 +35,35 @@ import {
 } from "../tenancy/index.js";
 import { type SiteContext, siteAction } from "./define.js";
 import { analyticsDeps } from "./snapshots.js";
+
+const errors = defineMessages({
+  "zh-TW": {
+    orgCodes: "這個組織已經用了 {n} 個短網址代碼，無法再新增。如需更多，請聯絡我們。",
+    destination: "目的地要是網站上的路徑，或 http(s) 開頭的網址。",
+    offSite: "追蹤連結只能導到這個網站：{domain}、它的子網域，或追蹤碼近 90 天回報過的網域。",
+    unsafe: "這個目的地被列為不安全的網站 ({threats})，不能建立連結。",
+    codeTaken: "短網址 /{code} 已經有連結了，請換一個。",
+    ownerTaken: "已經有叫「{name}」的對象了。",
+    siteCode: "代碼要 3 到 32 個小寫英文、數字或 -，頭尾不能是 -。",
+    reserved: "「{code}」是保留字，請換一個。",
+    siteCodeTaken: "「{code}」已經被使用了，請換一個。",
+    siteCodes: "這個網站已經用過 {n} 個代碼，只能換回用過的代碼。如需更多，請聯絡我們。",
+  },
+  en: {
+    orgCodes: "This organization already uses {n} short link codes and can't add more. Contact us if you need more.",
+    destination: "The destination must be a path on the site or a URL starting with http(s).",
+    offSite: "Tracked links can only lead to this site: {domain}, its subdomains, or domains the snippet reported in the last 90 days.",
+    unsafe: "This destination is listed as unsafe ({threats}), so a link can't be created.",
+    codeTaken: "The short link /{code} is already taken. Choose another.",
+    ownerTaken: "There's already a partner named “{name}”.",
+    siteCode: "Codes use 3 to 32 lowercase letters, numbers or -, not starting or ending with -.",
+    reserved: "“{code}” is reserved. Choose another.",
+    siteCodeTaken: "“{code}” is already in use. Choose another.",
+    siteCodes: "This site has already used {n} codes and can only switch back to one of them. Contact us if you need more.",
+  },
+});
+
+const errorsFor = (ctx: { readonly request?: Request | undefined }) => errors.in(requestLocale(ctx.request));
 
 export interface LinkSummary {
   readonly id: LinkId;
@@ -136,7 +166,7 @@ async function codesHeld(db: Database, where: { readonly scope: string } | { rea
 
 async function requireOrgCodeRoom(ctx: SiteContext): Promise<void> {
   if ((await codesHeld(ctx.db, { scope: scopeOf(ctx) })) >= MAX_ORG_CODES) {
-    throw new ActionError("forbidden", `這個組織已經用了 ${MAX_ORG_CODES} 個短網址代碼，無法再新增。如需更多，請聯絡我們。`);
+    throw new ActionError("forbidden", errorsFor(ctx)("orgCodes", { n: MAX_ORG_CODES }));
   }
 }
 
@@ -208,18 +238,18 @@ function callerOf(ctx: SiteContext): string {
  */
 async function checkedDestination(ctx: SiteContext, input: string): Promise<string> {
   const url = parseDestination(input, ctx.site.domain);
-  if (!url) throw new ActionError("invalid_input", "目的地要是網站上的路徑，或 http(s) 開頭的網址。");
+  if (!url) throw new ActionError("invalid_input", errorsFor(ctx)("destination"));
   if (!allowedHost(url.hostname, ctx.site.domain, [])) {
     const reported = await suggestValues(analyticsDeps(ctx.db), ctx.site, "hostname", { last: "90d" }, "").catch(() => []);
     if (!allowedHost(url.hostname, ctx.site.domain, reported.map((row) => row.name))) {
       throw new ActionError(
         "invalid_input",
-        `追蹤連結只能導到這個網站：${ctx.site.domain}、它的子網域，或追蹤碼近 90 天回報過的網域。`,
+        errorsFor(ctx)("offSite", { domain: ctx.site.domain }),
       );
     }
   }
   const verdict = await platform().linkSafety.check(url.toString(), ctx.signal);
-  if (!verdict.safe) throw new ActionError("invalid_input", `這個目的地被列為不安全的網站 (${verdict.threats.join(", ")})，不能建立連結。`);
+  if (!verdict.safe) throw new ActionError("invalid_input", errorsFor(ctx)("unsafe", { threats: verdict.threats.join(", ") }));
   return url.toString();
 }
 
@@ -227,7 +257,7 @@ async function freeLinkCode(ctx: SiteContext, wanted: string | undefined): Promi
   const taken = async (code: string) =>
     (await ctx.db.select({ id: links.id }).from(links).where(and(eq(links.siteId, ctx.site.id), eq(links.code, code))).limit(1)).length > 0;
   if (wanted !== undefined) {
-    if (await taken(wanted)) throw new ActionError("invalid_input", `短網址 /${wanted} 已經有連結了，請換一個。`);
+    if (await taken(wanted)) throw new ActionError("invalid_input", errorsFor(ctx)("codeTaken", { code: wanted }));
     return wanted;
   }
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -430,7 +460,7 @@ export const linkActions = {
         .from(linkOwners)
         .where(and(eq(linkOwners.siteId, ctx.site.id), sql`lower(${linkOwners.name}) = lower(${name})`, sql`${linkOwners.id} != ${ownerId}`))
         .limit(1);
-      if (clash.length > 0) throw new ActionError("invalid_input", `已經有叫「${name}」的對象了。`);
+      if (clash.length > 0) throw new ActionError("invalid_input", errorsFor(ctx)("ownerTaken", { name }));
       const [row] = await ctx.db
         .update(linkOwners)
         .set({ name })
@@ -465,13 +495,13 @@ export const linkActions = {
     input: z.object({ siteId: siteIdSchema, code: z.string().trim().toLowerCase() }),
     writes: [siteLinkCodes],
     run: async ({ code }, ctx): Promise<{ readonly code: string }> => {
-      if (!SITE_CODE.test(code)) throw new ActionError("invalid_input", "代碼要 3 到 32 個小寫英文、數字或 -，頭尾不能是 -。");
-      if (isReservedSiteCode(code)) throw new ActionError("invalid_input", `「${code}」是保留字，請換一個。`);
+      if (!SITE_CODE.test(code)) throw new ActionError("invalid_input", errorsFor(ctx)("siteCode"));
+      if (isReservedSiteCode(code)) throw new ActionError("invalid_input", errorsFor(ctx)("reserved", { code }));
       const [held] = await ctx.db.select().from(siteLinkCodes).where(eq(siteLinkCodes.code, code)).limit(1);
-      if (held && held.siteId !== ctx.site.id) throw new ActionError("invalid_input", `「${code}」已經被使用了，請換一個。`);
+      if (held && held.siteId !== ctx.site.id) throw new ActionError("invalid_input", errorsFor(ctx)("siteCodeTaken", { code }));
       if (!held) {
         if ((await codesHeld(ctx.db, { siteId: ctx.site.id })) >= MAX_SITE_CODES) {
-          throw new ActionError("forbidden", `這個網站已經用過 ${MAX_SITE_CODES} 個代碼，只能換回用過的代碼。如需更多，請聯絡我們。`);
+          throw new ActionError("forbidden", errorsFor(ctx)("siteCodes", { n: MAX_SITE_CODES }));
         }
         await requireOrgCodeRoom(ctx);
       }

@@ -36,10 +36,61 @@ import {
 import { useLinkLabels } from "../../../features/links/labels.js";
 import { SourceRankingCard } from "../../../features/sources/source-ranking-card.js";
 import { type RankedDimension, sourceFilters, SourceTrendCard } from "../../../features/sources/source-trend-card.js";
+import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { cx } from "../../../lib/cx.js";
 import { errorMessage, formatNumber, formatPercent } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({
+  "zh-TW": {
+    source: "來源",
+    link: "追蹤連結",
+    link_owner: "對象",
+    link_tag: "標籤",
+    rankingSource: "來源排行",
+    rankingLink: "追蹤連結排行",
+    rankingOwner: "對象排行",
+    rankingTag: "標籤排行",
+    trendSource: "來源趨勢比較",
+    trendLink: "追蹤連結趨勢比較",
+    trendOwner: "對象趨勢比較",
+    trendTag: "標籤趨勢比較",
+    visitors: "{count} 位訪客",
+    share: "(佔全站 {percent})",
+    title: "來源分析",
+    which: "哪些",
+    dimension: "排行依據的維度",
+    bringsMost: "帶來最多",
+    metric: "排行依據的指標",
+    metricDetail: "指標 {name}",
+  },
+  en: {
+    source: "Sources",
+    link: "Tracked links",
+    link_owner: "Partners",
+    link_tag: "Tags",
+    rankingSource: "Top sources",
+    rankingLink: "Top tracked links",
+    rankingOwner: "Top partners",
+    rankingTag: "Top tags",
+    trendSource: "Sources compared over time",
+    trendLink: "Tracked links compared over time",
+    trendOwner: "Partners compared over time",
+    trendTag: "Tags compared over time",
+    visitors: { one: "{count} visitor", other: "{count} visitors" },
+    share: " ({percent} of the site)",
+    title: "Sources",
+    which: "Which",
+    dimension: "Dimension to rank by",
+    bringsMost: "bring the most",
+    metric: "Metric to rank by",
+    metricDetail: "Metric: {name}",
+  },
+});
+
+const RANKING_TITLES: Record<RankedDimension, string> = { source: m("rankingSource"), link: m("rankingLink"), link_owner: m("rankingOwner"), link_tag: m("rankingTag") };
+const TREND_TITLES: Record<RankedDimension, string> = { source: m("trendSource"), link: m("trendLink"), link_owner: m("trendOwner"), link_tag: m("trendTag") };
 
 const sourcesView = defineAgentView({
   name: "sources",
@@ -73,7 +124,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/sources")({
   component: Sources,
 });
 
-const BREAKDOWN_NOUNS: Record<RankedDimension, string> = { source: "來源", link: "追蹤連結", link_owner: "對象", link_tag: "標籤" };
+const BREAKDOWN_NOUNS: Record<RankedDimension, string> = { source: m("source"), link: m("link"), link_owner: m("link_owner"), link_tag: m("link_tag") };
 const BREAKDOWN_OPTIONS = (Object.keys(BREAKDOWN_NOUNS) as RankedDimension[]).map((value) => ({ value, label: BREAKDOWN_NOUNS[value] }));
 
 interface Compared {
@@ -185,10 +236,10 @@ function Sources() {
     report: { kind: "ranking", dimension: breakdown, metrics: [...new Set<MetricKey>([metric, "visitors", "revenue_rate"])].map(metricRefOf), sort: metricRefOf(metric), order: "desc", limit },
   });
   const charts: SaveableChart[] = [
-    { key: "ranking", label: `${BREAKDOWN_NOUNS[breakdown]}排行`, definition: definition(search.filters, 50), defaultChecked: saving === "ranking" },
+    { key: "ranking", label: RANKING_TITLES[breakdown], definition: definition(search.filters, 50), defaultChecked: saving === "ranking" },
     {
       key: "trend",
-      label: `${BREAKDOWN_NOUNS[breakdown]}趨勢比較`,
+      label: TREND_TITLES[breakdown],
       definition: definition(compared.length > 0 ? sourceFilters(search.filters, compared.map((item) => item.source), breakdown) : search.filters, MAX_COMPARED_SOURCES),
       defaultChecked: saving === "trend",
     },
@@ -196,8 +247,8 @@ function Sources() {
 
   const summary = totalsData ? (
     <>
-      <b>{formatNumber(totalsData.totals.visitors)}</b> 位訪客
-      {siteVisitors ? `(佔全站 ${formatPercent((totalsData.totals.visitors ?? 0) / siteVisitors)})` : ""}
+      {m.rich("visitors", { count: <b>{formatNumber(totalsData.totals.visitors)}</b> })}
+      {siteVisitors ? m("share", { percent: formatPercent((totalsData.totals.visitors ?? 0) / siteVisitors) }) : ""}
       {summaryMetrics
         .filter((key) => key !== "visitors")
         .map((key, index) => (
@@ -212,15 +263,15 @@ function Sources() {
   return (
     <Page>
       <div ref={ref}>
-        <PageHeader title="來源分析" status={<Freshness results={[ranking.data, totals.data]} />} />
+        <PageHeader title={m("title")} status={<Freshness results={[ranking.data, totals.data]} />} />
         <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-3">
           <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-13.5 font-medium text-ink">
-            <Highlight>哪些</Highlight>
-            <Select look="toolbar" label="排行依據的維度" value={breakdown} onChange={setBreakdown} options={BREAKDOWN_OPTIONS} />
-            <Highlight>帶來最多</Highlight>
+            <Highlight>{m("which")}</Highlight>
+            <Select look="toolbar" label={m("dimension")} value={breakdown} onChange={setBreakdown} options={BREAKDOWN_OPTIONS} />
+            <Highlight>{m("bringsMost")}</Highlight>
             <Select
               look="toolbar"
-              label="排行依據的指標"
+              label={m("metric")}
               value={metric}
               onChange={pickMetric}
               options={options.map((option) => ({ ...option, icon: option.value.startsWith("goal:") ? Target02Icon : undefined }))}
@@ -286,7 +337,7 @@ function Sources() {
           onSave={canAdmin ? () => setSaving("ranking") : undefined}
           goalColumns={goalColumns}
           labels={labels}
-          title={`${BREAKDOWN_NOUNS[breakdown]}排行`}
+          title={RANKING_TITLES[breakdown]}
           noun={BREAKDOWN_NOUNS[breakdown]}
           labelOf={labelOf}
         />
@@ -297,9 +348,9 @@ function Sources() {
           if (!open) setSaving(null);
         }}
         siteId={siteId}
-        pageName="來源分析"
+        pageName={m("title")}
         search={search}
-        details={[`指標 ${metricName}`]}
+        details={[m("metricDetail", { name: metricName })]}
         charts={charts}
       />
     </Page>

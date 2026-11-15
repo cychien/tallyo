@@ -1,5 +1,5 @@
 import { useActionQuery, useSession } from "@parlor/client/react";
-import { Logout01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
+import { LanguageCircleIcon, Logout01Icon, UserCircleIcon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
 
 import { auth } from "../auth/client.js";
@@ -7,9 +7,16 @@ import { Icon } from "../components/icon.js";
 import { UnfoldIcon } from "../components/icons.js";
 import { Avatar } from "../components/ui/avatar.js";
 import { Menu, MenuItem, MenuLink, MenuSeparator } from "../components/ui/overlay.js";
+import { messages } from "../i18n/index.js";
+import { LOCALE_NAMES, OTHER_LOCALE, switchLocale } from "../i18n/switch.js";
 import { useActiveOrg } from "../lib/active-org.js";
 import { cx } from "../lib/cx.js";
 import { ROLE_LABELS } from "../lib/roles.js";
+
+const m = messages({
+  "zh-TW": { menu: "帳號選單", profile: "個人資料", signOut: "登出" },
+  en: { menu: "Account menu", profile: "Profile", signOut: "Sign out" },
+});
 
 export function UserMenu({ collapsed }: { readonly collapsed: boolean }) {
   const session = useSession();
@@ -22,7 +29,7 @@ export function UserMenu({ collapsed }: { readonly collapsed: boolean }) {
       side="top"
       align="start"
       width={232}
-      label="帳號選單"
+      label={m("menu")}
       triggerClassName={cx(
         "flex w-full items-center gap-2.5 rounded-lg text-left outline-none transition-colors hover:bg-ink/[0.05] active:scale-[0.98] focus-visible:shadow-focus data-[popup-open]:bg-ink/[0.05]",
         collapsed ? "justify-center p-1" : "px-2.5 py-2",
@@ -48,10 +55,13 @@ export function UserMenu({ collapsed }: { readonly collapsed: boolean }) {
       </div>
       <MenuSeparator />
       <MenuLink icon={UserCircleIcon} render={<Link to="/settings/profile" />}>
-        個人資料
+        {m("profile")}
       </MenuLink>
+      <MenuItem icon={LanguageCircleIcon} onSelect={() => switchLocale(OTHER_LOCALE)}>
+        <span lang={OTHER_LOCALE === "zh-TW" ? "zh-Hant" : OTHER_LOCALE}>{LOCALE_NAMES[OTHER_LOCALE]}</span>
+      </MenuItem>
       <MenuItem icon={Logout01Icon} onSelect={() => void auth.signOut()}>
-        登出
+        {m("signOut")}
       </MenuItem>
     </Menu>
   );

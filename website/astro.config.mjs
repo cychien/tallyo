@@ -2,15 +2,22 @@ import { defineConfig } from "astro/config";
 import { loadEnv } from "vite";
 
 import { handleDemoApi, isDemoApi } from "./src/lib/demo-proxy";
+import { homeRedirect } from "./src/lib/locale-redirect";
 
 const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
 
-/** In development, the demo's proxy runs in the dev server, uncached, against the local app (worker.ts runs it in production). */
-const demoProxy = {
-  name: "tallyo-demo-proxy",
+/** In development, the dev server does what worker.ts does in production: the home page's language redirect and the demo's proxy, uncached, against the local app. */
+const edge = {
+  name: "tallyo-edge",
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       const url = new URL(req.url ?? "/", "http://localhost");
+      if (url.pathname === "/") {
+        const redirect = homeRedirect(new Request(url, { headers: Object.entries(req.headers).flatMap(([name, value]) => (typeof value === "string" ? [[name, value]] : [])) }));
+        if (!redirect) return next();
+        res.writeHead(redirect.status, Object.fromEntries(redirect.headers));
+        return res.end();
+      }
       if (!isDemoApi(url)) return next();
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
@@ -28,9 +35,11 @@ const demoProxy = {
 
 export default defineConfig({
   site: "https://gettallyo.com",
+  // Traditional Chinese at the root, English under /en.
+  i18n: { locales: ["zh-TW", "en"], defaultLocale: "zh-TW", routing: { prefixDefaultLocale: false } },
   devToolbar: { enabled: false },
   build: { inlineStylesheets: "auto" },
   // Zero-specificity scoping keeps the design's cascade: a component rule weighs what it did unscoped.
   scopedStyleStrategy: "where",
-  vite: { plugins: [demoProxy] },
+  vite: { plugins: [edge] },
 });

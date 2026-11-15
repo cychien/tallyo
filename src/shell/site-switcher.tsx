@@ -8,10 +8,16 @@ import { Icon } from "../components/icon.js";
 import { UnfoldIcon } from "../components/icons.js";
 import { Avatar } from "../components/ui/avatar.js";
 import { MenuLabel, MenuSeparator } from "../components/ui/overlay.js";
+import { messages } from "../i18n/index.js";
 import { cx } from "../lib/cx.js";
 import { activeOrg, setActiveOrg } from "../org.js";
 import { AddSiteDialog } from "../features/sites/add-site-dialog.js";
 import { lastSite } from "./preferences.js";
+
+const m = messages({
+  "zh-TW": { switch: "切換網站或組織", choose: "選擇網站", orgSites: "{org} 的網站", sites: "網站", add: "新增網站", switchOrg: "切換組織", orgSettings: "組織設定" },
+  en: { switch: "Switch site or organization", choose: "Choose a site", orgSites: "{org} sites", sites: "Sites", add: "Add site", switchOrg: "Switch organization", orgSettings: "Organization settings" },
+});
 
 const ITEM = "flex min-h-[34px] w-full items-center gap-[9px] rounded-[7px] px-2 text-left text-13 text-ink-2 outline-none select-none data-highlighted:bg-well";
 
@@ -37,7 +43,7 @@ export function SiteSwitcher({ siteId, collapsed }: { readonly siteId: string | 
     <>
       <BaseMenu.Root>
         <BaseMenu.Trigger
-          aria-label="切換網站或組織"
+          aria-label={m("switch")}
           className={cx(
             "flex w-full items-center gap-[11px] rounded-lg bg-white/55 text-left outline-1 -outline-offset-1 outline-ink/10 transition-colors hover:bg-white active:scale-[0.98] focus-visible:shadow-focus data-[popup-open]:bg-white",
             collapsed ? "justify-center p-1" : "px-2 py-1.5",
@@ -48,7 +54,7 @@ export function SiteSwitcher({ siteId, collapsed }: { readonly siteId: string | 
             <>
               <span className="grid min-w-0 gap-px">
                 <small className="truncate text-12 text-mute-2">{org?.name ?? " "}</small>
-                <b className="truncate text-13 leading-[17px] font-medium tracking-[-0.01em] text-ink">{site?.name ?? "選擇網站"}</b>
+                <b className="truncate text-13 leading-[17px] font-medium tracking-[-0.01em] text-ink">{site?.name ?? m("choose")}</b>
               </span>
               <Icon icon={UnfoldIcon} size={14} className="ml-auto text-faint" />
             </>
@@ -58,7 +64,7 @@ export function SiteSwitcher({ siteId, collapsed }: { readonly siteId: string | 
           <BaseMenu.Backdrop data-sheet-backdrop="" />
           <BaseMenu.Positioner data-sheet-positioner="" sideOffset={6} align="start" className="z-50 outline-none">
             <BaseMenu.Popup data-sheet="" className="max-h-[var(--available-height)] w-[264px] origin-[var(--transform-origin)] overflow-y-auto rounded-xl bg-white p-1.5 shadow-pop outline-none transition-[opacity,scale] duration-100 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0">
-              <MenuLabel>{org?.name ?? "網站"} 的網站</MenuLabel>
+              <MenuLabel>{org?.name ? m("orgSites", { org: org.name }) : m("sites")}</MenuLabel>
               {(sites.data ?? []).map((candidate) => (
                 <BaseMenu.Item key={candidate.id} onClick={() => openSite(candidate.id)} className={cx(ITEM, "min-h-11 py-1.5")}>
                   <Avatar kind="site" name={candidate.name} seed={candidate.id} image={candidate.avatar} size={26} />
@@ -74,13 +80,13 @@ export function SiteSwitcher({ siteId, collapsed }: { readonly siteId: string | 
                   <span className="grid size-6 place-items-center rounded-md shadow-[inset_0_0_0_1px_var(--color-line-4)]">
                     <Icon icon={PlusIcon} size={13} className="pixel-center" />
                   </span>
-                  新增網站
+                  {m("add")}
                 </BaseMenu.Item>
               ) : null}
               {orgs.data && orgs.data.length > 1 ? (
                 <>
                   <MenuSeparator />
-                  <MenuLabel>切換組織</MenuLabel>
+                  <MenuLabel>{m("switchOrg")}</MenuLabel>
                   {orgs.data.map((candidate) => (
                     <BaseMenu.Item
                       key={candidate.id}
@@ -102,7 +108,7 @@ export function SiteSwitcher({ siteId, collapsed }: { readonly siteId: string | 
               <MenuSeparator />
               <BaseMenu.Item render={<Link to="/settings/org" />} className={cx(ITEM, "text-mute")}>
                 <Icon icon={Building03Icon} size={15} className="mx-[4.5px] pixel-center text-mute-2" />
-                組織設定
+                {m("orgSettings")}
               </BaseMenu.Item>
             </BaseMenu.Popup>
           </BaseMenu.Positioner>

@@ -12,7 +12,7 @@ import { Highlight } from "../../components/ui/highlight.js";
 import { Menu, MenuItem, MenuSeparator } from "../../components/ui/overlay.js";
 import { Select } from "../../components/ui/select.js";
 import { cx } from "../../lib/cx.js";
-import { errorMessage, formatNumber, formatPercent } from "../../lib/format.js";
+import { errorMessage, formatNumber, formatPercent, joinList } from "../../lib/format.js";
 import { Freshness } from "../report/freshness.js";
 import { useSiteReport } from "../report/queries.js";
 import { isSettling, settling, useSettled } from "../report/settling.js";
@@ -34,8 +34,56 @@ import {
   type SavedFunnel,
   stepLabel,
 } from "./steps.js";
+import { messages } from "../../i18n/index.js";
 import { StepIntervals } from "./step-intervals.js";
 import { funnelView } from "./view.js";
+
+const m = messages({
+  "zh-TW": {
+    create: "新增漏斗",
+    title: "漏斗分析",
+    none: "尚無漏斗",
+    empty: "還沒有漏斗",
+    askAdmin: "請組織的管理員新增。",
+    filtered: "篩選後的訪客",
+    funnel: "漏斗",
+    more: "{name} 的更多動作",
+    edit: "編輯漏斗",
+    delete: "刪除漏斗",
+    sub: "{days} 天內依序完成 · {steps} 個步驟",
+    thisFunnel: "這個漏斗",
+    failed: "這個漏斗算不出來",
+    nobody: "這段期間沒有人進入漏斗",
+    intervals: "步驟間隔",
+    totals: "{entered} 人進入漏斗 · {completed} 人完成 · 整體轉換率 {rate}",
+    baseline: "(全部訪客 {rate})",
+    quoted: "「{name}」",
+    missingGoal: "一個不存在的目標",
+    goalsDeleted: "這個漏斗用到已刪除的目標{names}，那一步不會有人數。換成別的步驟就能恢復。",
+  },
+  en: {
+    create: "New funnel",
+    title: "Funnels",
+    none: "No funnels yet",
+    empty: "No funnels yet",
+    askAdmin: "Ask an admin of the organization to add one.",
+    filtered: "Filtered visitors",
+    funnel: "Funnel",
+    more: "More actions for {name}",
+    edit: "Edit funnel",
+    delete: "Delete funnel",
+    sub: "Completed in order within {days} days · {steps} steps",
+    thisFunnel: "this funnel",
+    failed: "This funnel couldn't be computed",
+    nobody: "Nobody entered the funnel in this period",
+    intervals: "time between steps",
+    totals: "{entered} entered · {completed} completed · overall conversion {rate}",
+    baseline: " (all visitors {rate})",
+    quoted: "“{name}”",
+    missingGoal: "a goal that no longer exists",
+    goalsDeleted: "This funnel uses deleted goals ({names}), so that step has no one in it. Switch to another step to fix it.",
+  },
+});
 
 export type FunnelsSearch = ReportSearch & { readonly funnel?: string | undefined };
 
@@ -123,20 +171,20 @@ function NoFunnels({ siteId, goals, canAdmin, onCreate }: { readonly siteId: str
   };
   const button = canAdmin ? (
     <Button variant="primary" icon={PlusIcon} onClick={create}>
-      新增漏斗
+      {m("create")}
     </Button>
   ) : null;
   return (
     <>
-      <PageHeader title="漏斗分析" />
+      <PageHeader title={m("title")} />
       <div className="mb-4 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-3">
-        <h2 className="text-13.5 font-medium text-mute">尚無漏斗</h2>
+        <h2 className="text-13.5 font-medium text-mute">{m("none")}</h2>
         <div aria-hidden className="-ml-4 grow" />
         <div className="flex gap-2">{button}</div>
       </div>
       <Card>
-        <EmptyState icon={FilterIcon} title="還沒有漏斗" className="py-14" action={button}>
-          {canAdmin ? null : "請組織的管理員新增。"}
+        <EmptyState icon={FilterIcon} title={m("empty")} className="py-14" action={button}>
+          {canAdmin ? null : m("askAdmin")}
         </EmptyState>
       </Card>
     </>
@@ -171,7 +219,7 @@ function FunnelView({
   const filtered = search.filters.length > 0;
   const main = useSiteReport(siteId, search, report, { filters: [...ownFilters, ...search.filters] });
   const baseline = useSiteReport(siteId, search, report, { filters: ownFilters, enabled: filtered });
-  const segment = search.filters.length === 1 ? search.filters[0]!.values.join("、") : "篩選後的訪客";
+  const segment = search.filters.length === 1 ? joinList(search.filters[0]!.values) : m("filtered");
   const ready = main.data !== undefined && !isSettling(main) && (!filtered || (baseline.data !== undefined && !isSettling(baseline)));
   const shown = useSettled({ name: funnel.name, spec, filtered, segment }, [main.data, filtered ? baseline.data : undefined] as const, ready);
   const [result, shownComparison] = shown.data;
@@ -186,38 +234,38 @@ function FunnelView({
 
   return (
     <>
-      <PageHeader title="漏斗分析" status={<Freshness results={[result, comparison]} />} />
+      <PageHeader title={m("title")} status={<Freshness results={[result, comparison]} />} />
       <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-13.5 font-medium text-ink">
-          <Highlight>漏斗</Highlight>
+          <Highlight>{m("funnel")}</Highlight>
           <Select
             look="toolbar"
-            label="漏斗"
+            label={m("funnel")}
             value={funnel.id}
             onChange={(id) => onChange({ funnel: id })}
             options={funnels.map((item) => ({ value: item.id, label: item.name }))}
             renderValue={(option) => option?.label}
-            action={canAdmin ? { label: "新增漏斗", icon: PlusIcon, onSelect: onCreate } : undefined}
+            action={canAdmin ? { label: m("create"), icon: PlusIcon, onSelect: onCreate } : undefined}
             className="max-w-full"
           />
         </h2>
         <div aria-hidden className="-ml-4 grow" />
         <div className="flex gap-2">
           {canAdmin ? (
-            <Menu label={`${funnel.name} 的更多動作`} align="end" triggerClassName={buttonClass({ variant: "ghost", className: "w-8 px-0 data-[popup-open]:bg-ink/[0.04] data-[popup-open]:text-ink" })} trigger={<Icon icon={MoreHorizontalIcon} size={14} />}>
+            <Menu label={m("more", { name: funnel.name })} align="end" triggerClassName={buttonClass({ variant: "ghost", className: "w-8 px-0 data-[popup-open]:bg-ink/[0.04] data-[popup-open]:text-ink" })} trigger={<Icon icon={MoreHorizontalIcon} size={14} />}>
               <MenuItem icon={PencilEdit02Icon} onSelect={onEdit}>
-                編輯漏斗
+                {m("edit")}
               </MenuItem>
               <MenuSeparator />
               <MenuItem icon={Delete02Icon} tone="danger" onSelect={() => setDeleting(true)}>
-                刪除漏斗
+                {m("delete")}
               </MenuItem>
             </Menu>
           ) : null}
           <SaveReportButton canAdmin={canAdmin} onClick={() => setSaving(true)} />
           {canAdmin ? (
             <Button variant="primary" icon={PlusIcon} onClick={onCreate}>
-              新增漏斗
+              {m("create")}
             </Button>
           ) : null}
         </div>
@@ -234,10 +282,10 @@ function FunnelView({
       <Card className="mt-4">
         <CardHeader
           title={shown.view.name}
-          sub={`${windowDays} 天內依序完成 · ${shown.view.spec.steps.length} 個步驟`}
+          sub={m("sub", { days: windowDays, steps: shown.view.spec.steps.length })}
           actions={
             <>
-              {canAdmin ? <SaveChartButton chart="這個漏斗" onClick={() => setSaving(true)} /> : null}
+              {canAdmin ? <SaveChartButton chart={m("thisFunnel")} onClick={() => setSaving(true)} /> : null}
               {shown.view.filtered ? <FunnelLegend primary={shown.view.segment} /> : null}
             </>
           }
@@ -245,7 +293,7 @@ function FunnelView({
         <Issues result={result} canAdmin={canAdmin} onEdit={onEdit} />
         {error ? (
           <div className="px-[18px] pb-[18px]">
-            <Notice tone="error" title="這個漏斗算不出來" action={canAdmin ? <Button size="xs" onClick={onEdit}>編輯漏斗</Button> : null}>
+            <Notice tone="error" title={m("failed")} action={canAdmin ? <Button size="xs" onClick={onEdit}>{m("edit")}</Button> : null}>
               {errorMessage(error)}
             </Notice>
           </div>
@@ -254,7 +302,7 @@ function FunnelView({
             <Skeleton className="h-[300px]" />
           </div>
         ) : (result.total.counts[0] ?? 0) === 0 ? (
-          <EmptyState icon={FilterIcon} title="這段期間沒有人進入漏斗" className="pt-6 pb-12" />
+          <EmptyState icon={FilterIcon} title={m("nobody")} className="pt-6 pb-12" />
         ) : (
           <div aria-busy={stale || undefined} className={settling(stale)}>
             <FunnelChart steps={chartSteps(shown.view.spec, labels, result, comparison)} />
@@ -267,7 +315,7 @@ function FunnelView({
           labels={labels}
           medians={result.total.medianSeconds}
           stale={stale}
-          actions={canAdmin ? <SaveChartButton chart="步驟間隔" onClick={() => setSaving(true)} /> : null}
+          actions={canAdmin ? <SaveChartButton chart={m("intervals")} onClick={() => setSaving(true)} /> : null}
           className="mt-4"
         />
       ) : null}
@@ -275,7 +323,7 @@ function FunnelView({
         open={saving}
         onOpenChange={setSaving}
         siteId={siteId}
-        pageName="漏斗分析"
+        pageName={m("title")}
         funnelId={funnel.id}
         search={search}
         charts={[{ key: "funnel", label: funnel.name, definition: { range: rangeOf(search.range), filters: search.filters, attribution: search.attribution, report } }]}
@@ -299,19 +347,19 @@ function Summary({ result, comparison, stale }: { readonly result: FunnelResult;
   const counts = result.total.counts;
   return (
     <span aria-busy={stale || undefined} className={cx("text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", settling(stale))}>
-      <b>{formatNumber(counts[0])}</b> 人進入漏斗 · <b>{formatNumber(counts.at(-1))}</b> 人完成 · 整體轉換率 <b>{formatPercent(result.total.conversion)}</b>
-      {comparison ? `(全部訪客 ${formatPercent(comparison.total.conversion)})` : null}
+      {m.rich("totals", { entered: <b>{formatNumber(counts[0])}</b>, completed: <b>{formatNumber(counts.at(-1))}</b>, rate: <b>{formatPercent(result.total.conversion)}</b> })}
+      {comparison ? m("baseline", { rate: formatPercent(comparison.total.conversion) }) : null}
     </span>
   );
 }
 
 function Issues({ result, canAdmin, onEdit }: { readonly result: FunnelResult | undefined; readonly canAdmin: boolean; readonly onEdit: () => void }) {
   if (!result || result.issues.length === 0) return null;
-  const names = result.issues.map((issue) => (issue.kind === "goal_deleted" ? `「${issue.goalName}」` : "一個不存在的目標"));
+  const names = result.issues.map((issue) => (issue.kind === "goal_deleted" ? m("quoted", { name: issue.goalName }) : m("missingGoal")));
   return (
     <div className="px-[18px] pb-2">
-      <Notice tone="warn" action={canAdmin ? <Button size="xs" onClick={onEdit}>編輯漏斗</Button> : null}>
-        這個漏斗用到已刪除的目標{names.join("、")}，那一步不會有人數。換成別的步驟就能恢復。
+      <Notice tone="warn" action={canAdmin ? <Button size="xs" onClick={onEdit}>{m("edit")}</Button> : null}>
+        {m("goalsDeleted", { names: joinList(names) })}
       </Notice>
     </div>
   );

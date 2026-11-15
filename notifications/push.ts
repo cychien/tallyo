@@ -1,6 +1,7 @@
 import type { Database } from "@parlor/data";
 import { eq, inArray } from "drizzle-orm";
 
+import { DEFAULT_LOCALE, defineMessages, type Locale } from "../i18n/index.js";
 import { pushSubscriptions } from "../schema/index.js";
 import type { Channel, Delivery } from "./engine.js";
 import { base64url, type PushOutcome, type PushTarget, sendPush, type VapidKeys } from "./web-push.js";
@@ -44,10 +45,20 @@ export function webPushChannel(deps: { readonly db: Database; readonly vapid: Va
 }
 
 /** The confirmation a phone gets right after it turns notifications on. */
-export async function pushWelcome(deps: { readonly db: Database; readonly vapid: VapidKeys | null; readonly now: () => Date; readonly send?: Sender }, subscription: typeof pushSubscriptions.$inferSelect): Promise<void> {
+export async function pushWelcome(
+  deps: { readonly db: Database; readonly vapid: VapidKeys | null; readonly now: () => Date; readonly send?: Sender },
+  subscription: typeof pushSubscriptions.$inferSelect,
+  locale: Locale = DEFAULT_LOCALE,
+): Promise<void> {
   if (!deps.vapid) return;
-  await sendTo(deps, deps.vapid, subscription, { title: "通知已開啟", body: "有好消息時，Tallyo 會第一時間告訴你。", url: "/", tag: "welcome", quiet: false });
+  const t = welcome.in(locale);
+  await sendTo(deps, deps.vapid, subscription, { title: t("title"), body: t("body"), url: "/", tag: "welcome", quiet: false });
 }
+
+const welcome = defineMessages({
+  "zh-TW": { title: "通知已開啟", body: "有好消息時，Tallyo 會第一時間告訴你。" },
+  en: { title: "Notifications are on", body: "Tallyo will tell you the moment there's good news." },
+});
 
 async function sendTo(
   deps: { readonly db: Database; readonly now: () => Date; readonly send?: Sender },

@@ -2,9 +2,15 @@ import { ensureActionQueryData, useActionQuery } from "@parlor/client/react";
 import { redirect } from "@tanstack/react-router";
 
 import type { BillingSummary } from "../../../billing/index.js";
+import { messages } from "../../i18n/index.js";
 import { activeOrg } from "../../org.js";
 import { clock, monthDay } from "../settings/dates.js";
 import { daysUntil } from "./pace.js";
+
+const m = messages({
+  "zh-TW": { today: "今天 {time} 之後", tomorrow: "明天 {time} 之後", inDays: "{n} 天後 ({date} {time})" },
+  en: { today: "after {time} today", tomorrow: "after {time} tomorrow", inDays: { one: "in {n} day ({date} {time})", other: "in {n} days ({date} {time})" } },
+});
 
 type Lockable = Pick<BillingSummary, "locked" | "graceEndsAt">;
 
@@ -25,9 +31,9 @@ export function lockDeadline(graceEndsAt: string, now: number): string {
   const today = new Date(now);
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  if (sameDay(end, today)) return `今天 ${clock(graceEndsAt)} 之後`;
-  if (sameDay(end, tomorrow)) return `明天 ${clock(graceEndsAt)} 之後`;
-  return `${daysUntil(graceEndsAt, now)} 天後 (${monthDay(graceEndsAt)} ${clock(graceEndsAt)})`;
+  if (sameDay(end, today)) return m("today", { time: clock(graceEndsAt) });
+  if (sameDay(end, tomorrow)) return m("tomorrow", { time: clock(graceEndsAt) });
+  return m("inDays", { n: daysUntil(graceEndsAt, now), date: monthDay(graceEndsAt), time: clock(graceEndsAt) });
 }
 
 /**

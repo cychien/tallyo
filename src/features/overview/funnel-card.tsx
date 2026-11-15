@@ -8,9 +8,33 @@ import { ButtonLink } from "../../components/ui/button.js";
 import { Card, CardFooter, CardHeader } from "../../components/ui/card.js";
 import { EmptyState, Notice, Skeleton } from "../../components/ui/feedback.js";
 import { Select } from "../../components/ui/select.js";
+import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage, formatPercent } from "../../lib/format.js";
 import { settling } from "../report/settling.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "總體漏斗",
+    empty: "還沒有漏斗",
+    create: "建立漏斗",
+    funnel: "漏斗",
+    nobody: "這段期間沒有人進入漏斗",
+    details: "詳細漏斗",
+    weakest: "整體最弱：{from} → {to}。",
+    weakestBody: "{percent} 的人完成「{from}」後，沒有走到「{to}」。",
+  },
+  en: {
+    title: "Funnel",
+    empty: "No funnels yet",
+    create: "Create funnel",
+    funnel: "Funnel",
+    nobody: "Nobody entered the funnel in this period",
+    details: "Funnel details",
+    weakest: "Weakest step: {from} → {to}. ",
+    weakestBody: "{percent} of people who completed “{from}” didn't reach “{to}”.",
+  },
+});
 
 export interface SavedFunnel {
   readonly id: string;
@@ -38,14 +62,14 @@ export function FunnelCard({
   if (funnels.length === 0) {
     return (
       <Card className="flex flex-col">
-        <CardHeader title="總體漏斗" />
+        <CardHeader title={m("title")} />
         <EmptyState
           icon={FilterIcon}
-          title="還沒有漏斗"
+          title={m("empty")}
           className="flex-1 content-center"
           action={
             <ButtonLink to="/sites/$siteId/funnels" params={{ siteId }} search={(previous) => previous} iconEnd={ArrowRight02Icon}>
-              建立漏斗
+              {m("create")}
             </ButtonLink>
           }
         />
@@ -57,11 +81,11 @@ export function FunnelCard({
   return (
     <Card className="flex flex-col">
       <CardHeader
-        title="總體漏斗"
+        title={m("title")}
         actions={
           <Select
             look="chip"
-            label="漏斗"
+            label={m("funnel")}
             align="end"
             value={selected}
             onChange={onSelect}
@@ -81,7 +105,7 @@ export function FunnelCard({
           ))}
         </div>
       ) : steps[0]!.count === 0 ? (
-        <EmptyState icon={FilterIcon} title="這段期間沒有人進入漏斗" className="flex-1 content-center" />
+        <EmptyState icon={FilterIcon} title={m("nobody")} className="flex-1 content-center" />
       ) : (
         <div aria-busy={stale || undefined} className={cx("flex flex-1 flex-col", settling(stale))}>
           <FunnelBars steps={steps} highlight={weakest} className="flex-1 px-[18px] pt-3 pb-2.5" />
@@ -95,7 +119,7 @@ export function FunnelCard({
           search={(previous) => previous}
           className="ml-auto inline-flex items-center gap-1 text-12.5 font-medium text-mute-2 hover:text-ink-2"
         >
-          詳細漏斗
+          {m("details")}
           <Icon icon={ArrowRight02Icon} size={13} />
         </Link>
       </CardFooter>
@@ -107,9 +131,9 @@ function WeakestCallout({ from, to, drop }: { readonly from: string; readonly to
   return (
     <p className="mx-[18px] mt-2.5 mb-[18px] rounded-lg bg-well px-3 py-[11px] text-12.5 leading-[19px] text-ink-2">
       <b className="font-medium text-ink">
-        整體最弱：{from} → {to}。
+        {m("weakest", { from, to })}
       </b>
-      {formatPercent(drop, 0)} 的人完成「{from}」後，沒有走到「{to}」。
+      {m("weakestBody", { percent: formatPercent(drop, 0), from, to })}
     </p>
   );
 }

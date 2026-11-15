@@ -2,8 +2,14 @@ import { Alert02Icon, SquareLock02Icon, CheckIcon } from "@hugeicons/core-free-i
 import type { ReactNode } from "react";
 
 import { Icon } from "../../components/icon.js";
+import { messages } from "../../i18n/index.js";
 import { errorMessage } from "../../lib/format.js";
 import { issuesOf } from "./issues.js";
+
+const m = messages({
+  "zh-TW": { invalid: "有欄位的格式不對，請修正後再儲存", saved: "已儲存" },
+  en: { invalid: "Some fields aren't in the right format. Fix them and save again", saved: "Saved" },
+});
 
 /** The left side of a settings card's footer: the save's error, 已儲存, or a standing note. */
 export function SaveStatus({ error, saved, hint }: { readonly error?: unknown; readonly saved?: boolean; readonly hint?: ReactNode }) {
@@ -11,7 +17,7 @@ export function SaveStatus({ error, saved, hint }: { readonly error?: unknown; r
     return (
       <span role="alert" className="flex min-w-0 items-start gap-1.5 text-danger">
         <Icon icon={Alert02Icon} size={14} className="mt-px shrink-0" />
-        <span className="min-w-0 break-words">{issuesOf(error).length > 0 ? "有欄位的格式不對，請修正後再儲存" : errorMessage(error)}</span>
+        <span className="min-w-0 break-words">{issuesOf(error).length > 0 ? m("invalid") : errorMessage(error)}</span>
       </span>
     );
   }
@@ -19,7 +25,7 @@ export function SaveStatus({ error, saved, hint }: { readonly error?: unknown; r
     return (
       <span role="status" className="inline-flex items-center gap-[5px] font-medium text-up">
         <Icon icon={CheckIcon} size={14} />
-        已儲存
+        {m("saved")}
       </span>
     );
   }

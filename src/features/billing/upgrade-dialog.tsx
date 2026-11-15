@@ -11,10 +11,43 @@ import mascotUrl from "../../assets/brand/mascot-unlock.webp";
 import { Icon } from "../../components/icon.js";
 import { Button } from "../../components/ui/button.js";
 import { FormError } from "../../components/ui/field.js";
+import { messages } from "../../i18n/index.js";
 import { useActiveOrg } from "../../lib/active-org.js";
-import { formatCompact, formatNumber } from "../../lib/format.js";
+import { formatCompact } from "../../lib/format.js";
+import { caps } from "./limits.js";
 import { priceOf, retentionMonths } from "./plan.js";
 import { useCheckout, usePortal } from "./redirects.js";
+
+const m = messages({
+  "zh-TW": {
+    close: "關閉",
+    upgrade: "升級方案",
+    title: "解鎖更多網站與成員",
+    body: "現在的方案已經用滿了，升級以繼續新增。",
+    events: "每月 {n}個事件",
+    retention: "資料保留 {n} 個月",
+    perMonth: "/ 月",
+    compare: "比較所有方案",
+    later: "之後再說",
+    upgradeTo: "升級至 {plan}",
+    ownersOnly: "只有擁有者可以升級方案",
+    gotIt: "知道了",
+  },
+  en: {
+    close: "Close",
+    upgrade: "Upgrade",
+    title: "Unlock more sites and members",
+    body: "Your current plan is full. Upgrade to keep adding.",
+    events: "{n} events a month",
+    retention: { one: "{n} month of data retention", other: "{n} months of data retention" },
+    perMonth: "/ month",
+    compare: "Compare all plans",
+    later: "Maybe later",
+    upgradeTo: "Upgrade to {plan}",
+    ownersOnly: "Only owners can upgrade the plan",
+    gotIt: "Got it",
+  },
+});
 
 /** The paid plan one step up from the org's current one, by monthly events; none above Scale. */
 export function nextPlan(plans: readonly PlanSummary[], current: BillingSummary["plan"]): PlanSummary | undefined {
@@ -22,8 +55,7 @@ export function nextPlan(plans: readonly PlanSummary[], current: BillingSummary[
 }
 
 function seatsOf(plan: PlanSummary): string {
-  const caps = [plan.maxSites !== null ? `${formatNumber(plan.maxSites)} 個網站` : null, plan.maxMembers !== null ? `${formatNumber(plan.maxMembers)} 位成員` : null].filter(Boolean);
-  return caps.length > 0 ? `最多 ${caps.join("、")}` : "網站與成員不限";
+  return caps(plan.maxSites, plan.maxMembers);
 }
 
 /**
@@ -55,17 +87,17 @@ export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; 
           <BaseDialog.Popup data-sheet="dialog" className="relative mx-auto w-full max-w-[520px] origin-[var(--transform-origin)] overflow-hidden rounded-dialog bg-white shadow-dialog outline-none transition-[opacity,scale] duration-100 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0">
             <div className="relative">
               <img src={dotsUrl} alt="" aria-hidden className="pointer-events-none absolute top-0 left-0 h-[150px] w-[520px] max-w-none select-none" />
-              <BaseDialog.Close aria-label="關閉" className="absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-md text-mute-2 hover:bg-well hover:text-ink">
+              <BaseDialog.Close aria-label={m("close")} className="absolute top-3 right-3 z-10 grid size-8 place-items-center rounded-md text-mute-2 hover:bg-well hover:text-ink">
                 <Icon icon={Cancel01Icon} size={16} />
               </BaseDialog.Close>
               <div className="grid grid-cols-[minmax(0,1fr)_120px] items-end gap-2 pt-6 pr-2 pl-6 sm:grid-cols-[minmax(0,1fr)_168px]">
                 <div className="relative pb-5">
                   <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-mist px-2.5 text-12 font-semibold text-brand-ink">
                     <Icon icon={SquareLock02Icon} size={13} />
-                    升級方案
+                    {m("upgrade")}
                   </span>
-                  <BaseDialog.Title className="mt-2.5 text-20 font-semibold tracking-[-0.02em] text-ink">解鎖更多網站與成員</BaseDialog.Title>
-                  <BaseDialog.Description className="mt-1.5 text-13.5 leading-[22px] text-mute">現在的方案已經用滿了，升級以繼續新增。</BaseDialog.Description>
+                  <BaseDialog.Title className="mt-2.5 text-20 font-semibold tracking-[-0.02em] text-ink">{m("title")}</BaseDialog.Title>
+                  <BaseDialog.Description className="mt-1.5 text-13.5 leading-[22px] text-mute">{m("body")}</BaseDialog.Description>
                 </div>
                 {/* The art's transparent margin below the feet is pulled under, so the mascot stands on the divider. */}
                 <img src={mascotUrl} alt="" aria-hidden className="relative z-[1] -mb-[15px] size-[120px] select-none sm:-mb-[21px] sm:size-[168px]" />
@@ -76,12 +108,12 @@ export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; 
                 <>
                   <ul className="grid gap-[7px] text-13 text-ink-2">
                     <Gain>{seatsOf(next)}</Gain>
-                    <Gain>每月 {formatCompact(next.monthlyEvents)}個事件</Gain>
-                    <Gain>資料保留 {retentionMonths(next.retentionDays)} 個月</Gain>
+                    <Gain>{m("events", { n: formatCompact(next.monthlyEvents) })}</Gain>
+                    <Gain>{m("retention", { n: retentionMonths(next.retentionDays) })}</Gain>
                   </ul>
                   <div className="flex items-baseline gap-1.5">
                     <b className="text-22 font-semibold tracking-[-0.02em] text-ink tabular-nums">{priceOf(next)}</b>
-                    <span className="text-13 text-mute">/ 月</span>
+                    <span className="text-13 text-mute">{m("perMonth")}</span>
                   </div>
                 </>
               ) : (
@@ -91,22 +123,22 @@ export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; 
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-line-2 bg-sunk px-4 py-3">
               <Link to="/settings/billing" onClick={() => onOpenChange(false)} className="rounded-md px-2 text-13 font-medium text-brand underline-offset-2 hover:underline focus-visible:shadow-focus">
-                比較所有方案
+                {m("compare")}
               </Link>
               {owner ? (
                 <span className="ml-auto flex gap-2">
                   <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                    之後再說
+                    {m("later")}
                   </Button>
                   <Button variant="primary" icon={ArrowUp02Icon} disabled={!next || pending} loading={pending} onClick={upgrade}>
-                    升級至 {next?.label ?? ""}
+                    {m("upgradeTo", { plan: next?.label ?? "" })}
                   </Button>
                 </span>
               ) : (
                 <span className="ml-auto flex items-center gap-3">
-                  <span className="text-12.5 text-mute-2">只有擁有者可以升級方案</span>
+                  <span className="text-12.5 text-mute-2">{m("ownersOnly")}</span>
                   <Button variant="secondary" onClick={() => onOpenChange(false)}>
-                    知道了
+                    {m("gotIt")}
                   </Button>
                 </span>
               )}
