@@ -11,7 +11,7 @@ import { locale } from "./i18n/index.js";
 import { adoptLocaleFromUrl } from "./i18n/switch.js";
 import { activeOrg, adoptOrgFromUrl } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
-import { startTracking, TrackedPerson } from "./lib/tracking.js";
+import { startTracking, TrackedPerson, trackPublicPages } from "./lib/tracking.js";
 import { preventFocusZoomOnIos } from "./lib/viewport.js";
 import { RouteError } from "./shell/route-error.js";
 
@@ -34,6 +34,8 @@ const client = IN_DEMO
       },
     });
 const router = createParlorRouter({ routeTree, client, defaultErrorComponent: RouteError, ...(IN_DEMO ? { basepath: DEMO_BASEPATH } : {}) });
+
+if (!IN_DEMO) trackPublicPages(router);
 
 if (IN_DEMO) {
   const stop = router.subscribe("onResolved", () => {
