@@ -1,5 +1,5 @@
-import { useActionQuery } from "@parlor/client/react";
-import { Settings01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
+import { useActionQuery, useSession } from "@parlor/client/react";
+import { CustomerService01Icon, Settings01Icon, SidebarLeftIcon } from "@hugeicons/core-free-icons";
 import { Link, useParams } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -11,9 +11,10 @@ import { useLocked } from "../features/billing/lock.js";
 import { isFunnel } from "../features/funnels/steps.js";
 import type { SavedReport } from "../features/reports/describe.js";
 import { reportPinKey } from "../features/reports/report-actions.js";
-import { messages } from "../i18n/index.js";
+import { locale, messages } from "../i18n/index.js";
 import { useIntents } from "../lib/latest-intent.js";
 import { useCanAdmin } from "../lib/active-org.js";
+import { openSupportChat } from "../lib/crisp.js";
 import { cx } from "../lib/cx.js";
 import { demoAllows, IN_DEMO } from "../demo.js";
 import { DemoCard, DemoLockedItem } from "./demo-parts.js";
@@ -23,8 +24,8 @@ import { SiteSwitcher } from "./site-switcher.js";
 import { UserMenu } from "./user-menu.js";
 
 const m = messages({
-  "zh-TW": { main: "主要導覽", home: "Tallyo 首頁", expand: "展開側欄", collapse: "收合側欄", analytics: "分析", promotion: "推廣", site: "網站", settings: "設定", pinned: "釘選的報表" },
-  en: { main: "Main navigation", home: "Tallyo home", expand: "Expand sidebar", collapse: "Collapse sidebar", analytics: "Analytics", promotion: "Promotion", site: "Site", settings: "Settings", pinned: "Pinned reports" },
+  "zh-TW": { main: "主要導覽", home: "Tallyo 首頁", expand: "展開側欄", collapse: "收合側欄", analytics: "分析", promotion: "推廣", site: "網站", settings: "設定", support: "聯絡客服", pinned: "釘選的報表" },
+  en: { main: "Main navigation", home: "Tallyo home", expand: "Expand sidebar", collapse: "Collapse sidebar", analytics: "Analytics", promotion: "Promotion", site: "Site", settings: "Settings", support: "Contact support", pinned: "Pinned reports" },
 });
 
 const ITEM =
@@ -134,6 +135,7 @@ export function AppSidebar({ siteId, collapsed, onNavigate, inDrawer = false }: 
             </Link>
           </Hint>
         )}
+        {IN_DEMO ? null : <ContactSupport collapsed={collapsed} onNavigate={onNavigate} />}
       </div>
       <Rule />
       {IN_DEMO ? <DemoCard collapsed={collapsed} /> : <UserMenu collapsed={collapsed} />}
@@ -157,6 +159,26 @@ function Hint({ label, collapsed, children }: { readonly label: string; readonly
     </Tooltip>
   ) : (
     children
+  );
+}
+
+function ContactSupport({ collapsed, onNavigate }: { readonly collapsed: boolean; readonly onNavigate?: (() => void) | undefined }) {
+  const session = useSession();
+  const visitor = session.status === "signed-in" ? { email: session.user.email, name: session.user.name } : null;
+  return (
+    <Hint label={m("support")} collapsed={collapsed}>
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.();
+          openSupportChat(locale, visitor);
+        }}
+        className={cx(ITEM, "w-full text-left", collapsed && "justify-center px-0")}
+      >
+        <Icon icon={CustomerService01Icon} size={18} />
+        {collapsed ? null : <span className="truncate">{m("support")}</span>}
+      </button>
+    </Hint>
   );
 }
 

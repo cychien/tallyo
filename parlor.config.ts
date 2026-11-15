@@ -4,6 +4,16 @@ import tailwindcss from "@tailwindcss/vite";
 /** The website, which frames the public demo and serves the caching proxy it reads through (demo/identity.ts). */
 const WEBSITE_ORIGIN = process.env.WEBSITE_ORIGIN ?? "https://gettallyo.com";
 
+/** The support chat's hosts (src/lib/crisp.ts); its widget sets inline styles on its own elements. */
+const CRISP = {
+  "script-src": ["https://client.crisp.chat", "https://settings.crisp.chat"],
+  "style-src": ["https://client.crisp.chat", "'unsafe-inline'"],
+  "img-src": ["https://client.crisp.chat", "https://image.crisp.chat", "https://storage.crisp.chat"],
+  "font-src": ["https://client.crisp.chat"],
+  "connect-src": ["https://client.crisp.chat", "https://storage.crisp.chat", "wss://client.relay.crisp.chat", "wss://stream.relay.crisp.chat"],
+  "media-src": ["https://client.crisp.chat"],
+};
+
 export default defineConfig({
   app: {
     id: "app.tallyo",
@@ -18,7 +28,7 @@ export default defineConfig({
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    csp: { "frame-ancestors": ["'self'", WEBSITE_ORIGIN], "connect-src": [WEBSITE_ORIGIN] },
+    csp: { ...CRISP, "frame-ancestors": ["'self'", WEBSITE_ORIGIN], "connect-src": [WEBSITE_ORIGIN, ...CRISP["connect-src"]] },
   },
   deploy: {
     // D33/D36: the dashboard, actions and MCP in Parlor's Durable Object, placed beside Neon

@@ -21,7 +21,7 @@ const OG_LOCALES = { "zh-TW": "zh_TW", en: "en_US" } as const;
 ---
 
 <!doctype html>
-<html lang={HTML_LANG[locale]}>
+<html lang={HTML_LANG[locale]} data-locale={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -50,10 +50,17 @@ const OG_LOCALES = { "zh-TW": "zh_TW", en: "en_US" } as const;
     <slot />
     <script>
       import { rememberLocale } from "../../../i18n/browser.js";
-      import { isLocale } from "../../../i18n/index.js";
+      import { DEFAULT_LOCALE, isLocale } from "../../../i18n/index.js";
       import { preventFocusZoomOnIos } from "../../../src/lib/viewport";
+      import { loadCrisp } from "../../../src/lib/crisp";
 
       preventFocusZoomOnIos();
+
+      // The chat bubble waits for the page to finish loading and go idle, so it never delays the page.
+      const pageLocale = document.documentElement.dataset["locale"];
+      const loadChat = () => (window.requestIdleCallback ?? setTimeout)(() => loadCrisp(isLocale(pageLocale) ? pageLocale : DEFAULT_LOCALE));
+      if (document.readyState === "complete") loadChat();
+      else window.addEventListener("load", loadChat, { once: true });
 
       // Picking a language keeps it for the home page and the app.
       for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-locale]")) {
