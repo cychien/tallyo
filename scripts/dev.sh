@@ -77,6 +77,8 @@ for statement in "CREATE USER IF NOT EXISTS tallyo_owner IDENTIFIED WITH no_pass
   curl -sf "$CLICKHOUSE_URL/" --data-binary "$statement" >/dev/null || fail "Cannot set up the local ClickHouse on port 18124."
 done
 pnpm -s ch:migrate
+# Before the seed, which reads the sites with the current schema; the dev server would migrate only after it.
+DATABASE_URL="$DATABASE_DIRECT_URL" pnpm -s db:migrate
 DATABASE_URL="$DATABASE_DIRECT_URL" pnpm -s tsx scripts/seed-local-clickhouse.ts
 
 if [ "$FORKED" = 1 ]; then
