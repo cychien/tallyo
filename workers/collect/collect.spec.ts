@@ -223,3 +223,61 @@ describe("POST /v1/events", () => {
     expect((await settle(answer)).status).toBe(503);
   });
 });
+
+describe("page rules", () => {
+  const RULED: EdgeSiteConfig = { ...CONFIG, excludedIps: [], excludedPaths: ["/account/*"], trackedPaths: [] };
+  const pageview = (id: string, url: string, name = "$pageview") => ({ ...payload().events[0], id, url, name });
+
+  test("pageviews of an excluded page are dropped before the queue; a custom event on it still counts", async () => {
+    const { env: e, sent } = env({ configs: { "site:pk_abcdef": RULED } });
+    const body = {
+      ...payload(),
+      events: [
+        pageview("0190f1c2-0000-7000-8000-000000000011", "https://shop.example.com/account/orders"),
+        pageview("0190f1c2-0000-7000-8000-000000000012", "https://shop.example.com/account/orders", "purchase"),
+        pageview("0190f1c2-0000-7000-8000-000000000013", "https://shop.example.com/pricing"),
+      ],
+    };
+    expect((await collect.fetch(browserRequest(body), e, ctx)).status).toBe(204);
+    expect(sent[0]!.events.map((event) => (event.kind === "track" ? `${event.name} ${event.path}` : event.kind))).toEqual([
+      "purchase /account/orders",
+      "$pageview /pricing",
+    ]);
+  });
+
+  test("with a tracked list only its pages count, and a request left with nothing is answered without a queue send", async () => {
+    clearSiteConfigMemo();
+    const { env: e, sent } = env({ configs: { "site:pk_abcdef": { ...RULED, excludedPaths: [], trackedPaths: ["/", "/blog/*"] } } });
+    const only = { ...payload(), events: [pageview("0190f1c2-0000-7000-8000-000000000021", "https://shop.example.com/dashboard")] };
+    expect((await collect.fetch(browserRequest(only), e, ctx)).status).toBe(204);
+    expect(sent).toEqual([]);
+    const blog = { ...payload(), events: [pageview("0190f1c2-0000-7000-8000-000000000022", "https://shop.example.com/blog/hello")] };
+    await collect.fetch(browserRequest(blog), e, ctx);
+    expect(sent).toHaveLength(1);
+  });
+
+  test("a server pageview of an excluded page is rejected by index, so the developer sees why", async () => {
+    clearSiteConfigMemo();
+    const { env: e, sent } = env({ configs: { "site:pk_abcdef": RULED } });
+    const response = await collect.fetch(
+      serverRequest({
+        events: [
+          { name: "$pageview", distinct_id: "u", url: "https://shop.example.com/account/orders" },
+          { name: "purchase", distinct_id: "u", url: "https://shop.example.com/account/orders" },
+        ],
+      }),
+      e,
+      ctx,
+    );
+    expect(await response.json()).toEqual({ accepted: 1, rejected: [{ index: 0, reason: "excluded_path" }] });
+    expect(sent[0]!.events).toMatchObject([{ kind: "track", name: "purchase" }]);
+  });
+
+  test("a config written before page rules existed counts every page", async () => {
+    clearSiteConfigMemo();
+    const { env: e, sent } = env();
+    await collect.fetch(browserRequest(payload({ url: "https://shop.example.com/account/orders" })), e, ctx);
+    expect(sent).toHaveLength(1);
+  });
+});
+

@@ -16,6 +16,7 @@ export {
 export { inAppBrowserOf, type InAppBrowser, UNWANTED_REFERRERS } from "./channel-rules.js";
 export { EMAIL_KEY_PREFIX, emailKey, hashEmail, normalizeEmail } from "./email.js";
 export { type EdgeSiteConfig, parseIngestKey, siteConfigKey } from "./edge-config.js";
+export { pageviewCounts, type PageRules, pathPatternMatches } from "./paths.js";
 export {
   isLinkClickMessage,
   LINK_ID,

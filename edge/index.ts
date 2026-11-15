@@ -29,6 +29,8 @@ export interface SiteFacts {
     readonly calendarGen: number;
     readonly excludedIps: readonly string[];
     readonly excludedHostnames: readonly string[];
+    readonly trackedPaths: readonly string[];
+    readonly excludedPaths: readonly string[];
     readonly unwantedReferrers: readonly string[];
     readonly ingestSecretHashes: readonly string[];
     readonly archivedAt: Date | null;
@@ -62,6 +64,8 @@ export function project(facts: SiteFacts): Projection {
     collecting: account.collecting && !deleted && site.archivedAt === null && site.chId !== DEMO_CH_ID,
     excludedIps: [...site.excludedIps],
     excludedHostnames: [...site.excludedHostnames],
+    trackedPaths: [...site.trackedPaths],
+    excludedPaths: [...site.excludedPaths],
     unwantedReferrers: [...site.unwantedReferrers],
     ingestSecretHashes: [...site.ingestSecretHashes],
   };

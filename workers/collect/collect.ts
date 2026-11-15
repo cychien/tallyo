@@ -6,6 +6,8 @@ import {
   browserPayloadSchema,
   fromBrowser,
   fromServer,
+  PAGEVIEW_EVENT,
+  pageviewCounts,
   parseIngestKey,
   screen,
   serverPayloadSchema,
@@ -15,7 +17,8 @@ import {
 /**
  * The collect Worker (D36): runs at the visitor's nearest Cloudflare edge (TPE for Taiwan) and
  * never touches a database. Hot path per request: parse, one KV read (isolate-memory cached),
- * screen, normalize (hashing any raw email address, D53), one queue send, answer. No Durable Object, no origin round trip.
+ * screen, drop the pageviews the site's page rules leave out, normalize (hashing any raw email address, D53),
+ * one queue send, answer. No Durable Object, no origin round trip.
  *
  *   GET  /t.js        the browser script (static asset, Workers Assets, not this code)
  *   POST /e           browser events, text/plain JSON; 204 accepted, 503 resend, 4xx dropped
@@ -116,8 +119,10 @@ async function collectBrowser(request: Request, env: CollectEnv, ctx: ExecutionC
     hostname: new URL(payload.events[0]!.url).hostname,
   });
   if (!verdict.keep || !config) return browserAnswer(204);
-  const envelope = await fromBrowser(payload, config, new Date(), geoOf(request.cf), userAgent);
   const cookie = cookieValue(request.headers.get(COOKIE_HEADER));
+  const counted = payload.events.filter((event) => event.name !== PAGEVIEW_EVENT || pageviewCounts(config, new URL(event.url).pathname));
+  if (counted.length === 0) return browserAnswer(204, cookie);
+  const envelope = await fromBrowser({ ...payload, events: counted }, config, new Date(), geoOf(request.cf), userAgent);
   if (envelope.events.length === 0) return browserAnswer(204, cookie);
   switch (await enqueue(env, envelope, ctx)) {
     case "confirmed":
@@ -161,10 +166,12 @@ async function collectServer(request: Request, env: CollectEnv): Promise<Respons
   }
   const rejected: { index: number; reason: string }[] = [];
   const kept = events.filter((event, index) => {
-    const hostname = event.url === undefined ? undefined : new URL(event.url).hostname;
-    const verdict = screen(config, { source: "server", ip: "", userAgent: "", asn: undefined, hostname });
+    const url = event.url === undefined ? undefined : new URL(event.url);
+    const verdict = screen(config, { source: "server", ip: "", userAgent: "", asn: undefined, hostname: url?.hostname });
     if (!verdict.keep) rejected.push({ index, reason: verdict.reason });
-    return verdict.keep;
+    else if (event.name === PAGEVIEW_EVENT && url && !pageviewCounts(config, url.pathname)) rejected.push({ index, reason: "excluded_path" });
+    else return true;
+    return false;
   });
   const indexOf = kept.map((event) => events.indexOf(event));
   const normalized = await fromServer({ events: kept }, config, new Date(), () => crypto.randomUUID());

@@ -47,6 +47,9 @@ export interface ArchivedSite {
 export interface SiteDetail extends SiteSummary {
   readonly excludedIps: readonly string[];
   readonly excludedHostnames: readonly string[];
+  /** Page rules: when any are listed, only these paths' pageviews count; excluded paths never count. `*` matches anything. */
+  readonly trackedPaths: readonly string[];
+  readonly excludedPaths: readonly string[];
   /**
    * D51: referrers that never count as a source. `builtIn` (payment gateways, login providers)
    * always applies; `added` is the site's own list, usually empty.
@@ -55,7 +58,12 @@ export interface SiteDetail extends SiteSummary {
   /** Live goals among the pinned ones, in order; a deleted goal drops out (D9). */
   readonly pinnedGoals: readonly GoalId[];
   /** The script tag to paste, and the same-origin proxy variant for ad blockers (D26). */
-  readonly install: { readonly snippet: string; readonly proxySnippet: string };
+  readonly install: {
+    readonly snippet: string;
+    readonly proxySnippet: string;
+    /** The snippet that sends no pageview by itself: the page calls `tallyo.pageview()` when it should count. */
+    readonly manualSnippet: string;
+  };
   readonly serverApi: { readonly endpoint: string; readonly hasKey: boolean };
 }
 
@@ -75,12 +83,21 @@ const hostname = z
   .max(253)
   .regex(/^[a-z0-9.-]+$/, "A hostname such as shop.example.com");
 
+const pathPattern = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^\/\S*$/, "A path starting with /, such as /account/*")
+  .describe("A URL path; * matches any characters, e.g. /account/* or /blog/*");
+
 const settings = {
   name: z.string().trim().min(1).max(80),
   domain: hostname,
   timezone,
   excludedIps: z.array(cidr).max(100),
   excludedHostnames: z.array(hostname).max(100),
+  trackedPaths: z.array(pathPattern).max(100).describe("When any are listed, only pageviews of these paths count; custom events and revenue always count"),
+  excludedPaths: z.array(pathPattern).max(100).describe("Pageviews of these paths never count; custom events and revenue on them still do"),
   unwantedReferrers: z
     .array(hostname)
     .max(100)
@@ -129,11 +146,14 @@ async function detailOf(db: Database, found: SiteWithAvatar): Promise<SiteDetail
     ...summaryOf(found, await collectingOf(db, row.scope)),
     excludedIps: row.excludedIps,
     excludedHostnames: row.excludedHostnames,
+    trackedPaths: row.trackedPaths,
+    excludedPaths: row.excludedPaths,
     unwantedReferrers: { builtIn: UNWANTED_REFERRERS, added: row.unwantedReferrers },
     pinnedGoals: pinned.filter((id) => liveIds.has(id)),
     install: {
       snippet: `<script defer src="${origin}/t.js" data-site="${row.publicKey}"></script>`,
       proxySnippet: `<script defer src="/tallyo/t.js" data-site="${row.publicKey}" data-api="/tallyo" data-cookie="true"></script>`,
+      manualSnippet: `<script defer src="${origin}/t.js" data-site="${row.publicKey}" data-auto="false"></script>`,
     },
     serverApi: { endpoint: `${origin}/v1/events`, hasKey: row.ingestSecretHashes.length > 0 },
   };
@@ -219,7 +239,7 @@ export const siteActions = {
   updateSite: siteAction({
     description:
       "Change a site's name, domain, timezone, reporting currency (past revenue is re-expressed at each day's rate, D12), " +
-      "excluded IPs and hostnames (D25), the referrers that never count as a source (D51; payment gateways and login providers are built in), " +
+      "excluded IPs and hostnames (D25), the page rules (only these paths / never these paths count as pageviews), the referrers that never count as a source (D51; payment gateways and login providers are built in), " +
       "or its avatar.",
     role: "admin",
     input: z.object({
@@ -230,6 +250,8 @@ export const siteActions = {
       currency: z.enum(CURRENCIES).optional(),
       excludedIps: settings.excludedIps.optional(),
       excludedHostnames: settings.excludedHostnames.optional(),
+      trackedPaths: settings.trackedPaths.optional(),
+      excludedPaths: settings.excludedPaths.optional(),
       unwantedReferrers: settings.unwantedReferrers.optional(),
       avatar: avatarSchema.optional(),
     }),

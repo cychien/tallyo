@@ -32,6 +32,9 @@ export const sites = pgTable(
     currency: text("currency").$type<Currency>().notNull(),
     excludedIps: jsonb("excluded_ips").$type<string[]>().notNull().default([]),
     excludedHostnames: jsonb("excluded_hostnames").$type<string[]>().notNull().default([]),
+    /** Page rules (ingest/paths.ts): when any are listed, only these paths' pageviews count. */
+    trackedPaths: jsonb("tracked_paths").$type<string[]>().notNull().default([]),
+    excludedPaths: jsonb("excluded_paths").$type<string[]>().notNull().default([]),
     /** D51: host suffixes added to the built-in unwanted referrers (ingest UNWANTED_REFERRERS). */
     unwantedReferrers: jsonb("unwanted_referrers").$type<string[]>().notNull().default([]),
     pinnedGoalIds: jsonb("pinned_goal_ids").$type<string[]>().notNull().default([]),

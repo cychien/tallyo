@@ -15,6 +15,9 @@ export interface EdgeSiteConfig {
   /** D25 owner exclusions. CIDR blocks (v4 and v6) and exact hostnames. */
   readonly excludedIps: readonly string[];
   readonly excludedHostnames: readonly string[];
+  /** Page rules (ingest/paths.ts): only these paths' pageviews count when any are listed; absent in configs written before them. */
+  readonly trackedPaths?: readonly string[];
+  readonly excludedPaths?: readonly string[];
   /** D51: the site's additions to UNWANTED_REFERRERS (host suffixes); usually empty. */
   readonly unwantedReferrers: readonly string[];
   /** SHA-256 hex of the site's server ingest secrets; two during a rotation. */

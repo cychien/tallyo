@@ -98,6 +98,18 @@ describe("avatars", () => {
     }
     expect(await owner.call("getSite", { siteId })).toMatchObject({ avatar });
   });
+
+  test("page rules are saved, reach the collector's config, and refuse a pattern that is no path", async () => {
+    const owner = app.as("olivia", orgId);
+    const saved = await owner.call("updateSite", { siteId, excludedPaths: [" /account/* "], trackedPaths: ["/", "/blog/*"] });
+    expect(saved).toMatchObject({ excludedPaths: ["/account/*"], trackedPaths: ["/", "/blog/*"] });
+    expect(saved.install.manualSnippet).toContain('data-auto="false"');
+    expect(JSON.parse(app.kv.get(`site:${saved.publicKey}`)!)).toMatchObject({ excludedPaths: ["/account/*"], trackedPaths: ["/", "/blog/*"] });
+    for (const excludedPaths of [["account/*"], ["/my account"]]) {
+      await expect(owner.call("updateSite", { siteId, excludedPaths })).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    await owner.call("updateSite", { siteId, excludedPaths: [], trackedPaths: [] });
+  });
 });
 
 describe("profiles", () => {
