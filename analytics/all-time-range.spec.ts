@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { siteHandle } from "../test/analytics-seed.js";
 import { describeQueryModel } from "./describe.js";
+import { prepareQuery } from "./engine.js";
 import { reportDefinitionSchema } from "./model.js";
 import { resolveQuery } from "./resolve.js";
 
@@ -36,5 +37,22 @@ describe("AT1: All time runs from the site's first retained event to today", () 
 
   test("the query tool offers it to agents", () => {
     expect(JSON.stringify(describeQueryModel().ranges)).toContain("all_time");
+  });
+});
+
+describe("a range reaching back before the site's first retained event", () => {
+  async function metaOf(firstEventAt: Date) {
+    const site = siteHandle(1, "Asia/Taipei", "TWD", { history: { firstEventAt, retentionDays: 760 }, rollups: { ready: false } });
+    const deps = { clickhouse: { run: async () => [] }, goals: async () => [], now: () => NOW };
+    const definition = reportDefinitionSchema.parse({ range: { last: "30d" }, report: { kind: "trend", interval: "hour", metrics: ["visitors"] } });
+    return (await (await prepareQuery(deps, site, definition)).run()).meta;
+  }
+
+  test("names the first day with data, so averages leave out the days before tracking began", async () => {
+    expect((await metaOf(new Date("2026-11-02T20:00:00Z"))).firstDataDay).toBe("2026-11-03");
+  });
+
+  test("names none when the range starts after it", async () => {
+    expect((await metaOf(new Date("2026-01-01T00:00:00Z"))).firstDataDay).toBeUndefined();
   });
 });

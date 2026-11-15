@@ -13,13 +13,14 @@ export interface HourOfWeek {
 /**
  * Folds an hourly trend into a weekday by hour grid. Bucket starts are local to the site
  * (`2026-11-05T13:00`), so the weekday and hour read straight off them. Hours after `now` (the
- * site's current local hour, same format) are not over yet and are left out of the means.
+ * site's current local hour, same format) are not over yet, and days before `firstDataDay` (the
+ * site's first day with data) held no tracking: both are left out of the means.
  */
-export function hourOfWeek(series: TrendResult["series"], key: MetricKey, now: string): HourOfWeek {
+export function hourOfWeek(series: TrendResult["series"], key: MetricKey, now: string, firstDataDay?: string): HourOfWeek {
   const sums = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   const counts = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   for (const bucket of series) {
-    if (bucket.start > now) continue;
+    if (bucket.start > now || (firstDataDay !== undefined && bucket.start < firstDataDay)) continue;
     const [year, month, day] = bucket.start.slice(0, 10).split("-").map(Number) as [number, number, number];
     const weekday = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7;
     const hour = Number(bucket.start.slice(11, 13));

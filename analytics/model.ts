@@ -263,6 +263,8 @@ export interface ResultMeta {
   readonly direct?: DirectShare | undefined;
   /** How long a repeated identical query may return this same answer. */
   readonly cacheSeconds: number;
+  /** The site's first day with retained data, when the range starts before it: earlier days hold no data, not zeros. */
+  readonly firstDataDay?: string | undefined;
   /** Set when the site's size forced sampling; counts are scaled. Never set in v1. */
   readonly sampled?: number | undefined;
 }

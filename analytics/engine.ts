@@ -70,7 +70,8 @@ export async function prepareQuery(deps: AnalyticsDeps, site: SiteHandle, defini
   const resolved = resolveQuery(site, definition, goals, deps.now(), links);
   const cacheSeconds = cacheSecondsFor(resolved);
   const executionSeconds = executionSecondsFor(resolved);
-  const meta = { siteId: site.id, range: resolved.window.dates, currency: site.currency, cacheSeconds };
+  const firstDataDay = resolved.firstRetainedDay !== undefined && resolved.firstRetainedDay > resolved.window.dates.from ? resolved.firstRetainedDay : undefined;
+  const meta = { siteId: site.id, range: resolved.window.dates, currency: site.currency, cacheSeconds, ...(firstDataDay ? { firstDataDay } : {}) };
   const prelude = coveragePrelude(resolved);
   // Compiled with every day uncovered: the coverage read changes how a report is computed, never its result.
   const plan = planOf(resolved, meta);

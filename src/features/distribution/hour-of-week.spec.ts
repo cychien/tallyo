@@ -19,6 +19,17 @@ describe("hourOfWeek", () => {
     expect(grid.peak).toEqual({ weekday: 0, hour: 9, value: 6 });
   });
 
+  it("leaves out the days before the site's first day with data", () => {
+    const series = [
+      { start: "2026-11-01T02:00", values: { visitors: 0 } },
+      { start: "2026-11-08T02:00", values: { visitors: 0 } },
+      { start: "2026-11-15T02:00", values: { visitors: 17 } },
+    ];
+    const grid = hourOfWeek(series, "visitors", "2026-11-15T12:00", "2026-11-14");
+    expect(grid.means[6]![2]).toBe(17);
+    expect(grid.counts[6]![2]).toBe(1);
+  });
+
   it("has no peak when nothing happened", () => {
     expect(hourOfWeek([{ start: "2026-11-02T09:00", values: { visitors: 0 } }], "visitors", "2026-11-03T00:00").peak).toBeNull();
   });

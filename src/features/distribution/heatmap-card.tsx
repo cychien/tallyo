@@ -116,7 +116,7 @@ export function HeatmapCard({
 
 /** An hourly trend folded into weekday by local hour, its peak under it; a skeleton until it loads. */
 export function HourOfWeekHeatmap({ result, metric, label, stale = false }: { readonly result: TrendResult | undefined; readonly metric: MetricKey; readonly label: string; readonly stale?: boolean }) {
-  const grid = result ? hourOfWeek(result.series, metric, localHourNow(result.meta.range.timezone)) : undefined;
+  const grid = result ? hourOfWeek(result.series, metric, localHourNow(result.meta.range.timezone), result.meta.firstDataDay) : undefined;
   const currency = result?.meta.currency ?? "TWD";
   return (
     <div aria-busy={stale || undefined} className={settling(stale)}>
