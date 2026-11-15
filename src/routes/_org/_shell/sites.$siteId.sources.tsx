@@ -95,10 +95,10 @@ function Sources() {
   const labels = { goalNames: new Map(goals.map((goal) => [goal.id as string, goal.name])) };
   const options = metricOptions(site.pinnedGoals, labels);
   const [breakdown, setBreakdownState] = useState<RankedDimension>("source");
-  const [chosenMetric, setChosenMetric] = useState<MetricKey>("revenue");
-  const metric = options.some((option) => option.value === chosenMetric) ? chosenMetric : "revenue";
+  const [chosenMetric, setChosenMetric] = useState<MetricKey>("visitors");
+  const metric = options.some((option) => option.value === chosenMetric) ? chosenMetric : "visitors";
   const metricName = metricLabel(metric, labels);
-  const [chosenSort, setSort] = useState<SortKey>("revenue");
+  const [chosenSort, setSort] = useState<SortKey>("visitors");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [chosenCompared, setCompared] = useState<readonly Compared[] | null>(null);
   const [pickedColumns, setPickedColumns] = useState<readonly ColumnKey[]>(DEFAULT_COLUMNS);
