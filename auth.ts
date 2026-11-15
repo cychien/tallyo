@@ -58,7 +58,10 @@ export function createAuth(database: DatabaseHandle) {
       hooks: { before: enforcePasswordPolicy },
     }),
     database: drizzleAdapter(database.db, { provider: "pg", schema }),
-    databaseHooks: { session: { create: { before: withoutSessionIp } } },
+    databaseHooks: {
+      session: { create: { before: withoutSessionIp } },
+      user: { create: { after: async (user, ctx) => trackSignUp(user.id, ctx) } },
+    },
   };
   const deferred: BetterAuthInstance = {
     options,
@@ -113,6 +116,33 @@ const enforcePasswordPolicy = createAuthMiddleware(async (ctx) => {
 
 function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
+}
+
+interface SignUpContext {
+  readonly path?: string | undefined;
+  readonly params?: Readonly<Record<string, string | undefined>> | undefined;
+  readonly request?: Request | undefined;
+  readonly headers?: Headers | undefined;
+}
+
+/**
+ * Tallyo's own funnel: a new account's `sign_up` joins the visit that led to it, read from the
+ * browser's Tallyo cookie, so it is credited to that visit's source. Sent after the response.
+ */
+export function trackSignUp(userId: string, ctx: SignUpContext | null | undefined): void {
+  const tracking = platform().selfTracking;
+  if (!tracking.enabled) return;
+  const headers = ctx?.request?.headers ?? ctx?.headers;
+  const method = ctx?.path === "/sign-up/email" ? "email" : (ctx?.params?.id ?? "other");
+  platform().background(
+    tracking.track({
+      event: "sign_up",
+      distinctId: userId,
+      browser: tracking.browser(headers),
+      url: `${platform().origin}/sign-up`,
+      properties: { method, locale: headersLocale(headers) },
+    }),
+  );
 }
 
 /** A18: sessions never store the signed-in user's IP; rate limiting still reads it per request. */

@@ -85,5 +85,7 @@ app_secret POLAR_WEBHOOK_SECRET "${POLAR_WEBHOOK_SECRET:?set POLAR_WEBHOOK_SECRE
 app_secret POLAR_PRODUCT_STARTER "${POLAR_PRODUCT_STARTER:?}"
 app_secret POLAR_PRODUCT_GROWTH "${POLAR_PRODUCT_GROWTH:?}"
 app_secret POLAR_PRODUCT_SCALE "${POLAR_PRODUCT_SCALE:?}"
+# Tallyo's own sign_up events (auth.ts): the website site's server key; without it the app sends none.
+if [ -n "${SELF_TRACKING_KEY:-}" ]; then app_secret SELF_TRACKING_KEY "$SELF_TRACKING_KEY"; fi
 
 echo "== done: https://$APP_HOST (collector https://$COLLECT_HOST); commit the KV id written into the configs"

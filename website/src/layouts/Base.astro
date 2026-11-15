@@ -18,6 +18,9 @@ const locale = localeOf(Astro);
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const alternates = LOCALES.map((other) => ({ lang: HTML_LANG[other], href: new URL(translatedPath(Astro.url.pathname, other), Astro.site) }));
 const OG_LOCALES = { "zh-TW": "zh_TW", en: "en_US" } as const;
+/** One site with the app (parlor.config.ts SELF_TRACKING), so a visit that goes on to sign up stays one visit. */
+const TRACKER = import.meta.env.PUBLIC_SELF_TRACKING_SCRIPT ?? "https://t.gettallyo.com/t.js";
+const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1vR3Hsi";
 ---
 
 <!doctype html>
@@ -44,7 +47,7 @@ const OG_LOCALES = { "zh-TW": "zh_TW", en: "en_US" } as const;
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={new URL(locale === "zh-TW" ? "/og.png" : "/og-en.png", Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
-    <script defer src="https://t.gettallyo.com/t.js" data-site="pk_WLbPmz6qb1vR3Hsi"></script>
+    <script defer src={TRACKER} data-site={TRACKED_SITE} data-domains="gettallyo.com,app.gettallyo.com"></script>
   </head>
   <body>
     <slot />

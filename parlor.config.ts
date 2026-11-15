@@ -4,6 +4,14 @@ import tailwindcss from "@tailwindcss/vite";
 /** The website, which frames the public demo and serves the caching proxy it reads through (demo/identity.ts). */
 const WEBSITE_ORIGIN = process.env.WEBSITE_ORIGIN ?? "https://gettallyo.com";
 
+/** Tallyo's own analytics (src/lib/tracking.ts): the website's site, whose domains are the website and this app. */
+const SELF_TRACKING = {
+  site: process.env.SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1vR3Hsi",
+  script: process.env.SELF_TRACKING_SCRIPT ?? "https://t.gettallyo.com/t.js",
+  domains: "gettallyo.com,app.gettallyo.com",
+};
+const SELF_TRACKING_ORIGIN = new URL(SELF_TRACKING.script).origin;
+
 /** The support chat's hosts (src/lib/crisp.ts); its widget sets inline styles on its own elements. */
 const CRISP = {
   "script-src": ["https://client.crisp.chat", "https://settings.crisp.chat"],
@@ -28,7 +36,12 @@ export default defineConfig({
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    csp: { ...CRISP, "frame-ancestors": ["'self'", WEBSITE_ORIGIN], "connect-src": [WEBSITE_ORIGIN, ...CRISP["connect-src"]] },
+    csp: {
+      ...CRISP,
+      "script-src": [SELF_TRACKING_ORIGIN, ...CRISP["script-src"]],
+      "frame-ancestors": ["'self'", WEBSITE_ORIGIN],
+      "connect-src": [WEBSITE_ORIGIN, SELF_TRACKING_ORIGIN, ...CRISP["connect-src"]],
+    },
   },
   deploy: {
     // D33/D36: the dashboard, actions and MCP in Parlor's Durable Object, placed beside Neon
@@ -47,7 +60,13 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
-    define: { "import.meta.env.VITE_WEBSITE_ORIGIN": JSON.stringify(WEBSITE_ORIGIN) },
+    define: {
+      "import.meta.env.VITE_WEBSITE_ORIGIN": JSON.stringify(WEBSITE_ORIGIN),
+      "import.meta.env.VITE_SELF_TRACKING_SITE": JSON.stringify(SELF_TRACKING.site),
+      "import.meta.env.VITE_SELF_TRACKING_SCRIPT": JSON.stringify(SELF_TRACKING.script),
+      "import.meta.env.VITE_SELF_TRACKING_DOMAINS": JSON.stringify(SELF_TRACKING.domains),
+      "import.meta.env.VITE_SELF_TRACKING_IN_DEV": JSON.stringify(process.env.SELF_TRACKING_SITE ? "true" : "false"),
+    },
     // The CSP's font-src is 'self', which refuses a font Vite would inline as a data: URL.
     build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
   },

@@ -11,13 +11,17 @@ import { locale } from "./i18n/index.js";
 import { adoptLocaleFromUrl } from "./i18n/switch.js";
 import { activeOrg, adoptOrgFromUrl } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
+import { startTracking, TrackedPerson } from "./lib/tracking.js";
 import { preventFocusZoomOnIos } from "./lib/viewport.js";
 import { RouteError } from "./shell/route-error.js";
 
 preventFocusZoomOnIos();
 adoptLocaleFromUrl();
 document.documentElement.lang = HTML_LANG[locale];
-if (!IN_DEMO) adoptOrgFromUrl();
+if (!IN_DEMO) {
+  adoptOrgFromUrl();
+  void startTracking();
+}
 
 const client = IN_DEMO
   ? createActionClient({ baseUrl: demoApiUrl(), basePath: "" })
@@ -55,6 +59,7 @@ mount(document.getElementById("root")!, {
         </FrameworkProvider>
       ) : (
         <FrameworkProvider client={client} router={router} auth={auth}>
+          <TrackedPerson />
           <RouterProvider router={router} />
         </FrameworkProvider>
       )}
