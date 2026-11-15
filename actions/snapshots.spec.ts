@@ -94,15 +94,28 @@ describe("c2 a report opened again", () => {
     expect(rowsOf(events)).toEqual([{ scope, tags: [["report_snapshots", siteId]] }]);
   });
 
-  test("a closed window stays fresh for 5 minutes", async () => {
+  test("a closed window stays fresh for 5 minutes, then is recomputed before answering", async () => {
     const yesterday = { range: { preset: "yesterday" as const } };
     await query(yesterday);
     clock = later(300);
     expect(await query(yesterday)).toMatchObject({ totals: { visitors: 1 }, refreshing: false });
     clock = later(301);
-    expect(await query(yesterday)).toMatchObject({ totals: { visitors: 1 }, refreshing: true });
-    await app.settled();
     expect(await query(yesterday)).toMatchObject({ totals: { visitors: 2 }, computedAt: "2026-11-03T04:05:01.000Z", refreshing: false });
+  });
+
+  test("past 30 s it never answers the stored result: it recomputes first, and concurrent opens share the run", async () => {
+    await query();
+    clock = later(31);
+    hold();
+    const opens = Promise.all([query(), query()]);
+    await waitFor(() => runs === 2);
+    release();
+    expect((await opens).map((result) => [result.kind === "trend" && result.totals.visitors, result.computedAt, result.refreshing])).toEqual([
+      [2, "2026-11-03T04:00:31.000Z", false],
+      [2, "2026-11-03T04:00:31.000Z", false],
+    ]);
+    await app.settled();
+    expect(runs).toBe(2);
   });
 
   test("runReport shares the snapshot of the same definition", async () => {
@@ -184,13 +197,13 @@ describe("c2 concurrent opens", () => {
     expect(runs).toBe(2);
   });
 
-  test("while a recompute is running, later opens say so and start none", async () => {
+  test("while a recompute is running, later opens within 30 s say so and start none", async () => {
     await query();
-    clock = later(30);
+    clock = later(20);
     hold();
     await query();
     await waitFor(() => runs === 2);
-    clock = later(45);
+    clock = later(30);
     expect(await query()).toMatchObject({ totals: { visitors: 1 }, refreshing: true });
     release();
     await app.settled();
@@ -208,9 +221,7 @@ test("a failed recompute keeps the last result, stops saying refreshing and wait
   clock = later(30 + 60);
   expect(await query()).toMatchObject({ totals: { visitors: 1 }, refreshing: false });
   clock = later(30 + 61);
-  expect(await query()).toMatchObject({ refreshing: true });
-  await app.settled();
-  expect(await query()).toMatchObject({ totals: { visitors: 3 }, computedAt: "2026-11-03T04:01:31.000Z" });
+  expect(await query()).toMatchObject({ totals: { visitors: 3 }, computedAt: "2026-11-03T04:01:31.000Z", refreshing: false });
 });
 
 describe("snapshots leave with their data", () => {

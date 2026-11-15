@@ -23,9 +23,9 @@ import { analyticsDeps, type SnapshotResult, snapshotQuery, snapshotTags } from 
 export const FRESHNESS_NOTE =
   "Answers with the report's last computed result, shared by the organization, and `computedAt`, " +
   "the instant it was computed. A result is fresh for 10 seconds when the range includes today and " +
-  "for 5 minutes otherwise; an older one is still returned at once, with `refreshing: true`, while " +
-  "a newer one is computed in the background (call again in a few seconds to get it). A report " +
-  "nobody ran before is computed before answering.";
+  "for 5 minutes otherwise. One past that but at most 30 seconds old is still returned at once, with " +
+  "`refreshing: true`, while a newer one is computed in the background (call again in a few seconds " +
+  "to get it); an older one, or a report nobody ran before, is computed before answering.";
 
 export const queryActions = {
   describeQueryModel: userAction({

@@ -16,9 +16,11 @@ import { linkCatalog } from "./link-catalog.js";
  *
  * - never computed: compute now, store, answer;
  * - computed within `meta.cacheSeconds` (10 s for a window reaching today, 300 s otherwise): answer it;
- * - older: answer it at once, and recompute in the background. One caller claims the refresh in
- *   Postgres, so concurrent opens on any server instance start one recompute; when it lands, Parlor
- *   sync refetches every open query that reads the site's snapshots.
+ * - older, but within `STALE_ANSWER_MS`: answer it at once, and recompute in the background. One
+ *   caller claims the refresh in Postgres, so concurrent opens on any server instance start one
+ *   recompute; when it lands, Parlor sync refetches every open query that reads the site's snapshots;
+ * - older still: recompute before answering, so a page never opens on numbers that old. Concurrent
+ *   opens in this instance share the one run; a failed run answers the stored result.
  */
 
 /** A report's result as `query` and `runReport` answer it. */
@@ -32,6 +34,8 @@ export type SnapshotResult = QueryResult & {
 /** ClickHouse stops a dashboard query at 30 s at most (executionSecondsFor); a refresh not done by then has failed. */
 const REFRESH_LEASE_MS = 60_000;
 const RETRY_AFTER_FAILURE_MS = 60_000;
+/** The oldest stored result answered while a newer one is computed; live pages poll this often. */
+const STALE_ANSWER_MS = 30_000;
 /** A snapshot is recomputed whenever it is opened past its freshness, so this is "not opened for". */
 export const SNAPSHOT_IDLE_DAYS = 7;
 const DAY_MS = 86_400_000;
@@ -64,9 +68,9 @@ export async function snapshotQuery(db: Database, site: SiteHandle, definition: 
   const [stored] = await db.select().from(reportSnapshots).where(snapshotIs(target)).limit(1);
   if (!stored) return answer(await compute(db, target), false);
   const now = platform().now();
-  if (now.getTime() - stored.computedAt.getTime() <= prepared.cacheSeconds * 1000) {
-    return answer(stored, refreshRunning(stored, now));
-  }
+  const age = now.getTime() - stored.computedAt.getTime();
+  if (age <= prepared.cacheSeconds * 1000) return answer(stored, refreshRunning(stored, now));
+  if (age > STALE_ANSWER_MS) return recomputeNow(db, target, stored, now);
   if (await claimRefresh(db, target, now)) {
     platform().background(refresh(db, target));
     return answer(stored, true);
@@ -111,20 +115,34 @@ async function claimRefresh(db: Database, target: Target, now: Date): Promise<bo
   return claimed.length > 0;
 }
 
+async function recomputeNow(db: Database, target: Target, stored: typeof reportSnapshots.$inferSelect, now: Date): Promise<SnapshotResult> {
+  if (stored.refreshFailedAt !== null && now.getTime() - stored.refreshFailedAt.getTime() <= RETRY_AFTER_FAILURE_MS) return answer(stored, false);
+  try {
+    return answer(await compute(db, target), false);
+  } catch (error) {
+    await recordFailure(db, target, error);
+    return answer(stored, false);
+  }
+}
+
 async function refresh(db: Database, target: Target): Promise<void> {
   try {
     await compute(db, target);
   } catch (error) {
-    console.error(JSON.stringify({ event: "snapshot_refresh_failed", site: target.siteId, error: String(error) }));
-    await db
-      .update(reportSnapshots)
-      .set({ refreshStartedAt: null, refreshFailedAt: platform().now() })
-      .where(snapshotIs(target))
-      .catch((failure: unknown) => console.error(JSON.stringify({ event: "snapshot_release_failed", site: target.siteId, error: String(failure) })));
+    await recordFailure(db, target, error);
   }
   await platform()
     .announce(target.scope, snapshotTags(target.siteId))
     .catch((error: unknown) => console.error(JSON.stringify({ event: "snapshot_announce_failed", site: target.siteId, error: String(error) })));
+}
+
+async function recordFailure(db: Database, target: Target, error: unknown): Promise<void> {
+  console.error(JSON.stringify({ event: "snapshot_refresh_failed", site: target.siteId, error: String(error) }));
+  await db
+    .update(reportSnapshots)
+    .set({ refreshStartedAt: null, refreshFailedAt: platform().now() })
+    .where(snapshotIs(target))
+    .catch((failure: unknown) => console.error(JSON.stringify({ event: "snapshot_release_failed", site: target.siteId, error: String(failure) })));
 }
 
 /** Runs the query once per key at a time in this instance, and stores the result unless a newer one is stored. */
