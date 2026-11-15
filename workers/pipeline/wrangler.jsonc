@@ -8,7 +8,8 @@
       {
         "queue": "tallyo-events",
         "max_batch_size": 100,
-        "max_batch_timeout": 5,
+        // 即時事件 waits on this; busy sites fill a batch by size long before it.
+        "max_batch_timeout": 1,
         // retries back off to 15 min each (consumer.ts LIVE_RETRY): about 4 h before parking
         "max_retries": 20,
         // One consumer: the event-id existence check in consumer.ts is race-free only then.
