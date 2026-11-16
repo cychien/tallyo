@@ -5,7 +5,7 @@ import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router"
 import { useState } from "react";
 import * as z from "zod/mini";
 
-import { ATTRIBUTION_MODELS, type FunnelResult, type MetricKey, type QueryInput } from "../../../../analytics/index.js";
+import { ATTRIBUTION_MODELS, type FunnelResult, type MetricKey, type QueryInput, type TrendResult } from "../../../../analytics/index.js";
 import { Button } from "../../../components/ui/button.js";
 import { Notice } from "../../../components/ui/feedback.js";
 import { GoalDialog } from "../../../features/goals/goal-dialog.js";
@@ -15,7 +15,7 @@ import { goalMetric, KPI_METRICS, shareBasis } from "../../../features/overview/
 import { SourcesCard } from "../../../features/overview/sources-card.js";
 import { TrendCard } from "../../../features/overview/trend-card.js";
 import { Freshness } from "../../../features/report/freshness.js";
-import { metricRefOf } from "../../../features/report/metrics.js";
+import { isRate, metricRefOf } from "../../../features/report/metrics.js";
 import { usePreviousReport, useSiteReport, useWideTrend } from "../../../features/report/queries.js";
 import { isSettling } from "../../../features/report/settling.js";
 import { COMPARE_KEYS, intervalOf, RANGE_KEYS, RANGE_LABELS, type ReportSearch } from "../../../features/report/search.js";
@@ -37,7 +37,7 @@ const overviewView = defineAgentView({
     "compare: previous (each number shows its change against the period just before, and the chart draws that period dashed) or none. " +
     "attribution: last_non_direct, first_touch or converting_session. The chart's bucket follows the range (hourly for today " +
     "and yesterday, daily up to 90 days, weekly beyond). metric: the KPI the chart plots, one of visitors, revenue, paying_visitors, " +
-    "revenue_rate, revenue_per_visitor, or goal:<goalId>:conversions for a goal pinned to the overview. Set them to change what the page shows; " +
+    "revenue_rate, revenue_per_visitor, bounce_rate, or goal:<goalId>:conversions for a goal pinned to the overview. Set them to change what the page shows; " +
     "the numbers come from the query tool with the same arguments.",
   schema: z.object({
     range: z.enum(RANGE_KEYS),
@@ -51,8 +51,8 @@ const overviewView = defineAgentView({
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/")({
   staticData: {
     description:
-      "A site's overview: unique visitors, revenue, paying visitors, paid conversion rate, revenue per visitor and pinned goals for the range with their change against the previous period, " +
-      "visitors on the site now, a trend of the selected number, sources ranked by a chosen metric with the channel mix, and a saved funnel with its weakest step.",
+      "A site's overview: unique visitors, revenue, paying visitors, paid conversion rate, revenue per visitor, bounce rate and pinned goals for the range with their change against the previous period, " +
+      "visitors on the site now, a trend of the selected number, sources ranked by a chosen metric with each one's share of the site's total and the channel mix, and a saved funnel with its weakest step.",
     views: [overviewView],
   },
   loader: ({ context, params }) =>
@@ -104,6 +104,10 @@ function Overview() {
   const sources = useSiteReport(siteId, search, sourceReport);
   const previousSources = usePreviousReport(siteId, search, sourceReport, sources.data);
   const channels = useSiteReport(siteId, search, { kind: "ranking", dimension: "channel", metrics: [metricRefOf(shareBasis(sourceMetric))], limit: 30 });
+  // A source's share is of the site's total: a tile's, or asked for when the sources rank by a goal that is not pinned.
+  const ownTotal = !tiles.has(sourceMetric) && !isRate(sourceMetric);
+  const sourceTotals = useSiteReport(siteId, search, { kind: "trend", interval: "month", metrics: [metricRefOf(sourceMetric)] }, { enabled: ownTotal });
+  const sourceTotal = ownTotal ? (sourceTotals.data as TrendResult | undefined)?.totals[sourceMetric] : trend.data?.totals[sourceMetric];
 
   const { breakdown: _breakdown, breakdownLimit: _limit, ...funnelReport } = (funnel?.definition.report ?? { kind: "funnel", steps: [] }) as FunnelReport;
   const funnelResult = useSiteReport(siteId, search, funnelReport, {
@@ -151,6 +155,7 @@ function Overview() {
               sources={sources.data}
               previous={previousSources.data}
               channels={channels.data}
+              total={sourceTotal}
               comparing={comparing}
               metric={sourceMetric}
               onMetric={setSourceMetric}

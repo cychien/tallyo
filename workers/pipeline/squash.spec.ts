@@ -41,7 +41,7 @@ beforeAll(async () => {
 }, 60_000);
 
 const definitions = [
-  { range: { from: "2026-09-01", to: "2026-10-31" }, report: { kind: "trend", interval: "month", metrics: ["visitors", "sessions", "orders", "paying_visitors", "revenue"] } },
+  { range: { from: "2026-09-01", to: "2026-10-31" }, report: { kind: "trend", interval: "month", metrics: ["visitors", "sessions", "bounce_rate", "orders", "paying_visitors", "revenue"] } },
   { range: { from: "2026-09-01", to: "2026-10-31" }, attribution: "first_touch", report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "revenue"] } },
   { range: { from: "2026-09-01", to: "2026-10-31" }, attribution: "last_non_direct", report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "revenue"] } },
 ] as const;

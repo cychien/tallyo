@@ -1,6 +1,6 @@
 import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import { bucketsOf } from "./intervals.js";
-import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS, ROWS_MAX_DAYS } from "./catalog.js";
+import { type AttributionModel, LAST_NON_DIRECT_LOOKBACK_DAYS, METRICS, type MetricName, ROWS_MAX_DAYS } from "./catalog.js";
 import type { AnalyticsClickHouse } from "./clickhouse.js";
 import { EMPTY_LINK_CATALOG, type LinkCatalog, referencesLinks } from "./links.js";
 import { compileFunnel, type FunnelRow } from "./compile/funnel.js";
@@ -158,7 +158,7 @@ function valuesOf(row: MetricRow | undefined, keys: readonly MetricKey[], droppe
 }
 
 function isRateKey(key: MetricKey): boolean {
-  return key.endsWith(":rate") || key === "revenue_rate" || key === "revenue_per_visitor";
+  return key.endsWith(":rate") || (key in METRICS && METRICS[key as MetricName].rate);
 }
 
 function shapeTrend(

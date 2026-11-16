@@ -50,8 +50,8 @@ beforeAll(async () => {
 }, 120_000);
 
 const CASES: readonly ReportDefinitionInput[] = [
-  { range: { from: "2026-08-01", to: "2026-11-04" }, report: { kind: "trend", interval: "month", metrics: ["visitors", "sessions", "pageviews", "orders", "revenue"] } },
-  { range: { from: "2026-08-01", to: "2026-11-04" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "orders", "revenue"] } },
+  { range: { from: "2026-08-01", to: "2026-11-04" }, report: { kind: "trend", interval: "month", metrics: ["visitors", "sessions", "pageviews", "bounce_rate", "orders", "revenue"] } },
+  { range: { from: "2026-08-01", to: "2026-11-04" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "bounce_rate", "orders", "revenue"] } },
   { range: { from: "2026-08-01", to: "2026-11-04" }, report: { kind: "funnel", steps: [{ match: { kind: "pageview", path: "/pricing" } }, { match: { kind: "event", event: "purchase" } }] } },
 ];
 

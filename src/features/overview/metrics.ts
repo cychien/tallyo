@@ -10,8 +10,10 @@ const m = messages({
     paying: "付費數",
     rate: "付費轉換率",
     perVisitor: "每位訪客營收",
+    bounce: "跳出率",
     payingHint: "付費的不重複訪客",
     rateHint: "付費訪客 ÷ 不重複訪客",
+    bounceHint: "進站後沒有再觸發任何事件就離開的工作階段 ÷ 工作階段",
     deletedGoal: "已刪除的目標",
     visitorsShort: "訪客",
   },
@@ -21,14 +23,16 @@ const m = messages({
     paying: "Purchases",
     rate: "Purchase rate",
     perVisitor: "Revenue per visitor",
+    bounce: "Bounce rate",
     payingHint: "Unique visitors who paid",
     rateHint: "Paying visitors ÷ unique visitors",
+    bounceHint: "Sessions that ended with no event after the first ÷ sessions",
     deletedGoal: "Deleted goal",
     visitorsShort: "Visitors",
   },
 });
 
-export const KPI_METRICS = ["visitors", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const satisfies readonly MetricKey[];
+export const KPI_METRICS = ["visitors", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor", "bounce_rate"] as const satisfies readonly MetricKey[];
 type KpiMetric = (typeof KPI_METRICS)[number];
 
 const KPI_LABELS: Readonly<Record<KpiMetric, string>> = {
@@ -37,11 +41,13 @@ const KPI_LABELS: Readonly<Record<KpiMetric, string>> = {
   paying_visitors: m("paying"),
   revenue_rate: m("rate"),
   revenue_per_visitor: m("perVisitor"),
+  bounce_rate: m("bounce"),
 };
 
 export const KPI_HINTS: Readonly<Partial<Record<KpiMetric, string>>> = {
   paying_visitors: m("payingHint"),
   revenue_rate: m("rateHint"),
+  bounce_rate: m("bounceHint"),
 };
 
 export function goalMetric(goalId: string): MetricKey {

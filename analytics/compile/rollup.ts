@@ -1,9 +1,9 @@
 import { PAGEVIEW_EVENT } from "../../ingest/index.js";
-import { type ColumnDimensionName, DIMENSIONS, type RollupDimension } from "../catalog.js";
+import { type ColumnDimensionName, CONTINUED_SLICE, DIMENSIONS, type RollupDimension } from "../catalog.js";
 import type { FineDaysSegment, LocalSegment, RollupVisits } from "../plan.js";
 import type { FilterGroup, ResolvedQuery } from "../resolve.js";
 import { and, groupPredicate } from "./predicates.js";
-import { canonicalSession, canonicalSessions, join, p, raw, SITE_PARAM, type Sql, sql, sessionsOf, visitorsOf } from "./sql.js";
+import { canonicalSession, canonicalSessions, join, p, raw, scalar, SITE_PARAM, type Sql, sql, sessionsOf, visitorsOf } from "./sql.js";
 
 export interface RollupShape {
   readonly kind: "trend" | "ranking";
@@ -23,20 +23,45 @@ export function rollupVisitSide(query: ResolvedQuery, plan: RollupVisits, shape:
   ];
   const rows = join(parts, "\nUNION ALL\n");
   const additive = raw(plan.events ? "sum(pageviews) AS pageviews, sum(events) AS events" : "sum(pageviews) AS pageviews");
-  const counted = sql`${visitorsOf(raw("groupBitmapMergeState(visitors)"))} AS visitors, ${sessionsOf(raw("groupBitmapMergeState(sessions)"))} AS sessions, ${additive}`;
+  const sets = sql`${visitorsOf(raw("groupBitmapMergeState(visitors)"))} AS visitors, ${sessionsOf(raw("groupBitmapMergeState(sessions)"))} AS sessions${
+    // `u.sessions` is the rows' bitmap: unqualified, the name is the count aliased just before.
+    plan.bounces ? sql`, bitmapAndnotCardinality(${canonicalSessions(raw("groupBitmapMergeState(u.sessions)"))}, ${continuedSessions(plan)}) AS bounces` : raw("")
+  }`;
+  const counted = sql`${sets}, ${additive}`;
   if (shape.kind === "trend") {
-    return sql`SELECT k AS bucket, ${counted} FROM (${rows}) GROUP BY GROUPING SETS ((k), ())`;
+    return sql`SELECT k AS bucket, ${counted} FROM (${rows}) AS u GROUP BY GROUPING SETS ((k), ())`;
   }
-  if (plan.decode !== "shown_rows") return sql`SELECT k AS value, ${counted} FROM (${rows}) GROUP BY k`;
+  if (plan.decode !== "shown_rows") return sql`SELECT k AS value, ${counted} FROM (${rows}) AS u GROUP BY k`;
   const sums = sql`SELECT k, ${additive} FROM (${join(parts.map((part) => withoutSets(part, plan.events)), "\nUNION ALL\n")}) GROUP BY k`;
   const shown = sql`SELECT k FROM (${sums}) ORDER BY ${raw(shape.sort === "events" ? "events" : "pageviews")} ${raw(shape.order === "asc" ? "ASC" : "DESC")}, k ASC LIMIT ${p.uint32(shape.limit! + 1)}`;
-  const decoded = sql`SELECT k, ${visitorsOf(raw("groupBitmapMergeState(visitors)"))} AS visitors, ${sessionsOf(raw("groupBitmapMergeState(sessions)"))} AS sessions
+  const decoded = sql`SELECT k, ${sets}
 FROM (${join(
     parts.map((part) => sql`SELECT * FROM (${part}) WHERE k IN (${shown})`),
     "\nUNION ALL\n",
-  )}) GROUP BY k`;
-  return sql`SELECT a.k AS value, d.visitors AS visitors, d.sessions AS sessions, a.pageviews AS pageviews${raw(plan.events ? ", a.events AS events" : "")}
+  )}) AS u GROUP BY k`;
+  return sql`SELECT a.k AS value, d.visitors AS visitors, d.sessions AS sessions, a.pageviews AS pageviews${raw(plan.events ? ", a.events AS events" : "")}${raw(plan.bounces ? ", d.bounces AS bounces" : "")}
 FROM (${sums}) AS a LEFT JOIN (${decoded}) AS d ON d.k = a.k`;
+}
+
+/**
+ * The range's sessions with an event besides their entry, by canonical number, a constant of the
+ * statement: the continued slice's month rows for the plan's whole months and its day rows for every
+ * other day, so no edge day reads the events for it.
+ */
+function continuedSessions(plan: RollupVisits): Sql {
+  const buckets = join(
+    plan.segments.map((segment) =>
+      segment.kind === "local_month"
+        ? sql`(r.tier = 'month' AND r.bucket = toDate(${p.string(segment.month)}))`
+        : sql`(r.tier = 'day' AND r.bucket BETWEEN toDate(${p.string(segment.from)}) AND toDate(${p.string(segment.to)}))`,
+    ),
+    " OR ",
+  );
+  return scalar(
+    "continued_sessions",
+    sql`SELECT ${canonicalSessions(raw("groupBitmapMergeState(r.sessions)"))} FROM site_visit_rollups(site_id = ${SITE_PARAM}) AS r
+WHERE r.dim = ${p.string(CONTINUED_SLICE)} AND r.fdim = '' AND r.tz_gen = ${p.uint32(plan.gen)} AND r.build IN (0, ${p.uint32(plan.build)}) AND (${buckets})`,
+  );
 }
 
 function withoutSets(part: Sql, events: boolean): Sql {

@@ -11,7 +11,7 @@ import { KpiTile } from "../../components/ui/kpi.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { changeOf, formatNumber } from "../../lib/format.js";
-import { changeKind, formatMetric, formatMetricAxis, isMoney, isRate } from "../report/metrics.js";
+import { changeKind, formatMetric, formatMetricAxis, isMoney, isRate, lowerIsBetter } from "../report/metrics.js";
 import { settling } from "../report/settling.js";
 import { bucketTick, bucketTitle, trendRows } from "../report/trend.js";
 import { KPI_HINTS, KPI_METRICS, overviewLabel } from "./metrics.js";
@@ -85,7 +85,7 @@ export function TrendCard({
         selected={metric === key}
         onSelect={() => onMetric(key)}
         value={trend ? <span className={fade}>{formatMetric(key, value, currency)}</span> : <Skeleton className="my-1 h-5 w-24" />}
-        foot={comparing ? <Delta value={changeOf(value, previous?.totals[key], changeKind(key))} kind={changeKind(key)} className={fade} /> : null}
+        foot={comparing ? <Delta value={changeOf(value, previous?.totals[key], changeKind(key))} kind={changeKind(key)} invert={lowerIsBetter(key)} className={fade} /> : null}
       />
     );
   };

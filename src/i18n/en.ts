@@ -27,6 +27,7 @@ export const en: Readonly<Record<keyof typeof zhTW, Message>> = {
   "metric.revenue_rate": "Purchase rate",
   "metric.revenue_per_visitor": "Revenue per visitor",
   "metric.events": "Times triggered",
+  "metric.bounce_rate": "Bounce rate",
   "dimension.channel": "Channel",
   "dimension.source": "Source",
   "dimension.referrer": "Referrer",

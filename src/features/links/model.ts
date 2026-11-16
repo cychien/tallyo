@@ -5,8 +5,8 @@ import type { GoalColumn } from "../sources/model.js";
 import type { FilterSearch } from "../report/search.js";
 
 const m = messages({
-  "zh-TW": { owner: "對象", clicks: "點擊", visitors: "訪客", orders: "訂單", revenue_rate: "付費轉換率", revenue: "營收", revenue_per_visitor: "每位訪客營收", trend: "點擊趨勢" },
-  en: { owner: "Partner", clicks: "Clicks", visitors: "Visitors", orders: "Orders", revenue_rate: "Purchase rate", revenue: "Revenue", revenue_per_visitor: "Revenue per visitor", trend: "Click trend" },
+  "zh-TW": { owner: "對象", clicks: "點擊", visitors: "訪客", orders: "訂單", revenue_rate: "付費轉換率", revenue: "營收", revenue_per_visitor: "每位訪客營收", bounce_rate: "跳出率", trend: "點擊趨勢" },
+  en: { owner: "Partner", clicks: "Clicks", visitors: "Visitors", orders: "Orders", revenue_rate: "Purchase rate", revenue: "Revenue", revenue_per_visitor: "Revenue per visitor", bounce_rate: "Bounce rate", trend: "Click trend" },
 });
 
 /** How the list groups: one row per link, per owner, or per tag (a link counts under each of its tags). */
@@ -17,11 +17,11 @@ export type LinkTab = LinkView | "archived";
 export const VIEW_DIMENSION = { link: "link", owner: "link_owner", tag: "link_tag" } as const satisfies Record<LinkView, string>;
 
 /** Metrics every row carries, so switching columns never refetches. */
-export const LINK_METRICS = ["visitors", "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const satisfies readonly MetricName[];
+export const LINK_METRICS = ["visitors", "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor", "bounce_rate"] as const satisfies readonly MetricName[];
 export type LinkMetric = (typeof LINK_METRICS)[number];
 
-export type LinkColumn = "owner" | "clicks" | "visitors" | "orders" | "revenue_rate" | "revenue" | "revenue_per_visitor" | "trend" | GoalColumn;
-export const COLUMN_ORDER: readonly LinkColumn[] = ["owner", "clicks", "visitors", "orders", "revenue_rate", "revenue", "revenue_per_visitor", "trend"];
+export type LinkColumn = "owner" | "clicks" | "visitors" | "orders" | "revenue_rate" | "revenue" | "revenue_per_visitor" | "bounce_rate" | "trend" | GoalColumn;
+export const COLUMN_ORDER: readonly LinkColumn[] = ["owner", "clicks", "visitors", "bounce_rate", "orders", "revenue_rate", "revenue", "revenue_per_visitor", "trend"];
 export const DEFAULT_COLUMNS: readonly LinkColumn[] = ["owner", "clicks", "visitors", "orders", "revenue_rate", "revenue", "trend"];
 
 export const COLUMN_LABELS: Record<Exclude<LinkColumn, GoalColumn>, string> = {
@@ -32,6 +32,7 @@ export const COLUMN_LABELS: Record<Exclude<LinkColumn, GoalColumn>, string> = {
   revenue_rate: m("revenue_rate"),
   revenue: m("revenue"),
   revenue_per_visitor: m("revenue_per_visitor"),
+  bounce_rate: m("bounce_rate"),
   trend: m("trend"),
 };
 

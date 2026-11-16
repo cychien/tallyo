@@ -62,6 +62,7 @@ const OLD_TABLE_READERS: Readonly<Record<string, string>> = {
   "workers/pipeline/conversions.ts": "a site's conversion rollups are built only once none of its rows is left there",
   "clickhouse/migrations/0017_conversion_rollups.sql": "order_index holds every stored order row, in either table",
   "clickhouse/migrations/0019_tracking_links.sql": "adds the link to the old table's materialized views and to site_events, which still read it",
+  "clickhouse/migrations/0020_bounce.sql": "adds the continued flag to the old table's session_hours view and copies it for the rows still there",
 };
 
 test("no code or later migration reads the old events table outside the cut-over rule", () => {

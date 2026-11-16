@@ -192,6 +192,8 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     (attribution === "first_touch" ? personPassesFirstTouch(row.pid) : sessionPassesAttributed(row.session_id));
 
   const visitRows = inWindow.filter(selected);
+  // A session bounces when the window holds no event of it besides its entry.
+  const continued = new Set(inWindow.filter((row) => row.is_session_entry === 0).map((row) => row.session_id));
 
   // Conversions: goal rows and de-duplicated order rows of the window, before filters.
   const metricRefs: readonly MetricRef[] =
@@ -266,6 +268,11 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
         case "events":
           values[key] = visits.length;
           break;
+        case "bounce_rate": {
+          const sessions = new Set(visits.map((row) => row.session_id));
+          values[key] = sessions.size === 0 ? null : [...sessions].filter((session) => !continued.has(session)).length / sessions.size;
+          break;
+        }
         case "orders":
           values[key] = orders.length;
           break;

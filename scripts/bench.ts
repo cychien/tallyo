@@ -207,7 +207,7 @@ let site = {
 
 const SIGNUP = "goal_benchsignup" as GoalId;
 const ALL_TIME = { preset: "all_time" } as const;
-const OVERVIEW = ["visitors", "sessions", "pageviews", "revenue", "revenue_rate", { goal: SIGNUP, measure: "rate" }] as const;
+const OVERVIEW = ["visitors", "sessions", "pageviews", "bounce_rate", "revenue", "revenue_rate", { goal: SIGNUP, measure: "rate" }] as const;
 const PRICING = { match: { kind: "pageview", path: "/pricing" } } as const;
 const PURCHASE = { match: { kind: "event", event: "purchase" } } as const;
 

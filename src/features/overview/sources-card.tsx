@@ -26,7 +26,6 @@ const m = messages({
     visitors: "訪客",
     change: "較前期",
     share: "佔比",
-    shareOf: "佔 {percent}",
     others: "其他 {n} 個來源",
     perVisit: "計入每次造訪的來源",
     by: "依",
@@ -41,7 +40,6 @@ const m = messages({
     visitors: "Visitors",
     change: "vs previous",
     share: "Share",
-    shareOf: "{percent} of total",
     others: "{n} other sources",
     perVisit: "Credited to each visit's source",
     by: "",
@@ -57,6 +55,7 @@ export function SourcesCard({
   sources,
   previous,
   channels,
+  total,
   comparing,
   metric,
   onMetric,
@@ -69,6 +68,8 @@ export function SourcesCard({
   readonly sources: RankingResult | undefined;
   readonly previous: RankingResult | undefined;
   readonly channels: RankingResult | undefined;
+  /** The site's total of `metric` under the page's range and filters, which each source's share is of. */
+  readonly total: number | null | undefined;
   readonly comparing: boolean;
   readonly metric: MetricKey;
   readonly onMetric: (metric: MetricKey) => void;
@@ -92,7 +93,7 @@ export function SourcesCard({
         ) : (
           <div aria-busy={stale || undefined} className={settling(stale)}>
             <ChannelMix channels={channels} />
-            <SourceTable sources={sources} previous={previous} comparing={comparing} metric={shownMetric} label={label} />
+            <SourceTable sources={sources} previous={previous} total={total} comparing={comparing} metric={shownMetric} label={label} />
             <OtherSources sources={sources} metric={shownMetric} />
           </div>
         )
@@ -135,20 +136,21 @@ function ChannelMix({ channels }: { readonly channels: RankingResult | undefined
 function SourceTable({
   sources,
   previous,
+  total,
   comparing,
   metric,
   label,
 }: {
   readonly sources: RankingResult;
   readonly previous: RankingResult | undefined;
+  readonly total: number | null | undefined;
   readonly comparing: boolean;
   readonly metric: MetricKey;
   readonly label: string;
 }) {
   const currency = sources.meta.currency;
   const rows = sources.rows.slice(0, TOP_SOURCES);
-  const max = Math.max(0, ...sources.rows.map((row) => row.values[metric] ?? 0));
-  const total = sources.rows.reduce((sum, row) => sum + (row.values[metric] ?? 0), 0);
+  const showShare = !isRate(metric);
   const before = new Map(previous?.rows.map((row) => [row.value, row.values[metric]]));
   const showVisitors = metric !== "visitors";
   return (
@@ -164,7 +166,7 @@ function SourceTable({
             </span>
           </Th>
           {comparing ? <Th>{m("change")}</Th> : null}
-          <Th>{m("share")}</Th>
+          {showShare ? <Th>{m("share")}</Th> : null}
         </tr>
       </thead>
       <tbody>
@@ -184,11 +186,18 @@ function SourceTable({
               {comparing ? (
                 <Td>{previous ? <Delta value={changeOf(value, before.get(row.value), changeKind(metric))} kind={changeKind(metric)} /> : <Skeleton className="ml-auto h-3 w-10" />}</Td>
               ) : null}
-              <Td>
-                <span className="ml-auto block w-16" title={isRate(metric) || total <= 0 ? undefined : m("shareOf", { percent: formatPercent((value ?? 0) / total) })}>
-                  <ShareBar value={max > 0 ? (value ?? 0) / max : 0} color={channelColor(channel)} />
-                </span>
-              </Td>
+              {showShare ? (
+                <Td>
+                  {total === undefined ? (
+                    <Skeleton className="ml-auto h-3 w-24" />
+                  ) : (
+                    <span className="flex items-center justify-end gap-2">
+                      <ShareBar value={total ? (value ?? 0) / total : 0} color={channelColor(channel)} className="w-12" />
+                      <span className="w-11 text-right">{formatPercent(total ? (value ?? 0) / total : null)}</span>
+                    </span>
+                  )}
+                </Td>
+              ) : null}
             </Tr>
           );
         })}

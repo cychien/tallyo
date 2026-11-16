@@ -19,12 +19,22 @@ export function isMoney(key: MetricKey): boolean {
 }
 
 export function isRate(key: MetricKey): boolean {
-  return key === "revenue_rate" || key.endsWith(":rate");
+  return key === "revenue_rate" || key === "bounce_rate" || key.endsWith(":rate");
+}
+
+/** A metric whose rise is bad news, so its change reads the other way round. */
+export function lowerIsBetter(key: MetricKey): boolean {
+  return key === "bounce_rate";
+}
+
+/** Conversion rates are small, so they show two decimals; a bounce rate is a large share and shows one. */
+function rateDigits(key: MetricKey): number {
+  return key === "bounce_rate" ? 1 : 2;
 }
 
 export function formatMetric(key: MetricKey, value: number | null | undefined, currency: string): string {
   if (isMoney(key)) return formatMoney(value, currency);
-  if (isRate(key)) return formatPercent(value, 2);
+  if (isRate(key)) return formatPercent(value, rateDigits(key));
   return formatNumber(value);
 }
 

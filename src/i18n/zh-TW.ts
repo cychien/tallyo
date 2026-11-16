@@ -32,6 +32,7 @@ export const zhTW = {
   "metric.revenue_rate": "付費轉換率",
   "metric.revenue_per_visitor": "每位訪客營收",
   "metric.events": "觸發次數",
+  "metric.bounce_rate": "跳出率",
   "dimension.channel": "渠道",
   "dimension.source": "來源",
   "dimension.referrer": "來源網域",

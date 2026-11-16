@@ -98,7 +98,7 @@ const sourcesView = defineAgentView({
     "The sources page's own settings (range, comparison, filters and attribution are the URL's, shared with the other site pages). " +
     "breakdown: what the ranking is by, source (default), link (a tracking link's id), link_owner (an owner's id) or link_tag. " +
     "metric: what sources are ranked by, one of revenue, visitors, paying_visitors, revenue_rate, or goal:<goalId>:conversions / goal:<goalId>:rate for a goal pinned to the overview. " +
-    "sort and order: the table's sort column, the metric itself, visitors, orders, revenue, paying_visitors, revenue_rate, revenue_per_visitor, goal:<goalId>:conversions for a goal shown as a column, or change (against the previous period), desc or asc. " +
+    "sort and order: the table's sort column, the metric itself, visitors, orders, revenue, paying_visitors, revenue_rate, revenue_per_visitor, bounce_rate, goal:<goalId>:conversions for a goal shown as a column, or change (against the previous period), desc or asc. " +
     `sources: the source values whose trends the chart compares, at most ${MAX_COMPARED_SOURCES}, written as the source dimension's values ("google.com · Organic Search", "Direct"). ` +
     "The numbers come from the query tool: a ranking by the source dimension, and one trend per compared source filtered to it.",
   schema: z.object({
@@ -115,7 +115,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/sources")({
   staticData: {
     description:
       "Which sources (referrer domain and channel) bring the most of a chosen metric (revenue, visitors, paying visitors, paid conversion rate or a pinned goal) under the range, filters and attribution: " +
-      "the filtered totals and their share of the site, a trend comparing up to six picked sources, and the ranking with change against the previous period, share, paid conversion rate and a flag on sources with few visitors. " +
+      "the filtered totals and their share of the site, a trend comparing up to six picked sources, and the ranking with change against the previous period, share, paid conversion rate, bounce rate and a flag on sources with few visitors. " +
       "The ranking can be by tracking link, link owner or link tag instead of source (a visit counts under each tag of its link). " +
       "The ranking, the comparison or both can be saved as one report.",
     views: [sourcesView],

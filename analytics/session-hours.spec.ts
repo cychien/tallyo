@@ -70,10 +70,10 @@ async function visits(input: ReportDefinitionInput) {
   return hourly;
 }
 
-const DAILY: ReportDefinitionInput = { range: OCTOBER, report: { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "pageviews", "revenue"] } };
-const BY_CITY: ReportDefinitionInput = { range: OCTOBER, report: { kind: "ranking", dimension: "city", metrics: ["visitors", "sessions", "pageviews"] } };
-const IN_KAOHSIUNG: ReportDefinitionInput = { range: OCTOBER, filters: [{ dimension: "city", op: "is", values: ["Kaohsiung"] }], report: { kind: "trend", interval: "month", metrics: ["visitors", "sessions", "pageviews"] } };
-const WEEKLY_FIRST_TOUCH: ReportDefinitionInput = { range: OCTOBER, attribution: "first_touch", report: { kind: "trend", interval: "week", metrics: ["visitors", "sessions", "pageviews"] } };
+const DAILY: ReportDefinitionInput = { range: OCTOBER, report: { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "pageviews", "bounce_rate", "revenue"] } };
+const BY_CITY: ReportDefinitionInput = { range: OCTOBER, report: { kind: "ranking", dimension: "city", metrics: ["visitors", "sessions", "pageviews", "bounce_rate"] } };
+const IN_KAOHSIUNG: ReportDefinitionInput = { range: OCTOBER, filters: [{ dimension: "city", op: "is", values: ["Kaohsiung"] }], report: { kind: "trend", interval: "month", metrics: ["visitors", "sessions", "pageviews", "bounce_rate"] } };
+const WEEKLY_FIRST_TOUCH: ReportDefinitionInput = { range: OCTOBER, attribution: "first_touch", report: { kind: "trend", interval: "week", metrics: ["visitors", "sessions", "pageviews", "bounce_rate"] } };
 
 async function answers() {
   const daily = await visits(DAILY);
@@ -90,28 +90,30 @@ async function answers() {
   };
 }
 
+// Bounced: the two single-pageview visits (d-phone on the 10th, d-laptop on the 12th). The edge visit's
+// October row is no entry, the night visit continues past midnight, and the others hold a second event.
 const EXPECTED = {
-  totals: { visitors: 5, sessions: 6, pageviews: 10, revenue: 1490 },
+  totals: { visitors: 5, sessions: 6, pageviews: 10, bounce_rate: 2 / 6, revenue: 1490 },
   days: [
-    { start: "2026-10-01", values: { visitors: 1, sessions: 1, pageviews: 1, revenue: 0 } },
-    { start: "2026-10-05", values: { visitors: 1, sessions: 1, pageviews: 2, revenue: 0 } },
-    { start: "2026-10-06", values: { visitors: 1, sessions: 1, pageviews: 1, revenue: 0 } },
-    { start: "2026-10-07", values: { visitors: 1, sessions: 1, pageviews: 3, revenue: 990 } },
-    { start: "2026-10-10", values: { visitors: 1, sessions: 1, pageviews: 1, revenue: 0 } },
-    { start: "2026-10-12", values: { visitors: 1, sessions: 1, pageviews: 1, revenue: 0 } },
-    { start: "2026-10-15", values: { visitors: 1, sessions: 1, pageviews: 1, revenue: 500 } },
+    { start: "2026-10-01", values: { visitors: 1, sessions: 1, pageviews: 1, bounce_rate: 0, revenue: 0 } },
+    { start: "2026-10-05", values: { visitors: 1, sessions: 1, pageviews: 2, bounce_rate: 0, revenue: 0 } },
+    { start: "2026-10-06", values: { visitors: 1, sessions: 1, pageviews: 1, bounce_rate: 0, revenue: 0 } },
+    { start: "2026-10-07", values: { visitors: 1, sessions: 1, pageviews: 3, bounce_rate: 0, revenue: 990 } },
+    { start: "2026-10-10", values: { visitors: 1, sessions: 1, pageviews: 1, bounce_rate: 1, revenue: 0 } },
+    { start: "2026-10-12", values: { visitors: 1, sessions: 1, pageviews: 1, bounce_rate: 1, revenue: 0 } },
+    { start: "2026-10-15", values: { visitors: 1, sessions: 1, pageviews: 1, bounce_rate: 0, revenue: 500 } },
   ],
   city: [
-    { value: "Taipei", values: { visitors: 5, sessions: 5, pageviews: 9 } },
-    { value: "Kaohsiung", values: { visitors: 2, sessions: 2, pageviews: 1 } },
+    { value: "Taipei", values: { visitors: 5, sessions: 5, pageviews: 9, bounce_rate: 1 / 5 } },
+    { value: "Kaohsiung", values: { visitors: 2, sessions: 2, pageviews: 1, bounce_rate: 1 / 2 } },
   ],
-  kaohsiung: { visitors: 2, sessions: 2, pageviews: 2 },
+  kaohsiung: { visitors: 2, sessions: 2, pageviews: 2, bounce_rate: 1 / 2 },
   weeks: [
-    { start: "2026-09-28", values: { visitors: 1, sessions: 1, pageviews: 1 } },
-    { start: "2026-10-05", values: { visitors: 3, sessions: 3, pageviews: 7 } },
-    { start: "2026-10-12", values: { visitors: 2, sessions: 2, pageviews: 2 } },
-    { start: "2026-10-19", values: { visitors: 0, sessions: 0, pageviews: 0 } },
-    { start: "2026-10-26", values: { visitors: 0, sessions: 0, pageviews: 0 } },
+    { start: "2026-09-28", values: { visitors: 1, sessions: 1, pageviews: 1, bounce_rate: 0 } },
+    { start: "2026-10-05", values: { visitors: 3, sessions: 3, pageviews: 7, bounce_rate: 1 / 3 } },
+    { start: "2026-10-12", values: { visitors: 2, sessions: 2, pageviews: 2, bounce_rate: 1 / 2 } },
+    { start: "2026-10-19", values: { visitors: 0, sessions: 0, pageviews: 0, bounce_rate: null } },
+    { start: "2026-10-26", values: { visitors: 0, sessions: 0, pageviews: 0, bounce_rate: null } },
   ],
 };
 

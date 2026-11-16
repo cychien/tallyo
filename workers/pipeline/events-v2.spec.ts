@@ -256,7 +256,7 @@ describe("AT12: across the move to events_v2 every event is stored, billed and r
     for (let i = 0; i < 4; i++) live.visit({ who: `new-${i}`, at: `2026-10-2${i}T10:00:00Z`, channel: "Paid Search", referrer: "google.com", events: [{ path: "/pricing" }] });
     await live.write(pipeline);
 
-    const definition = reportDefinitionSchema.parse({ range: { from: "2026-10-01", to: "2026-10-31" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "sessions", "pageviews", "orders", "revenue"] } });
+    const definition = reportDefinitionSchema.parse({ range: { from: "2026-10-01", to: "2026-10-31" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "sessions", "pageviews", "bounce_rate", "orders", "revenue"] } });
     const state = async () => ({
       report: await runQuery(deps, siteHandle(site), definition).then(({ meta: _, ...rest }) => rest),
       head: await rows(

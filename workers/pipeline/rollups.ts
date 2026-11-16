@@ -1,5 +1,6 @@
 export const VISIT_SLICES = [
   ["total", "''", "1"],
+  ["continued", "''", "is_session_entry = 0"],
   ["channel", "toString(session_entry_channel)", "1"],
   ["referrer", "toString(session_entry_referrer_domain)", "1"],
   ["utm_source", "toString(session_entry_utm_source)", "1"],
@@ -17,7 +18,7 @@ export const VISIT_SLICES = [
   ["hostname", "toString(hostname)", "1"],
 ] as const;
 
-export const DAILY_SLICES = ["total", "channel", "country"] as const;
+export const DAILY_SLICES = ["total", "continued", "channel", "country"] as const;
 export const PAIRED_SLICES = ["channel", "utm_source", "utm_medium", "campaign", "utm_content", "country", "event", "hostname"] as const;
 export const PAIR_FILTERS = [
   ["channel", "toString(session_entry_channel)"],

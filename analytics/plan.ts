@@ -63,10 +63,13 @@ export type RowsReason =
 
 export interface RollupVisits {
   readonly source: "rollups";
+  readonly gen: number;
   readonly build: number;
   readonly slice: RollupDimension;
   /** The report counts events: every part carries them, so no edge day reads session_hours. */
   readonly events: boolean;
+  /** The report counts bounced sessions: its sessions minus the range's continued slice. */
+  readonly bounces: boolean;
   readonly values: FilterGroup | undefined;
   readonly pair: { readonly filter: PairFilterDimension; readonly values: FilterGroup } | undefined;
   readonly segments: readonly RangeSegment[];
@@ -147,7 +150,7 @@ export function planVisits(query: ResolvedQuery): VisitPlan {
       else if ((ROLLUP_PAIRS as readonly string[]).includes(filter) && ROLLUP_DIMENSIONS[name].paired) pair = { filter: filter as PairFilterDimension, values: group };
       else return { source: "rows", why: "two_dimensions" };
     }
-    if (pair && report.metrics.some((metric) => metric.kind === "base" && metric.name === "sessions")) return { source: "rows", why: "pair_sessions" };
+    if (pair && (countsBounces(query) || report.metrics.some((metric) => metric.kind === "base" && metric.name === "sessions"))) return { source: "rows", why: "pair_sessions" };
   } else if (group) {
     slice = sliceOf(group.dimension)!;
     values = group;
@@ -164,7 +167,13 @@ export function planVisits(query: ResolvedQuery): VisitPlan {
   });
   const geo = group && isGeo(group.dimension) ? group : undefined;
   const decode = report.kind === "ranking" ? (WIDE_DIMENSIONS.includes(slice as DimensionName) && sortsAdditively(report.sort) ? "shown_rows" : "all_values") : undefined;
-  return { source: "rollups", build: rollups.build, slice, events, values, pair, segments, geoContainment: geo, decode };
+  return { source: "rollups", gen: rollups.gen, build: rollups.build, slice, events, bounces: countsBounces(query), values, pair, segments, geoContainment: geo, decode };
+}
+
+/** Whether the report asks for `bounce_rate`, which counts the sessions that did not continue. */
+export function countsBounces(query: ResolvedQuery): boolean {
+  const report = query.report;
+  return report.kind !== "funnel" && report.metrics.some((metric) => metric.kind === "base" && metric.name === "bounce_rate");
 }
 
 /** Whether the report asks for the `events` metric, which session_hours rows do not hold. */

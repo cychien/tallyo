@@ -157,6 +157,8 @@ export const MAX_FUNNEL_WINDOW_DAYS = 90;
  * attribution model. Unattributed metrics count visits: a person or session is under every value
  * they had in the range (under first touch, under their first-touch value only), and `events` counts
  * the events carrying the value, as `pageviews` counts the pageviews.
+ * `bounce_rate` is the bounced share of those sessions: a session bounces when the range holds no
+ * event of it besides its entry, so a visit that paid through the server API never bounces.
  * Rates are `null` when the denominator is zero (A7).
  */
 export const METRICS = {
@@ -164,6 +166,7 @@ export const METRICS = {
   sessions: { attributed: false, rate: false },
   pageviews: { attributed: false, rate: false },
   events: { attributed: false, rate: false },
+  bounce_rate: { attributed: false, rate: true },
   orders: { attributed: true, rate: false },
   revenue: { attributed: true, rate: false },
   paying_visitors: { attributed: true, rate: false },
@@ -207,6 +210,12 @@ export const ROLLUP_DIMENSIONS: Readonly<Record<RollupDimension, RollupSlice>> =
   event: { paired: true, daily: false, fine: "events" },
   hostname: { paired: true, daily: false, fine: "events" },
 };
+
+/**
+ * The visit rollup slice of sessions with an event besides their entry, in day and month rows
+ * (0020_bounce.sql). It is no dimension: a report's bounced sessions are its sessions minus these.
+ */
+export const CONTINUED_SLICE = "continued";
 
 export const ROLLUP_PAIRS = ["channel", "country"] as const satisfies readonly DimensionName[];
 export type PairFilterDimension = (typeof ROLLUP_PAIRS)[number];

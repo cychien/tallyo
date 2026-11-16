@@ -63,7 +63,7 @@ async function trusted(gen: number): Promise<number> {
   return Number(row!.build);
 }
 
-const CONVERSIONS = ["visitors", "sessions", "pageviews", "orders", "revenue", "paying_visitors"] as const;
+const CONVERSIONS = ["visitors", "sessions", "pageviews", "bounce_rate", "orders", "revenue", "paying_visitors"] as const;
 const CASES: readonly ReportDefinitionInput[] = [
   { range: { preset: "all_time" }, report: { kind: "trend", interval: "month", metrics: [...CONVERSIONS, { goal: SIGNUP, measure: "conversions" }] } },
   { range: { preset: "all_time" }, report: { kind: "trend", interval: "day", metrics: [...CONVERSIONS] } },
@@ -76,6 +76,21 @@ function comparable(result: QueryResult) {
     typeof value === "number" ? Math.round(value * 1e6) / 1e6 : Array.isArray(value) ? value.map(round) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, round(v)])) : value;
   const { meta, ...rest } = result as QueryResult & { meta: { direct?: unknown } };
   return round({ ...rest, direct: meta.direct ?? null });
+}
+
+/** Windows short enough to read rows, in whichever calendar the site has at the time. */
+const RECENT: readonly ReportDefinitionInput[] = [
+  { range: { from: "2026-09-01", to: "2026-11-04" }, report: { kind: "trend", interval: "day", metrics: ["visitors", "sessions", "bounce_rate"] } },
+  { range: { from: "2026-09-01", to: "2026-11-04" }, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "sessions", "bounce_rate"], limit: 8 } },
+  { range: { from: "2026-09-01", to: "2026-11-04" }, report: { kind: "ranking", dimension: "page", metrics: ["visitors", "bounce_rate"], limit: 8 } },
+];
+
+async function recentAreExact(site: SiteHandle): Promise<void> {
+  const data = await referenceData(ch.owner, { chId: SITE, timezone: site.timezone, currency: "TWD" }, GOALS, FX);
+  for (const input of RECENT) {
+    const definition = reportDefinitionSchema.parse(input);
+    expect(comparable(await runQuery(deps, site, definition)), JSON.stringify(input)).toEqual(comparable(evaluateReference(data, definition, NOW)));
+  }
 }
 
 /** Every case equals the oracle in `timezone`; returns how many read visit rollups. */
@@ -101,6 +116,7 @@ describe("AT7: after a timezone change every report is exact at once, and back o
     await rebuildRollups(pipeline, new Date(LATER));
     await buildConversionRollups(pipeline, NOW);
     expect(await compareAll(handle("Asia/Taipei", { gen: 1, build: await trusted(1) }))).toBe(CASES.length);
+    await recentAreExact(handle("Asia/Taipei", { gen: 1, build: await trusted(1) }));
   });
 
   test("a build whose chunk a run left started is skipped while it may be running, then abandoned for a new one", async () => {
@@ -127,6 +143,7 @@ describe("AT7: after a timezone change every report is exact at once, and back o
     late.visit({ who: "after-change", at: "2026-11-03T23:30:00Z", channel: "Email", events: [{ name: "signup" }, { name: "purchase", revenue: { orderId: "TZ-1", amount: 90, currency: "TWD" } }] });
     await late.write(pipeline);
     expect(await compareAll(handle("America/New_York"))).toBe(0);
+    await recentAreExact(handle("America/New_York"));
   });
 
   test("the gen 2 build stops at each deadline and resumes under the same build id, one chunk per run, until done", async () => {
@@ -146,12 +163,14 @@ describe("AT7: after a timezone change every report is exact at once, and back o
     const resolved = resolveQuery(site, reportDefinitionSchema.parse(CASES[0]), GOALS, NOW);
     expect(planConversions(resolved).source).toBe("rollups");
     expect(await compareAll(site)).toBe(CASES.length);
+    await recentAreExact(site);
     expect(await rowsOf("visit_rollups", 1)).toBeGreaterThan(0);
     await pruneGenerations(pipeline, new Date(Date.now() + PRUNE_AFTER_MS + 60_000));
     for (const table of ["visit_rollups", "credit_rollups", "conversion_rollup_days"]) expect(await rowsOf(table, 1), table).toBe(0);
     const builds = await ch.owner.select<{ gen: number; build: number }>(`SELECT gen, build FROM rollup_builds FINAL WHERE site_id = ${SITE}`, new Map());
     expect(builds.map((row) => [Number(row.gen), Number(row.build)])).toEqual([[2, site.rollups.ready ? site.rollups.build : -1]]);
     expect(await compareAll(site)).toBe(CASES.length);
+    await recentAreExact(site);
   });
 
   test("a report's snapshot key changes with the calendar generation and the build", async () => {

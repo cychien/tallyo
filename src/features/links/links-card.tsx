@@ -14,7 +14,7 @@ import { toast } from "../../components/ui/toast.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber } from "../../lib/format.js";
-import { formatMetric, type MetricLabelContext, metricLabel } from "../report/metrics.js";
+import { formatMetric, isRate, type MetricLabelContext, metricLabel } from "../report/metrics.js";
 import { type GoalColumn, isGoalColumn } from "../sources/model.js";
 import { settling } from "../report/settling.js";
 import { COLUMN_LABELS, COLUMN_ORDER, type LinkColumn, type LinkRow, type LinkTab, type LinkView, type SortKey } from "./model.js";
@@ -131,7 +131,7 @@ export function LinksCard({
       {labelOf(key as LinkColumn)}
     </SortTh>
   );
-  const metricCell = (row: LinkRow, column: Exclude<LinkColumn, "owner" | "clicks" | "trend">) => <Td key={column}>{formatMetric(column, row.values[column] ?? (column === "revenue_rate" || column === "revenue_per_visitor" ? null : 0), currency)}</Td>;
+  const metricCell = (row: LinkRow, column: Exclude<LinkColumn, "owner" | "clicks" | "trend">) => <Td key={column}>{formatMetric(column, row.values[column] ?? (isRate(column) || column === "revenue_per_visitor" ? null : 0), currency)}</Td>;
 
   return (
     <Card className="mt-4">

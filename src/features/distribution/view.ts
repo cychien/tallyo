@@ -19,7 +19,7 @@ export const distributionView = defineAgentView({
     "search_keyword or utm (then utm picks utm_source, utm_medium, utm_content or utm_term); geo shows the world map or ranks country, region or city; " +
     "pages ranks page, landing_page or hostname; the heatmap averages each weekday and local hour over an hourly trend (the last 31 days when the range is longer); " +
     "eventsMetric ranks events by visitors or events (times fired). acquisitionMetric, geoMetric and pagesMetric are visitors, pageviews, revenue, " +
-    "paying_visitors, revenue_rate or goal:<goalId>:conversions; heatmapMetric is any of those but revenue_rate. The range and filters are the page's URL search; " +
+    "paying_visitors, revenue_rate, bounce_rate or goal:<goalId>:conversions; heatmapMetric is any of those but the two rates. The range and filters are the page's URL search; " +
     "clicking a row adds an `is` filter on that value.",
   schema: z.object({
     acquisition: z.enum(ACQUISITION_TABS),

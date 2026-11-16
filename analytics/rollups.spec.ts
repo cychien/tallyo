@@ -12,7 +12,7 @@ import type { SiteHandle } from "../tenancy/index.js";
 import { rebuildRollups } from "../workers/pipeline/calendar.js";
 import { DAILY_SLICES, PAIR_FILTERS, PAIRED_SLICES, VISIT_SLICES, visitRollupSelect } from "../workers/pipeline/rollups.js";
 import { squash } from "../workers/pipeline/squash.js";
-import { DIMENSIONS, type DimensionName, ROLLUP_DIMENSIONS, ROLLUP_PAIRS } from "./catalog.js";
+import { CONTINUED_SLICE, DIMENSIONS, type DimensionName, ROLLUP_DIMENSIONS, ROLLUP_PAIRS, type RollupDimension } from "./catalog.js";
 import { analyticsClickHouse } from "./clickhouse.js";
 import { type AnalyticsDeps, runQuery } from "./engine.js";
 import { type QueryResult, type ReportDefinitionInput, reportDefinitionSchema } from "./model.js";
@@ -22,12 +22,12 @@ import { resolveQuery } from "./resolve.js";
 
 const SITE = 45;
 const NOW = new Date("2026-11-05T04:00:00Z");
-const MIGRATION = readFileSync(join(import.meta.dirname, "../clickhouse/migrations/0015_visit_rollups.sql"), "utf8");
+const MIGRATION = readFileSync(join(import.meta.dirname, "../clickhouse/migrations/0020_bounce.sql"), "utf8");
 
 describe("the rollup catalog, the view and the jobs' rollup select agree", () => {
   test("every slice, its daily policy and the pair filters", () => {
-    expect(Object.keys(ROLLUP_DIMENSIONS).sort()).toEqual(VISIT_SLICES.map(([name]) => name).sort());
-    expect(Object.entries(ROLLUP_DIMENSIONS).filter(([, slice]) => slice.daily).map(([name]) => name).sort()).toEqual([...DAILY_SLICES].sort());
+    expect([...Object.keys(ROLLUP_DIMENSIONS), CONTINUED_SLICE].sort()).toEqual(VISIT_SLICES.map(([name]) => name).sort());
+    expect([...Object.entries(ROLLUP_DIMENSIONS).filter(([, slice]) => slice.daily).map(([name]) => name), CONTINUED_SLICE].sort()).toEqual([...DAILY_SLICES].sort());
     expect([...ROLLUP_PAIRS]).toEqual(PAIR_FILTERS.map(([name]) => name));
     expect(Object.entries(ROLLUP_DIMENSIONS).filter(([, slice]) => slice.paired).map(([name]) => name).sort()).toEqual([...PAIRED_SLICES].sort());
     expect(MIGRATION).toContain(`has([${PAIRED_SLICES.map((name) => `'${name}'`).join(", ")}], slice.1) AND slice.1 != p.1`);
@@ -35,8 +35,8 @@ describe("the rollup catalog, the view and the jobs' rollup select agree", () =>
     expect(MIGRATION).toContain(`has([${DAILY_SLICES.map((name) => `'${name}'`).join(", ")}], slice.1)`);
     expect(MIGRATION).toContain(`[('', '')${PAIR_FILTERS.map(([name, value]) => `, ('${name}', ${value})`).join("")}]`);
     for (const [name] of VISIT_SLICES) {
-      if (name === "total") continue;
-      const fine = ROLLUP_DIMENSIONS[name].fine;
+      if (name === "total" || name === CONTINUED_SLICE) continue;
+      const fine = ROLLUP_DIMENSIONS[name satisfies RollupDimension].fine;
       expect(fine).toBe(DIMENSIONS[name as DimensionName].level === "session" || "firstTouch" in DIMENSIONS[name as DimensionName] ? "session_hours" : "events");
     }
   });
@@ -124,7 +124,7 @@ function cases(): readonly ReportDefinitionInput[] {
     const value = random.pick(values);
     return { dimension, op, values: op === "contains" ? [value.slice(1, 4) || "a"] : [value, ...(random.chance(0.3) ? [random.pick(values)] : [])] };
   };
-  const visitMetrics = ["visitors", "sessions", "pageviews", "events"] as const;
+  const visitMetrics = ["visitors", "sessions", "pageviews", "events", "bounce_rate"] as const;
   const out: ReportDefinitionInput[] = [];
   for (let i = 0; i < 48; i++) {
     const range = random.pick(ranges);
@@ -154,6 +154,8 @@ function cases(): readonly ReportDefinitionInput[] {
     { range: { preset: "all_time" }, report: { kind: "ranking", dimension: "source", metrics: [...visitMetrics], sort: "events", limit: 5 } },
     { range: { preset: "all_time" }, filters: [{ dimension: "source", op: "is", values: ["google.com · Paid Search"] }], report: { kind: "trend", interval: "month", metrics: [...visitMetrics] } },
     { range: { from: "2026-07-20", to: "2026-11-04" }, report: { kind: "ranking", dimension: "page", metrics: ["events", "visitors"], sort: "events", limit: 3 } },
+    { range: { preset: "all_time" }, report: { kind: "ranking", dimension: "page", metrics: ["pageviews", "bounce_rate"], sort: "pageviews", limit: 3 } },
+    { range: { from: "2026-07-20", to: "2026-11-04" }, report: { kind: "ranking", dimension: "referrer", metrics: ["visitors", "bounce_rate"], sort: "bounce_rate", order: "asc", limit: 4 } },
     { range: { preset: "all_time" }, attribution: "converting_session", report: { kind: "ranking", dimension: "page", metrics: ["revenue", "visitors", "pageviews"], sort: "revenue", limit: 2 } },
     { range: { from: "2026-07-20", to: "2026-11-04" }, filters: [{ dimension: "country", op: "is", values: ["TW"] }], report: { kind: "trend", interval: "month", metrics: [...visitMetrics] } },
   );

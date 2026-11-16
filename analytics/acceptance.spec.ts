@@ -142,6 +142,7 @@ const ALL_METRICS = [
   "sessions",
   "pageviews",
   "events",
+  "bounce_rate",
   { goal: SIGNUP, measure: "conversions" },
   { goal: SIGNUP, measure: "rate" },
   { goal: PRICING, measure: "conversions" },
@@ -202,7 +203,7 @@ describe("A21 currency", () => {
   });
 });
 
-const RANKING_METRICS = ["visitors", "sessions", "pageviews", "events", { goal: SIGNUP, measure: "conversions" }, { goal: PRO, measure: "rate" }, "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const;
+const RANKING_METRICS = ["visitors", "sessions", "pageviews", "events", "bounce_rate", { goal: SIGNUP, measure: "conversions" }, { goal: PRO, measure: "rate" }, "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const;
 
 describe("A8 rankings", () => {
   const models = ["last_non_direct", "first_touch", "converting_session"] as const;

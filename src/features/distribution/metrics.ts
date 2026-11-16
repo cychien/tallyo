@@ -1,15 +1,15 @@
 import type { MetricKey, MetricName, MetricRef, MetricValues } from "../../../analytics/index.js";
 import type { GoalSummary } from "../../../actions/goals.js";
 import { locale, messages } from "../../i18n/index.js";
-import { metricLabel } from "../report/metrics.js";
+import { isRate, metricLabel } from "../report/metrics.js";
 
 const m = messages({
   "zh-TW": { deletedGoal: "已刪除的目標", share: "佔{what}", shareAll: "佔全部{what}", conversions: "轉換", triggers: "觸發" },
   en: { deletedGoal: "Deleted goal", share: "% of {what}", shareAll: "% of all {what}", conversions: "conversions", triggers: "triggers" },
 });
 
-/** What a bar card can rank by: counts, money, the paying rate, then each goal's conversions. */
-export const RANKING_METRICS = ["visitors", "pageviews", "revenue", "paying_visitors", "revenue_rate"] as const satisfies readonly MetricName[];
+/** What a bar card can rank by: counts, money, the paying and bounce rates, then each goal's conversions. */
+export const RANKING_METRICS = ["visitors", "pageviews", "revenue", "paying_visitors", "revenue_rate", "bounce_rate"] as const satisfies readonly MetricName[];
 /** The heatmap averages hours, so it offers what adds up across hours: no rates. */
 export const HEATMAP_METRICS = ["visitors", "pageviews", "revenue", "paying_visitors"] as const satisfies readonly MetricName[];
 export const EVENT_METRICS = ["visitors", "events"] as const satisfies readonly MetricName[];
@@ -65,7 +65,7 @@ export function shareBase(key: MetricKey, totals: MetricValues | undefined): num
 }
 
 export function hasShare(key: MetricKey): boolean {
-  return key !== "revenue_rate" && key !== "revenue_per_visitor" && !key.endsWith(":rate");
+  return !isRate(key) && key !== "revenue_per_visitor";
 }
 
 function shareOf(key: MetricKey, goals: readonly GoalSummary[]): string {

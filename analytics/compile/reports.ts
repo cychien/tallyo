@@ -17,6 +17,7 @@ import {
 import { and, carries, dimensionExpr, groupedValue, groupPredicate, matcherPredicate } from "./predicates.js";
 import {
   attributedFilter,
+  continuedSessions,
   CONVERSION_EVENTS,
   EVENTS,
   EVENTS_V2,
@@ -27,16 +28,17 @@ import {
   inSessionHours,
   isSessionLevel,
   lastNonDirectCredit,
+  type RowSource,
   rowsSource,
   SESSION_HOURS,
   selectSessions,
 } from "./source.js";
-import { countsEvents, planConversions, planVisits, type VisitPlan, windowDays } from "../plan.js";
+import { countsBounces, countsEvents, planConversions, planVisits, type VisitPlan, windowDays } from "../plan.js";
 import { type ConversionCoverage, conversionCoverageQuery, type CoverageRow, rollupConversionSide, uncovered } from "./conversions.js";
 import { anyPending, pendingDevices, pendingRow } from "./conversions.js";
 import { rollupVisitSide } from "./rollup.js";
 import { stampedValue, stampHasTouch, stampsCredit } from "./stamp.js";
-import { join, p, raw, SharedSubqueries, sessionsOf, SITE_PARAM, type Sql, sql, type TenantQuery, tenantQuery, visitorsOf } from "./sql.js";
+import { canonicalSessions, join, p, raw, SharedSubqueries, sessionsOf, SITE_PARAM, type Sql, sql, type TenantQuery, tenantQuery, visitorsOf } from "./sql.js";
 
 type Report<K extends ResolvedReport["kind"]> = Extract<ResolvedReport, { kind: K }>;
 type Query<K extends ResolvedReport["kind"]> = ResolvedQuery & { readonly report: Report<K> };
@@ -157,10 +159,33 @@ function countsByNumber(query: ResolvedQuery): boolean {
   return query.site.rollups.ready && windowDays(query) > ROWS_MAX_DAYS && !(report.kind !== "funnel" && report.attribution === "first_touch");
 }
 
-/** `count()` is the events metric: a report that counts events reads one row per event (`readsSessionHours`). */
+/**
+ * `count()` is the events metric: a report that counts events reads one row per event (`readsSessionHours`).
+ * Bounces are the sessions not among the window's continued ones, whichever bucket or value a row falls
+ * in: by each row's `continued` flag (`visitRows`), or by number against the window's bitmap. Both come
+ * from the rows the report itself reads, so a report over rows never leans on the rollups.
+ */
 function visitAggregates(query: ResolvedQuery): Sql {
-  const counts = countsByNumber(query) ? NUMBERED_VISIT_AGGREGATES : ROW_VISIT_AGGREGATES;
-  return countsEvents(query) ? sql`${counts}, count() AS events` : counts;
+  const numbered = countsByNumber(query);
+  return join(
+    [
+      numbered ? NUMBERED_VISIT_AGGREGATES : ROW_VISIT_AGGREGATES,
+      ...(countsEvents(query) ? [raw("count() AS events")] : []),
+      ...(countsBounces(query)
+        ? [
+            numbered
+              ? sql`bitmapAndnotCardinality(${canonicalSessions(raw("groupBitmapStateIf(session_no, session_no != 0)"))}, (${continuedSessions(visitSource(query), query.window, true)})) AS bounces`
+              : raw("uniqExactIf(session_id, NOT continued) AS bounces"),
+          ]
+        : []),
+    ],
+    ", ",
+  );
+}
+
+/** Where a report's visit rows come from: session_hours when that gives the same answer, else the events. */
+function visitSource(query: ResolvedQuery): RowSource {
+  return readsSessionHours(query) ? SESSION_HOURS : countsByNumber(query) ? EVENTS_V2 : EVENTS;
 }
 
 
@@ -238,9 +263,9 @@ const HOUR_MS = 3_600_000;
 function visitRows(query: ResolvedQuery, wanted: { readonly ts?: boolean; readonly value?: Sql }, shared?: SharedSubqueries): Sql {
   const report = query.report;
   const firstTouch = report.kind !== "funnel" && report.attribution === "first_touch";
-  const hourly = readsSessionHours(query);
   const numbered = countsByNumber(query);
-  const source = hourly ? SESSION_HOURS : numbered ? EVENTS_V2 : EVENTS;
+  const source = visitSource(query);
+  const hourly = source === SESSION_HOURS;
   // Session sets over session_hours are read by the visit side only, so there is nothing to share.
   const selection = selectSessions(query.filters, query.window, { firstTouch, source, numbered }, hourly ? undefined : shared);
   const dimensionCarries = report.kind === "ranking" && !firstTouch ? carries(report.dimension) : undefined;
@@ -251,6 +276,7 @@ function visitRows(query: ResolvedQuery, wanted: { readonly ts?: boolean; readon
       raw("e.session_id AS session_id"),
       ...(numbered ? [raw("e.visitor_no AS visitor_no"), raw("e.session_no AS session_no")] : []),
       hourly ? raw("e.pageviews AS pageviews") : sql`toUInt64(e.event = ${p.string(PAGEVIEW_EVENT)}) AS pageviews`,
+      ...(countsBounces(query) && !numbered ? [sql`e.session_id IN (${continuedSessions(source, query.window, false)}) AS continued`] : []),
       ...(wanted.value ? [sql`${wanted.value} AS value_text`] : []),
     ],
     where: selection || dimensionCarries ? and([selection?.predicate, dimensionCarries]) : undefined,
@@ -271,8 +297,9 @@ function firstTouchVisits(query: Query<"ranking">, dimension: ResolvedDimension,
   const visits = visitRows(query, {}, shared);
   // A session belongs to one person (persons merge whole browsers), so per-person session counts add up.
   const events = countsEvents(query);
-  const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews${raw(events ? ", count() AS events" : "")} FROM (${visits}) GROUP BY pid`;
-  return sql`SELECT ${groupedValue(dimension, firstTouchValue(dimension))} AS value, count() AS visitors, sum(a.sessions) AS sessions, sum(a.pageviews) AS pageviews${raw(events ? ", sum(a.events) AS events" : "")}
+  const bounces = countsBounces(query);
+  const perPerson = sql`SELECT pid, uniqExact(session_id) AS sessions, sum(pageviews) AS pageviews${raw(events ? ", count() AS events" : "")}${raw(bounces ? ", uniqExactIf(session_id, NOT continued) AS bounces" : "")} FROM (${visits}) GROUP BY pid`;
+  return sql`SELECT ${groupedValue(dimension, firstTouchValue(dimension))} AS value, count() AS visitors, sum(a.sessions) AS sessions, sum(a.pageviews) AS pageviews${raw(events ? ", sum(a.events) AS events" : "")}${raw(bounces ? ", sum(a.bounces) AS bounces" : "")}
 FROM (${perPerson}) AS a
 LEFT JOIN (${firstTouchSource(firstTouchFieldsOf(dimension))}) AS ft ON ft.pid = a.pid
 GROUP BY value`;
@@ -472,7 +499,7 @@ LEFT JOIN (${firstTouchSource(credited.flatMap((column) => firstTouchFieldsOf(co
   return sql`SELECT * FROM (${rows}) WHERE ${and(options.attributedGroups.map((group, index) => groupPredicate(group, raw(`cr_f${index}`))))}`;
 }
 
-/** The result columns, named by MetricKey; rates are NULL when visitors are zero (A7). */
+/** The result columns, named by MetricKey; rates are NULL when their denominator is zero (A7). */
 function finalMetrics(metrics: readonly ResolvedMetric[]): Sql {
   const goals = goalMetrics(metrics);
   const rate = (numerator: string) => `if(v.visitors = 0, NULL, ${numerator} / v.visitors)`;
@@ -481,6 +508,7 @@ function finalMetrics(metrics: readonly ResolvedMetric[]): Sql {
     sessions: "v.sessions",
     pageviews: "v.pageviews",
     events: "v.events",
+    bounce_rate: "if(v.sessions = 0, NULL, v.bounces / v.sessions)",
     orders: "c.orders",
     revenue: "round(c.revenue_raw, 2)",
     paying_visitors: "c.paying",

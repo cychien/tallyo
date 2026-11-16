@@ -78,7 +78,7 @@ function comparable(result: QueryResult) {
   return round({ ...rest, direct: meta.direct ?? null });
 }
 
-const METRICS = ["visitors", "sessions", "pageviews", "events", { goal: SIGNUP, measure: "conversions" }, { goal: PRICING, measure: "rate" }, { goal: PRO, measure: "conversions" }, "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const;
+const METRICS = ["visitors", "sessions", "pageviews", "events", "bounce_rate", { goal: SIGNUP, measure: "conversions" }, { goal: PRICING, measure: "rate" }, { goal: PRO, measure: "conversions" }, "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor"] as const;
 // Without the pageview goal, conversions come from the narrow conversion_events table instead of the raw events.
 const METRICS_WITHOUT_PAGEVIEW_GOAL = METRICS.filter((metric) => typeof metric !== "object" || metric.goal !== PRICING);
 

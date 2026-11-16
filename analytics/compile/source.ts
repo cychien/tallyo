@@ -78,6 +78,22 @@ export function inSessionHours(dimension: ResolvedDimension): boolean {
   return dimension.kind === "builtin" && dimensionParts(dimension.spec).every((part) => SESSION_HOURS_COLUMNS.has(part.column));
 }
 
+/** A row holding an event besides its session's entry, as the source records it (0020_bounce.sql). */
+export function continuedRow(source: RowSource, alias = "e"): Sql {
+  return raw(source === SESSION_HOURS ? `${alias}.continued = 1` : `${alias}.is_session_entry = 0`);
+}
+
+/**
+ * The window's sessions with an event besides their entry: a session of the window that is not
+ * among them bounced. As ids, or past ROWS_MAX_DAYS as one bitmap of canonical session numbers.
+ */
+export function continuedSessions(source: RowSource, window: Pick<UtcWindow, "start" | "end">, numbered: boolean): Sql {
+  const rows = sql`FROM ${raw(source.view)}(site_id = ${SITE_PARAM}) AS e WHERE ${and([windowPredicate(window, "e", source.time), continuedRow(source)])}`;
+  return numbered
+    ? sql`SELECT groupBitmapState(${canonicalSession(raw("e.session_no"))}) ${rows} AND e.session_no != 0`
+    : sql`SELECT e.session_id ${rows}`;
+}
+
 /** `eventsSource` over any `RowSource`. */
 export function rowsSource(source: RowSource, options: EventsSourceOptions): Sql {
   return sql`SELECT ${join([...options.columns, PID], ", ")}

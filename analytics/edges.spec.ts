@@ -34,7 +34,7 @@ const SETTINGS: readonly { timezone: string; currency: Currency }[] = [
 ];
 const AUTUMN = { from: "2026-09-01", to: "2026-11-04" } as const;
 const MARCH = { from: "2026-03-01", to: "2026-03-31" } as const;
-const METRICS = ["visitors", "sessions", "pageviews", "orders", "revenue", "paying_visitors", { goal: SIGNUP, measure: "rate" }] as const;
+const METRICS = ["visitors", "sessions", "pageviews", "bounce_rate", "orders", "revenue", "paying_visitors", { goal: SIGNUP, measure: "rate" }] as const;
 const FIRST_TOUCH_RANKING: ReportDefinitionInput = { range: AUTUMN, attribution: "first_touch", report: { kind: "ranking", dimension: "channel", metrics: [...METRICS] } };
 const DEFINITIONS: readonly ReportDefinitionInput[] = [
   { range: AUTUMN, report: { kind: "trend", interval: "day", metrics: [...METRICS] } },
