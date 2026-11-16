@@ -7,7 +7,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 
-import type { BillingStatus, LockNotice, PlanId, StopReason } from "../billing/index.js";
+import type { BillingCurrency, BillingStatus, LockNotice, PlanId, StopReason } from "../billing/index.js";
 import { orgScopeFk } from "./orgs.js";
 
 /**
@@ -21,6 +21,12 @@ export const billingAccounts = pgTable(
     scope: text("scope").primaryKey(),
     status: text("status").$type<BillingStatus>().notNull(),
     planId: text("plan_id").$type<PlanId>().notNull(),
+    /**
+     * What the org pays in: chosen by its creator's country when the trial opens (plans.ts `currencyOf`), then whatever its
+     * Polar subscription charges. The default is for accounts older than the column, and for the ones code older than it
+     * opens while a deploy rolls out: all of them were quoted NT$.
+     */
+    currency: text("currency").$type<BillingCurrency>().notNull().default("TWD"),
     trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
     polarCustomerId: text("polar_customer_id"),
     polarSubscriptionId: text("polar_subscription_id"),

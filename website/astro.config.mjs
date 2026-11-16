@@ -6,7 +6,7 @@ import { homeRedirect } from "./src/lib/locale-redirect";
 
 const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
 
-/** In development, the dev server does what worker.ts does in production: the home page's language redirect and the demo's proxy, uncached, against the local app. */
+/** In development, the dev server does what worker.ts does in production: the home page's language redirect and the demo's proxy, uncached, against the local app. Prices stay in the fallback currency; `wrangler dev` shows the visitor's. */
 const edge = {
   name: "tallyo-edge",
   configureServer(server) {

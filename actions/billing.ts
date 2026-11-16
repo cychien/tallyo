@@ -3,7 +3,9 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import {
+  accountCurrency,
   applyFit,
+  type BillingCurrency,
   type BillingSummary,
   billingSummary,
   checkoutUrl,
@@ -29,8 +31,10 @@ export interface PlanSummary {
   /** Members plus pending invitations; null is no limit. */
   readonly maxMembers: number | null;
   readonly retentionDays: number;
-  /** NT$ a month. */
+  /** A month, in `currency`. */
   readonly monthlyPrice: number;
+  /** The organization's billing currency: what a checkout charges and a subscription renews in. */
+  readonly currency: BillingCurrency;
 }
 
 export const billingActions = {
@@ -50,14 +54,18 @@ export const billingActions = {
   }),
 
   listPlans: orgAction({
-    description: "The plans you can subscribe to, with their monthly event, site and member limits.",
+    description:
+      "The plans you can subscribe to, with their monthly event, site and member limits and their monthly price in the organization's billing currency (TWD or USD).",
     role: "viewer",
     input: z.object({}),
-    run: (): readonly PlanSummary[] =>
-      PAID_PLAN_IDS.map((id) => {
+    reads: [billingAccounts],
+    run: async (_input, { db, org }): Promise<readonly PlanSummary[]> => {
+      const currency = await accountCurrency(db, org);
+      return PAID_PLAN_IDS.map((id) => {
         const { label, monthlyEvents, maxSites, maxMembers, retentionDays, monthlyPrice } = PLANS[id];
-        return { id, label, monthlyEvents, maxSites, maxMembers, retentionDays, monthlyPrice };
-      }),
+        return { id, label, monthlyEvents, maxSites, maxMembers, retentionDays, monthlyPrice: monthlyPrice[currency], currency };
+      });
+    },
   }),
 
   getPlanFit: orgAction({
@@ -98,15 +106,15 @@ export const billingActions = {
 
   startCheckout: orgAction({
     description:
-      "A Polar checkout link to subscribe to a plan. Open it in a browser; the subscription " +
-      "applies when Polar confirms the payment.",
+      "A Polar checkout link to subscribe to a plan, charged in the organization's billing currency (listPlans). " +
+      "Open it in a browser; the subscription applies when Polar confirms the payment.",
     role: "owner",
     input: z.object({ planId: z.enum(PAID_PLAN_IDS) }),
     run: async ({ planId }, { db, org, access }): Promise<{ readonly url: string }> => {
       if (access.caller.kind !== "member") throw new ActionError("forbidden", "Checkout needs a signed-in owner.");
       const [owner] = await db.select({ email: user.email }).from(user).where(eq(user.id, access.caller.userId)).limit(1);
       const { polar, origin } = platform();
-      return { url: await checkoutUrl(polar, org.orgId, planId, owner?.email ?? "", origin) };
+      return { url: await checkoutUrl(db, polar, org, planId, owner?.email ?? "", origin) };
     },
   }),
 

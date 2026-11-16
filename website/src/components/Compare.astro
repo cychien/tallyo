@@ -2,9 +2,11 @@
 import { linksFor } from "../lib/links";
 import mark from "../../../src/assets/brand/mark.webp";
 import { defineMessages, localeOf } from "../lib/i18n";
+import { BILLING_CURRENCIES, PLAN_CARDS, priceLabel } from "../lib/plans";
 
 const locale = localeOf(Astro);
 const { upcoming: UPCOMING } = linksFor(locale);
+const SMALLEST = PLAN_CARDS[0]!;
 const t = defineMessages({
   "zh-TW": {
     kicker: "和其他工具比較",
@@ -46,7 +48,7 @@ const t = defineMessages({
     pricePh: "每月 100 萬事件免費，之後依用量",
     pricePlausible: "約 US$9／月起",
     priceFathom: "US$15／月起",
-    priceTy: "NT$299／月起",
+    priceTy: "{price}／月起",
     note: "資料整理自各家官網，2026 年 11 月。價格和功能可能變動，以官網為準。",
     full: "看完整比較",
   },
@@ -90,7 +92,7 @@ const t = defineMessages({
     pricePh: "1M events a month free, then usage-based",
     pricePlausible: "From about US$9/mo",
     priceFathom: "From US$15/mo",
-    priceTy: "From NT$299/mo",
+    priceTy: "From {price}/mo",
     note: "Compiled from each vendor's website, November 2026. Prices and features may change; their websites are authoritative.",
     full: "See the full comparison",
   },
@@ -109,7 +111,7 @@ const t = defineMessages({
 <tr><th>{t("links")}</th><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="ty y">{t("tyLinks")}</td></tr>
 <tr><th>{t("push")}</th><td class="n">{t("pushEmail")}</td><td class="n">{t("pushPh")}</td><td class="n">{t("pushEmail")}</td><td class="n">{t("pushFathom")}</td><td class="ty y">{t("pushTy")}</td></tr>
 <tr><th>{t("language")}</th><td class="y">{t("langGa")}</td><td>{t("english")}</td><td>{t("english")}</td><td>{t("english")}</td><td class="ty y">{t("langTy")}</td></tr>
-<tr><th>{t("price")}</th><td>{t("free")}</td><td>{t("pricePh")}</td><td>{t("pricePlausible")}</td><td>{t("priceFathom")}</td><td class="ty"><b>{t("priceTy")}</b></td></tr>
+<tr><th>{t("price")}</th><td>{t("free")}</td><td>{t("pricePh")}</td><td>{t("pricePlausible")}</td><td>{t("priceFathom")}</td><td class="ty">{BILLING_CURRENCIES.map((currency) => <b data-ccy={currency}>{t("priceTy", { price: priceLabel(SMALLEST.monthlyPrice[currency], currency) })}</b>)}</td></tr>
 </tbody></table>
 <div class="cmpn">{t("note")}<a href={UPCOMING.compare.href}>{t("full")}</a></div></div>
 </section>

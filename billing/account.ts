@@ -6,7 +6,7 @@ import { avatarUrl } from "../avatars/index.js";
 import { billingAccounts, siteAvatars, sites } from "../schema/index.js";
 import { formatScope, type OrgId, type OrgScope, type Role, type SiteId } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
-import { type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
+import { type BillingCurrency, type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
 import { FIT_DAYS, overPlan, seatsOf } from "./seats.js";
 import { type BillingAccount, type BillingStatus, decide, DELETE_AFTER_DAYS, deletesAt, GRACE_DAYS, graceEndsAt, isLocked, type StopReason, type SubscriptionSnapshot } from "./state.js";
 
@@ -62,13 +62,14 @@ export interface SiteUsage {
   readonly archived: boolean;
 }
 
-/** Called in `createOrg`'s transaction: every org starts on the 14-day trial (D4). */
-export async function openTrial(tx: Database, org: OrgScope, now: Date): Promise<void> {
+/** Called in `createOrg`'s transaction: every org starts on the 14-day trial (D4), quoted in `currency` from then on. */
+export async function openTrial(tx: Database, org: OrgScope, now: Date, currency: BillingCurrency): Promise<void> {
   const trialEndsAt = new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
   await tx.insert(billingAccounts).values({
     scope: formatScope(org),
     status: "trialing",
     planId: "trial",
+    currency,
     trialEndsAt,
     periodStart: now,
     periodEnd: trialEndsAt,
@@ -80,7 +81,7 @@ export async function openTrial(tx: Database, org: OrgScope, now: Date): Promise
 export async function openDemoAccount(tx: Database, org: OrgScope, now: Date): Promise<void> {
   await tx
     .insert(billingAccounts)
-    .values({ scope: formatScope(org), status: "active", planId: "scale", periodStart: now, periodEnd: DEMO_PERIOD_END, collecting: true })
+    .values({ scope: formatScope(org), status: "active", planId: "scale", currency: "TWD", periodStart: now, periodEnd: DEMO_PERIOD_END, collecting: true })
     .onConflictDoNothing();
 }
 
@@ -200,17 +201,26 @@ export async function requireSiteAccess(db: Database, org: OrgScope, role: Role,
   }
 }
 
-/** A Polar checkout for `planId`, with the org as the customer's external id (A13 upgrade). */
+/** The currency the org's plan prices are shown and charged in. */
+export async function accountCurrency(db: Database, org: OrgScope): Promise<BillingCurrency> {
+  const [account] = await db.select({ currency: billingAccounts.currency }).from(billingAccounts).where(eq(billingAccounts.scope, formatScope(org))).limit(1);
+  if (!account) throw new ActionError("not_found", "This organization has no billing account.");
+  return account.currency;
+}
+
+/** A Polar checkout for `planId` in the org's currency, with the org as the customer's external id (A13 upgrade). */
 export async function checkoutUrl(
+  db: Database,
   polar: PolarApi,
-  org: OrgId,
+  org: OrgScope,
   planId: PaidPlanId,
   customerEmail: string,
   origin: string,
 ): Promise<string> {
   const productId = process.env[PLANS[planId].polarProductEnv];
   if (!productId) throw new ActionError("internal", `Plan ${planId} has no Polar product configured.`);
-  const { url } = await polar.createCheckout({ productId, orgId: org, customerEmail, successUrl: `${origin}/billing?checkout=done` });
+  const currency = await accountCurrency(db, org);
+  const { url } = await polar.createCheckout({ productId, orgId: org.orgId, currency, customerEmail, successUrl: `${origin}/billing?checkout=done` });
   return url;
 }
 
@@ -245,9 +255,11 @@ export async function applySubscription(
   // Polar's past_due covers its whole retry schedule; the grace period counts from the first failure.
   const stillUnpaid = (account.status === "past_due" || account.status === "canceled") && account.unpaidSince !== null;
   const unpaidSince = snapshot.status === "active" ? null : stillUnpaid ? account.unpaidSince : new Date(snapshot.version);
+  if (snapshot.currency === null) console.error(JSON.stringify({ event: "polar_subscription_currency_unpriced", org: snapshot.orgId, subscription: snapshot.subscriptionId }));
   const next = {
     status: snapshot.status,
     planId: snapshot.planId,
+    currency: snapshot.currency ?? account.currency,
     trialEndsAt: null,
     polarCustomerId: snapshot.customerId || account.polarCustomerId,
     polarSubscriptionId: snapshot.subscriptionId,

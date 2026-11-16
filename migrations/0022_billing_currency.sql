@@ -1,0 +1,1 @@
+ALTER TABLE "billing_accounts" ADD COLUMN "currency" text DEFAULT 'TWD' NOT NULL;

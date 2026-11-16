@@ -155,6 +155,13 @@
       "when": 1794764490080,
       "tag": "0021_page_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794771707321,
+      "tag": "0022_billing_currency",
+      "breakpoints": true
     }
   ]
 }

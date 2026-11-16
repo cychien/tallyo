@@ -2,6 +2,7 @@ import { Cancel01Icon, CreditCardIcon, Invoice01Icon, LinkSquare02Icon, LoaderIc
 
 import type { PlanSummary } from "../../../actions/billing.js";
 import type { BillingSummary } from "../../../billing/index.js";
+import { priceLabel } from "../../../billing/plans.js";
 import { Icon, type IconData } from "../../components/icon.js";
 import { Badge } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";
@@ -9,7 +10,7 @@ import { Card } from "../../components/ui/card.js";
 import { FormError } from "../../components/ui/field.js";
 import { locale, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
-import { formatDate, formatMoney, formatNumber } from "../../lib/format.js";
+import { formatDate, formatNumber } from "../../lib/format.js";
 import { allowance, planName, usedOf } from "./limits.js";
 import { daysUntil } from "./pace.js";
 import { usePortal } from "./redirects.js";
@@ -77,9 +78,9 @@ const m = messages({
 
 const DAY = 86_400_000;
 
-/** "NT$999", a plan's monthly price. */
-export function priceOf(plan: Pick<PlanSummary, "monthlyPrice">): string {
-  return formatMoney(plan.monthlyPrice, "TWD");
+/** "NT$999" or "US$29": a plan's monthly price in the organization's currency. */
+export function priceOf(plan: Pick<PlanSummary, "monthlyPrice" | "currency">): string {
+  return priceLabel(plan.monthlyPrice, plan.currency);
 }
 
 /** A phrase that leads elsewhere, placed mid-sentence: English lowercases its first letter. */

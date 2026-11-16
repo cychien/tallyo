@@ -17,15 +17,15 @@ function recorder(answers: Response[]) {
   return { bodies, api: polarApi({ accessToken: "polar_oat_test", server: "sandbox", fetch }) };
 }
 
-const input = { productId: "prod-1", orgId: "org_abcdef12" as OrgId, customerEmail: "a@nomail.test", successUrl: "https://app.test/billing" };
+const input = { productId: "prod-1", orgId: "org_abcdef12" as OrgId, currency: "USD" as const, customerEmail: "a@nomail.test", successUrl: "https://app.test/billing" };
 
 describe("polarApi.createCheckout", () => {
-  test("prefills the customer's email, and opens the checkout without it when Polar refuses the address", async () => {
+  test("names the currency and prefills the customer's email, and opens the checkout without the email when Polar refuses the address", async () => {
     const { api, bodies } = recorder([new Response(REJECTED_EMAIL, { status: 422 }), Response.json({ url: "https://sandbox.polar.sh/checkout/c1" })]);
     expect(await api.createCheckout(input)).toEqual({ url: "https://sandbox.polar.sh/checkout/c1" });
     expect(bodies).toEqual([
-      { products: ["prod-1"], external_customer_id: "org_abcdef12", success_url: "https://app.test/billing", customer_email: "a@nomail.test" },
-      { products: ["prod-1"], external_customer_id: "org_abcdef12", success_url: "https://app.test/billing" },
+      { products: ["prod-1"], currency: "usd", external_customer_id: "org_abcdef12", success_url: "https://app.test/billing", customer_email: "a@nomail.test" },
+      { products: ["prod-1"], currency: "usd", external_customer_id: "org_abcdef12", success_url: "https://app.test/billing" },
     ]);
   });
 

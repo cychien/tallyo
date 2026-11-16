@@ -22,8 +22,8 @@ export type App = ActionClient<ActionsOf<typeof registry>>;
 
 export interface TestApp {
   readonly db: Database;
-  /** A signed-in user, optionally acting in an org (the x-tallyo-org header). */
-  as(userId: string, orgId?: string): App;
+  /** A signed-in user, optionally acting in an org (the x-tallyo-org header) and sending `headers`, such as Cloudflare's cf-ipcountry. */
+  as(userId: string, orgId?: string, headers?: Readonly<Record<string, string>>): App;
   /** The user's inline agent inside a chat turn whose conversation is in `scope`. */
   inTurn(userId: string, scope: string, orgId?: string): App;
   /** A caller with an API key. */
@@ -115,7 +115,7 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
     });
   return {
     db: database.db,
-    as: (userId, orgId) => client({ "x-test-user": userId, ...(orgId ? { "x-tallyo-org": orgId } : {}) }),
+    as: (userId, orgId, headers) => client({ ...headers, "x-test-user": userId, ...(orgId ? { "x-tallyo-org": orgId } : {}) }),
     inTurn: (userId, scope, orgId) =>
       client({ "x-test-user": userId, "x-test-turn-scope": scope, ...(orgId ? { "x-tallyo-org": orgId } : {}) }),
     withKey: (secret, orgId) => client({ authorization: `Bearer ${secret}`, ...(orgId ? { "x-tallyo-org": orgId } : {}) }),

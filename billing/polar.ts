@@ -1,5 +1,5 @@
 import type { OrgId } from "../tenancy/index.js";
-import { type PaidPlanId, planForProduct } from "./plans.js";
+import { type BillingCurrency, type PaidPlanId, planForProduct, toBillingCurrency } from "./plans.js";
 import type { SubscriptionSnapshot } from "./state.js";
 
 /**
@@ -11,6 +11,8 @@ export interface PolarApi {
   createCheckout(input: {
     readonly productId: string;
     readonly orgId: OrgId;
+    /** Named, so Polar charges what the app showed instead of guessing from this server's address. */
+    readonly currency: BillingCurrency;
     readonly customerEmail: string;
     readonly successUrl: string;
   }): Promise<{ readonly url: string }>;
@@ -84,7 +86,7 @@ export function polarApi(config: PolarConfig): PolarApi {
   }
   return {
     async createCheckout(input) {
-      const body = { products: [input.productId], external_customer_id: input.orgId, success_url: input.successUrl };
+      const body = { products: [input.productId], currency: input.currency.toLowerCase(), external_customer_id: input.orgId, success_url: input.successUrl };
       if (!input.customerEmail) return { url: (await post<{ url: string }>("/checkouts/", body)).url };
       try {
         return { url: (await post<{ url: string }>("/checkouts/", { ...body, customer_email: input.customerEmail })).url };
@@ -222,6 +224,7 @@ export function parseSubscription(data: unknown): SubscriptionSnapshot {
     modified_at: string | null;
     created_at: string;
     product_id: string;
+    currency?: string | null;
     customer_id?: string;
     customer?: { id: string; external_id: string | null };
   };
@@ -246,6 +249,7 @@ export function parseSubscription(data: unknown): SubscriptionSnapshot {
     customerId: subscription.customer?.id ?? subscription.customer_id ?? "",
     subscriptionId: subscription.id,
     planId,
+    currency: toBillingCurrency(subscription.currency) ?? null,
     status,
     periodStart,
     periodEnd: subscription.current_period_end ? new Date(subscription.current_period_end) : new Date(periodStart.getTime() + 31 * 86_400_000),

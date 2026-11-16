@@ -131,6 +131,7 @@ const SUBSCRIPTION = {
   modified_at: "2026-11-01T00:00:05Z",
   created_at: "2026-11-01T00:00:00Z",
   product_id: "prod_growth",
+  currency: "usd",
   customer: { id: "cus_1", external_id: "org_abcdef12" },
 };
 
@@ -168,6 +169,7 @@ describe("Polar subscriptions and webhooks", () => {
       customerId: "cus_1",
       subscriptionId: "sub_1",
       planId: "growth",
+      currency: "USD",
       status: "active",
       periodStart: new Date("2026-11-01T00:00:00Z"),
       periodEnd: new Date("2026-12-01T00:00:00Z"),
@@ -177,6 +179,8 @@ describe("Polar subscriptions and webhooks", () => {
     expect(parseSubscription({ ...SUBSCRIPTION, status: "canceled", cancel_at_period_end: true })).toMatchObject({ status: "active", cancelAtPeriodEnd: true });
     expect(parseSubscription({ ...SUBSCRIPTION, status: "canceled", ended_at: "2026-11-20T00:00:00Z" })).toMatchObject({ status: "canceled", cancelAtPeriodEnd: false });
     expect(parseSubscription({ ...SUBSCRIPTION, status: "unpaid" })).toMatchObject({ status: "past_due" });
+    expect(parseSubscription({ ...SUBSCRIPTION, currency: "twd" })).toMatchObject({ currency: "TWD" });
+    expect(parseSubscription({ ...SUBSCRIPTION, currency: "eur" })).toMatchObject({ currency: null });
   });
 
   async function signed(body: string, key: Uint8Array<ArrayBuffer>, at = NOW) {

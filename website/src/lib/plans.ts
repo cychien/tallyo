@@ -1,12 +1,12 @@
-import { PAID_PLAN_IDS, type PaidPlanId, PLANS, TRIAL_DAYS } from "../../../billing/plans.ts";
+import { BILLING_CURRENCIES, type BillingCurrency, currencyOf, PAID_PLAN_IDS, type PaidPlanId, PLANS, priceLabel, priceParts, TRIAL_DAYS } from "../../../billing/plans.ts";
 import type { Locale } from "./i18n";
 
-export { TRIAL_DAYS };
+export { BILLING_CURRENCIES, type BillingCurrency, currencyOf, priceLabel, priceParts, TRIAL_DAYS };
 
 export interface PlanCard {
   readonly id: PaidPlanId;
   readonly name: string;
-  readonly monthlyPrice: number;
+  readonly monthlyPrice: Readonly<Record<BillingCurrency, number>>;
   readonly monthlyEvents: number;
   readonly maxSites: number | null;
   readonly maxMembers: number | null;

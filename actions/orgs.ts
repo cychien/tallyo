@@ -4,7 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { avatarSchema, avatarUrl, setOrgAvatar } from "../avatars/index.js";
-import { endSubscriptions, openTrial } from "../billing/index.js";
+import { currencyOf, endSubscriptions, openTrial } from "../billing/index.js";
 import { retireOrg } from "../edge/index.js";
 import { type Platform, platform } from "../platform/index.js";
 import { apiKeys, billingAccounts, invitations, memberships, orgAvatars, orgs, reportSnapshots, sites } from "../schema/index.js";
@@ -90,7 +90,7 @@ export const orgActions = {
       const org: OrgScope = { kind: "org", orgId: id };
       await ctx.db.insert(orgs).values({ id, scope: formatScope(org), name, createdBy: caller.userId });
       await ctx.db.insert(memberships).values({ scope: formatScope(org), userId: caller.userId, role: "owner" });
-      await openTrial(ctx.db, org, platform().now());
+      await openTrial(ctx.db, org, platform().now(), currencyOf(ctx.request));
       return { id, name, avatar: null, role: "owner" };
     },
   }),

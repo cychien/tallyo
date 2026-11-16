@@ -1,5 +1,5 @@
 import type { OrgId } from "../tenancy/index.js";
-import { type PlanId, PLANS } from "./plans.js";
+import { type BillingCurrency, type PlanId, PLANS } from "./plans.js";
 
 /**
  * - trialing: the app's own 14-day trial, no card, no Polar subscription (D4).
@@ -141,6 +141,8 @@ export interface SubscriptionSnapshot {
   readonly customerId: string;
   readonly subscriptionId: string;
   readonly planId: PlanId;
+  /** What Polar charges the subscription in; null for a currency the plans are not priced in. */
+  readonly currency: BillingCurrency | null;
   readonly status: Exclude<BillingStatus, "trialing">;
   readonly periodStart: Date;
   readonly periodEnd: Date;

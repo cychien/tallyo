@@ -1,10 +1,12 @@
 import { handleDemoApi, isDemoApi } from "./src/lib/demo-proxy";
 import { homeRedirect, VARY } from "./src/lib/locale-redirect";
+import { currencyOf } from "./src/lib/plans";
 
 /**
- * gettallyo.com: static pages from `dist/`, served without running this script, except the two
- * paths `run_worker_first` sends here: the home page, sent to /en/ for English readers
- * (src/lib/locale-redirect.ts), and the public demo's caching proxy (src/lib/demo-proxy.ts).
+ * gettallyo.com: static pages from `dist/`, served without running this script, except the paths
+ * `run_worker_first` sends here: the home page in both languages, priced in the visitor's
+ * currency, with the root sent to /en/ for English readers (src/lib/locale-redirect.ts), and the
+ * public demo's caching proxy (src/lib/demo-proxy.ts).
  */
 interface Env {
   readonly ASSETS: { fetch(request: Request): Promise<Response> };
@@ -25,10 +27,16 @@ interface Context {
 
 declare const caches: { readonly default: { match(request: Request): Promise<Response | undefined>; put(request: Request, response: Response): Promise<void> } };
 
+declare class HTMLRewriter {
+  on(selector: string, handlers: { element(element: { setAttribute(name: string, value: string): void }): void }): HTMLRewriter;
+  transform(response: Response): Response;
+}
+
 export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/") return homeRedirect(request) ?? withVary(await env.ASSETS.fetch(request));
+    if (url.pathname === "/") return homeRedirect(request) ?? withVary(await priced(request, env));
+    if (url.pathname === "/en/") return priced(request, env);
     if (!isDemoApi(url)) return env.ASSETS.fetch(request);
     if (!env.DEMO_TOKEN) return new Response(null, { status: 503 });
     return handleDemoApi(
@@ -42,6 +50,26 @@ export default {
     );
   },
 };
+
+/**
+ * A page in the visitor's currency: it holds its prices in every billing currency, and
+ * `data-currency` on <html> shows one (layouts/Base.astro). One address answers differently by
+ * country, so the answer carries no validator: a browser that kept another country's copy fetches again.
+ */
+async function priced(request: Request, env: Env): Promise<Response> {
+  const headers = new Headers(request.headers);
+  headers.delete("if-none-match");
+  headers.delete("if-modified-since");
+  const page = await env.ASSETS.fetch(new Request(request, { headers }));
+  if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) return page;
+  const currency = currencyOf(request);
+  const rewritten = new HTMLRewriter().on("html", { element: (html) => html.setAttribute("data-currency", currency) }).transform(page);
+  const response = new Response(rewritten.body, rewritten);
+  response.headers.delete("etag");
+  response.headers.delete("last-modified");
+  response.headers.set("cache-control", "private, no-cache");
+  return response;
+}
 
 function withVary(response: Response): Response {
   const varied = new Response(response.body, response);
