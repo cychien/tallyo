@@ -48,7 +48,7 @@ test("Taiwan is quoted NT$; every other country, and a request that names none, 
 test("an org created from Taiwan is priced and checked out in NT$, one created elsewhere in US$", async () => {
   const taiwan = (await app.as("owner", undefined, { "cf-ipcountry": "TW" }).call("createOrg", { name: "Taipei Shop" })).id;
   const abroad = (await app.as("owner", undefined, { "cf-ipcountry": "DE" }).call("createOrg", { name: "Berlin Shop" })).id;
-  expect(await prices(taiwan)).toEqual(["NT$299", "NT$890", "NT$2,490"]);
+  expect(await prices(taiwan)).toEqual(["NT$290", "NT$890", "NT$2,490"]);
   expect(await prices(abroad)).toEqual(["US$9", "US$29", "US$79"]);
 
   await app.as("owner", taiwan, { "cf-ipcountry": "DE" }).call("startCheckout", { planId: "growth" });
@@ -75,7 +75,7 @@ test("a subscription Polar charges in another currency moves the org to it; one 
   });
   expect(await prices(orgId)).toEqual(["US$9", "US$29", "US$79"]);
   await applySubscription(app.db, snapshot("TWD", 1));
-  expect(await prices(orgId)).toEqual(["NT$299", "NT$890", "NT$2,490"]);
+  expect(await prices(orgId)).toEqual(["NT$290", "NT$890", "NT$2,490"]);
   await applySubscription(app.db, snapshot(null, 2));
-  expect(await prices(orgId)).toEqual(["NT$299", "NT$890", "NT$2,490"]);
+  expect(await prices(orgId)).toEqual(["NT$290", "NT$890", "NT$2,490"]);
 });

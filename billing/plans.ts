@@ -22,7 +22,7 @@ export const PLANS = {
     maxSites: 5,
     maxMembers: 2,
     retentionDays: 760,
-    monthlyPrice: { TWD: 299, USD: 9 },
+    monthlyPrice: { TWD: 290, USD: 9 },
     polarProductEnv: "POLAR_PRODUCT_STARTER",
   },
   growth: {
