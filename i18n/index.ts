@@ -17,15 +17,15 @@ export const HTML_LANG: Readonly<Record<Locale, string>> = { "zh-TW": "zh-Hant",
 
 /**
  * The first language tag Tallyo speaks: any Chinese reads Traditional Chinese. A browser that
- * names languages but neither of ours gets English; one that names none gets the default.
+ * names languages but neither of ours gets English; one that names none gets `fallback`.
  */
-export function negotiateLocale(preferred: readonly string[]): Locale {
+export function negotiateLocale(preferred: readonly string[], fallback: Locale = DEFAULT_LOCALE): Locale {
   for (const tag of preferred) {
     const language = tag.trim().toLowerCase().split("-")[0];
     if (language === "zh") return "zh-TW";
     if (language === "en") return "en";
   }
-  return preferred.some((tag) => tag.trim() !== "" && tag.trim() !== "*") ? "en" : DEFAULT_LOCALE;
+  return preferred.some((tag) => tag.trim() !== "" && tag.trim() !== "*") ? "en" : fallback;
 }
 
 /** `Accept-Language` tags, most preferred first. */
@@ -53,13 +53,13 @@ export function cookieLocale(cookieHeader: string | null | undefined): Locale | 
 }
 
 /** The language a request reads in: the person's choice, else what the browser asks for. */
-export function requestLocale(request: Request | undefined): Locale {
-  return headersLocale(request?.headers);
+export function requestLocale(request: Request | undefined, fallback: Locale = DEFAULT_LOCALE): Locale {
+  return headersLocale(request?.headers, fallback);
 }
 
-export function headersLocale(headers: Headers | undefined): Locale {
-  if (!headers) return DEFAULT_LOCALE;
-  return cookieLocale(headers.get("cookie")) ?? negotiateLocale(acceptedLanguages(headers.get("accept-language")));
+export function headersLocale(headers: Headers | undefined, fallback: Locale = DEFAULT_LOCALE): Locale {
+  if (!headers) return fallback;
+  return cookieLocale(headers.get("cookie")) ?? negotiateLocale(acceptedLanguages(headers.get("accept-language")), fallback);
 }
 
 /** A count's forms, chosen by `values.count` (else `values.n`); Chinese needs only `other`. */

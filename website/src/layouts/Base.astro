@@ -4,7 +4,7 @@ import "@fontsource-variable/geist-mono";
 import "@fontsource-variable/noto-sans-tc";
 import "../styles/global.css";
 import { HTML_LANG, LOCALES } from "../../../i18n/index.js";
-import { localeOf, translatedPath } from "../lib/i18n";
+import { localeOf, SITE_DEFAULT_LOCALE, translatedPath } from "../lib/i18n";
 import { BILLING_CURRENCIES, currencyOf } from "../lib/plans";
 
 interface Props {
@@ -38,7 +38,7 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {alternates.map((alternate) => <link rel="alternate" hreflang={alternate.lang} href={alternate.href} />)}
-    <link rel="alternate" hreflang="x-default" href={new URL(translatedPath(Astro.url.pathname, "zh-TW"), Astro.site)} />
+    <link rel="alternate" hreflang="x-default" href={new URL(translatedPath(Astro.url.pathname, SITE_DEFAULT_LOCALE), Astro.site)} />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32" />
@@ -60,7 +60,8 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
     <slot />
     <script>
       import { rememberLocale } from "../../../i18n/browser.js";
-      import { DEFAULT_LOCALE, isLocale } from "../../../i18n/index.js";
+      import { isLocale } from "../../../i18n/index.js";
+      import { SITE_DEFAULT_LOCALE } from "../lib/i18n";
       import { preventFocusZoomOnIos } from "../../../src/lib/viewport";
       import { loadCrisp } from "../../../src/lib/crisp";
 
@@ -68,7 +69,7 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
 
       // The chat bubble waits for the page to finish loading and go idle, so it never delays the page.
       const pageLocale = document.documentElement.dataset["locale"];
-      const loadChat = () => (window.requestIdleCallback ?? setTimeout)(() => loadCrisp(isLocale(pageLocale) ? pageLocale : DEFAULT_LOCALE));
+      const loadChat = () => (window.requestIdleCallback ?? setTimeout)(() => loadCrisp(isLocale(pageLocale) ? pageLocale : SITE_DEFAULT_LOCALE));
       if (document.readyState === "complete") loadChat();
       else window.addEventListener("load", loadChat, { once: true });
 

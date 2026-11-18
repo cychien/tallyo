@@ -9,7 +9,7 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     // Only the home page in both languages (priced in the visitor's currency, the root sent to /en/ for English readers) and the demo's proxy run the script; every other page and file is served as a static asset, free of Worker requests.
-    "run_worker_first": ["/", "/en/", "/demo/api/*"],
+    "run_worker_first": ["/", "/zh-tw/", "/en", "/en/*", "/demo/api/*"],
   },
   // DEMO_TOKEN is a secret (`wrangler secret put DEMO_TOKEN`), the same value as the app's.
   "vars": { "APP_ORIGIN": "https://app.gettallyo.com" },

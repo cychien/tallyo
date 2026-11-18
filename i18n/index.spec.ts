@@ -13,6 +13,7 @@ describe("negotiating a language", () => {
     expect(negotiateLocale(["ja", "ko"])).toBe("en");
     expect(negotiateLocale([])).toBe("zh-TW");
     expect(negotiateLocale(["*"])).toBe("zh-TW");
+    expect(negotiateLocale([], "en")).toBe("en");
   });
 
   it("reads Accept-Language by quality, dropping refused tags", () => {
@@ -25,6 +26,7 @@ describe("negotiating a language", () => {
     expect(requestLocale(new Request("https://gettallyo.com/", { headers }))).toBe("en");
     expect(requestLocale(new Request("https://gettallyo.com/", { headers: { ...headers, cookie: "a=1; tallyo_locale=zh-TW" } }))).toBe("zh-TW");
     expect(requestLocale(new Request("https://gettallyo.com/"))).toBe("zh-TW");
+    expect(requestLocale(new Request("https://gettallyo.com/"), "en")).toBe("en");
     expect(cookieLocale("tallyo_locale=fr")).toBeUndefined();
   });
 });

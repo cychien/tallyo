@@ -1,20 +1,24 @@
-import { DEFAULT_LOCALE, defineMessages, isLocale, type Locale, LOCALE_PARAM } from "../../../i18n/index.js";
+import { defineMessages, isLocale, type Locale, LOCALE_PARAM } from "../../../i18n/index.js";
 
 export { defineMessages, type Locale };
 
-/** The page's language, from its route: `/en/...` is English, everything else Traditional Chinese. */
+/** The website reads in English at the root and in Traditional Chinese under /zh-tw; the app keeps its own default. */
+export const SITE_DEFAULT_LOCALE: Locale = "en";
+export const CHINESE_PREFIX = "/zh-tw";
+
+/** The page's language, from its route: `/zh-tw/...` is Traditional Chinese, everything else English. */
 export function localeOf(astro: { readonly currentLocale?: string | undefined }): Locale {
-  return isLocale(astro.currentLocale) ? astro.currentLocale : DEFAULT_LOCALE;
+  return isLocale(astro.currentLocale) ? astro.currentLocale : SITE_DEFAULT_LOCALE;
 }
 
-/** A path on the site in `locale`: Chinese pages sit at the root, English ones under /en. */
+/** A path on the site in `locale`. */
 export function localePath(path: string, locale: Locale): string {
-  return locale === DEFAULT_LOCALE ? path : `/en${path}`;
+  return locale === SITE_DEFAULT_LOCALE ? path : `${CHINESE_PREFIX}${path}`;
 }
 
 /** The same page in another language. */
 export function translatedPath(pathname: string, to: Locale): string {
-  const bare = pathname.replace(/^\/en(?=\/|$)/, "") || "/";
+  const bare = pathname.replace(new RegExp(`^${CHINESE_PREFIX}(?=/|$)`), "") || "/";
   return localePath(bare, to);
 }
 
