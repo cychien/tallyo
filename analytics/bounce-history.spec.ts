@@ -109,6 +109,9 @@ async function equalsOracle(site: SiteHandle, inputs: readonly ReportDefinitionI
   }
 }
 
+/** Some 20 reports, each against the oracle: seconds alone, and past the default timeout beside the rest of the suite. */
+const EVERY_REPORT_TIMEOUT = 120_000;
+
 /** A recent window reads rows whether or not the site's rollups are ready. */
 async function everyReport(): Promise<void> {
   await equalsOracle(ready, LONG, "rollups");
@@ -142,10 +145,10 @@ describe("the bounce rate of visits stored before 0020", () => {
 
   test("equals the oracle from the rollups, session_hours and the events, on events_v2 and on the old events table", async () => {
     await everyReport();
-  });
+  }, EVERY_REPORT_TIMEOUT);
 
   test("copying the history again changes nothing", async () => {
     for (const statement of BOUNCE) await ch.owner.command(statement);
     await everyReport();
-  });
+  }, EVERY_REPORT_TIMEOUT);
 });
