@@ -193,6 +193,7 @@ export function Popover({
   open,
   onOpenChange,
   align = "start",
+  bare = false,
   className,
   triggerClassName,
   label,
@@ -202,6 +203,8 @@ export function Popover({
   readonly open?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
   readonly align?: "start" | "center" | "end";
+  /** Without the panel's padding, for content that lays out its own. */
+  readonly bare?: boolean;
   readonly className?: string | undefined;
   readonly triggerClassName?: string | undefined;
   readonly label?: string | undefined;
@@ -214,7 +217,7 @@ export function Popover({
       <BasePopover.Portal>
         <BasePopover.Backdrop data-sheet-backdrop="" />
         <BasePopover.Positioner data-sheet-positioner="" sideOffset={6} align={align} className="z-50 outline-none">
-          <BasePopover.Popup data-sheet="panel" className={cx("max-h-[var(--available-height)] overflow-y-auto rounded-xl bg-white p-3 shadow-pop outline-none", POPUP_MOTION, className)}>
+          <BasePopover.Popup data-sheet="panel" className={cx("max-h-[var(--available-height)] overflow-y-auto rounded-xl bg-white shadow-pop outline-none", !bare && "p-3", POPUP_MOTION, className)}>
             {children}
           </BasePopover.Popup>
         </BasePopover.Positioner>

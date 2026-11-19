@@ -55,5 +55,6 @@ describe("searchPatchOf", () => {
   it("carries ranges the pages can pick and keeps the page's own otherwise", () => {
     expect(searchPatchOf(ranking("source"))).toMatchObject({ range: "30d", filters: [] });
     expect(searchPatchOf({ ...ranking("source"), range: { last: "14d" } })).not.toHaveProperty("range");
+    expect(searchPatchOf({ ...ranking("source"), range: { from: "2026-11-01", to: "2026-11-10" } })).toMatchObject({ range: "2026-11-01..2026-11-10" });
   });
 });

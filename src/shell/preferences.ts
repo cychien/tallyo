@@ -44,6 +44,13 @@ function persist(key: string, value: string | null): void {
 export const lastSite = stored<string>("tallyo:site", null);
 export const sidebarMode = stored<"expanded" | "collapsed">("tallyo:sidebar", "expanded");
 
+/** Whether the pinned reports under 已存報表 are shown; closed until opened once. */
+export const pinnedReportsMode = stored<"open">("tallyo:pinned-reports", null);
+
+export function usePinnedReportsOpen(): boolean {
+  return useSyncExternalStore(pinnedReportsMode.subscribe, pinnedReportsMode.get, pinnedReportsMode.get) === "open";
+}
+
 export function useLastSite(): string | null {
   return useSyncExternalStore(lastSite.subscribe, lastSite.get, lastSite.get);
 }

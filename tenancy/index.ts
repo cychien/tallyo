@@ -13,6 +13,8 @@ export {
   type DashboardId,
   dashboardIdSchema,
   type EntityId,
+  type ExperimentId,
+  experimentIdSchema,
   type GoalId,
   goalIdSchema,
   type InvitationId,

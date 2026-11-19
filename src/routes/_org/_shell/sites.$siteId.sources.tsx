@@ -16,7 +16,7 @@ import { formatMetric, metricLabel, metricRefOf } from "../../../features/report
 import { MAX_QUERY_METRICS, usePreviousReport, useSiteReport } from "../../../features/report/queries.js";
 import { isSettling, settling, useSettledView } from "../../../features/report/settling.js";
 import { type SaveableChart, SaveReportButton, SaveReportDialog } from "../../../features/report/save-report-dialog.js";
-import { rangeOf, type ReportSearch } from "../../../features/report/search.js";
+import { comparesPrevious, rangeOf, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
 import {
   COLUMN_METRICS,
@@ -35,7 +35,7 @@ import {
 } from "../../../features/sources/model.js";
 import { useLinkLabels } from "../../../features/links/labels.js";
 import { SourceRankingCard } from "../../../features/sources/source-ranking-card.js";
-import { type RankedDimension, sourceFilters, SourceTrendCard } from "../../../features/sources/source-trend-card.js";
+import { RANKED_DIMENSIONS, type RankedDimension, sourceFilters, SourceTrendCard } from "../../../features/sources/source-trend-card.js";
 import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { cx } from "../../../lib/cx.js";
@@ -45,17 +45,15 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 const m = messages({
   "zh-TW": {
     source: "來源",
+    channel: "渠道",
     link: "追蹤連結",
     link_owner: "對象",
     link_tag: "標籤",
-    rankingSource: "來源排行",
-    rankingLink: "追蹤連結排行",
-    rankingOwner: "對象排行",
-    rankingTag: "標籤排行",
-    trendSource: "來源趨勢比較",
-    trendLink: "追蹤連結趨勢比較",
-    trendOwner: "對象趨勢比較",
-    trendTag: "標籤趨勢比較",
+    ranking: "{name}排行",
+    trend: "{name}趨勢比較",
+    utmRanking: "{name} 排行",
+    utmTrend: "{name} 趨勢比較",
+    none: "(無)",
     visitors: "{count} 位訪客",
     share: "(佔全站 {percent})",
     title: "來源分析",
@@ -67,17 +65,15 @@ const m = messages({
   },
   en: {
     source: "Sources",
+    channel: "Channels",
     link: "Tracked links",
     link_owner: "Partners",
     link_tag: "Tags",
-    rankingSource: "Top sources",
-    rankingLink: "Top tracked links",
-    rankingOwner: "Top partners",
-    rankingTag: "Top tags",
-    trendSource: "Sources compared over time",
-    trendLink: "Tracked links compared over time",
-    trendOwner: "Partners compared over time",
-    trendTag: "Tags compared over time",
+    ranking: "Top {name}",
+    trend: "{name} compared over time",
+    utmRanking: "Top {name}",
+    utmTrend: "{name} compared over time",
+    none: "(none)",
     visitors: { one: "{count} visitor", other: "{count} visitors" },
     share: " ({percent} of the site)",
     title: "Sources",
@@ -89,20 +85,35 @@ const m = messages({
   },
 });
 
-const RANKING_TITLES: Record<RankedDimension, string> = { source: m("rankingSource"), link: m("rankingLink"), link_owner: m("rankingOwner"), link_tag: m("rankingTag") };
-const TREND_TITLES: Record<RankedDimension, string> = { source: m("trendSource"), link: m("trendLink"), link_owner: m("trendOwner"), link_tag: m("trendTag") };
+const BREAKDOWN_NOUNS: Record<RankedDimension, string> = {
+  source: m("source"),
+  channel: m("channel"),
+  link: m("link"),
+  link_owner: m("link_owner"),
+  link_tag: m("link_tag"),
+  utm_source: "utm_source",
+  utm_medium: "utm_medium",
+  campaign: "utm_campaign",
+  utm_content: "utm_content",
+  utm_term: "utm_term",
+};
+const isUtmField = (dimension: RankedDimension) => BREAKDOWN_NOUNS[dimension].startsWith("utm_");
+const rankingTitle = (dimension: RankedDimension) =>
+  isUtmField(dimension) ? m("utmRanking", { name: BREAKDOWN_NOUNS[dimension] }) : m("ranking", { name: BREAKDOWN_NOUNS[dimension].toLocaleLowerCase() });
+const trendTitle = (dimension: RankedDimension) => m(isUtmField(dimension) ? "utmTrend" : "trend", { name: BREAKDOWN_NOUNS[dimension] });
+const isLinkBreakdown = (dimension: RankedDimension) => dimension === "link" || dimension === "link_owner" || dimension === "link_tag";
 
 const sourcesView = defineAgentView({
   name: "sources",
   description:
     "The sources page's own settings (range, comparison, filters and attribution are the URL's, shared with the other site pages). " +
-    "breakdown: what the ranking is by, source (default), link (a tracking link's id), link_owner (an owner's id) or link_tag. " +
+    "breakdown: what the ranking is by, source (default), channel, link (a tracking link's id), link_owner (an owner's id), link_tag, or a UTM field: utm_source, utm_medium, campaign (utm_campaign), utm_content or utm_term. " +
     "metric: what sources are ranked by, one of revenue, visitors, paying_visitors, revenue_rate, or goal:<goalId>:conversions / goal:<goalId>:rate for a goal pinned to the overview. " +
     "sort and order: the table's sort column, the metric itself, visitors, orders, revenue, paying_visitors, revenue_rate, revenue_per_visitor, bounce_rate, goal:<goalId>:conversions for a goal shown as a column, or change (against the previous period), desc or asc. " +
     `sources: the source values whose trends the chart compares, at most ${MAX_COMPARED_SOURCES}, written as the source dimension's values ("google.com · Organic Search", "Direct"). ` +
     "The numbers come from the query tool: a ranking by the source dimension, and one trend per compared source filtered to it.",
   schema: z.object({
-    breakdown: z.enum(["source", "link", "link_owner", "link_tag"]),
+    breakdown: z.enum(RANKED_DIMENSIONS),
     metric: z.string(),
     sort: z.string(),
     order: z.enum(["desc", "asc"]),
@@ -116,7 +127,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/sources")({
     description:
       "Which sources (referrer domain and channel) bring the most of a chosen metric (revenue, visitors, paying visitors, paid conversion rate or a pinned goal) under the range, filters and attribution: " +
       "the filtered totals and their share of the site, a trend comparing up to six picked sources, and the ranking with change against the previous period, share, paid conversion rate, bounce rate and a flag on sources with few visitors. " +
-      "The ranking can be by tracking link, link owner or link tag instead of source (a visit counts under each tag of its link). " +
+      "The ranking can be by channel, tracking link, link owner, link tag (a visit counts under each tag of its link) or a UTM field instead of source. " +
       "The ranking, the comparison or both can be saved as one report.",
     views: [sourcesView],
   },
@@ -124,8 +135,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/sources")({
   component: Sources,
 });
 
-const BREAKDOWN_NOUNS: Record<RankedDimension, string> = { source: m("source"), link: m("link"), link_owner: m("link_owner"), link_tag: m("link_tag") };
-const BREAKDOWN_OPTIONS = (Object.keys(BREAKDOWN_NOUNS) as RankedDimension[]).map((value) => ({ value, label: BREAKDOWN_NOUNS[value] }));
+const BREAKDOWN_OPTIONS = RANKED_DIMENSIONS.map((value) => ({ value, label: BREAKDOWN_NOUNS[value] }));
 
 interface Compared {
   readonly source: string;
@@ -157,7 +167,7 @@ function Sources() {
   const [page, setPage] = useState(1);
   const [saving, setSaving] = useState<SaveTarget | null>(null);
 
-  const comparing = search.compare === "previous" && search.range !== "all_time";
+  const comparing = comparesPrevious(search.range);
   const goalColumns = goals.map((goal) => goalColumnOf(goal.id));
   const pickedGoals = goalColumns.filter((column) => pickedColumns.includes(column));
   const sortable = new Set<string>([metric, ...COLUMN_METRICS, ...pickedGoals, ...(comparing ? ["change"] : [])]);
@@ -188,8 +198,9 @@ function Sources() {
   const currency = ranking.data?.meta.currency ?? site.currency;
 
   const ambiguous = breakdown === "source" ? ambiguousSources(rows.map((row) => row.source)) : new Set<string>();
-  const linkLabels = useLinkLabels(siteId, breakdown !== "source");
-  const labelOf = breakdown === "source" ? undefined : (value: string) => linkLabels(breakdown, value) ?? value;
+  const linkLabels = useLinkLabels(siteId, isLinkBreakdown(breakdown));
+  const labelOf =
+    breakdown === "source" ? undefined : isLinkBreakdown(breakdown) ? (value: string) => linkLabels(breakdown, value) ?? value : (value: string) => value || m("none");
   const setBreakdown = (next: RankedDimension) => {
     setBreakdownState(next);
     setCompared(null);
@@ -236,10 +247,10 @@ function Sources() {
     report: { kind: "ranking", dimension: breakdown, metrics: [...new Set<MetricKey>([metric, "visitors", "revenue_rate"])].map(metricRefOf), sort: metricRefOf(metric), order: "desc", limit },
   });
   const charts: SaveableChart[] = [
-    { key: "ranking", label: RANKING_TITLES[breakdown], definition: definition(search.filters, 50), defaultChecked: saving === "ranking" },
+    { key: "ranking", label: rankingTitle(breakdown), definition: definition(search.filters, 50), defaultChecked: saving === "ranking" },
     {
       key: "trend",
-      label: TREND_TITLES[breakdown],
+      label: trendTitle(breakdown),
       definition: definition(compared.length > 0 ? sourceFilters(search.filters, compared.map((item) => item.source), breakdown) : search.filters, MAX_COMPARED_SOURCES),
       defaultChecked: saving === "trend",
     },
@@ -337,7 +348,7 @@ function Sources() {
           onSave={canAdmin ? () => setSaving("ranking") : undefined}
           goalColumns={goalColumns}
           labels={labels}
-          title={RANKING_TITLES[breakdown]}
+          title={rankingTitle(breakdown)}
           noun={BREAKDOWN_NOUNS[breakdown]}
           labelOf={labelOf}
         />

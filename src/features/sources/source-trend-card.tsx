@@ -26,8 +26,9 @@ export interface ComparedSource {
   readonly color: string;
 }
 
-/** What the page ranks by: sources, or the tracking links and their owners or tags. */
-export type RankedDimension = "source" | "link" | "link_owner" | "link_tag";
+/** What the page ranks by: sources, channels, the tracking links with their owners or tags, or a UTM field. */
+export const RANKED_DIMENSIONS = ["source", "channel", "link", "link_owner", "link_tag", "utm_source", "utm_medium", "campaign", "utm_content", "utm_term"] as const;
+export type RankedDimension = (typeof RANKED_DIMENSIONS)[number];
 
 /** The filters that narrow a trend to one ranked value: the page's own, with its filters on that dimension replaced. */
 export function sourceFilters(filters: ReportSearch["filters"], sources: readonly string[], dimension: RankedDimension = "source"): ReportSearch["filters"] {

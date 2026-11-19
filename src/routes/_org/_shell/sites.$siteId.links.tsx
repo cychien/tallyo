@@ -242,7 +242,6 @@ function LinksPage() {
           siteId={siteId}
           search={search}
           onChange={update}
-          compare={false}
           resolved={ranking.data?.meta.range}
           end={
             <>

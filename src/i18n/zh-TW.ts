@@ -38,7 +38,7 @@ export const zhTW = {
   "dimension.referrer": "來源網域",
   "dimension.utm_source": "utm_source",
   "dimension.utm_medium": "utm_medium",
-  "dimension.campaign": "活動",
+  "dimension.campaign": "utm_campaign",
   "dimension.utm_content": "utm_content",
   "dimension.utm_term": "utm_term",
   "dimension.search_keyword": "搜尋關鍵字",

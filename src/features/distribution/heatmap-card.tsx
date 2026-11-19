@@ -11,7 +11,7 @@ import { intlLocale, locale, messages } from "../../i18n/index.js";
 import { errorMessage, formatMoney } from "../../lib/format.js";
 import { isMoney } from "../report/metrics.js";
 import type { Computed } from "../report/queries.js";
-import { isLive, liveRefresh, rangeOf, type RangeKey, type ReportSearch } from "../report/search.js";
+import { customDates, customDays, isLive, liveRefresh, rangeOf, type RangeKey, type RangeValue, type ReportSearch } from "../report/search.js";
 import { hourOfWeek, localHourNow, shiftDate, utcOffsetLabel, WEEKDAY_LABELS } from "./hour-of-week.js";
 import { SaveChartButton } from "../report/save-report-dialog.js";
 import { isSettling, settling, useSettledView } from "../report/settling.js";
@@ -23,6 +23,7 @@ const m = messages({
   "zh-TW": {
     heatmap: "熱力圖",
     savesAs30d: "存成近 30 天",
+    savesLast31: "存成所選期間的最後 31 天",
     timezone: "時區 {timezone} ({offset})",
     clipped: " · 每小時資料最多 31 天，這裡只計最近 31 天",
     metric: "熱力圖的指標",
@@ -36,6 +37,7 @@ const m = messages({
   en: {
     heatmap: "Heatmap",
     savesAs30d: "Saved as the last 30 days",
+    savesLast31: "Saved as the last 31 days of the picked dates",
     timezone: "Timezone {timezone} ({offset})",
     clipped: " · Hourly data covers at most 31 days, so only the last 31 days count here",
     metric: "Heatmap metric",
@@ -51,11 +53,16 @@ const m = messages({
 /** Ranges an hourly trend accepts as they are; longer ones use their last 31 days. */
 const HOURLY_RANGES: readonly RangeKey[] = ["today", "yesterday", "7d", "30d", "this_month", "last_month"];
 const HOURLY_DAYS = 31;
+
+function fitsHourly(range: RangeValue): boolean {
+  const days = customDays(range);
+  return days === null ? HOURLY_RANGES.includes(range as RangeKey) : days <= HOURLY_DAYS;
+}
 const HOUR_TICKS = Array.from({ length: 24 }, (_, hour) => (hour % 3 === 0 ? String(hour) : ""));
 
 /** The heatmap's window: the page's range when an hourly trend can cover it, else its last 31 days, never before its first day. */
 function heatmapRange(page: DistributionPage): { readonly range: Range; readonly clipped: boolean } | undefined {
-  if (HOURLY_RANGES.includes(page.search.range)) return { range: rangeOf(page.search.range), clipped: false };
+  if (fitsHourly(page.search.range)) return { range: rangeOf(page.search.range), clipped: false };
   const resolved = page.totals?.meta.range;
   if (!resolved) return undefined;
   const from = shiftDate(resolved.to, -(HOURLY_DAYS - 1));
@@ -66,13 +73,16 @@ export const HEATMAP_LABEL = m("heatmap");
 
 /**
  * The heatmap as a report to save. A range an hourly trend cannot cover shows its last 31 days on
- * fixed dates; every such range ends today, so it saves as the last 30 days, which keep moving.
+ * fixed dates; every such preset ends today, so it saves as the last 30 days, which keep moving,
+ * and picked dates save as their own last 31 days.
  */
 export function heatmapChart(search: ReportSearch, metric: MetricKey): { readonly definition: ReportDefinitionInput; readonly note: string | undefined } {
-  const fits = HOURLY_RANGES.includes(search.range);
+  const fits = fitsHourly(search.range);
+  const picked = customDates(search.range);
+  const clipped: Range = picked ? { from: shiftDate(picked.to, -(HOURLY_DAYS - 1)), to: picked.to } : { last: "30d" };
   return {
-    definition: { range: fits ? rangeOf(search.range) : { last: "30d" }, filters: search.filters, attribution: search.attribution, report: { kind: "trend", interval: "hour", metrics: [metricRef(metric)] } },
-    note: fits ? undefined : m("savesAs30d"),
+    definition: { range: fits ? rangeOf(search.range) : clipped, filters: search.filters, attribution: search.attribution, report: { kind: "trend", interval: "hour", metrics: [metricRef(metric)] } },
+    note: fits ? undefined : m(picked ? "savesLast31" : "savesAs30d"),
   };
 }
 

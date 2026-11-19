@@ -233,10 +233,15 @@ export function resolveQuery(
     site,
     window,
     firstRetainedDay: allTimeFrom(site.timezone, now, site.history),
-    filters: groupFilters(definition.filters).map((group) => linkFilterGroup(group, links)),
+    filters: resolveFilterGroups(definition.filters, links),
     report: resolved,
     issues,
   };
+}
+
+/** Filters grouped per dimension, a link owner or tag filter turned into one on the session's link id. */
+export function resolveFilterGroups(filters: readonly Filter[], links: LinkCatalog): readonly FilterGroup[] {
+  return groupFilters(filters).map((group) => linkFilterGroup(group, links));
 }
 
 /** A dimension a report groups by: a link owner or tag carries its lookup, every other one is as resolved. */

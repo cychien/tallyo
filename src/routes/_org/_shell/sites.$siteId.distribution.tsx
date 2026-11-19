@@ -34,7 +34,7 @@ const m = messages({
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/distribution")({
   staticData: {
     description:
-      "Where a site's visitors come from (channel, referrer domain, campaign, keyword, UTM), where they are (world map, countries, regions, cities), " +
+      "Where a site's visitors come from (channel, referrer domain, keyword, UTM), where they are (world map, countries, regions, cities), " +
       "when they visit (weekday by local hour heatmap), which pages they view and enter on, and which events they fire, with goals marked. " +
       "Every card ranks by a chosen metric under the page's range, filters and attribution; clicking a value filters the whole page by it. " +
       "Admins can save any of the cards, or several at once, as reports.",
@@ -102,7 +102,6 @@ function Distribution() {
           search={search}
           onChange={update}
           resolved={totals.data?.meta.range}
-          compare={false}
           end={
             <>
               <TotalsLine totals={totals.data} stale={isSettling(totals)} />

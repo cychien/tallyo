@@ -63,7 +63,7 @@ export function savedCardOf(chart: ReportChart): SavedCard | null {
   const saved = savedState(chart.view, chart);
   if (!range || !saved) return null;
   const { metric, ...state } = saved;
-  return { view: chart.view, search: { range, compare: "none", attribution, filters }, state: { ...INITIAL_STATE, ...state }, metric, wide: chart.view === "heatmap" };
+  return { view: chart.view, search: { range, attribution, filters }, state: { ...INITIAL_STATE, ...state }, metric, wide: chart.view === "heatmap" };
 }
 
 /** A saved chart drawn as its card, its tabs and metric free to change for a look without changing the report. */

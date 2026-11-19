@@ -2,7 +2,7 @@ import type { Interval, MetricKey, MetricName, RankingResult } from "../../../an
 import { messages } from "../../i18n/index.js";
 import { changeOf } from "../../lib/format.js";
 import { changeKind, isRate, type MetricLabelContext, metricLabel } from "../report/metrics.js";
-import { intervalOf, type RangeKey, type ReportSearch } from "../report/search.js";
+import { customDays, intervalOf, type RangeKey, type ReportSearch } from "../report/search.js";
 
 const m = messages({ "zh-TW": { change: "較前期", share: "佔比" }, en: { change: "vs previous", share: "Share" } });
 
@@ -100,5 +100,7 @@ export function sortRows(rows: readonly SourceRow[], sort: SortKey, order: "asc"
 const COMPARE_INTERVALS: Partial<Record<RangeKey, Interval>> = { "30d": "week", this_month: "week", last_month: "week", "90d": "week" };
 
 export function trendInterval(search: Pick<ReportSearch, "range">): Interval {
-  return COMPARE_INTERVALS[search.range] ?? intervalOf(search);
+  const days = customDays(search.range);
+  if (days !== null) return days >= 28 && days <= 92 ? "week" : intervalOf(search);
+  return COMPARE_INTERVALS[search.range as RangeKey] ?? intervalOf(search);
 }

@@ -15,7 +15,7 @@ import { GoalTrendCard } from "../../../features/goals/goal-trend.js";
 import { GoalsTable, MAX_CHECKED_GOALS } from "../../../features/goals/goals-table.js";
 import { type Goal, useEventStats, useGoalTrends, useTopSources } from "../../../features/goals/queries.js";
 import { Freshness } from "../../../features/report/freshness.js";
-import { COMPARE_KEYS, RANGE_KEYS, type ReportSearch } from "../../../features/report/search.js";
+import { parseRange, RANGE_DOC, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
 import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
@@ -28,12 +28,12 @@ const goalsView = defineAgentView({
   name: "goals",
   description:
     "The 事件與目標 page. checkedGoals lists the goal ids whose conversions the trend chart compares, at most 6, " +
-    "in the order their colors are assigned (ids from listGoals). range is today, yesterday, 7d, 30d, 90d, this_month, " +
-    "last_month, 12mo or all_time; compare is previous or none. Set them to change what the page shows. " +
+    `in the order their colors are assigned (ids from listGoals). range is ${RANGE_DOC}; numbers compare against the period just before. ` +
+    "Set them to change what the page shows. " +
     "The tables come from the query tool: goal conversions and rates in a trend, each goal's top source in a " +
     "one-row `source` ranking, events in an `event` ranking of visitors and events.",
-  schema: z.object({ checkedGoals: z.array(z.string()), range: z.string(), compare: z.string() }),
-  writable: ["checkedGoals", "range", "compare"],
+  schema: z.object({ checkedGoals: z.array(z.string()), range: z.string() }),
+  writable: ["checkedGoals", "range"],
 });
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/goals")({
@@ -81,14 +81,11 @@ function GoalsPage() {
   const events = useEventStats(siteId, search);
 
   const { ref } = useAgentView(goalsView, {
-    get: () => ({ checkedGoals: [...checked], range: search.range, compare: search.compare }),
+    get: () => ({ checkedGoals: [...checked], range: search.range }),
     set: (next) => {
       setPicked(next.checkedGoals.filter((id) => live.has(id as never)).slice(0, MAX_CHECKED_GOALS));
-      const range = RANGE_KEYS.find((key) => key === next.range);
-      const compare = COMPARE_KEYS.find((key) => key === next.compare);
-      if ((range && range !== search.range) || (compare && compare !== search.compare)) {
-        update({ ...(range ? { range } : {}), ...(compare ? { compare } : {}) });
-      }
+      const range = parseRange(next.range);
+      if (range && range !== search.range) update({ range });
     },
   });
 

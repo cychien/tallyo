@@ -147,6 +147,8 @@ export function SourceRankingCard({
   readonly labelOf?: ((value: string) => string) | undefined;
 }) {
   const noun = locale === "zh-TW" ? nounLabel : nounLabel.toLowerCase();
+  // Chinese sentences set a Latin noun such as utm_source apart with spaces.
+  const phrase = locale === "zh-TW" && /^[A-Za-z]/.test(noun) ? ` ${noun} ` : noun;
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -189,7 +191,7 @@ export function SourceRankingCard({
           {onSave ? <SaveChartButton chart={title} onClick={onSave} /> : null}
           <label className="mr-1.5 flex h-5 cursor-pointer items-center gap-[7px] text-12.5 whitespace-nowrap text-ink-2 select-none">
             <Checkbox checked={hideFew} onChange={onHideFew} />
-            {m("hideFew", { noun })}
+            {m("hideFew", { noun: phrase })}
           </label>
           <Menu
             label={m("columns")}
@@ -244,17 +246,17 @@ export function SourceRankingCard({
           ) : hiddenCount > 0 ? (
             <EmptyState
               icon={Search01Icon}
-              title={m("allFew", { noun })}
+              title={m("allFew", { noun: phrase })}
               action={
                 <Button size="sm" onClick={() => onHideFew(false)}>
-                  {m("showAll", { n: hiddenCount, noun })}
+                  {m("showAll", { n: hiddenCount, noun: phrase })}
                 </Button>
               }
             >
-              {m("allFewBody", { noun, n: FEW_VISITORS })}
+              {m("allFewBody", { noun: phrase, n: FEW_VISITORS })}
             </EmptyState>
           ) : (
-            <EmptyState icon={Search01Icon} title={m("noData", { noun })} />
+            <EmptyState icon={Search01Icon} title={m("noData", { noun: phrase })} />
           )}
         </div>
       ) : (
@@ -281,7 +283,7 @@ export function SourceRankingCard({
                         checked={color !== undefined}
                         color={color}
                         disabled={!color && full}
-                        label={color ? m("stopComparing", { noun }) : full ? m("compareFull", { n: MAX_COMPARED_SOURCES, noun }) : m("compareThis", { noun })}
+                        label={color ? m("stopComparing", { noun: phrase }) : full ? m("compareFull", { n: MAX_COMPARED_SOURCES, noun: phrase }) : m("compareThis", { noun: phrase })}
                         onChange={(checked) => onToggle(row.source, checked)}
                       />
                     </Td>
@@ -311,7 +313,7 @@ export function SourceRankingCard({
             onPage={onPage}
             summary={
               <>
-                {m("summary", { first: (current - 1) * PAGE_SIZE + 1, last: Math.min(current * PAGE_SIZE, rows.length), total: formatNumber(rows.length), noun })}
+                {m("summary", { first: (current - 1) * PAGE_SIZE + 1, last: Math.min(current * PAGE_SIZE, rows.length), total: formatNumber(rows.length), noun: phrase })}
                 {truncated ? m("truncated", { metric: metricName, n: RANKING_LIMIT }) : ""}
                 {hiddenCount > 0 ? m("hidden", { n: hiddenCount }) : ""}
               </>

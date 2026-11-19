@@ -27,6 +27,22 @@ export { describeQueryModel, type QueryModelDescription } from "./describe.js";
 export { cityCountries, type EventNameStats, listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";
 export { type Interval, INTERVALS } from "./intervals.js";
 export { type AnalyticsDeps, type PreparedQuery, prepareQuery, runQuery } from "./engine.js";
+export {
+  EXPERIMENT_MEASURES,
+  type ExperimentArmResult,
+  type ExperimentInterval,
+  type ExperimentMeasure,
+  type ExperimentPoint,
+  type ExperimentResult,
+  type ExperimentSpec,
+  type ExperimentSpecInput,
+  type ExperimentWindow,
+  experimentSpecSchema,
+  experimentWindow,
+  MAX_ARM_CONDITIONS,
+  MAX_EXPERIMENT_ARMS,
+  runExperiment,
+} from "./experiment.js";
 export { type CatalogLink, EMPTY_LINK_CATALOG, type LinkCatalog } from "./links.js";
 export { type LinkClicks, linkClicks } from "./link-clicks.js";
 export {
@@ -46,6 +62,8 @@ export {
   filterSchema,
   type FunnelCounts,
   type FunnelResult,
+  funnelStepSchema,
+  type FunnelStep,
   type MetricKey,
   metricKey,
   type MetricRef,
@@ -57,6 +75,7 @@ export {
   type RankingResult,
   rangeSchema,
   type Range,
+  type ResolvedRange,
   type ReportDefinition,
   type ReportDefinitionInput,
   reportDefinitionSchema,

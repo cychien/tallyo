@@ -33,7 +33,7 @@ export const en: Readonly<Record<keyof typeof zhTW, Message>> = {
   "dimension.referrer": "Referrer",
   "dimension.utm_source": "utm_source",
   "dimension.utm_medium": "utm_medium",
-  "dimension.campaign": "Campaign",
+  "dimension.campaign": "utm_campaign",
   "dimension.utm_content": "utm_content",
   "dimension.utm_term": "utm_term",
   "dimension.search_keyword": "Search keyword",
