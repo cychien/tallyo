@@ -6,6 +6,7 @@ import { type AnalyticsClickHouse, analyticsClickHouse } from "../analytics/inde
 import { type PolarApi, polarApi, polarUnconfigured } from "../billing/index.js";
 import { type ClickHouseHttp, createClickHouseHttp } from "../clickhouse/http.js";
 import { type LinkSafety, unconfiguredSafety, webRiskSafety } from "../links/index.js";
+import { CALLBACK_PATH, type SearchConsoleKit, searchConsoleApi, sealer, stateSigner } from "../search-console/index.js";
 import { createTallyo, type Tallyo } from "../sdk/server.js";
 import { cloudflareMailer, consoleMailer, type Mailer } from "./mailer.js";
 
@@ -22,6 +23,8 @@ export interface Platform {
   readonly mailer: Mailer;
   /** Checks a tracking link's destination against known malware and phishing (links/safety.ts). */
   readonly linkSafety: LinkSafety;
+  /** Google Search Console, through the sign-in Google client; undefined while Google sign-in is not configured. */
+  readonly searchConsole: SearchConsoleKit | undefined;
   /** Tallyo's own product analytics, on the website's site; does nothing without SELF_TRACKING_KEY. */
   readonly selfTracking: Tallyo;
   readonly now: () => Date;
@@ -88,6 +91,7 @@ function build(): Platform {
   const clickhouseUrl = env("CLICKHOUSE_URL", "http://127.0.0.1:18123");
   const control = createClickHouseHttp({ url: clickhouseUrl, user: "tallyo_control", password: env("CLICKHOUSE_CONTROL_PASSWORD", "") });
   let polar: PolarApi | undefined;
+  const origin = env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, "");
   return {
     analytics: analyticsClickHouse({ url: clickhouseUrl, user: "tallyo_analytics", password: env("CLICKHOUSE_ANALYTICS_PASSWORD", "") }),
     control,
@@ -100,13 +104,14 @@ function build(): Platform {
     },
     mailer: process.env.MAIL_FROM ? cloudflareMailer({ from: process.env.MAIL_FROM }) : consoleMailer(),
     linkSafety: process.env.WEB_RISK_API_KEY ? webRiskSafety(process.env.WEB_RISK_API_KEY) : unconfiguredSafety,
+    searchConsole: searchConsoleKit(origin),
     selfTracking: createTallyo({
       key: process.env.SELF_TRACKING_KEY,
       ...(process.env.SELF_TRACKING_ENDPOINT ? { endpoint: process.env.SELF_TRACKING_ENDPOINT } : {}),
       onError: (error) => console.error(JSON.stringify({ event: "self_tracking_failed", error: error.message, status: error.status, detail: error.detail })),
     }),
     now: () => new Date(),
-    origin: env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, ""),
+    origin,
     background: (work) => {
       void import("cloudflare:workers").then(
         ({ waitUntil }) => waitUntil(work),
@@ -117,6 +122,16 @@ function build(): Platform {
       if (!host) throw new Error("No server host is attached; install tallyoRoutes()");
       await host.announce(scope, tags);
     },
+  };
+}
+
+function searchConsoleKit(origin: string): SearchConsoleKit | undefined {
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, BETTER_AUTH_SECRET: secret } = process.env;
+  if (!clientId || !clientSecret || !secret) return undefined;
+  return {
+    google: searchConsoleApi({ clientId, clientSecret, redirectUri: `${origin}${CALLBACK_PATH}` }),
+    sealer: sealer(secret),
+    signer: stateSigner(secret),
   };
 }
 

@@ -88,7 +88,7 @@ const EVENT_COLUMNS = [
   "event_id", "site_id", "timestamp", "received_at", "source", "event", "distinct_id", "person_id", "session_id", "is_session_entry", "hostname",
   "url_path", "session_entry_channel", "session_entry_referrer_domain", "session_entry_utm_source", "session_entry_utm_medium",
   "session_entry_utm_campaign", "session_entry_utm_content", "session_entry_utm_term", "session_entry_keyword", "session_landing_page",
-  "session_entry_link", "country", "region", "city", "revenue", "currency", "order_id", "properties", "inserted_at",
+  "session_entry_link", "session_browser", "session_os", "session_device", "country", "region", "city", "revenue", "currency", "order_id", "properties", "inserted_at",
 ] as const;
 
 export async function stageMonth(ch: ClickHouseHttp, partition: string): Promise<void> {
@@ -136,10 +136,10 @@ export async function copyMovedRows(ch: ClickHouseHttp, month: string): Promise<
   await ch.command(
     `INSERT INTO session_hours (site_id, hour, session_id, distinct_id_hash, session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
        session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page,
-       session_entry_link, country, region, city, person_id, pageviews, inserted_at, visitor_no, session_no, continued)
+       session_entry_link, session_browser, session_os, session_device, country, region, city, person_id, pageviews, inserted_at, visitor_no, session_no, continued)
      SELECT site_id, toStartOfHour(timestamp), session_id, distinct_id_hash, session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
        session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page,
-       session_entry_link, country, region, city, person_id, toUInt64(0), inserted_at, visitor_no, session_no, toUInt8(is_session_entry = 0) ${moved}`,
+       session_entry_link, session_browser, session_os, session_device, country, region, city, person_id, toUInt64(0), inserted_at, visitor_no, session_no, toUInt8(is_session_entry = 0) ${moved}`,
     { settings: { max_execution_time: 0 } },
   );
   await ch.command(

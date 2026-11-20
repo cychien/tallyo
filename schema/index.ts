@@ -9,4 +9,5 @@ export * from "./notifications.js";
 export * from "./orgs.js";
 export * from "./preferences.js";
 export * from "./reports.js";
+export * from "./search-console.js";
 export * from "./sites.js";

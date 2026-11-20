@@ -169,6 +169,20 @@
       "when": 1795085428468,
       "tag": "0023_experiments",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795109006004,
+      "tag": "0024_search_console",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795152574785,
+      "tag": "0025_search_console_history",
+      "breakpoints": true
     }
   ]
 }

@@ -45,6 +45,7 @@ function track(o: PageOptions): TrackedEvent {
       utm: { source: "", medium: "", campaign: "", content: "", term: "" },
       keyword: "",
       landingPage: "/pricing",
+      client: { browser: "Safari", os: "iOS", device: "Mobile" },
     },
     hostname: "shop.example.com",
     path: "/pricing",
@@ -206,7 +207,7 @@ describe.each([
   });
 
   describe("server events (A16, D42)", () => {
-    test("a payment with a distinct_id inherits the visitor's latest browser session within 24 h, its channel and geo", async () => {
+    test("a payment with a distinct_id inherits the visitor's latest browser session within 24 h, its channel, client and geo", async () => {
       const site = base + 105;
       const browserSession = uuid();
       await consume(
@@ -228,12 +229,13 @@ describe.each([
       const orphan: TrackedEvent = { ...payment, eventId: uuid(), distinctId: "user-unknown", revenue: undefined, name: "signup" };
       await consume(batchOf([envelope(site, [payment, orphan], "server")]), deps, LIVE_RETRY);
       const stored = await rows<Record<string, unknown>>(
-        `SELECT distinct_id, toString(session_id) = '${browserSession}' AS same_session, is_session_entry, session_entry_channel, country, revenue, currency, order_id, source
+        `SELECT distinct_id, toString(session_id) = '${browserSession}' AS same_session, is_session_entry, session_entry_channel,
+           toString(session_browser) AS browser, toString(session_device) AS device, country, revenue, currency, order_id, source
          FROM ${table} WHERE site_id = ${site} AND source = 'server' ORDER BY distinct_id`,
       );
       expect(stored).toEqual([
-        { distinct_id: "user-42", same_session: 1, is_session_entry: 0, session_entry_channel: "Paid Search", country: "TW", revenue: 1990, currency: "TWD", order_id: "A-1001", source: "server" },
-        { distinct_id: "user-unknown", same_session: 0, is_session_entry: 0, session_entry_channel: "Unassigned", country: "", revenue: 0, currency: "", order_id: "", source: "server" },
+        { distinct_id: "user-42", same_session: 1, is_session_entry: 0, session_entry_channel: "Paid Search", browser: "Safari", device: "Mobile", country: "TW", revenue: 1990, currency: "TWD", order_id: "A-1001", source: "server" },
+        { distinct_id: "user-unknown", same_session: 0, is_session_entry: 0, session_entry_channel: "Unassigned", browser: "", device: "", country: "", revenue: 0, currency: "", order_id: "", source: "server" },
       ]);
     });
 

@@ -19,6 +19,7 @@ const MODULES: Readonly<Record<string, readonly string[]>> = {
   edge: ["index.ts"],
   links: ["index.ts"],
   notifications: ["index.ts"],
+  "search-console": ["index.ts"],
   tenancy: ["index.ts"],
   // The browser script imports these leaves directly so no zod reaches the bundle.
   ingest: ["index.ts", "email.ts", "session.ts", "source-names.ts", "vocabulary.ts", "wire.ts"],
@@ -63,6 +64,7 @@ const OLD_TABLE_READERS: Readonly<Record<string, string>> = {
   "clickhouse/migrations/0017_conversion_rollups.sql": "order_index holds every stored order row, in either table",
   "clickhouse/migrations/0019_tracking_links.sql": "adds the link to the old table's materialized views and to site_events, which still read it",
   "clickhouse/migrations/0020_bounce.sql": "adds the continued flag to the old table's session_hours view and copies it for the rows still there",
+  "clickhouse/migrations/0021_client.sql": "adds the browser, OS and device to the old table's materialized views and to site_events, which still read it",
 };
 
 test("no code or later migration reads the old events table outside the cut-over rule", () => {

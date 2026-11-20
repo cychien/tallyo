@@ -61,6 +61,9 @@ export interface ReferenceEvent {
   readonly session_entry_keyword: string;
   readonly session_landing_page: string;
   readonly session_entry_link: string;
+  readonly session_browser: string;
+  readonly session_os: string;
+  readonly session_device: string;
   readonly country: string;
   readonly region: string;
   readonly city: string;
@@ -100,6 +103,9 @@ const FIRST_TOUCH_COLUMN: Record<FirstTouchField, keyof ReferenceEvent> = {
   keyword: "session_entry_keyword",
   landing_page: "session_landing_page",
   link: "session_entry_link",
+  browser: "session_browser",
+  os: "session_os",
+  device: "session_device",
   country: "country",
   region: "region",
   city: "city",

@@ -17,29 +17,29 @@ import { type AcquisitionTab, UTM_DIMENSIONS, type UtmDimension } from "./view.j
 
 const m = messages({
   "zh-TW": {
-    channel: "渠道", referrer: "來源網域", search_keyword: "關鍵字", utm: "UTM",
+    channel: "渠道", referrer: "來源網域", utm: "UTM",
     ranking: "{name}排行", utmRanking: "{name} 排行",
     metric: "來源排行的指標", dimension: "來源維度", utmField: "UTM 欄位",
   },
   en: {
-    channel: "Channel", referrer: "Referrer", search_keyword: "Keyword", utm: "UTM",
+    channel: "Channel", referrer: "Referrer", utm: "UTM",
     ranking: "Top {name}", utmRanking: "Top {name}",
     metric: "Metric for the source ranking", dimension: "Source dimension", utmField: "UTM field",
   },
 });
 const RANKING_NAMES = messages({
-  "zh-TW": { channel: "渠道", referrer: "來源網域", search_keyword: "關鍵字", utm: "UTM" },
-  en: { channel: "channels", referrer: "referrers", search_keyword: "keywords", utm: "UTM" },
+  "zh-TW": { channel: "渠道", referrer: "來源網域", utm: "UTM" },
+  en: { channel: "channels", referrer: "referrers", utm: "UTM" },
 });
 
-const TAB_LABELS: Readonly<Record<AcquisitionTab, string>> = { channel: m("channel"), referrer: m("referrer"), search_keyword: m("search_keyword"), utm: m("utm") };
+const TAB_LABELS: Readonly<Record<AcquisitionTab, string>> = { channel: m("channel"), referrer: m("referrer"), utm: m("utm") };
 const UTM_LABELS: Readonly<Record<UtmDimension, string>> = { utm_source: "utm_source", utm_medium: "utm_medium", campaign: "utm_campaign", utm_content: "utm_content", utm_term: "utm_term" };
 
 export function acquisitionRanking(tab: AcquisitionTab, utm: UtmDimension): CardRanking {
   return { dimension: tab === "utm" ? utm : tab, options: { detail: "revenue" }, label: tab === "utm" ? m("utmRanking", { name: UTM_LABELS[utm] }) : m("ranking", { name: RANKING_NAMES(tab) }) };
 }
 
-/** Where visitors came from: channel, referrer domain, keyword or a UTM field. */
+/** Where visitors came from: channel, referrer domain or a UTM field. */
 export function AcquisitionCard({
   page,
   tab,

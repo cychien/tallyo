@@ -12,7 +12,8 @@ import { HeatmapCard } from "./heatmap-card.js";
 import { HEATMAP_METRICS, metricChoices, metricKeyOf, RANKING_METRICS, validMetric } from "./metrics.js";
 import { type DistributionPage, useDistributionTotals } from "./page.js";
 import { PagesCard } from "./pages-card.js";
-import { ACQUISITION_TABS, type DistributionState, INITIAL_STATE, PAGE_TABS, UTM_DIMENSIONS } from "./view.js";
+import { DevicesCard } from "./devices-card.js";
+import { ACQUISITION_TABS, DEVICE_TABS, type DistributionState, INITIAL_STATE, PAGE_TABS, UTM_DIMENSIONS } from "./view.js";
 
 /** A saved chart that draws as its distribution card: the card, its conditions and the tab and metric it was saved on. */
 export interface SavedCard {
@@ -48,6 +49,8 @@ function savedState(view: ChartView, chart: ReportChart): (Partial<DistributionS
       return dimension === "country" || dimension === "region" || dimension === "city" ? { geo: dimension, geoMetric: metric, metric } : null;
     case "pages":
       return includes(PAGE_TABS, dimension) ? { pages: dimension, pagesMetric: metric, metric } : null;
+    case "devices":
+      return includes(DEVICE_TABS, dimension) ? { devices: dimension, devicesMetric: metric, metric } : null;
     case "events":
       return dimension === "event" ? { eventsMetric: metric === "events" ? "events" : "visitors", metric } : null;
   }
@@ -88,9 +91,11 @@ export function SavedDistributionCard({
         ? validMetric(state.geoMetric, rankingChoices)
         : card.view === "pages"
           ? validMetric(state.pagesMetric, rankingChoices)
-          : card.view === "heatmap"
-            ? validMetric(state.heatmapMetric, metricChoices(HEATMAP_METRICS, goals, true))
-            : state.eventsMetric;
+          : card.view === "devices"
+            ? validMetric(state.devicesMetric, rankingChoices)
+            : card.view === "heatmap"
+              ? validMetric(state.heatmapMetric, metricChoices(HEATMAP_METRICS, goals, true))
+              : state.eventsMetric;
   const totals = useDistributionTotals(siteId, card.search, card.view === "heatmap" || card.view === "events" ? [] : [metric]);
   const page: DistributionPage = { siteId, search: card.search, goals, totals: totals.data, filterBy: (dimension, value) => onFilter(card.search, dimension, value) };
 
@@ -104,6 +109,8 @@ export function SavedDistributionCard({
       return <HeatmapCard page={page} metric={metric} onChange={(next) => patch({ heatmapMetric: next })} />;
     case "pages":
       return <PagesCard page={page} tab={state.pages} metric={metric} onChange={patch} />;
+    case "devices":
+      return <DevicesCard page={page} tab={state.devices} metric={metric} onChange={patch} />;
     case "events":
       return <EventsCard page={page} metric={state.eventsMetric} onChange={patch} />;
   }

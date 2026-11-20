@@ -11,6 +11,7 @@ import { Popover, PopoverClose } from "../../components/ui/overlay.js";
 import { Select } from "../../components/ui/select.js";
 import { sourceText } from "../../components/ui/source-label.js";
 import { locale, messages, t } from "../../i18n/index.js";
+import { clientValueText, isClientDimension } from "../../lib/clients.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
 import { formatMonthDay, formatNumber } from "../../lib/format.js";
@@ -186,10 +187,11 @@ export function dimensionLabel(dimension: FilterSearch["dimension"]): string {
   return typeof dimension === "string" ? t(`dimension.${dimension}`) : m("property", { name: dimension.property });
 }
 
-/** A filter value as people read it: a country by name, a source as "Google · Organic Search". */
+/** A filter value as people read it: a country by name, a source as "Google · Organic Search", a device class in the app's language. */
 export function filterValueText(dimension: FilterSearch["dimension"], value: string): string {
   if (dimension === "country") return countryName(value);
   if (dimension === "source") return sourceText(value);
+  if (isClientDimension(dimension)) return clientValueText(dimension, value);
   return value;
 }
 
@@ -315,7 +317,7 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
             {suggestions.data!.slice(0, 12).map((suggestion) => (
               <li key={suggestion.name}>
                 <button type="button" onClick={() => submit(suggestion.name)} className="flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2 text-left text-13 text-ink-2 hover:bg-well active:scale-none active:bg-well-2">
-                  <span className="min-w-0 flex-1 truncate">{labelOf(dimension, suggestion.name) ?? (suggestion.name || m("blank"))}</span>
+                  <span className="min-w-0 flex-1 truncate">{labelOf(dimension, suggestion.name) ?? (suggestion.name ? filterValueText(dimension, suggestion.name) : m("blank"))}</span>
                   <span className="text-12 text-faint">{formatNumber(suggestion.events)}</span>
                 </button>
               </li>

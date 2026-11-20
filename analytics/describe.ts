@@ -52,6 +52,9 @@ const NOTES: Partial<Record<DimensionName, string>> = {
   link: "The tracking link (listLinks) a visit entered through, by the link's id; '' for none. `contains` and `regex` match the link's name.",
   link_owner: "The owner of the visit's tracking link, by the owner's id (listLinks owners); '' for none. `contains` and `regex` match the owner's name. `is_not` with [''] keeps visits from links that have an owner.",
   link_tag: "A tag of the visit's tracking link; a visit counts under every tag of its link, so rows of a ranking can add up to more than the total; '' for none. Cannot break a funnel down.",
+  browser: "The visit's browser, read from its user agent: in-app browsers by their app (Instagram, Facebook, LINE...), other embedded views as WebView; '' when unknown or recorded before browsers were.",
+  os: "The visit's operating system from its user agent; '' when unknown or recorded before systems were. iPads that present themselves as Macs count as macOS.",
+  device: "The visit's device class from its user agent: Desktop, Mobile or Tablet; '' when unknown or recorded before devices were.",
 };
 
 const CREDITS: Record<AttributionModel, string> = {

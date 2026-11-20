@@ -6,6 +6,8 @@
 export {
   ATTRIBUTION_MODELS,
   type AttributionModel,
+  CLIENT_DIMENSIONS,
+  type ClientDimensionName,
   DIMENSIONS,
   type DimensionName,
   isLinkDimension,
@@ -26,6 +28,7 @@ export { liveSources, type NotableEvent, type NotableGoal, notableEvents, priorO
 export { describeQueryModel, type QueryModelDescription } from "./describe.js";
 export { cityCountries, type EventNameStats, listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";
 export { type Interval, INTERVALS } from "./intervals.js";
+export { KEYWORD_SORTS, type KeywordSort, type SearchKeyword, type SearchKeywords, searchKeywords } from "./search-console.js";
 export { type AnalyticsDeps, type PreparedQuery, prepareQuery, runQuery } from "./engine.js";
 export {
   EXPERIMENT_MEASURES,

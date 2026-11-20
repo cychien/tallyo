@@ -57,6 +57,7 @@ export {
   SESSION_MAX_MS,
   type SessionState,
 } from "./session.js";
+export { BROWSER_NAMES, type ClientStamp, clientOf, DEVICE_CLASSES, type DeviceClass, OS_NAMES } from "./user-agent.js";
 export * from "./vocabulary.js";
 export {
   type BrowserEvent,

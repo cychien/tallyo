@@ -1,18 +1,20 @@
 import type { Database } from "@parlor/data";
-import type { ServerPlugin } from "@parlor/server";
+import { pluginRoute, type ServerPlugin } from "@parlor/server";
 import { getTableName } from "drizzle-orm";
 
 import { notificationDeps } from "../actions/notifications.js";
 import { removeOrg } from "../actions/orgs.js";
 import { pruneSnapshots } from "../actions/snapshots.js";
 import { AVATAR_ROUTE, serveAvatar } from "../avatars/index.js";
+import { importSearchConsoleNow } from "../actions/search-console.js";
 import { autoFit, deletedNotices, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
 import { trackPayment } from "../self-tracking.js";
 import { ensureDemo } from "../demo/setup.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
 import { publishPendingLinks } from "../links/index.js";
 import { flushClosed, minute as notificationMinute, nudge, pruneSignals } from "../notifications/index.js";
-import { billingAccounts } from "../schema/index.js";
+import { billingAccounts, searchConsoleConnections } from "../schema/index.js";
+import { CALLBACK_PATH, completeConnect, syncSearchConsole } from "../search-console/index.js";
 import { demoToken, type OrgId } from "../tenancy/index.js";
 import { attachHost, type Platform, platform } from "./index.js";
 
@@ -23,13 +25,15 @@ import { attachHost, type Platform, platform } from "./index.js";
  * - `GET /_parlor/tallyo/avatars/<owner>/<id>/<hash>` (public): avatars.serveAvatar.
  * - `POST /webhooks/polar` (absolute, public, signature-checked): billing.handlePolarWebhook, then
  *   edge.publishOrg for the org it changed.
+ * - `GET /integrations/google/callback` (absolute, signed-in people): where Google returns an admin
+ *   who granted Search Console access; search-console.completeConnect.
  * - `POST /_parlor/tallyo/jobs/minute` (public route, `Authorization: Bearer $JOBS_SECRET`): the
  *   pipeline Worker's cron calls it, because Parlor has no scheduler and its Worker's own
  *   `scheduled()` is inert. minute = billing.runUsageCycle -> edge.publishOrg for each changed
  *   org -> orgs.removeOrg for each org unpaid past its deletion date -> billing.autoFit for each org
  *   whose owners did not choose what fits its plan in time -> demo.ensureDemo (when DEMO_TOKEN is set) -> edge.publishChanged (D37) ->
  *   links.publishPendingLinks -> edge.syncDataPlane -> pruneSnapshots; and, in the background, notifications' window checks
- *   and summaries (notifications.minute -> flushClosed -> pruneSignals).
+ *   and summaries (notifications.minute -> flushClosed -> pruneSignals) and a Search Console import step (search-console.syncSearchConsole).
  * - `POST /_parlor/tallyo/jobs/fresh` (public route, same bearer): the pipeline Worker posts
  *   `{ sites: [<ClickHouse site id>] }` after each batch it wrote; notifications.nudge reads them
  *   in the background and the route answers 202 at once (docs/notifications.md).
@@ -71,6 +75,7 @@ export function tallyoRoutes(): ServerPlugin {
                 const { changed } = await syncDataPlane(db, outside, parseRollupGate(process.env.ALL_TIME_ROLLUPS));
                 const prunedSnapshots = await pruneSnapshots(db, outside.now());
                 outside.background(notificationsMinute(db));
+                outside.background(searchConsoleMinute(db, outside));
                 return Response.json({ changedOrgs: changedOrgs.length, deletedOrgs, fittedOrgs, demoCreated, published: written, linksPublished, synced: changed, prunedSnapshots });
               } catch (error) {
                 console.error(JSON.stringify({ event: "job_failed", job: "minute", error: String(error) }));
@@ -95,6 +100,30 @@ export function tallyoRoutes(): ServerPlugin {
               return new Response(null, { status: 202 });
             },
           },
+          pluginRoute({
+            method: "GET",
+            path: CALLBACK_PATH,
+            absolute: true,
+            access: ["user"],
+            handle: async (request, caller) => {
+              const kit = platform().searchConsole;
+              if (!kit || !host.database) return new Response(null, { status: 404 });
+              const outside = platform();
+              return completeConnect(
+                {
+                  db: host.database.read() as Database,
+                  control: outside.control,
+                  kit,
+                  origin: outside.origin,
+                  now: outside.now(),
+                  announce: (scope) => outside.announce(scope, [[getTableName(searchConsoleConnections)]]),
+                  importNow: importSearchConsoleNow,
+                },
+                request,
+                caller.principal.userId,
+              );
+            },
+          }),
           {
             method: "POST",
             path: "/webhooks/polar",
@@ -134,6 +163,27 @@ function notificationsMinute(db: Database): Promise<void> {
       notifying = undefined;
     });
   return notifying;
+}
+
+let importing: Promise<void> | undefined;
+
+/** One Search Console import step for the sites due; a step still running is not doubled. */
+function searchConsoleMinute(db: Database, outside: Platform): Promise<void> {
+  const kit = outside.searchConsole;
+  if (!kit) return Promise.resolve();
+  importing ??= syncSearchConsole({ db, control: outside.control, google: kit.google, sealer: kit.sealer, now: outside.now() })
+    .then(async ({ scopes }) => {
+      for (const scope of scopes) {
+        await outside
+          .announce(scope, [[getTableName(searchConsoleConnections)]])
+          .catch((error: unknown) => console.error(JSON.stringify({ event: "search_console_announce_failed", scope, error: String(error) })));
+      }
+    })
+    .catch((error: unknown) => console.error(JSON.stringify({ event: "job_failed", job: "search_console", error: String(error) })))
+    .finally(() => {
+      importing = undefined;
+    });
+  return importing;
 }
 
 /** One org's failure (Polar down, say) leaves it for the next minute and does not hold up the rest. */

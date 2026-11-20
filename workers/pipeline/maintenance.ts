@@ -125,10 +125,11 @@ async function rederiveFirstTouch(ch: ClickHouseHttp, table: string, cut: Date, 
   const ofSite = site === undefined ? "" : `site_id = ${site} AND `;
   await ch.command(
     `INSERT INTO ${table} (site_id, distinct_id_hash, first_seen, version, channel, referrer_domain, utm_source, utm_medium, utm_campaign,
-       utm_content, utm_term, keyword, landing_page, link, country, region, city)
+       utm_content, utm_term, keyword, landing_page, link, browser, os, device, country, region, city)
      SELECT site_id, distinct_id_hash, timestamp, toUInt64(9223372036854775807 - toUnixTimestamp64Milli(timestamp)),
        session_entry_channel, session_entry_referrer_domain, session_entry_utm_source, session_entry_utm_medium, session_entry_utm_campaign,
-       session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, session_entry_link, country, region, city
+       session_entry_utm_content, session_entry_utm_term, session_entry_keyword, session_landing_page, session_entry_link,
+       session_browser, session_os, session_device, country, region, city
      FROM session_entries
      WHERE ${ofSite}timestamp >= ${instant(cut)}
        AND (site_id, distinct_id_hash) IN (SELECT site_id, distinct_id_hash FROM ${table} WHERE ${ofSite}first_seen < ${instant(cut)})
