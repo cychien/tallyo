@@ -10,14 +10,14 @@ import { errorMessage } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
 const m = messages({
-  "zh-TW": { title: "即時事件", hint: "每 2 秒讀一次新寫入的事件", live: "即時更新" },
-  en: { title: "Live events", hint: "Reads newly written events every 2 seconds", live: "Live" },
+  "zh-TW": { title: "即時事件", hint: "事件寫入後幾秒內出現", live: "即時更新" },
+  en: { title: "Live events", hint: "Events show up within seconds of being written", live: "Live" },
 });
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/live")({
   staticData: {
     description:
-      "即時事件: the events a site received since the page was opened, newest first, refreshed every few seconds (those " +
+      "即時事件: the events a site received since the page was opened, newest first, shown within seconds of being written (those " +
       "older than 5 minutes drop off), for checking that tracking and identify work. Each row is an event's time, name, who sent it " +
       "(a user id, or an anonymous visitor), page and source (browser or server API); opening a row shows its properties and revenue. " +
       "The search box filters the events already on screen by event, user or page.",

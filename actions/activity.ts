@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { type LiveEvents, liveEvents, type LiveVisitors, liveVisitors, type SiteActivity, siteActivity } from "../analytics/index.js";
+import { LIVE_TAG } from "../platform/live.js";
 import { siteIdSchema } from "../tenancy/index.js";
 import { siteAction } from "./define.js";
 import { analyticsDeps } from "./snapshots.js";
@@ -12,6 +13,7 @@ export const activityActions = {
       "its first visit (city, country, landing page, time). Cheap enough to poll every few seconds while waiting for a first visitor.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
+    reads: ({ siteId }) => [[LIVE_TAG, siteId]],
     run: (_, { db, site }): Promise<SiteActivity> => siteActivity(analyticsDeps(db), site),
   }),
 
@@ -22,6 +24,7 @@ export const activityActions = {
       "never cached; cheap enough to poll every few seconds.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
+    reads: ({ siteId }) => [[LIVE_TAG, siteId]],
     run: (_, { db, site }): Promise<LiveVisitors> => liveVisitors(analyticsDeps(db), site),
   }),
 
@@ -36,6 +39,7 @@ export const activityActions = {
       siteId: siteIdSchema,
       since: z.iso.datetime().optional().describe("The `next` of the previous answer; omit for the last 5 minutes"),
     }),
+    reads: ({ siteId }) => [[LIVE_TAG, siteId]],
     run: ({ since }, { db, site }): Promise<LiveEvents> => liveEvents(analyticsDeps(db), site, since ? new Date(since) : undefined),
   }),
 };

@@ -40,10 +40,11 @@ CLICKHOUSE_ANALYTICS_PASSWORD=dev-analytics
 CLICKHOUSE_CONTROL_PASSWORD=dev-control
 CLICKHOUSE_PIPELINE_PASSWORD=dev-pipeline
 BETTER_AUTH_SECRET=verify-tallyo-$INSTANCE-secret-secret-secret
+JOBS_SECRET=verify-tallyo-jobs
 VARS
 cp "$RUN/dev.vars" "$REPO/.dev.vars"
 
-PARLOR_PORT="$APP_PORT" PORT="$APP_PORT" pnpm -s dev > "$RUN/app.out" 2>&1 &
+PARLOR_GENERATED_DIR="$RUN/parlor" PARLOR_PORT="$APP_PORT" PORT="$APP_PORT" pnpm -s dev:local > "$RUN/app.out" 2>&1 &
 echo $! > "$RUN/app.pid"
 # parlor dev prints two URLs and moves either to the next free port when it is taken: the server,
 # which answers actions, and after "Local:" the page a user opens. Take the page. It serves the

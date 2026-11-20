@@ -15,6 +15,7 @@ import { flushClosed, minute as notificationMinute, nudge, pruneSignals } from "
 import { billingAccounts } from "../schema/index.js";
 import { demoToken, type OrgId } from "../tenancy/index.js";
 import { attachHost, type Platform, platform } from "./index.js";
+import { liveAnnouncer, sitesByChId } from "./live.js";
 
 /**
  * The app's HTTP surface that is not an action. An `<img>` loads the first, so the browser keeps
@@ -42,6 +43,10 @@ export function tallyoRoutes(): ServerPlugin {
     name: "tallyo",
     setup: (host) => {
       attachHost(host);
+      const live = liveAnnouncer({
+        sitesOf: (chIds) => sitesByChId(host.database!.read() as Database, chIds),
+        announce: (scope, tags) => host.announce(scope, tags),
+      });
       return {
         routes: [
           {
@@ -91,6 +96,9 @@ export function tallyoRoutes(): ServerPlugin {
               const db = host.database.read() as Database;
               platform().background(
                 nudge(notificationDeps(db), sites).catch((error: unknown) => console.error(JSON.stringify({ event: "job_failed", job: "fresh", error: String(error) }))),
+              );
+              platform().background(
+                live.fresh(sites).catch((error: unknown) => console.error(JSON.stringify({ event: "job_failed", job: "live", error: String(error) }))),
               );
               return new Response(null, { status: 202 });
             },
