@@ -14,6 +14,7 @@ import { queryActions } from "./query.js";
 import { reportActions } from "./reports.js";
 import { searchConsoleActions } from "./search-console.js";
 import { siteActions } from "./sites.js";
+import { visitorActions } from "./visitors.js";
 
 /** Every action is a UI hook, an HTTP endpoint and an MCP tool (D21). */
 export const registry = createRegistry({
@@ -26,6 +27,7 @@ export const registry = createRegistry({
   ...experimentActions,
   ...queryActions,
   ...activityActions,
+  ...visitorActions,
   ...reportActions,
   ...searchConsoleActions,
   ...apiKeyActions,

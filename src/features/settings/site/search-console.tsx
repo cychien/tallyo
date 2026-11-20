@@ -11,7 +11,6 @@ import { SettingsCard } from "../../../components/ui/card.js";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog.js";
 import { Skeleton } from "../../../components/ui/feedback.js";
 import { messages } from "../../../i18n/index.js";
-import { formatDate } from "../../../lib/format.js";
 import { useConnectSearchConsole, useSearchConsole } from "../../distribution/search-keywords.js";
 import { SaveStatus } from "../save-status.js";
 
@@ -22,7 +21,6 @@ const m = messages({
     status: "狀態",
     account: "Google 帳號",
     property: "資源",
-    imported: "已匯入",
     not_connected: "未連結",
     choose_property: "待選擇資源",
     importing: "匯入中",
@@ -34,7 +32,6 @@ const m = messages({
     view: "查看關鍵字",
     choose: "選擇資源",
     unavailable: "這個環境還沒設定 Google 登入，暫時無法連結。",
-    hint: "Tallyo 只會讀取 Search Console 的資料，不會做任何修改。",
     confirmTitle: "中斷和 Google Search Console 的連結？",
     confirmBody: "Tallyo 會把讀取權限還給 Google，並刪除已匯入的搜尋資料。之後可以隨時重新連結。",
   },
@@ -44,7 +41,6 @@ const m = messages({
     status: "Status",
     account: "Google account",
     property: "Property",
-    imported: "Imported",
     not_connected: "Not connected",
     choose_property: "Choose a property",
     importing: "Importing",
@@ -56,7 +52,6 @@ const m = messages({
     view: "View keywords",
     choose: "Choose property",
     unavailable: "Google sign-in isn't set up here yet, so Search Console can't be connected.",
-    hint: "Tallyo only reads Search Console data and never changes anything.",
     confirmTitle: "Disconnect Google Search Console?",
     confirmBody: "Tallyo gives the read access back to Google and deletes the imported search data. You can connect again any time.",
   },
@@ -81,7 +76,7 @@ export function SearchConsoleSection({ site }: { readonly site: SiteDetail }) {
       description={m("description")}
       footer={
         <>
-          <SaveStatus error={connect.error ?? disconnect.error} hint={data && !data.available ? m("unavailable") : m("hint")} />
+          <SaveStatus error={connect.error ?? disconnect.error} hint={data && !data.available ? m("unavailable") : undefined} />
           {data?.available ? (
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {connected ? (
@@ -123,11 +118,7 @@ export function SearchConsoleSection({ site }: { readonly site: SiteDetail }) {
               </div>
               <div className={ROW}>
                 <dt className="text-mute-2">{m("property")}</dt>
-                <dd className="min-w-0 truncate font-mono text-12.5 text-ink">{data.property ?? "–"}</dd>
-              </div>
-              <div className={ROW}>
-                <dt className="text-mute-2">{m("imported")}</dt>
-                <dd className="text-ink">{data.syncedFrom && data.syncedTo ? `${formatDate(data.syncedFrom)} – ${formatDate(data.syncedTo)}` : "–"}</dd>
+                <dd className="min-w-0 truncate text-ink">{data.property ?? "–"}</dd>
               </div>
             </>
           ) : null}

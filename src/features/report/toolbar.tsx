@@ -344,6 +344,7 @@ export function ReportToolbar({
   search,
   onChange,
   resolved,
+  afterRange,
   end,
   className,
 }: {
@@ -351,6 +352,8 @@ export function ReportToolbar({
   readonly search: ReportSearch;
   readonly onChange: (next: Partial<ReportSearch>) => void;
   readonly resolved?: { readonly from: string; readonly to: string } | undefined;
+  /** A page's own control between the range and the filter button. */
+  readonly afterRange?: ReactNode;
   readonly end?: ReactNode;
   readonly className?: string | undefined;
 }) {
@@ -359,6 +362,7 @@ export function ReportToolbar({
     <div className={cx("grid gap-2", className)}>
       <div className="flex flex-wrap items-center gap-2">
         <RangePicker value={search.range} onChange={(range) => onChange({ range })} resolved={resolved} />
+        {afterRange}
         <AddFilter siteId={siteId} range={search.range} onAdd={(filter) => onChange({ filters: [...search.filters, filter] })} />
         {end ? (
           <>

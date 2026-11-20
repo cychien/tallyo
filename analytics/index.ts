@@ -29,6 +29,24 @@ export { describeQueryModel, type QueryModelDescription } from "./describe.js";
 export { cityCountries, type EventNameStats, listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";
 export { type Interval, INTERVALS } from "./intervals.js";
 export { KEYWORD_SORTS, type KeywordSort, type SearchKeyword, type SearchKeywords, searchKeywords } from "./search-console.js";
+export {
+  listVisitors,
+  MAX_VISITORS,
+  type VisitorAction,
+  type VisitorActionKind,
+  type VisitorBrowser,
+  type VisitorClient,
+  type VisitorEvent,
+  type VisitorGoal,
+  VISITOR_KINDS,
+  type VisitorKind,
+  type VisitorList,
+  type VisitorProfile,
+  visitorProfile,
+  type VisitorSummary,
+  type VisitorTimeline,
+  visitorTimeline,
+} from "./visitors.js";
 export { type AnalyticsDeps, type PreparedQuery, prepareQuery, runQuery } from "./engine.js";
 export {
   EXPERIMENT_MEASURES,

@@ -16,6 +16,7 @@ import { PagesCard, pagesRanking } from "../../../features/distribution/pages-ca
 import { type CardRanking, rankingDefinition } from "../../../features/distribution/ranking.js";
 import { announceConnectOutcome, CONNECT_OUTCOMES, KeywordsCard } from "../../../features/distribution/search-keywords.js";
 import { type DistributionState, distributionView, INITIAL_STATE } from "../../../features/distribution/view.js";
+import { VisitorsCard } from "../../../features/distribution/visitors-card.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import { formatMetric } from "../../../features/report/metrics.js";
 import { type SaveableChart, SaveReportButton, SaveReportDialog } from "../../../features/report/save-report-dialog.js";
@@ -36,7 +37,7 @@ const m = messages({
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/distribution")({
   staticData: {
     description:
-      "Where a site's visitors come from (channel, referrer domain, UTM), the Google searches that bring them (from Search Console), where they are (world map, countries, regions, cities), " +
+      "Where a site's visitors come from (channel, referrer domain, UTM), the Google searches that bring them (from Search Console), the latest visitors and what they last did, where they are (world map, countries, regions, cities), " +
       "when they visit (weekday by local hour heatmap), which pages they view and enter on, and which browser, OS and device they use. " +
       "Every card ranks by a chosen metric under the page's range, filters and attribution; clicking a value filters the whole page by it. " +
       "Admins can save any of the cards, or several at once, as reports.",
@@ -140,6 +141,7 @@ function Distribution() {
           </div>
           <div className="grid items-stretch gap-4 @3xl/main:grid-cols-2">
             <KeywordsCard page={page} sort={state.keywordSort} onSort={(next) => patch({ keywordSort: next })} />
+            <VisitorsCard page={page} kind={state.visitors} onKind={(next) => patch({ visitors: next })} />
           </div>
           <HeatmapCard page={page} metric={heatmapMetric} onChange={(next: MetricKey) => patch({ heatmapMetric: next })} onSave={saveChart("heatmap")} />
           <div className="grid items-stretch gap-4 @3xl/main:grid-cols-2">

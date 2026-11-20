@@ -44,7 +44,8 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // The page on screen, not the one still loading: a reset before the next page renders would scroll the old one away.
+  const pathname = useRouterState({ select: (state) => (state.resolvedLocation ?? state.location).pathname });
 
   // The window no longer scrolls, so the router's scroll-to-top and #hash jumps happen here.
   useEffect(() => {

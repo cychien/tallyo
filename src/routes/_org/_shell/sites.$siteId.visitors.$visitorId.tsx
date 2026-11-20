@@ -1,0 +1,429 @@
+import { actionQueryOptions, ensureActionQueryData, useActionClient, useActionSuspenseQuery } from "@parlor/client/react";
+import { routeActionErrors } from "@parlor/client/router";
+import { ArrowRight01Icon, Login03Icon, ServerStack01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+
+import type { VisitorEvent, VisitorProfile, VisitorTimeline } from "../../../../analytics/index.js";
+import { Icon, type IconData } from "../../../components/icon.js";
+import { Button } from "../../../components/ui/button.js";
+import { Card } from "../../../components/ui/card.js";
+import { EmptyState, Notice, Skeleton } from "../../../components/ui/feedback.js";
+import { sourceText } from "../../../components/ui/source-label.js";
+import { parseSource, sourceName } from "../../../lib/channels.js";
+import { clockTime, dayLabel, fullDateTime, localDayOf, seenAt } from "../../../features/visitors/format.js";
+import { ACTION_ICONS, OnlineDot, UserBadge, VisitorAvatar, visitorName } from "../../../features/visitors/parts.js";
+import { messages } from "../../../i18n/index.js";
+import { ClientIcon, clientValueText } from "../../../lib/clients.js";
+import { countryName, flagEmoji } from "../../../lib/countries.js";
+import { cx } from "../../../lib/cx.js";
+import { errorMessage, formatMoney, formatNumber } from "../../../lib/format.js";
+import { Page, PageHeader } from "../../../shell/app-shell.js";
+
+const m = messages({
+  "zh-TW": {
+    visitors: "訪客歷程",
+    online: "正在線上",
+    onlineAt: "正在線上 · {page}",
+    lastSeen: "最後出現 {at}",
+    visits: "造訪",
+    revenue: "營收",
+    latest: "最近一次",
+    place: "位置",
+    browser: "瀏覽器",
+    device: "裝置",
+    first: "第一次來",
+    time: "時間",
+    source: "來源",
+    landing: "進站頁",
+    browsers: "合併的瀏覽器",
+    since: "{client} · {date} 起",
+    entry: "從 {source} 進站",
+    entryDirect: "直接造訪進站",
+    view: "瀏覽 {path}",
+    event: "觸發 {name}",
+    server: "伺服器事件 {name}",
+    login: "登入為 {user}",
+    order: "訂單 {id}",
+    older: "載入更早的事件",
+    noEvents: "還沒有事件",
+    notFound: "找不到這位訪客",
+    notFoundBody: "這位訪客可能已超過資料保存期間，或不屬於這個網站。",
+    back: "回到訪客列表",
+  },
+  en: {
+    visitors: "Visitor journeys",
+    online: "Online",
+    onlineAt: "Online · {page}",
+    lastSeen: "Last seen {at}",
+    visits: "Visits",
+    revenue: "Revenue",
+    latest: "Most recent",
+    place: "Location",
+    browser: "Browser",
+    device: "Device",
+    first: "First visit",
+    time: "Time",
+    source: "Source",
+    landing: "Landing page",
+    browsers: "Merged browsers",
+    since: "{client} · since {date}",
+    entry: "Arrived from {source}",
+    entryDirect: "Arrived directly",
+    view: "Viewed {path}",
+    event: "Triggered {name}",
+    server: "Server event {name}",
+    login: "Signed in as {user}",
+    order: "Order {id}",
+    older: "Load earlier events",
+    noEvents: "No events yet",
+    notFound: "Visitor not found",
+    notFoundBody: "This visitor may be past the data retention period, or belong to another site.",
+    back: "Back to visitors",
+  },
+});
+
+export const Route = createFileRoute("/_org/_shell/sites/$siteId/visitors/$visitorId")({
+  staticData: {
+    description:
+      "One visitor's history across all their devices: who they are (the user id the site identified them with, or an anonymous visitor), " +
+      "their visits and revenue, where and on what they were last seen, where they first came from, the anonymous browsers merged into them, " +
+      "and every event newest first, grouped by day: each visit's entry and source, pages viewed, events with their properties, sign-ins and " +
+      "completed goals with order revenue. From getVisitor and visitorEvents.",
+  },
+  loader: ({ context, params }) =>
+    Promise.all([
+      ensureActionQueryData(context, "getVisitor", { siteId: params.siteId, visitorId: params.visitorId }),
+      ensureActionQueryData(context, "visitorEvents", { siteId: params.siteId, visitorId: params.visitorId }),
+    ]).catch(routeActionErrors()),
+  errorComponent: VisitorNotFound,
+  component: VisitorPage,
+});
+
+function Crumb({ siteId }: { readonly siteId: string }) {
+  return (
+    <Link to="/sites/$siteId/visitors" params={{ siteId }} search={(previous) => previous} className="hidden shrink-0 items-center gap-1.5 text-13 font-normal tracking-normal text-mute-2 hover:text-ink @xl/main:flex">
+      {m("visitors")}
+      <Icon icon={ArrowRight01Icon} size={13} className="text-ghost" />
+    </Link>
+  );
+}
+
+function VisitorNotFound({ error }: { readonly error: unknown }) {
+  const { siteId } = Route.useParams();
+  return (
+    <Page>
+      <PageHeader title={<><Crumb siteId={siteId} /><h1>{m("notFound")}</h1></>} />
+      <Card>
+        <EmptyState
+          icon={UserMultipleIcon}
+          title={m("notFound")}
+          action={
+            <Link to="/sites/$siteId/visitors" params={{ siteId }} search={(previous) => previous} className="text-13 font-medium text-brand-ink hover:underline">
+              {m("back")}
+            </Link>
+          }
+        >
+          {errorMessage(error) || m("notFoundBody")}
+        </EmptyState>
+      </Card>
+    </Page>
+  );
+}
+
+function VisitorPage() {
+  const { siteId, visitorId } = Route.useParams();
+  const { data: profile } = useActionSuspenseQuery("getVisitor", { siteId, visitorId });
+  return (
+    <Page>
+      <PageHeader title={<><Crumb siteId={siteId} /><h1>{visitorName(profile)}</h1></>} />
+      <div className="grid items-start gap-4 @4xl/main:grid-cols-[284px_minmax(0,1fr)]">
+        <ProfileCard profile={profile} />
+        <Timeline key={visitorId} siteId={siteId} profile={profile} />
+      </div>
+    </Page>
+  );
+}
+
+function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  return (
+    <section className="grid gap-1 border-t border-line-2 px-5 pt-3.5 pb-3">
+      <h2 className="pb-1 text-11.5 font-medium text-faint">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Row({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <div className="grid min-h-[26px] grid-cols-[72px_minmax(0,1fr)] items-center gap-2.5 text-13">
+      <dt className="text-12.5 text-mute-2">{label}</dt>
+      <dd className="flex min-w-0 items-center gap-1.5 text-ink-2">{children}</dd>
+    </div>
+  );
+}
+
+function ProfileCard({ profile }: { readonly profile: VisitorProfile }) {
+  const { latest } = profile;
+  const place = [latest.country ? countryName(latest.country) : "", latest.city].filter(Boolean).join(" · ");
+  return (
+    <Card className="overflow-hidden">
+      <div className="grid justify-items-start gap-2.5 px-5 pt-5 pb-4">
+        <VisitorAvatar visitor={profile} size={48} online={profile.online} />
+        <div className="flex min-w-0 max-w-full items-center gap-2">
+          <span className="truncate text-17 font-semibold tracking-[-0.01em] text-ink">{visitorName(profile)}</span>
+          {profile.userId ? <UserBadge /> : null}
+        </div>
+        {profile.online ? (
+          <span className="inline-flex items-center gap-1.5 text-12.5 text-brand-ink">
+            <OnlineDot />
+            {profile.currentPage ? m("onlineAt", { page: profile.currentPage }) : m("online")}
+          </span>
+        ) : (
+          <span className="text-12.5 text-mute-2">{m("lastSeen", { at: seenAt(profile.lastSeen) })}</span>
+        )}
+        <div className="mt-2 flex gap-9">
+          <Stat label={m("visits")} value={formatNumber(profile.visits)} />
+          <Stat label={m("revenue")} value={profile.revenue > 0 ? formatMoney(profile.revenue, profile.currency) : "–"} />
+        </div>
+      </div>
+      <Section title={m("latest")}>
+        <dl>
+          <Row label={m("place")}>
+            {flagEmoji(latest.country) ? <span aria-hidden>{flagEmoji(latest.country)}</span> : null}
+            <span className="truncate">{place || "–"}</span>
+          </Row>
+          <Row label={m("browser")}>
+            {latest.browser ? (
+              <span className="grid size-4 shrink-0 place-items-center">
+                <ClientIcon dimension="browser" value={latest.browser} size={14} />
+              </span>
+            ) : null}
+            <span className="truncate">{clientValueText("browser", latest.browser)}</span>
+          </Row>
+          <Row label={m("device")}>
+            {latest.device ? <ClientIcon dimension="device" value={latest.device} /> : null}
+            <span className="truncate">{[clientValueText("device", latest.device), latest.os ? clientValueText("os", latest.os) : ""].filter(Boolean).join(" · ")}</span>
+          </Row>
+        </dl>
+      </Section>
+      <Section title={m("first")}>
+        <dl>
+          <Row label={m("time")}>
+            <span className="tabular-nums">{fullDateTime(profile.first.at)}</span>
+          </Row>
+          {profile.first.source ? (
+            <Row label={m("source")}>
+              <span className="truncate" title={sourceText(profile.first.source)}>
+                {sourceName(parseSource(profile.first.source))}
+              </span>
+            </Row>
+          ) : null}
+          {profile.first.landingPage ? (
+            <Row label={m("landing")}>
+              <span className="truncate" title={profile.first.landingPage}>
+                {profile.first.landingPage}
+              </span>
+            </Row>
+          ) : null}
+        </dl>
+      </Section>
+      {profile.browsers.length > 0 ? (
+        <Section title={m("browsers")}>
+          <ul className="grid gap-1 pb-1">
+            {profile.browsers.map((browser) => (
+              <li key={browser.id} className="flex items-center gap-2.5 py-1">
+                <VisitorAvatar visitor={{ id: browser.id, userId: null, anonymousId: browser.id }} size={24} />
+                <span className="grid min-w-0 gap-px">
+                  <span className="truncate text-12.5 text-ink-2">{visitorName({ id: browser.id, userId: null, anonymousId: browser.id })}</span>
+                  <span className="truncate text-11.5 text-faint">
+                    {m("since", {
+                      client: [clientValueText("device", browser.device), clientValueText("browser", browser.browser)].filter(Boolean).join(" · "),
+                      date: fullDateTime(browser.firstSeen).slice(0, 10),
+                    })}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+    </Card>
+  );
+}
+
+function Stat({ label, value }: { readonly label: string; readonly value: string }) {
+  return (
+    <div className="grid gap-0.5">
+      <span className="text-12 text-mute-2">{label}</span>
+      <span className="text-17 font-semibold tracking-[-0.01em] text-ink tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+function Timeline({ siteId, profile }: { readonly siteId: string; readonly profile: VisitorProfile }) {
+  const visitorId = profile.id;
+  const { data: first } = useActionSuspenseQuery("visitorEvents", { siteId, visitorId });
+  const [cursors, setCursors] = useState<readonly string[]>([]);
+  const client = useActionClient();
+  const queryClient = useQueryClient();
+  const older = useQueries({ queries: cursors.map((before) => actionQueryOptions({ client, queryClient }, "visitorEvents", { siteId, visitorId, before })) });
+  const pages: readonly (VisitorTimeline | undefined)[] = [first, ...older.map((result) => result.data as VisitorTimeline | undefined)];
+  const loaded = pages.filter((page): page is VisitorTimeline => page !== undefined);
+  const events = loaded.flatMap((page) => page.events);
+  const last = pages.at(-1);
+  const loading = older.some((result) => result.isPending);
+  const error = older.find((result) => result.error)?.error;
+  const days = groupByDay(events);
+  return (
+    <Card className="px-7 pt-5 pb-3">
+      {days.length === 0 ? <EmptyState title={m("noEvents")} /> : null}
+      {days.map((day) => (
+        <Day key={day.key} label={dayLabel(day.events[0]!.at)}>
+          {day.events.map((event) => (
+            <EventRow key={event.id} event={event} profile={profile} />
+          ))}
+        </Day>
+      ))}
+      {error ? <Notice tone="error" className="mb-3">{errorMessage(error)}</Notice> : null}
+      {loading ? <Skeleton className="mb-3 h-8 w-full" /> : null}
+      {last?.next && !loading ? (
+        <div className="flex justify-center pb-2">
+          <Button variant="secondary" size="xs" onClick={() => setCursors((current) => [...current, last.next!])}>
+            {m("older")}
+          </Button>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function groupByDay(events: readonly VisitorEvent[]): { readonly key: string; readonly events: readonly VisitorEvent[] }[] {
+  const days: { key: string; events: VisitorEvent[] }[] = [];
+  for (const event of events) {
+    const key = localDayOf(event.at);
+    const day = days.at(-1);
+    if (day?.key === key) day.events.push(event);
+    else days.push({ key, events: [event] });
+  }
+  return days;
+}
+
+/** A day of the timeline: its date heads it, and floats over the events as a pill once the heading has scrolled away. */
+function Day({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  const heading = useRef<HTMLDivElement>(null);
+  const [floating, setFloating] = useState(false);
+  useEffect(() => {
+    const node = heading.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => setFloating(!entry!.isIntersecting && entry!.boundingClientRect.top < (entry!.rootBounds?.top ?? 0) + 80), {
+      rootMargin: "-64px 0px 0px 0px",
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <section className="relative [&+&]:mt-1.5">
+      <div className="pointer-events-none sticky top-3 z-10 flex h-0 justify-center">
+        <span
+          aria-hidden={!floating}
+          className={cx(
+            "inline-flex h-7 items-center rounded-full bg-white px-3.5 text-12.5 font-medium text-ink-2 shadow-[0_0_0_1px_var(--color-line-3),0_6px_16px_-6px_rgb(28_27_25/0.22)] transition-[opacity,transform] duration-150",
+            floating ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0",
+          )}
+        >
+          {label}
+        </span>
+      </div>
+      <div ref={heading} className="mt-0.5 mb-4 flex items-center gap-3 text-12.5 font-semibold whitespace-nowrap text-ink-2 after:h-px after:flex-1 after:bg-line">
+        {label}
+      </div>
+      <ol className="relative mb-3.5 before:absolute before:top-3 before:bottom-5 before:left-[11.5px] before:w-px before:bg-line">{children}</ol>
+    </section>
+  );
+}
+
+const KIND_ICONS: Readonly<Record<VisitorEvent["kind"], IconData>> = { ...ACTION_ICONS, entry: ArrowRight01Icon, identify: Login03Icon };
+
+function EventRow({ event, profile }: { readonly event: VisitorEvent; readonly profile: VisitorProfile }) {
+  const icon = event.origin === "server" && event.kind === "event" ? ServerStack01Icon : KIND_ICONS[event.kind];
+  const tone = event.kind === "goal" ? "goal" : event.kind === "identify" ? "identify" : event.origin === "server" ? "server" : "plain";
+  return (
+    <li className="relative grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 pb-2.5">
+      <span
+        className={cx(
+          "relative z-[1] grid size-6 place-items-center rounded-full",
+          tone === "goal"
+            ? "bg-mist text-brand shadow-[inset_0_0_0_1px_var(--color-brand-line)]"
+            : tone === "identify"
+              ? "bg-tone-slate-bg text-tone-slate-fg shadow-[inset_0_0_0_1px_rgb(77_97_120/0.16)]"
+              : tone === "server"
+                ? "bg-well text-mute-2"
+                : "bg-white text-mute shadow-[inset_0_0_0_1px_var(--color-line-3)]",
+        )}
+      >
+        <Icon icon={icon} size={13} />
+      </span>
+      <span className="flex min-w-0 items-baseline gap-2.5 whitespace-nowrap">
+        <span className={cx("shrink-0 text-13.5 leading-5", event.kind === "goal" ? "font-medium text-brand-ink" : "text-ink")}>
+          <EventTitle event={event} profile={profile} />
+        </span>
+        <Params event={event} />
+      </span>
+      <time dateTime={event.at} title={fullDateTime(event.at)} className="text-12.5 text-faint tabular-nums">
+        {clockTime(event.at)}
+      </time>
+    </li>
+  );
+}
+
+function EventTitle({ event, profile }: { readonly event: VisitorEvent; readonly profile: VisitorProfile }): ReactNode {
+  switch (event.kind) {
+    case "entry": {
+      const source = event.source ? parseSource(event.source) : null;
+      if (!source || (source.channel === "Direct" && !source.domain)) return m("entryDirect");
+      return <span title={sourceText(event.source!)}>{m("entry", { source: sourceName(source) })}</span>;
+    }
+    case "pageview":
+      return m("view", { path: event.path ?? "/" });
+    case "identify":
+      return m("login", { user: event.name || (profile.userId ?? "") });
+    case "goal":
+      return (
+        <>
+          {event.goal}
+          {event.revenue ? <span className="ml-1.5 tabular-nums">{formatMoney(event.revenue.amount, event.revenue.currency)}</span> : null}
+        </>
+      );
+    case "event":
+      return m(event.origin === "server" ? "server" : "event", { name: event.name });
+  }
+}
+
+/** The event's properties (and order), on a gray chip cut short; a click shows them all. */
+function Params({ event }: { readonly event: VisitorEvent }) {
+  const [open, setOpen] = useState(false);
+  const entries: [string, string][] = Object.entries(event.properties).map(([key, value]) => [key, typeof value === "string" ? value : JSON.stringify(value)]);
+  if (event.revenue && event.kind !== "goal") entries.push(["revenue", formatMoney(event.revenue.amount, event.revenue.currency)]);
+  if (event.revenue) entries.push(["order_id", event.revenue.orderId]);
+  if (entries.length === 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => setOpen((current) => !current)}
+      aria-expanded={open}
+      className={cx(
+        "min-w-0 rounded-md bg-well px-2 py-px text-left text-12 leading-[18px] text-mute-2 hover:bg-well-2",
+        open ? "whitespace-normal" : "max-w-[240px] truncate",
+      )}
+    >
+      {entries.map(([key, value], index) => (
+        <Fragment key={key}>
+          {index > 0 ? <span className="px-1 text-ghost">·</span> : null}
+          {key} <span className="text-ink-2">{value}</span>
+        </Fragment>
+      ))}
+    </button>
+  );
+}

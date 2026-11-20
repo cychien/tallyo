@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/settings")({
       "A site's settings in one scrolling page with a section nav: general (avatar, name, domain, timezone, reporting currency), " +
       "the tracking snippet with when the site last received an event and the same-origin proxy variant, the server API endpoint " +
       "and key rotation (the new key is shown once), excluded IPs, hostnames and referrers that never count as a source, the site's code on the tracking links' short domain (earlier codes keep working), " +
-      "the Google Search Console link (connect, the account and property read, how far the import has come, disconnect), and deleting the site. " +
+      "the Google Search Console link (connect, the account and property read, disconnect), and deleting the site. " +
       "Only admins and owners see it; only owners delete.",
   },
   component: SiteSettings,

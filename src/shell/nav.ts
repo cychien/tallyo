@@ -9,6 +9,7 @@ import {
   Pulse01Icon,
   SlidersHorizontalIcon,
   Target02Icon,
+  UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
 
 import type { IconData } from "../components/icon.js";
@@ -20,6 +21,7 @@ const m = messages({
     experiments: "增長實驗",
     links: "追蹤連結",
     distribution: "數據分佈",
+    visitors: "訪客歷程",
     sources: "來源分析",
     funnels: "漏斗分析",
     goals: "事件與目標",
@@ -35,6 +37,7 @@ const m = messages({
     experiments: "Growth experiments",
     links: "Tracked links",
     distribution: "Breakdown",
+    visitors: "Visitor journeys",
     sources: "Sources",
     funnels: "Funnels",
     goals: "Events & goals",
@@ -73,6 +76,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: m("groupAnalytics"),
     pages: [
       { to: "/sites/$siteId/distribution", label: m("distribution"), icon: PieChartIcon, exact: false },
+      { to: "/sites/$siteId/visitors", label: m("visitors"), icon: UserMultipleIcon, exact: false },
       { to: "/sites/$siteId/sources", label: m("sources"), icon: ChartHistogramIcon, exact: false },
       { to: "/sites/$siteId/funnels", label: m("funnels"), icon: FilterIcon, exact: false },
       { to: "/sites/$siteId/goals", label: m("goals"), icon: Target02Icon, exact: false },

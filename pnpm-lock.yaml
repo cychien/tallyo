@@ -14,6 +14,12 @@ importers:
       '@daypicker/react':
         specifier: ^10.0.2
         version: 10.0.2(@types/react@19.3.0)(react@19.3.1)
+      '@dicebear/core':
+        specifier: 11.0.0-rc.3
+        version: 11.0.0-rc.3
+      '@dicebear/styles':
+        specifier: 11.0.0-rc.3
+        version: 11.0.0-rc.3
       '@fontsource-variable/geist':
         specifier: 5.3.0
         version: 5.3.0
@@ -1106,6 +1112,13 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  '@dicebear/core@11.0.0-rc.3':
+    resolution: {integrity: sha512-PRoAB7p29zUdXBID2ow7BQSAJZa4TMZK0SLcBdMbXPXRC1cWpxaU2Up/hY+PORQYjYpN3vd55uiWsZEAaPygPg==}
+    engines: {node: '>=22.0.0'}
+
+  '@dicebear/styles@11.0.0-rc.3':
+    resolution: {integrity: sha512-9kG9QJza/8F+NJ9EzkBbDJM8LvqGlLL/tSxDg6B1OJdk9wm59UYt7Zo7UAU5oydU83PXWYje3PtKDmOtZMNWjQ==}
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
@@ -7324,6 +7337,10 @@ snapshots:
       react-day-picker: 10.0.2(@types/react@19.3.0)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.0
+
+  '@dicebear/core@11.0.0-rc.3': {}
+
+  '@dicebear/styles@11.0.0-rc.3': {}
 
   '@drizzle-team/brocli@0.10.2': {}
 
