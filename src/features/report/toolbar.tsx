@@ -203,7 +203,7 @@ function valuesText(filter: FilterSearch, labelOf?: LabelOf): string {
     : filter.values.map((value) => labelOf?.(filter.dimension, value) ?? filterValueText(filter.dimension, value)).join("、");
 }
 
-/** `is_not ['']` on a link dimension reads as what it keeps: 有對象, 有標籤, 來自追蹤連結. */
+/** `is_not ['']` on a link dimension reads as what it keeps: 有標籤, 來自短連結. */
 function anyValue(filter: FilterSearch): string | undefined {
   return isLinkFilterDimension(filter.dimension) && filter.op === "is_not" && filter.values.length === 1 && filter.values[0] === "" ? ANY_LINK_VALUE[filter.dimension] : undefined;
 }

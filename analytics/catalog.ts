@@ -50,11 +50,11 @@ interface SessionDimension {
   /** Closed value set, offered to the UI and to agents as suggestions. */
   readonly values?: readonly string[];
   /**
-   * A value of the session's tracking link rather than the column itself: its owner, or its tags (a
-   * visit counts under each tag of its link). Read from the app's links at query time, so a link's
-   * whole history follows a change of owner or tags; filters become link filters when resolved.
+   * A value of the session's short link rather than the column itself: its tags (a visit counts
+   * under each tag of its link). Read from the app's links at query time, so a link's whole history
+   * follows a change of tags; filters become link filters when resolved.
    */
-  readonly ofLink?: "owner" | "tags";
+  readonly ofLink?: "tags";
 }
 interface EventDimension {
   readonly level: "event";
@@ -99,7 +99,6 @@ export const DIMENSIONS = {
   search_keyword: { level: "session", column: "session_entry_keyword", firstTouch: "keyword" },
   landing_page: { level: "session", column: "session_landing_page", firstTouch: "landing_page" },
   link: { level: "session", column: "session_entry_link", firstTouch: "link" },
-  link_owner: { level: "session", column: "session_entry_link", firstTouch: "link", ofLink: "owner" },
   link_tag: { level: "session", column: "session_entry_link", firstTouch: "link", ofLink: "tags" },
   browser: { level: "session", column: "session_browser", firstTouch: "browser", values: BROWSER_NAMES },
   os: { level: "session", column: "session_os", firstTouch: "os", values: OS_NAMES },
@@ -115,8 +114,8 @@ export const DIMENSIONS = {
 export type DimensionName = keyof typeof DIMENSIONS;
 export const DIMENSION_NAMES = Object.keys(DIMENSIONS) as [DimensionName, ...DimensionName[]];
 
-/** The tracking-link dimensions: a link's id, its owner's id, its tags. */
-export const LINK_DIMENSIONS = ["link", "link_owner", "link_tag"] as const satisfies readonly DimensionName[];
+/** The short-link dimensions: a link's id, its tags. */
+export const LINK_DIMENSIONS = ["link", "link_tag"] as const satisfies readonly DimensionName[];
 export type LinkDimensionName = (typeof LINK_DIMENSIONS)[number];
 
 export function isLinkDimension(name: string): name is LinkDimensionName {

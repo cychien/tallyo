@@ -4,11 +4,12 @@ import {
   ChartIncreaseIcon,
   FilterIcon,
   Home04Icon,
-  Link01Icon,
+  Megaphone01Icon,
   PieChartIcon,
   Pulse01Icon,
   SlidersHorizontalIcon,
   Target02Icon,
+  Unlink04Icon,
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
 
@@ -19,7 +20,8 @@ const m = messages({
   "zh-TW": {
     overview: "總覽",
     experiments: "增長實驗",
-    links: "追蹤連結",
+    links: "短連結產生器",
+    utm: "UTM 產生器",
     distribution: "數據分佈",
     visitors: "訪客歷程",
     sources: "來源分析",
@@ -35,7 +37,8 @@ const m = messages({
   en: {
     overview: "Overview",
     experiments: "Growth experiments",
-    links: "Tracked links",
+    links: "Short links",
+    utm: "UTM builder",
     distribution: "Breakdown",
     visitors: "Visitor journeys",
     sources: "Sources",
@@ -88,7 +91,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: m("groupTools"),
     pages: [
       { to: "/sites/$siteId/experiments", label: m("experiments"), icon: ChartIncreaseIcon, exact: false },
-      { to: "/sites/$siteId/links", label: m("links"), icon: Link01Icon, exact: false },
+      { to: "/sites/$siteId/utm", label: m("utm"), icon: Megaphone01Icon, exact: false },
+      { to: "/sites/$siteId/links", label: m("links"), icon: Unlink04Icon, exact: false },
     ],
   },
   {

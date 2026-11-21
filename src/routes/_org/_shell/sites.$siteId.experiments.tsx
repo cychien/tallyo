@@ -79,7 +79,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/experiments")({
   staticData: {
     description:
       "A site's growth experiments. Each one pushes a goal written as a sentence, tracks a page, goal or event counted or as a rate, and compares two or more variants (or one against the site average), " +
-      "each defined by conditions on how people arrived (source, referrer, tracked link, UTM, landing page and the other report dimensions). Rows show each variant's number and its trend; " +
+      "each defined by conditions on how people arrived (source, referrer, short link, UTM, landing page and the other report dimensions). Rows show each variant's number and its trend; " +
       "the numbers cover the part of each run inside the chosen range. A row's menu opens the details in 來源分析, edits its variants and conditions, " +
       "starts a planned experiment or ends a running one. 新增實驗 creates one, started now or saved as a plan.",
     views: [experimentsView],

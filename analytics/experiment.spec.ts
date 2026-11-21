@@ -55,7 +55,7 @@ beforeAll(async () => {
   deps = {
     clickhouse: analyticsClickHouse(roleCredentials(ch, "tallyo_analytics")),
     goals: async (_, ids) => ids.flatMap((id) => (GOALS.get(id) ? [GOALS.get(id)!] : [])),
-    links: async () => ({ links: [{ id: "lnk_mia0000001", name: "Mia", ownerId: "own_mia000001", ownerName: "Mia", tags: ["網紅"] }] }),
+    links: async () => ({ links: [{ id: "lnk_mia0000001", name: "Mia", tags: ["網紅", "Mia"] }] }),
     now: () => NOW,
   };
 }, 60_000);
@@ -118,12 +118,12 @@ describe("experiments", () => {
     ]);
   });
 
-  test("link owner and event-level conditions, evaluated on the exposing event", async () => {
+  test("link tag and event-level conditions, evaluated on the exposing event", async () => {
     const result = await run({
       metric: { goal: SIGNUP },
       measure: "rate",
       arms: [
-        { label: "Mia", filters: [{ dimension: "link_owner", op: "is", values: ["own_mia000001"] }] },
+        { label: "Mia", filters: [{ dimension: "link_tag", op: "is", values: ["Mia"] }] },
         { label: "Pricing", filters: [{ dimension: "page", op: "is", values: ["/pricing"] }] },
         { label: "Features", filters: [{ dimension: "page", op: "is", values: ["/features"] }] },
       ],

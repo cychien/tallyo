@@ -43,7 +43,7 @@ export const visitorActions = {
     description:
       "The people who visited a site in a range, latest first: each person's devices merged, with the user id the site identified " +
       "them with (null for an anonymous visitor), where and on what they were last seen, their latest page, event or completed goal, " +
-      "their first source over all history, their visits and revenue in the range, and whether they are online now. The range, filters " +
+      "their first source over all history, their visits and revenue over all history (the same numbers as getVisitor), and whether they are online now. The range, filters " +
       "and attribution are the site pages' own; a filter keeps the people with a matching visit. `kind` keeps everyone, anonymous " +
       "visitors or identified users; `search` keeps people with an event whose user id, page or event name contains it. `counts` " +
       "counts all of them, before `kind` and the limit; `offset` skips people for a later page.",

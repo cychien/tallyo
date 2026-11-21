@@ -80,7 +80,7 @@ export interface ReferenceData {
   readonly identities: ReadonlyMap<string, string>;
   readonly goals: ReadonlyMap<GoalId, GoalRecord>;
   readonly fxRates: readonly { readonly day: string; readonly currency: string; readonly perUsd: number }[];
-  /** The site's tracking links, for the link owner and tag dimensions. */
+  /** The site's short links, for the link and tag dimensions. */
   readonly links?: LinkCatalog;
 }
 
@@ -121,11 +121,10 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
   const end = window.end.getTime();
   const attribution = definition.attribution ?? DEFAULT_ATTRIBUTION;
   const links = new Map((data.links?.links ?? []).map((link) => [link.id, link]));
-  // A link dimension's values for a session's link id: its id, its owner, or each of its tags; '' for none.
+  // A link dimension's values for a session's link id: its id, or each of its tags; '' for none.
   const linkValues = (dimension: DimensionRef, linkId: string, readable: boolean): readonly string[] => {
     const link = links.get(linkId);
     if (dimension === "link") return [readable ? (link?.name ?? "") : linkId];
-    if (dimension === "link_owner") return [(readable ? link?.ownerName : link?.ownerId) ?? ""];
     return link && link.tags.length > 0 ? link.tags : [""];
   };
   const passes = (group: Group, value: string): boolean => {
@@ -138,7 +137,7 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
   };
   /** The values a row counts under in a ranking: one, or each tag of its link. */
   const keysOf = (dimension: DimensionRef, value: string): readonly string[] =>
-    typeof dimension === "string" && (dimension === "link_owner" || dimension === "link_tag") ? linkValues(dimension, value, false) : [value];
+    dimension === "link_tag" ? linkValues(dimension, value, false) : [value];
 
   const all: Row[] = data.events
     .map((event) => ({ ...event, pid: data.identities.get(event.distinct_id) ?? event.distinct_id, ts: Date.parse(event.timestamp) }))

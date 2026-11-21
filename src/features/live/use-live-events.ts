@@ -1,62 +1,87 @@
-import { useActionQuery } from "@parlor/client/react";
+import { actionQueryOptions, useActionClient, useActionQuery } from "@parlor/client/react";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import type { LiveEvent } from "../../../analytics/index.js";
+import type { LiveEvent, LiveEvents } from "../../../analytics/index.js";
 
 const POLL_MS = 2_000;
-/** The most events kept on screen; older ones drop off the bottom. */
-const KEPT = 500;
+/** The most events polls add on top before the oldest of them drop off, so a tab left open stays light. */
+const KEPT_LIVE = 1_000;
 
 export interface LiveEventsState {
-  /** Newest first, only those received since the page opened and within the server's window (5 minutes). */
+  /** Newest first: what arrived while the page was open, then the last 15 minutes as far as it was scrolled. */
   readonly events: readonly LiveEvent[];
-  /** Only until the first answer; later polls never bring the placeholder back. */
+  /** Only until the first page; later polls never bring the placeholder back. */
   readonly loading: boolean;
   readonly error: unknown;
+  /** Whether events further back in the window are left to load. */
+  readonly hasMore: boolean;
+  readonly loadingMore: boolean;
+  readonly loadMore: () => void;
 }
 
 /**
- * Polls `getLiveEvents` while the page is visible, each time asking only for what was written since
- * the previous answer. The first answer's server time marks when the page opened: events received
- * before it are never shown, and every answer ages events past the server's window out.
+ * The last 15 minutes of a site's events a page at a time, the next page loaded when asked (the list
+ * scrolled to its end), and while the page is visible a poll every 2 seconds for what was written
+ * since the previous one, added on top.
  */
 export function useLiveEvents(siteId: string): LiveEventsState {
+  const client = useActionClient();
+  const queryClient = useQueryClient();
+  const first = useActionQuery("getLiveEvents", { siteId }, { gcTime: 0, retry: false });
+  const [cursors, setCursors] = useState<readonly string[]>([]);
+  const older = useQueries({
+    queries: cursors.map((before) => ({ ...actionQueryOptions({ client, queryClient }, "getLiveEvents", { siteId, before }), gcTime: 0, retry: false })),
+  });
+  const pages = [first.data, ...older.map((query) => query.data as LiveEvents | undefined)];
+  const last = pages.at(-1);
+  const loadingMore = older.some((query) => query.isPending);
+
   const [since, setSince] = useState<string | undefined>(undefined);
-  const [events, setEvents] = useState<readonly LiveEvent[]>([]);
-  const [openedAt, setOpenedAt] = useState<string | undefined>(undefined);
+  const [arrived, setArrived] = useState<readonly LiveEvent[]>([]);
   const visible = useDocumentVisible();
-  const query = useActionQuery("getLiveEvents", since ? { siteId, since } : { siteId }, { gcTime: 0, retry: false });
+  const poll = useActionQuery("getLiveEvents", { siteId, since: since ?? "" }, { enabled: since !== undefined, gcTime: 0, retry: false });
 
   useEffect(() => {
-    if (!query.data) return;
-    const { events: incoming, windowMinutes, asOf } = query.data;
-    const opened = openedAt ?? asOf;
-    if (!openedAt) setOpenedAt(asOf);
-    const windowStart = new Date(Date.parse(asOf) - windowMinutes * 60_000).toISOString();
-    setEvents((current) => merge(current, incoming, windowStart > opened ? windowStart : opened));
-  }, [query.data, openedAt]);
+    if (first.data && since === undefined) setSince(first.data.next);
+  }, [first.data, since]);
 
-  const settledAt = Math.max(query.dataUpdatedAt, query.errorUpdatedAt);
-  const next = query.data?.next;
-  const { refetch } = query;
+  useEffect(() => {
+    if (!poll.data) return;
+    const incoming = poll.data.events;
+    setArrived((current) => {
+      const seen = new Set(current.map((event) => event.id));
+      const fresh = incoming.filter((event) => !seen.has(event.id));
+      return fresh.length === 0 ? current : [...fresh, ...current].slice(0, KEPT_LIVE);
+    });
+  }, [poll.data]);
+
+  const settledAt = Math.max(poll.dataUpdatedAt, poll.errorUpdatedAt);
+  const next = poll.data?.next;
+  const { refetch } = poll;
   useEffect(() => {
     if (!visible || settledAt === 0) return;
     const timer = setTimeout(() => (next && next !== since ? setSince(next) : void refetch()), POLL_MS);
     return () => clearTimeout(timer);
   }, [visible, settledAt, next, since, refetch]);
 
-  return { events, loading: !openedAt && !query.error, error: query.error };
+  const events = newestFirst([...arrived, ...pages.flatMap((page) => page?.events ?? [])]);
+  return {
+    events,
+    loading: first.isPending,
+    error: first.error ?? older.find((query) => query.error)?.error ?? null,
+    hasMore: Boolean(last?.older),
+    loadingMore,
+    loadMore: () => {
+      if (last?.older && !loadingMore && !cursors.includes(last.older)) setCursors([...cursors, last.older]);
+    },
+  };
 }
 
-/** Adds the events not yet held and drops those received before `cutoff`; the same array when nothing changes. */
-function merge(current: readonly LiveEvent[], incoming: readonly LiveEvent[], cutoff: string): readonly LiveEvent[] {
-  const seen = new Set(current.map((event) => event.id));
-  const fresh = incoming.filter((event) => !seen.has(event.id) && event.receivedAt >= cutoff);
-  const kept = current.filter((event) => event.receivedAt >= cutoff);
-  if (fresh.length === 0 && kept.length === current.length) return current;
-  return [...fresh, ...kept]
-    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.id.localeCompare(a.id))
-    .slice(0, KEPT);
+/** Each event once, newest first by when it was received. */
+function newestFirst(events: readonly LiveEvent[]): readonly LiveEvent[] {
+  const byId = new Map(events.map((event) => [event.id, event]));
+  return [...byId.values()].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.id.localeCompare(a.id));
 }
 
 function useDocumentVisible(): boolean {

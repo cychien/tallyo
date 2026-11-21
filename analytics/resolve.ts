@@ -239,15 +239,15 @@ export function resolveQuery(
   };
 }
 
-/** Filters grouped per dimension, a link owner or tag filter turned into one on the session's link id. */
+/** Filters grouped per dimension, a link tag filter turned into one on the session's link id. */
 export function resolveFilterGroups(filters: readonly Filter[], links: LinkCatalog): readonly FilterGroup[] {
   return groupFilters(filters).map((group) => linkFilterGroup(group, links));
 }
 
-/** A dimension a report groups by: a link owner or tag carries its lookup, every other one is as resolved. */
+/** A dimension a report groups by: a link tag carries its lookup, every other one is as resolved. */
 function groupedDimension(ref: DimensionRef, links: LinkCatalog): ResolvedDimension {
   const dimension = resolveDimension(ref);
-  if (ref === "link_owner" || ref === "link_tag") return { ...dimension, kind: "builtin", spec: DIMENSIONS.link, lookup: lookupOf(ref, links) };
+  if (ref === "link_tag") return { ...dimension, kind: "builtin", spec: DIMENSIONS.link, lookup: lookupOf(links) };
   return dimension;
 }
 

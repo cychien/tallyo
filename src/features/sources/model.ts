@@ -1,4 +1,4 @@
-import type { Interval, MetricKey, MetricName, RankingResult } from "../../../analytics/index.js";
+import type { Interval, MetricKey, MetricName, RankingResult, TrendResult } from "../../../analytics/index.js";
 import { messages } from "../../i18n/index.js";
 import { changeOf } from "../../lib/format.js";
 import { changeKind, isRate, type MetricLabelContext, metricLabel } from "../report/metrics.js";
@@ -6,8 +6,6 @@ import { customDays, intervalOf, type RangeKey, type ReportSearch } from "../rep
 
 const m = messages({ "zh-TW": { change: "較前期", share: "佔比" }, en: { change: "vs previous", share: "Share" } });
 
-export const MAX_COMPARED_SOURCES = 6;
-export const DEFAULT_COMPARED_SOURCES = 3;
 /** Below this many visitors a source's rates swing on a handful of people. */
 export const FEW_VISITORS = 30;
 export const PAGE_SIZE = 10;
@@ -79,6 +77,35 @@ export function sourceRows(current: RankingResult | undefined, previous: Ranking
       few: visitors < FEW_VISITORS,
     };
   });
+}
+
+/**
+ * The rows with any checked value the ranking left out appended at zero, so a value opened from a
+ * link (a short link nobody visited yet) is listed and checked. A truncated ranking may only have
+ * cut it off, so nothing is added to one.
+ */
+export function withChecked(rows: readonly SourceRow[], checked: readonly string[], truncated: boolean, metric: MetricKey): readonly SourceRow[] {
+  if (truncated) return rows;
+  const missing = checked.filter((value) => !rows.some((row) => row.source === value));
+  const none = isRate(metric) ? null : 0;
+  return [...rows, ...missing.map((source) => ({ source, values: { visitors: 0 }, visitors: 0, value: none, change: null, share: isAdditive(metric) ? 0 : null, few: true }))];
+}
+
+/**
+ * The best of several values as it reads on screen, or null when they all read the same: values
+ * shown alike (0.0% and 0.04%) tie, so none of them is singled out over the others.
+ */
+export function leadingText(values: readonly (number | null)[], format: (value: number) => string, lowerIsBetter: boolean): string | null {
+  const known = values.filter((value): value is number => value !== null);
+  if (known.length < 2 || new Set(known.map(format)).size < 2) return null;
+  return format(lowerIsBetter ? Math.min(...known) : Math.max(...known));
+}
+
+/** The whole site's totals as a row to read the others against, with its change on the period before. */
+export function totalsRow(current: TrendResult | undefined, previous: TrendResult | undefined, metric: MetricKey): Pick<SourceRow, "values" | "value" | "change"> | undefined {
+  if (!current) return undefined;
+  const value = current.totals[metric] ?? null;
+  return { values: current.totals, value, change: previous ? changeOf(value, previous.totals[metric] ?? null, changeKind(metric)) : null };
 }
 
 export type SortKey = ColumnMetric | MetricKey | "change";

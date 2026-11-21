@@ -60,9 +60,9 @@ export interface VisitorSummary extends VisitorClient {
   readonly latest: VisitorAction | null;
   /** The person's first touch over all history, as a `source` dimension value. */
   readonly firstSource: string | null;
-  /** Sessions in the range. */
+  /** Sessions over all history, as the visitor page counts them. */
   readonly visits: number;
-  /** Order revenue in the range, in the site's currency. */
+  /** Order revenue over all history, in the site's currency. */
   readonly revenue: number;
 }
 
@@ -164,7 +164,6 @@ function actionOf(event: string, path: string, goal: number, goals: readonly Vis
 interface ListRow {
   readonly pid: string;
   readonly last_seen: string;
-  readonly visits: string;
   readonly user_id: string;
   readonly anon_id: string;
   readonly country: string;
@@ -176,7 +175,6 @@ interface ListRow {
   readonly latest_event: string;
   readonly latest_path: string;
   readonly latest_goal: string | number;
-  readonly revenue: number;
   readonly n_all: string;
   readonly n_users: string;
 }
@@ -187,13 +185,12 @@ export async function listVisitors(deps: AnalyticsDeps, site: SiteHandle, reques
   const needsLinks = request.filters.some((filter) => typeof filter.dimension === "string" && isLinkDimension(filter.dimension));
   const links = needsLinks && deps.links ? await deps.links(site) : EMPTY_LINK_CATALOG;
   const selection = selectSessions(resolveFilterGroups(request.filters, links), window, { firstTouch: false, source: EVENTS });
-  const amount = revenueAmount(site);
   const notIdentify = sql`e.event != ${p.string(IDENTIFY_EVENT)}`;
   const rows = sql`SELECT e.timestamp AS ts, e.session_id AS session_id, e.distinct_id AS distinct_id, ${ANONYMOUS} AS anonymous,
        toString(e.source) AS origin, toString(e.event) AS event, toString(e.url_path) AS path,
        toString(e.country) AS country, toString(e.region) AS region, toString(e.city) AS city,
        toString(e.session_browser) AS browser, toString(e.session_os) AS os, toString(e.session_device) AS device,
-       ${goalIndex(request.goals)} AS goal, e.order_id AS order_id, ${amount} AS amount, ${notIdentify} AS shown,
+       ${goalIndex(request.goals)} AS goal, ${notIdentify} AS shown,
        transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id) AS pid
 FROM site_events(site_id = ${SITE_PARAM}) AS e
 WHERE ${and([windowPredicate(window), selection?.predicate])}`;
@@ -201,23 +198,23 @@ WHERE ${and([windowPredicate(window), selection?.predicate])}`;
   const matches = term
     ? sql` HAVING countIf(positionCaseInsensitiveUTF8(distinct_id, ${p.string(term)}) > 0 OR positionCaseInsensitiveUTF8(path, ${p.string(term)}) > 0 OR positionCaseInsensitiveUTF8(event, ${p.string(term)}) > 0) > 0`
     : sql``;
-  const persons = sql`SELECT pid, max(ts) AS last_seen, uniqExact(session_id) AS visits,
+  const persons = sql`SELECT pid, max(ts) AS last_seen,
        argMaxIf(distinct_id, ts, NOT anonymous) AS user_id, argMaxIf(distinct_id, ts, anonymous) AS anon_id,
        argMaxIf(country, ts, origin = 'browser') AS country, argMaxIf(region, ts, origin = 'browser') AS region, argMaxIf(city, ts, origin = 'browser') AS city,
        argMaxIf(browser, ts, origin = 'browser') AS browser, argMaxIf(os, ts, origin = 'browser') AS os, argMaxIf(device, ts, origin = 'browser') AS device,
-       argMaxIf(event, ts, shown) AS latest_event, argMaxIf(path, ts, shown) AS latest_path, argMaxIf(goal, ts, shown) AS latest_goal,
-       arraySum(x -> x.2, groupUniqArrayIf((order_id, amount), order_id != '')) AS revenue
+       argMaxIf(event, ts, shown) AS latest_event, argMaxIf(path, ts, shown) AS latest_path, argMaxIf(goal, ts, shown) AS latest_goal
 FROM (${rows}) GROUP BY pid${matches}`;
   const kind = request.kind === "users" ? sql`WHERE user_id != ''` : request.kind === "anonymous" ? sql`WHERE user_id = ''` : sql``;
-  const query = sql`SELECT toString(pid) AS pid, last_seen, visits, user_id, anon_id, country, region, city, browser, os, device,
-       latest_event, latest_path, latest_goal, revenue, n_all, n_users
+  const query = sql`SELECT toString(pid) AS pid, last_seen, user_id, anon_id, country, region, city, browser, os, device,
+       latest_event, latest_path, latest_goal, n_all, n_users
 FROM (SELECT *, count() OVER () AS n_all, countIf(user_id != '') OVER () AS n_users FROM (${persons}))
 ${kind}
 ORDER BY last_seen DESC, pid DESC
 LIMIT ${raw(String(request.limit + 1))} OFFSET ${raw(String(request.offset ?? 0))}`;
   const found = await deps.clickhouse.run<ListRow>(tenantQuery(site, query), { cacheSeconds: window.live ? 10 : 300, executionSeconds: 30 });
   const shown = found.slice(0, request.limit);
-  const sources = await firstSources(deps, site, shown.map((row) => row.pid));
+  const pids = shown.map((row) => row.pid);
+  const [sources, totals] = await Promise.all([firstSources(deps, site, pids), lifetimeTotals(deps, site, pids)]);
   const all = Number(found[0]?.n_all ?? 0);
   const users = Number(found[0]?.n_users ?? 0);
   const onlineSince = now.getTime() - LIVE_WINDOW_MINUTES * MINUTE_MS;
@@ -238,8 +235,8 @@ LIMIT ${raw(String(request.limit + 1))} OFFSET ${raw(String(request.offset ?? 0)
         device: row.device,
         latest: actionOf(row.latest_event, row.latest_path, Number(row.latest_goal), request.goals),
         firstSource: sources.get(row.pid) ?? null,
-        visits: Number(row.visits),
-        revenue: Number(row.revenue),
+        visits: totals.get(row.pid)?.visits ?? 0,
+        revenue: totals.get(row.pid)?.revenue ?? 0,
       };
     }),
     counts: { all, anonymous: all - users, users },
@@ -258,6 +255,26 @@ async function firstSources(deps: AnalyticsDeps, site: SiteHandle, pids: readonl
     { cacheSeconds: 300 },
   );
   return new Map(rows.filter((row) => row.source).map((row) => [row.pid, row.source]));
+}
+
+/** Each person's sessions and order revenue over all history, counted as `visitorProfile` counts them. */
+async function lifetimeTotals(deps: AnalyticsDeps, site: SiteHandle, pids: readonly string[]): Promise<ReadonlyMap<string, { readonly visits: number; readonly revenue: number }>> {
+  if (pids.length === 0) return new Map();
+  const persons = p.uint64s(pids);
+  const ids = sql`SELECT arrayJoin(${persons}) UNION ALL SELECT distinct_id_hash FROM site_overrides_all(site_id = ${SITE_PARAM}) WHERE has(${persons}, person_id)
+  UNION ALL SELECT arrayJoin(arrayFilter((h, q) -> has(${persons}, q), ${PENDING_HASHES}, ${PENDING_PERSONS}))`;
+  const rows = await deps.clickhouse.run<{ pid: string; visits: string; revenue: number }>(
+    tenantQuery(
+      site,
+      sql`SELECT toString(person) AS pid, uniqExact(session_id) AS visits, arraySum(x -> x.2, groupUniqArrayIf((order_id, amount), order_id != '')) AS revenue
+FROM (SELECT transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id) AS person, e.session_id AS session_id, e.order_id AS order_id, ${revenueAmount(site)} AS amount
+  FROM site_events(site_id = ${SITE_PARAM}) AS e WHERE e.distinct_id_hash IN (${ids}))
+WHERE has(${persons}, person)
+GROUP BY person`,
+    ),
+    { cacheSeconds: 10, executionSeconds: 30 },
+  );
+  return new Map(rows.map((row) => [row.pid, { visits: Number(row.visits), revenue: Number(row.revenue) }]));
 }
 
 /** The person's own rows: every distinct id that resolves to it, and only those. */

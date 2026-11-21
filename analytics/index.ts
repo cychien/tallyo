@@ -22,7 +22,7 @@ export {
 } from "./catalog.js";
 export { type FirstVisit, type SiteActivity, siteActivity } from "./activity.js";
 export { LIVE_WINDOW_MINUTES, type LiveVisitors, liveVisitors } from "./live.js";
-export { LIVE_EVENTS_LIMIT, LIVE_EVENTS_WINDOW_MINUTES, type LiveEvent, type LiveEvents, liveEvents } from "./live-events.js";
+export { decodeLiveCursor, LIVE_EVENTS_PAGE, LIVE_EVENTS_WINDOW_MINUTES, type LiveEvent, type LiveEvents, liveEvents } from "./live-events.js";
 export { analyticsClickHouse, type AnalyticsClickHouse } from "./clickhouse.js";
 export { liveSources, type NotableEvent, type NotableGoal, notableEvents, priorOrders, sourceKey, type SourceKey } from "./notable.js";
 export { describeQueryModel, type QueryModelDescription } from "./describe.js";

@@ -1,5 +1,5 @@
 import { useActionMutation, useActionQuery } from "@parlor/client/react";
-import { PlusIcon, Bookmark01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { Bookmark01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
@@ -229,9 +229,8 @@ export function FunnelDialog({
             <button
               type="button"
               onClick={() => setSteps([...steps, emptyStep()])}
-              className="mt-0.5 flex h-[30px] w-fit items-center gap-1.5 rounded-md px-2.5 text-12.5 font-medium text-brand outline-none hover:bg-brand-soft focus-visible:shadow-focus sm:ml-[44px]"
+              className="mt-0.5 flex h-[30px] w-fit items-center rounded-[4px] text-12.5 font-medium text-brand outline-none hover:text-brand-ink focus-visible:shadow-focus sm:ml-[50px]"
             >
-              <Icon icon={PlusIcon} size={13} strokeWidth={2.2} className="pixel-center" />
               {m("addStep")}
             </button>
           ) : null}

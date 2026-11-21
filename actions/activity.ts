@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { type LiveEvents, liveEvents, type LiveVisitors, liveVisitors, type SiteActivity, siteActivity } from "../analytics/index.js";
+import { decodeLiveCursor, type LiveEvents, liveEvents, type LiveVisitors, liveVisitors, type SiteActivity, siteActivity } from "../analytics/index.js";
 import { siteIdSchema } from "../tenancy/index.js";
 import { siteAction } from "./define.js";
 import { analyticsDeps } from "./snapshots.js";
@@ -27,15 +27,23 @@ export const activityActions = {
 
   getLiveEvents: siteAction({
     description:
-      "The events a site recorded in the last 5 minutes, newest first (at most 100), to check that tracking and identify " +
-      "work: each event's name, distinct id (anonymous for a browser that has not called identify), page, properties and " +
-      "revenue. Pass the previous answer's `next` as `since` to get only events written after it. Never cached; cheap enough " +
-      "to poll every few seconds. An event stamped more than 30 minutes before it was written is not listed.",
+      "The events a site recorded in the last 15 minutes, newest first by when they were received, 50 at a time, to check that " +
+      "tracking and identify work: each event's name, distinct id (anonymous for a browser that has not called identify), the " +
+      "person it belongs to (personId, the visitor page's id), page, properties and revenue. Pass the answer's `older` as `before` " +
+      "for the next 50 further back (null once the window is exhausted), or its `next` as `since` to get only events written " +
+      "after it. Never cached; cheap enough to poll every few seconds. An event stamped more than 30 minutes before it was " +
+      "received is not listed.",
     role: "viewer",
     input: z.object({
       siteId: siteIdSchema,
-      since: z.iso.datetime().optional().describe("The `next` of the previous answer; omit for the last 5 minutes"),
+      since: z.iso.datetime().optional().describe("The `next` of the previous answer; only events written after it"),
+      before: z
+        .string()
+        .max(200)
+        .refine((value) => decodeLiveCursor(value) !== null, "Not a cursor this tool returned")
+        .optional()
+        .describe("The `older` of the previous page; the 50 events before it"),
     }),
-    run: ({ since }, { db, site }): Promise<LiveEvents> => liveEvents(analyticsDeps(db), site, since ? new Date(since) : undefined),
+    run: ({ since, before }, { db, site }): Promise<LiveEvents> => liveEvents(analyticsDeps(db), site, { since: since ? new Date(since) : undefined, before }),
   }),
 };

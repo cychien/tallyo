@@ -80,7 +80,7 @@ function Flag({ code }: { readonly code: string }) {
   return flag ? <span aria-hidden className="text-13">{flag}</span> : <Icon icon={Globe02Icon} size={14} className="text-faint" />;
 }
 
-/** Where and on what: the country's flag with the city, then the device and the browser as marks named on hover. `compact` keeps the flag only. */
+/** Where and on what: the country's flag with the city, then the device and the browser as marks named on hover. `compact` keeps the place only. */
 export function ClientMeta({ client, compact = false, className }: { readonly client: Pick<VisitorClient, "country" | "city" | "browser" | "device">; readonly compact?: boolean; readonly className?: string | undefined }) {
   const country = client.country ? countryName(client.country) : "";
   const place = [client.city, country].filter(Boolean).join(", ");
@@ -88,7 +88,7 @@ export function ClientMeta({ client, compact = false, className }: { readonly cl
     <span className={cx("flex min-w-0 items-center gap-x-2 whitespace-nowrap", className)}>
       <span className="inline-flex items-center gap-1 text-11.5 text-ink-2" title={place || undefined}>
         <Flag code={client.country} />
-        {compact ? null : client.city || country}
+        {client.city || country}
       </span>
       {client.device && !compact ? (
         <span className="inline-flex items-center" title={clientValueText("device", client.device)}>

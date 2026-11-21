@@ -56,7 +56,7 @@ function ToastList() {
       <Icon icon={CheckmarkCircle02Icon} size={16} className="shrink-0 text-brand" />
       <Toast.Content className="min-w-0 flex-1">
         <Toast.Title className="text-13.5 leading-[20px] font-medium text-ink" />
-        <Toast.Description className="text-13 leading-[20px] text-mute" />
+        <Toast.Description className="text-13 leading-[20px] [overflow-wrap:anywhere] text-mute" />
       </Toast.Content>
       <div className="flex shrink-0 items-center gap-0.5">
         <Toast.Action className="h-7 cursor-pointer rounded-md px-2 text-13 font-medium text-brand hover:bg-brand-soft" />

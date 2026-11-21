@@ -13,7 +13,7 @@ import {
 } from "../analytics/index.js";
 import { localDate } from "../ingest/index.js";
 import { platform } from "../platform/index.js";
-import { experiments, goals, linkOwners, links } from "../schema/index.js";
+import { experiments, goals, links } from "../schema/index.js";
 import { type ExperimentId, experimentIdSchema, formatScope, newId, siteIdSchema } from "../tenancy/index.js";
 import { type SiteContext, siteAction } from "./define.js";
 import { analyticsDeps } from "./snapshots.js";
@@ -115,7 +115,7 @@ export const experimentActions = {
       range: rangeSchema,
       interval: z.enum(["hour", "day", "week", "month"]).default("day").describe("The series' bucket, on the site's local clock; pages pick it from the range"),
     }),
-    reads: [experiments, goals, links, linkOwners],
+    reads: [experiments, goals, links],
     run: async ({ experimentId, range, interval }, ctx): Promise<ExperimentNumbers> => {
       const row = await experimentRow(ctx, experimentId);
       const now = platform().now();

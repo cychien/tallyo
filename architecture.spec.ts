@@ -17,7 +17,8 @@ const MODULES: Readonly<Record<string, readonly string[]>> = {
   // The browser and the pipeline take the constants and the traffic alone; setup needs the app's database.
   demo: ["identity.ts", "traffic.ts", "setup.ts"],
   edge: ["index.ts"],
-  links: ["index.ts"],
+  // The app builds UTM URLs live with the same rules the server stores them by.
+  links: ["index.ts", "utm.ts"],
   notifications: ["index.ts"],
   "search-console": ["index.ts"],
   tenancy: ["index.ts"],

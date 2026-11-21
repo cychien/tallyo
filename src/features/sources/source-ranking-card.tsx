@@ -1,6 +1,7 @@
 import { Alert02Icon, ArrowDown01Icon, GridViewIcon, Search01Icon } from "@hugeicons/core-free-icons";
 
 import type { MetricKey } from "../../../analytics/index.js";
+import type { ReactNode } from "react";
 import { Icon } from "../../components/icon.js";
 import { Button } from "../../components/ui/button.js";
 import { Card } from "../../components/ui/card.js";
@@ -15,9 +16,9 @@ import { channelColor, parseSource } from "../../lib/channels.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
 import { changeKind, formatMetric, isRate, type MetricLabelContext } from "../report/metrics.js";
-import { SaveChartButton } from "../report/save-report-dialog.js";
 import { settling } from "../report/settling.js";
-import { COLUMN_ORDER, type ColumnKey, columnLabel, FEW_VISITORS, type GoalColumn, MAX_COMPARED_SOURCES, PAGE_SIZE, RANKING_LIMIT, type SortKey, type SourceRow } from "./model.js";
+import { COLUMN_ORDER, type ColumnKey, columnLabel, FEW_VISITORS, type GoalColumn, PAGE_SIZE, RANKING_LIMIT, type SortKey, type SourceRow } from "./model.js";
+import { MAX_COMPARED } from "./search.js";
 
 const m = messages({
   "zh-TW": {
@@ -25,7 +26,8 @@ const m = messages({
     fewHint: "訪客少於 {n} 位，比率容易大幅波動",
     title: "來源排行",
     noun: "來源",
-    checkUpTo: "勾選最多 {n} 個比較趨勢",
+    checked: "勾選 {n} / {max}",
+    site: "全站",
     hideFew: "隱藏樣本少的{noun}",
     columns: "欄位",
     shownColumns: "顯示的欄位",
@@ -49,7 +51,8 @@ const m = messages({
     fewHint: "Fewer than {n} visitors, so the rate can swing widely",
     title: "Top sources",
     noun: "sources",
-    checkUpTo: "Check up to {n} to compare trends",
+    checked: "{n} of {max} checked",
+    site: "Whole site",
     hideFew: "Hide {noun} with few visits",
     columns: "Columns",
     shownColumns: "Shown columns",
@@ -106,7 +109,9 @@ export function SourceRankingCard({
   hiddenCount,
   page,
   onPage,
-  onSave,
+  chart,
+  controls,
+  baseline,
   goalColumns = [],
   labels,
   title = m("title"),
@@ -136,14 +141,19 @@ export function SourceRankingCard({
   readonly hiddenCount: number;
   readonly page: number;
   readonly onPage: (page: number) => void;
-  readonly onSave: (() => void) | undefined;
+  /** The checked rows over time, drawn above the table. */
+  readonly chart: ReactNode;
+  /** The card's own pickers, at the end of its header. */
+  readonly controls: ReactNode;
+  /** The whole site's numbers, pinned above the rows to read them against. */
+  readonly baseline?: Pick<SourceRow, "values" | "value" | "change"> | undefined;
   /** The site's goals, each a column to pick. */
   readonly goalColumns?: readonly GoalColumn[];
   readonly labels?: MetricLabelContext | undefined;
   readonly title?: string;
-  /** What one row is, in 共 N 個…: 來源, 追蹤連結, 對象, 標籤. */
+  /** What one row is, in 共 N 個…: 來源, 短連結, 標籤. */
   readonly noun?: string;
-  /** A row's name when its value is not a source (a link's, an owner's). */
+  /** A row's name when its value is not a source (a link's). */
   readonly labelOf?: ((value: string) => string) | undefined;
 }) {
   const noun = locale === "zh-TW" ? nounLabel : nounLabel.toLowerCase();
@@ -152,14 +162,14 @@ export function SourceRankingCard({
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const full = compared.size >= MAX_COMPARED_SOURCES;
+  const full = compared.size >= MAX_COMPARED;
   const after = columns.filter((column) => column !== "visitors");
   const sortHeader = (key: SortKey, label: string) => (
     <SortTh key={key} active={sort === key} order={order} onSort={() => onSort(key)}>
       {label}
     </SortTh>
   );
-  const cell = (row: SourceRow, column: ColumnKey) => {
+  const cell = (row: SourceRow, column: ColumnKey, site = false) => {
     if (column === "change") {
       return (
         <Td key={column}>
@@ -171,7 +181,7 @@ export function SourceRankingCard({
       return (
         <Td key={column}>
           <span className="flex items-center justify-end gap-2">
-            <ShareBar value={row.share ?? 0} color={channelColor(parseSource(row.source).channel)} className="w-12" />
+            <ShareBar value={row.share ?? 0} color={site ? "var(--color-mute-2)" : channelColor(parseSource(row.source).channel)} className="w-12" />
             <span className="w-11 text-right">{formatPercent(row.share)}</span>
           </span>
         </Td>
@@ -185,14 +195,14 @@ export function SourceRankingCard({
     <Card className="mt-4">
       <header className="flex min-h-[52px] flex-wrap items-center gap-x-2 gap-y-1 px-[18px] py-2">
         <h2 className="text-14 font-medium text-ink">{title}</h2>
-        <span className="text-12.5 text-mute-2">{m("checkUpTo", { n: MAX_COMPARED_SOURCES })}</span>
+        <span className="text-12.5 text-mute-2">{m("checked", { n: compared.size, max: MAX_COMPARED })}</span>
         <div aria-hidden className="-ml-2 grow" />
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {onSave ? <SaveChartButton chart={title} onClick={onSave} /> : null}
           <label className="mr-1.5 flex h-5 cursor-pointer items-center gap-[7px] text-12.5 whitespace-nowrap text-ink-2 select-none">
             <Checkbox checked={hideFew} onChange={onHideFew} />
             {m("hideFew", { noun: phrase })}
           </label>
+          {controls}
           <Menu
             label={m("columns")}
             align="end"
@@ -231,6 +241,7 @@ export function SourceRankingCard({
           </Menu>
         </div>
       </header>
+      <div className="px-[18px] pt-1 pb-3">{chart}</div>
       {loading ? (
         <div className="grid gap-2 border-t border-line-2 px-[18px] py-4">
           {Array.from({ length: 6 }, (_, index) => (
@@ -260,7 +271,7 @@ export function SourceRankingCard({
           )}
         </div>
       ) : (
-        <div aria-busy={stale || undefined} className={settling(stale)}>
+        <div aria-busy={stale || undefined} className={cx("border-t border-line-2", settling(stale))}>
           <Table className="[&_td]:h-12">
             <thead>
               <tr>
@@ -274,6 +285,24 @@ export function SourceRankingCard({
               </tr>
             </thead>
             <tbody>
+              {baseline ? (
+                <tr className="border-b border-line-2 bg-sunk text-ink-2">
+                  <Td className="w-11">
+                    <SiteSwatch />
+                  </Td>
+                  <Td align="left" className="!pl-0">
+                    <span className="flex items-center gap-2">
+                      <span aria-hidden className="inline-block w-4" />
+                      <span className="text-13.5 font-medium text-ink">{m("site")}</span>
+                    </span>
+                  </Td>
+                  {columns.includes("visitors") ? <Td>{formatNumber(baseline.values.visitors ?? 0)}</Td> : null}
+                  <Td>
+                    <b className="font-medium text-ink">{formatMetric(metric, baseline.value, currency)}</b>
+                  </Td>
+                  {after.map((column) => cell({ source: "", visitors: baseline.values.visitors ?? 0, few: false, share: baseline.value ? 1 : null, ...baseline }, column, true))}
+                </tr>
+              ) : null}
               {shown.map((row, index) => {
                 const color = compared.get(row.source);
                 return (
@@ -283,7 +312,7 @@ export function SourceRankingCard({
                         checked={color !== undefined}
                         color={color}
                         disabled={!color && full}
-                        label={color ? m("stopComparing", { noun: phrase }) : full ? m("compareFull", { n: MAX_COMPARED_SOURCES, noun: phrase }) : m("compareThis", { noun: phrase })}
+                        label={color ? m("stopComparing", { noun: phrase }) : full ? m("compareFull", { n: MAX_COMPARED, noun: phrase }) : m("compareThis", { noun: phrase })}
                         onChange={(checked) => onToggle(row.source, checked)}
                       />
                     </Td>
@@ -322,5 +351,14 @@ export function SourceRankingCard({
         </div>
       )}
     </Card>
+  );
+}
+
+/** The whole site's mark: the dashed line it draws in the chart, as wide as a checkbox or a group's color. */
+export function SiteSwatch({ width = 16 }: { readonly width?: 10 | 16 }) {
+  return (
+    <svg aria-hidden width={width} height="10" viewBox={`0 0 ${width} 10`} className="block shrink-0 text-mute-2">
+      <line x1="1" y1="5" x2={width - 1} y2="5" stroke="currentColor" strokeWidth="1.6" strokeDasharray={width === 16 ? "4 3" : "3 2"} strokeLinecap="round" />
+    </svg>
   );
 }

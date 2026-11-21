@@ -70,6 +70,15 @@ describe("visitor list", () => {
     expect(guest).toMatchObject({ userId: null, anonymousId: GUEST, online: false, country: "JP", latest: { kind: "pageview", label: "/products/hinoki-soap" }, visits: 1, revenue: 0 });
   });
 
+  test("counts each person's visits and revenue over all history, as their page does, whatever the range or filters", async () => {
+    const today = await listVisitors(deps, siteHandle(SITE), request({ range: { from: "2026-11-12", to: "2026-11-12" }, kind: "users" }));
+    const [user] = today.visitors;
+    expect(user).toMatchObject({ userId: "u_4821", visits: 2, revenue: 1280 });
+    expect(await visitorProfile(deps, siteHandle(SITE), user!.id)).toMatchObject({ visits: 2, revenue: 1280 });
+    const fromInstagram = await listVisitors(deps, siteHandle(SITE), request({ filters: [{ dimension: "channel", op: "is", values: ["Organic Social"] }] }));
+    expect(fromInstagram.visitors).toEqual([expect.objectContaining({ id: user!.id, visits: 2, revenue: 1280 })]);
+  });
+
   test("keeps anonymous visitors or users, and counts both before the choice", async () => {
     const users = await listVisitors(deps, siteHandle(SITE), request({ kind: "users" }));
     expect(users.visitors.map((visitor) => visitor.userId)).toEqual(["u_4821"]);

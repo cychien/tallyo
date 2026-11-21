@@ -20,8 +20,6 @@ export {
   type InvitationId,
   type LinkId,
   linkIdSchema,
-  type LinkOwnerId,
-  linkOwnerIdSchema,
   newId,
   type OrgId,
   randomBase62,

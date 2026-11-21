@@ -1,5 +1,5 @@
 /**
- * Tracking links: the rules for codes and destinations, the edge copy the link Worker redirects
+ * Links: the rules for codes, destinations and UTM, the edge copy the link Worker redirects
  * from, and the safety check every destination passes. The actions in actions/links.ts are the
  * only writers of links; this module holds what they and the minute sweep share.
  */
@@ -19,4 +19,5 @@ export {
   slug,
   targetUrl,
 } from "./rules.js";
+export { bareDomain, destinationUrl, normalizeUtmValue, type Utm, UTM_FIELDS, type UtmField, utmUrl } from "./utm.js";
 export { type LinkSafety, type SafetyVerdict, unconfiguredSafety, webRiskSafety } from "./safety.js";

@@ -3,7 +3,7 @@ import { routeActionErrors } from "@parlor/client/router";
 import { ArrowRight01Icon, Login03Icon, ServerStack01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { VisitorEvent, VisitorProfile, VisitorTimeline } from "../../../../analytics/index.js";
 import { Icon, type IconData } from "../../../components/icon.js";
@@ -12,6 +12,7 @@ import { Card } from "../../../components/ui/card.js";
 import { EmptyState, Notice, Skeleton } from "../../../components/ui/feedback.js";
 import { sourceText } from "../../../components/ui/source-label.js";
 import { parseSource, sourceName } from "../../../lib/channels.js";
+import { EventIcon, EventParams, propertyEntries } from "../../../features/visitors/event-parts.js";
 import { clockTime, dayLabel, fullDateTime, localDayOf, seenAt } from "../../../features/visitors/format.js";
 import { ACTION_ICONS, OnlineDot, UserBadge, VisitorAvatar, visitorName } from "../../../features/visitors/parts.js";
 import { messages } from "../../../i18n/index.js";
@@ -27,8 +28,8 @@ const m = messages({
     online: "正在線上",
     onlineAt: "正在線上 · {page}",
     lastSeen: "最後出現 {at}",
-    visits: "造訪",
-    revenue: "營收",
+    visits: "全部造訪",
+    revenue: "累計營收",
     latest: "最近一次",
     place: "位置",
     browser: "瀏覽器",
@@ -57,8 +58,8 @@ const m = messages({
     online: "Online",
     onlineAt: "Online · {page}",
     lastSeen: "Last seen {at}",
-    visits: "Visits",
-    revenue: "Revenue",
+    visits: "All visits",
+    revenue: "Total revenue",
     latest: "Most recent",
     place: "Location",
     browser: "Browser",
@@ -351,20 +352,7 @@ function EventRow({ event, profile }: { readonly event: VisitorEvent; readonly p
   const tone = event.kind === "goal" ? "goal" : event.kind === "identify" ? "identify" : event.origin === "server" ? "server" : "plain";
   return (
     <li className="relative grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 pb-2.5">
-      <span
-        className={cx(
-          "relative z-[1] grid size-6 place-items-center rounded-full",
-          tone === "goal"
-            ? "bg-mist text-brand shadow-[inset_0_0_0_1px_var(--color-brand-line)]"
-            : tone === "identify"
-              ? "bg-tone-slate-bg text-tone-slate-fg shadow-[inset_0_0_0_1px_rgb(77_97_120/0.16)]"
-              : tone === "server"
-                ? "bg-well text-mute-2"
-                : "bg-white text-mute shadow-[inset_0_0_0_1px_var(--color-line-3)]",
-        )}
-      >
-        <Icon icon={icon} size={13} />
-      </span>
+      <EventIcon icon={icon} tone={tone} />
       <span className="flex min-w-0 items-baseline gap-2.5 whitespace-nowrap">
         <span className={cx("shrink-0 text-13.5 leading-5", event.kind === "goal" ? "font-medium text-brand-ink" : "text-ink")}>
           <EventTitle event={event} profile={profile} />
@@ -401,29 +389,10 @@ function EventTitle({ event, profile }: { readonly event: VisitorEvent; readonly
   }
 }
 
-/** The event's properties (and order), on a gray chip cut short; a click shows them all. */
+/** The event's properties, and its order when it has one. */
 function Params({ event }: { readonly event: VisitorEvent }) {
-  const [open, setOpen] = useState(false);
-  const entries: [string, string][] = Object.entries(event.properties).map(([key, value]) => [key, typeof value === "string" ? value : JSON.stringify(value)]);
+  const entries = propertyEntries(event.properties);
   if (event.revenue && event.kind !== "goal") entries.push(["revenue", formatMoney(event.revenue.amount, event.revenue.currency)]);
   if (event.revenue) entries.push(["order_id", event.revenue.orderId]);
-  if (entries.length === 0) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => setOpen((current) => !current)}
-      aria-expanded={open}
-      className={cx(
-        "min-w-0 rounded-md bg-well px-2 py-px text-left text-12 leading-[18px] text-mute-2 hover:bg-well-2",
-        open ? "whitespace-normal" : "max-w-[240px] truncate",
-      )}
-    >
-      {entries.map(([key, value], index) => (
-        <Fragment key={key}>
-          {index > 0 ? <span className="px-1 text-ghost">·</span> : null}
-          {key} <span className="text-ink-2">{value}</span>
-        </Fragment>
-      ))}
-    </button>
-  );
+  return <EventParams entries={entries} />;
 }

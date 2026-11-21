@@ -233,9 +233,20 @@ export const PopoverClose = BasePopover.Close;
 
 export const TooltipProvider = BaseTooltip.Provider;
 
-export function Tooltip({ content, children, side = "top" }: { readonly content: ReactNode; readonly children: ReactElement; readonly side?: "top" | "bottom" | "left" | "right" }) {
+/** A hint on hover; with `open` it shows only while that is true, to confirm what a click did (已複製). */
+export function Tooltip({
+  content,
+  children,
+  side = "top",
+  open,
+}: {
+  readonly content: ReactNode;
+  readonly children: ReactElement;
+  readonly side?: "top" | "bottom" | "left" | "right";
+  readonly open?: boolean | undefined;
+}) {
   return (
-    <BaseTooltip.Root>
+    <BaseTooltip.Root {...(open === undefined ? {} : { open })}>
       <BaseTooltip.Trigger render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner sideOffset={6} side={side} className="z-50">

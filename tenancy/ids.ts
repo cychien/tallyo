@@ -13,7 +13,6 @@ export type DashboardId = EntityId<"dashboard">;
 export type ApiKeyId = EntityId<"key">;
 export type InvitationId = EntityId<"invitation">;
 export type LinkId = EntityId<"link">;
-export type LinkOwnerId = EntityId<"owner">;
 export type ExperimentId = EntityId<"experiment">;
 
 /**
@@ -31,7 +30,6 @@ const PREFIX = {
   key: "key_",
   invitation: "inv_",
   link: "lnk_",
-  owner: "own_",
   experiment: "exp_",
 } as const;
 
@@ -51,7 +49,6 @@ export const reportIdSchema = idSchema("report");
 export const dashboardIdSchema = idSchema("dashboard");
 export const apiKeyIdSchema = idSchema("key");
 export const linkIdSchema = idSchema("link");
-export const linkOwnerIdSchema = idSchema("owner");
 export const experimentIdSchema = idSchema("experiment");
 
 export function newId<K extends Kind>(kind: K): EntityId<K> {

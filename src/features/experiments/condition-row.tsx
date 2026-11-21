@@ -1,9 +1,8 @@
 import { useActionQuery } from "@parlor/client/react";
-import { Cancel01Icon, PlusIcon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { keepPreviousData } from "@tanstack/react-query";
 
 import { type DimensionName, type Filter, OPERATORS, type Operator } from "../../../analytics/index.js";
-import { Icon } from "../../components/icon.js";
 import { IconButton } from "../../components/ui/button.js";
 import { Select, type SelectOption } from "../../components/ui/select.js";
 import { SuggestInput } from "../../components/ui/suggest-input.js";
@@ -22,7 +21,7 @@ const m = messages({
     regexPlaceholder: "例如 ^/blog/",
     choose: "選擇",
     remove: "移除條件",
-    add: "條件",
+    add: "新增條件",
   },
   en: {
     dimension: "Dimension",
@@ -32,7 +31,7 @@ const m = messages({
     regexPlaceholder: "e.g. ^/blog/",
     choose: "Choose",
     remove: "Remove condition",
-    add: "Condition",
+    add: "Add condition",
   },
 });
 
@@ -43,7 +42,6 @@ const DIMENSION_ORDER: readonly DimensionName[] = [
   "referrer",
   "search_keyword",
   "link",
-  "link_owner",
   "link_tag",
   "utm_source",
   "utm_medium",
@@ -68,11 +66,14 @@ export function ConditionList({
   conditions,
   onChange,
   invalid = false,
+  joiner,
 }: {
   readonly siteId: string;
   readonly conditions: readonly ConditionDraft[];
   readonly onChange: (conditions: readonly ConditionDraft[]) => void;
   readonly invalid?: boolean;
+  /** The word set before every condition after the first (且), saying they all must hold. */
+  readonly joiner?: string | undefined;
 }) {
   const set = (index: number, patch: Partial<ConditionDraft>) =>
     onChange(conditions.map((condition, i) => (i === index ? { id: condition.id, dimension: condition.dimension, op: condition.op, value: condition.value, ...patch } : condition)));
@@ -80,6 +81,7 @@ export function ConditionList({
     <div className="grid gap-1.5">
       {conditions.map((condition, index) => (
         <div key={condition.id} className="flex items-center gap-1.5">
+          {joiner && index > 0 ? <span className="w-5 shrink-0 text-center text-12 text-faint">{joiner}</span> : null}
           {condition.saved && !editable(condition.saved) ? (
             <SavedCondition filter={condition.saved} />
           ) : (
@@ -91,9 +93,8 @@ export function ConditionList({
       <button
         type="button"
         onClick={() => onChange([...conditions, emptyCondition(conditions.at(-1)?.dimension)])}
-        className="-ml-2 flex h-6 w-fit items-center gap-1.5 rounded-md px-2 text-12.5 font-medium text-mute outline-none hover:bg-well hover:text-ink focus-visible:shadow-focus"
+        className="flex h-6 w-fit items-center rounded-[4px] text-12.5 font-medium text-mute-2 outline-none hover:text-ink-2 focus-visible:shadow-focus"
       >
-        <Icon icon={PlusIcon} size={13} />
         {m("add")}
       </button>
     </div>
@@ -125,13 +126,13 @@ function ConditionRow({
   readonly invalid: boolean;
   readonly onChange: (patch: Partial<ConditionDraft>) => void;
 }) {
-  const picksId = (condition.dimension === "link" || condition.dimension === "link_owner") && (condition.op === "is" || condition.op === "is_not");
+  const picksLink = condition.dimension === "link" && (condition.op === "is" || condition.op === "is_not");
   return (
     <>
       <Select label={m("dimension")} value={condition.dimension} onChange={(dimension) => onChange({ dimension, value: "" })} options={DIMENSION_OPTIONS} className="w-[132px] shrink-0" />
       <Select label={m("op")} value={condition.op} onChange={(op) => onChange({ op })} options={OPERATOR_OPTIONS} className="w-[96px] shrink-0" />
-      {picksId ? (
-        <LinkValue siteId={siteId} dimension={condition.dimension as "link" | "link_owner"} value={condition.value} invalid={invalid} onChange={(value) => onChange({ value })} />
+      {picksLink ? (
+        <LinkValue siteId={siteId} value={condition.value} invalid={invalid} onChange={(value) => onChange({ value })} />
       ) : (
         <SuggestedValue siteId={siteId} condition={condition} invalid={invalid} onChange={(value) => onChange({ value })} />
       )}
@@ -161,22 +162,20 @@ function SuggestedValue({ siteId, condition, invalid, onChange }: { readonly sit
   );
 }
 
-/** A link or a link owner is stored by id, so it is picked from the site's list by name. */
+/** A short link is stored by id, so it is picked from the site's list by name. */
 function LinkValue({
   siteId,
-  dimension,
   value,
   invalid,
   onChange,
 }: {
   readonly siteId: string;
-  readonly dimension: "link" | "link_owner";
   readonly value: string;
   readonly invalid: boolean;
   readonly onChange: (value: string) => void;
 }) {
   const list = useActionQuery("listLinks", { siteId });
-  const options = dimension === "link" ? (list.data?.links ?? []).map((link) => ({ value: link.id as string, label: link.name })) : (list.data?.owners ?? []).map((owner) => ({ value: owner.id as string, label: owner.name }));
+  const options = (list.data?.links ?? []).flatMap((link) => (link.code !== null ? [{ value: link.id as string, label: link.name ?? link.code }] : []));
   return (
     <Select
       label={m("value")}

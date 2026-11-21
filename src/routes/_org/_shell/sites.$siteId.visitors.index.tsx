@@ -33,8 +33,8 @@ const m = messages({
     visitor: "訪客",
     latest: "最近事件",
     firstSource: "首次來源",
-    visits: "造訪",
-    revenue: "營收",
+    visits: "全部造訪",
+    revenue: "累計營收",
     lastSeen: "最後出現",
     summary: "第 {first}–{last} 位，共 {total} 位訪客",
     empty: "這段期間沒有訪客",
@@ -52,8 +52,8 @@ const m = messages({
     visitor: "Visitor",
     latest: "Latest event",
     firstSource: "First source",
-    visits: "Visits",
-    revenue: "Revenue",
+    visits: "All visits",
+    revenue: "Total revenue",
     lastSeen: "Last seen",
     summary: "{first}–{last} of {total} visitors",
     empty: "No visitors in this period",
@@ -86,7 +86,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/visitors/")({
     description:
       "The people who visited a site, latest first, under the page's range, filters and attribution: anonymous visitors (each browser) and " +
       "users the site identified, their devices merged. Each row shows who (user id or an anonymous visitor), where and on what, their latest " +
-      "page, event or completed goal, their first source, visits and revenue in the range, and when they were last seen (online now in green). " +
+      "page, event or completed goal, their first source, their visits and revenue over all history (as on their page), and when they were last seen (online now in green). " +
       "全部 / 匿名訪客 / 登入用戶 narrows to a kind; the search box matches user ids, pages and event names. A row opens the visitor's history.",
     views: [visitorsView],
   },
@@ -183,10 +183,10 @@ function VisitorTable({ siteId, list }: { readonly siteId: string; readonly list
   return (
     <Table className="min-w-[960px] table-fixed">
       <colgroup>
-        <col className="w-[29%]" />
+        <col className="w-[27%]" />
         <col className="w-[21%]" />
         <col className="w-[20%]" />
-        <col className="w-[7%]" />
+        <col className="w-[9%]" />
         <col className="w-[11%]" />
         <col className="w-[12%]" />
       </colgroup>
