@@ -16,7 +16,7 @@ import { handlePolarWebhook as handlePolarRevenueWebhook, POLAR_WEBHOOK_PATH, sy
 import { billingAccounts, revenueConnections, searchConsoleConnections } from "../schema/index.js";
 import { CALLBACK_PATH, completeConnect, syncSearchConsole } from "../search-console/index.js";
 import { demoToken, type OrgId } from "../tenancy/index.js";
-import { attachHost, type Platform, platform } from "./index.js";
+import { attachHost, type Platform, platform, settleBackground } from "./index.js";
 import { liveAnnouncer, sitesByChId } from "./live.js";
 
 /**
@@ -55,6 +55,7 @@ export function tallyoRoutes(): ServerPlugin {
         announce: (scope, tags) => host.announce(scope, tags),
       });
       return {
+        settle: settleBackground,
         routes: [
           {
             method: "GET",

@@ -11,7 +11,7 @@ import { createScopeResolver } from "./tenancy/index.js";
 
 const database = await createDatabase({ migrationsFolder: "migrations" });
 
-export default createServer({
+export default createServer(() => ({
   actions: registry,
   database,
   scope: createScopeResolver(() => database.db),
@@ -21,4 +21,4 @@ export default createServer({
   visible: (caller, request) => visibleActions(caller, request, () => database.db),
   // D38: keys never wait for an approval nobody can give; an unattended key's owner waived it.
   confirmation: confirmationFor,
-});
+}));
