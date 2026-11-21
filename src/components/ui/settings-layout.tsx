@@ -1,5 +1,5 @@
 import { createLink } from "@tanstack/react-router";
-import { type AnchorHTMLAttributes, forwardRef, type MouseEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { type AnchorHTMLAttributes, forwardRef, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import { cx } from "../../lib/cx.js";
 
@@ -83,24 +83,13 @@ const NavAnchor = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorE
 /** A nav entry that is a route; the router marks the active one. */
 export const SettingsNavLink = createLink(NavAnchor);
 
-/** A nav entry that scrolls to a section of the same page. */
-export function SettingsNavAnchor({ target, active, onJump, children }: { readonly target: string; readonly active: boolean; readonly onJump?: (target: string) => void; readonly children: ReactNode }) {
-  const jump = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    onJump?.(target);
-    const section = document.getElementById(target);
-    if (!section) return;
-    const nav = event.currentTarget.closest("nav");
-    const tabs = nav !== null && getComputedStyle(nav).display === "flex";
-    const offset = tabs ? nav.getBoundingClientRect().height + 16 : 24;
-    const scroller = section.closest<HTMLElement>("[data-page-scroller]");
-    if (scroller) scroller.scrollTo({ top: section.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - offset, behavior: "smooth" });
-    else window.scrollTo({ top: section.getBoundingClientRect().top + window.scrollY - offset, behavior: "smooth" });
-  };
+/** A labeled run of cards within a pane. */
+export function SettingsGroup({ label, children }: { readonly label: ReactNode; readonly children: ReactNode }) {
   return (
-    <NavAnchor href={`#${target}`} onClick={jump} data-status={active ? "active" : undefined} aria-current={active ? "location" : undefined}>
+    <section className="grid gap-2.5">
+      <h3 className="px-0.5 text-12.5 font-medium text-mute-2">{label}</h3>
       {children}
-    </NavAnchor>
+    </section>
   );
 }
 

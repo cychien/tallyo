@@ -1,7 +1,7 @@
 import type { ClickHouseHttp } from "../clickhouse/index.js";
 import type { ReferenceData, ReferenceEvent } from "../analytics/reference.js";
 import type { GoalRecord } from "../analytics/resolve.js";
-import type { Channel, Currency, Geo, IngestEnvelope, IngestEvent, TrackedEvent } from "../ingest/index.js";
+import type { Channel, ClientStamp, Currency, Geo, IngestEnvelope, IngestEvent, TrackedEvent } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteHandle, SiteId } from "../tenancy/index.js";
 import { toRow, type WriteOptions, writeEnvelopes } from "../workers/pipeline/consumer.js";
 import type { EventInsertRow } from "../clickhouse/index.js";
@@ -35,6 +35,8 @@ export interface Visit {
   readonly landing?: string;
   /** The tracking link the visit entered through (`_tl`). */
   readonly link?: string;
+  /** The visitor's browser, OS and device class, as the collector reads them from the user agent. */
+  readonly client?: ClientStamp;
   readonly geo?: Geo;
   readonly hostname?: string;
   readonly events?: readonly VisitEvent[];
@@ -43,6 +45,7 @@ export interface Visit {
 }
 
 const TAIPEI: Geo = { country: "TW", region: "TW-TPE", city: "Taipei" };
+const DESKTOP_CHROME: ClientStamp = { browser: "Chrome", os: "macOS", device: "Desktop" };
 let counter = 0;
 const uuid = () => {
   counter++;
@@ -88,6 +91,7 @@ export class Seed {
           keyword: visit.keyword ?? "",
           landingPage: landing,
           link: visit.link ?? "",
+          client: visit.client ?? DESKTOP_CHROME,
         },
         hostname: visit.hostname ?? "shop.example.com",
         path: event.path ?? landing,
@@ -171,7 +175,8 @@ export async function referenceData(
        toString(session_entry_utm_source) AS session_entry_utm_source, toString(session_entry_utm_medium) AS session_entry_utm_medium,
        toString(session_entry_utm_campaign) AS session_entry_utm_campaign, toString(session_entry_utm_content) AS session_entry_utm_content,
        session_entry_utm_term, session_entry_keyword, toString(session_landing_page) AS session_landing_page,
-       toString(session_entry_link) AS session_entry_link, toString(country) AS country, toString(region) AS region, toString(city) AS city,
+       toString(session_entry_link) AS session_entry_link, toString(session_browser) AS session_browser,
+       toString(session_os) AS session_os, toString(session_device) AS session_device, toString(country) AS country, toString(region) AS region, toString(city) AS city,
        toFloat64(revenue) AS revenue, toString(currency) AS currency, order_id, properties
      FROM site_events(site_id = ${site.chId})`,
     new Map(),

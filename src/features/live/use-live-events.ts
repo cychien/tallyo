@@ -1,62 +1,88 @@
-import { useActionQuery } from "@parlor/client/react";
-import { useEffect, useState } from "react";
+import { actionQueryOptions, useActionClient, useActionQuery } from "@parlor/client/react";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 
-import type { LiveEvent } from "../../../analytics/index.js";
+import type { LiveEvent, LiveEvents } from "../../../analytics/index.js";
 
-/** How often events past the window are dropped between answers, without asking the server. */
-const AGE_EVERY_MS = 15_000;
-/** The most events kept on screen; older ones drop off the bottom. */
-const KEPT = 500;
+/** The most events added on top before the oldest of them drop off, so a tab left open stays light. */
+const KEPT_LIVE = 1_000;
 
 export interface LiveEventsState {
-  /** Newest first, only those received since the page opened and within the server's window (5 minutes). */
+  /** Newest first: what arrived while the page was open, then the last 15 minutes as far as it was scrolled. */
   readonly events: readonly LiveEvent[];
-  /** Only until the first answer; later answers never bring the placeholder back. */
+  /** Only until the first page; later answers never bring the placeholder back. */
   readonly loading: boolean;
   readonly error: unknown;
+  /** Whether events further back in the window are left to load. */
+  readonly hasMore: boolean;
+  readonly loadingMore: boolean;
+  readonly loadMore: () => void;
 }
 
 /**
- * Reads `getLiveEvents`, which the server announces whenever the site receives events, so it asks
- * again only then. The query stays the same one, since a cursor in its input would make every
- * answer ask again. The first answer's server time marks when the page opened: events received
- * before it are never shown, and events past the server's window age out on the server's clock.
+ * The last 15 minutes of a site's events a page at a time, the next page loaded when asked (the list
+ * scrolled to its end). The newest page is asked again only when the server announces that the site
+ * received events; what it brings is added on top. When it is full and no longer reaches the newest
+ * event held, the events in between are asked for from the previous answer's `next`, so a burst
+ * larger than a page leaves no gap.
  */
 export function useLiveEvents(siteId: string): LiveEventsState {
-  const [events, setEvents] = useState<readonly LiveEvent[]>([]);
-  const [openedAt, setOpenedAt] = useState<string | undefined>(undefined);
-  const [clock, setClock] = useState<{ readonly skewMs: number; readonly windowMinutes: number } | undefined>(undefined);
-  const query = useActionQuery("getLiveEvents", { siteId }, { gcTime: 0, retry: false });
+  const client = useActionClient();
+  const queryClient = useQueryClient();
+  const first = useActionQuery("getLiveEvents", { siteId }, { gcTime: 0, retry: false });
+  const [cursors, setCursors] = useState<readonly string[]>([]);
+  const older = useQueries({
+    queries: cursors.map((before) => ({ ...actionQueryOptions({ client, queryClient }, "getLiveEvents", { siteId, before }), gcTime: 0, retry: false })),
+  });
+  const pages = [first.data, ...older.map((query) => query.data as LiveEvents | undefined)];
+  const last = pages.at(-1);
+  const loadingMore = older.some((query) => query.isPending);
+
+  const [arrived, setArrived] = useState<readonly LiveEvent[]>([]);
+  const previous = useRef<LiveEvents | undefined>(undefined);
 
   useEffect(() => {
-    if (!query.data) return;
-    const { events: incoming, windowMinutes, asOf } = query.data;
-    const opened = openedAt ?? asOf;
-    if (!openedAt) setOpenedAt(asOf);
-    setClock({ skewMs: Date.parse(asOf) - Date.now(), windowMinutes });
-    const windowStart = new Date(Date.parse(asOf) - windowMinutes * 60_000).toISOString();
-    setEvents((current) => merge(current, incoming, windowStart > opened ? windowStart : opened));
-  }, [query.data, openedAt]);
+    const page = first.data;
+    const before = previous.current;
+    if (!page || page === before) return;
+    previous.current = page;
+    if (!before) return;
+    setArrived((current) => addOnTop(current, page.events));
+    const newestHeld = before.events[0]?.receivedAt;
+    const oldestNew = page.events.at(-1)?.receivedAt;
+    if (!page.older || !newestHeld || !oldestNew || oldestNew <= newestHeld) return;
+    let cancelled = false;
+    void queryClient
+      .fetchQuery({ ...actionQueryOptions({ client, queryClient }, "getLiveEvents", { siteId, since: before.next }), gcTime: 0, retry: false })
+      .then((between) => !cancelled && setArrived((current) => addOnTop(current, (between as LiveEvents).events)))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [first.data, client, queryClient, siteId]);
 
-  useEffect(() => {
-    if (!openedAt || !clock) return;
-    const timer = setInterval(() => {
-      const windowStart = new Date(Date.now() + clock.skewMs - clock.windowMinutes * 60_000).toISOString();
-      setEvents((current) => merge(current, [], windowStart > openedAt ? windowStart : openedAt));
-    }, AGE_EVERY_MS);
-    return () => clearInterval(timer);
-  }, [openedAt, clock]);
-
-  return { events, loading: !openedAt && !query.error, error: query.error };
+  const events = newestFirst([...arrived, ...pages.flatMap((page) => page?.events ?? [])]);
+  return {
+    events,
+    loading: first.isPending,
+    error: first.error ?? older.find((query) => query.error)?.error ?? null,
+    hasMore: Boolean(last?.older),
+    loadingMore,
+    loadMore: () => {
+      if (last?.older && !loadingMore && !cursors.includes(last.older)) setCursors([...cursors, last.older]);
+    },
+  };
 }
 
-/** Adds the events not yet held and drops those received before `cutoff`; the same array when nothing changes. */
-function merge(current: readonly LiveEvent[], incoming: readonly LiveEvent[], cutoff: string): readonly LiveEvent[] {
+/** `incoming` not yet held, on top of `current`; the same array when there is none. */
+function addOnTop(current: readonly LiveEvent[], incoming: readonly LiveEvent[]): readonly LiveEvent[] {
   const seen = new Set(current.map((event) => event.id));
-  const fresh = incoming.filter((event) => !seen.has(event.id) && event.receivedAt >= cutoff);
-  const kept = current.filter((event) => event.receivedAt >= cutoff);
-  if (fresh.length === 0 && kept.length === current.length) return current;
-  return [...fresh, ...kept]
-    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.id.localeCompare(a.id))
-    .slice(0, KEPT);
+  const fresh = incoming.filter((event) => !seen.has(event.id));
+  return fresh.length === 0 ? current : [...fresh, ...current].slice(0, KEPT_LIVE);
+}
+
+/** Each event once, newest first by when it was received. */
+function newestFirst(events: readonly LiveEvent[]): readonly LiveEvent[] {
+  const byId = new Map(events.map((event) => [event.id, event]));
+  return [...byId.values()].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || b.id.localeCompare(a.id));
 }

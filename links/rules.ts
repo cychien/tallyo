@@ -1,6 +1,7 @@
 import { LINK_PARAM, registrableDomain } from "../ingest/index.js";
 import { randomBase62 } from "../tenancy/index.js";
 import type { LinkUtm } from "../schema/index.js";
+import { destinationUrl, normalizeUtmValue, UTM_FIELDS, utmUrl } from "./utm.js";
 
 export const SHORT_DOMAIN = "tallyo.link";
 
@@ -52,24 +53,10 @@ export function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/**
- * A destination as entered: a full http(s) URL, or a path on the site's domain. Returns the URL
- * without the link's own parameter, or undefined when it is neither.
- */
+/** A destination as entered (a full http(s) URL or a path on the site), without the link's own parameter; undefined when it is neither. */
 export function parseDestination(input: string, siteDomain: string): URL | undefined {
-  const text = input.trim();
-  if (/^[a-z][a-z0-9+.-]*:/i.test(text) && !/^https?:\/\//i.test(text)) return undefined;
-  const candidate = /^https?:\/\//i.test(text) ? text : `https://${siteDomain.replace(/^https?:\/\//i, "").replace(/\/+$/, "")}/${text.replace(/^\/+/, "")}`;
-  let url: URL;
-  try {
-    url = new URL(candidate);
-  } catch {
-    return undefined;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-  if (url.username || url.password) return undefined;
-  url.searchParams.delete(LINK_PARAM);
-  url.hash = url.hash === "#" ? "" : url.hash;
+  const url = destinationUrl(input, siteDomain);
+  url?.searchParams.delete(LINK_PARAM);
   return url;
 }
 
@@ -82,34 +69,18 @@ export function allowedHost(host: string, siteDomain: string, reportedHosts: rea
   return reportedHosts.some((reported) => bare(reported) === target);
 }
 
-const UTM_FIELDS = ["source", "medium", "campaign", "content", "term"] as const satisfies readonly (keyof LinkUtm)[];
-
-/**
- * Where a click lands: the destination with the link's UTM and its id added. UTM the link sets
- * replace the destination's own; a link without UTM leaves the destination's untouched. A link
- * with UTM but no source or medium gets `tallyo` / `link` for the missing one, because analytics
- * tools read a visit with a campaign but no source as Direct.
- */
+/** Where a short link's click lands: the destination with the link's UTM and its id added. */
 export function targetUrl(destination: string, utm: LinkUtm, linkId: string): string {
-  const url = new URL(destination);
-  const set = UTM_FIELDS.filter((field) => (utm[field] ?? "") !== "");
-  if (set.length > 0) {
-    for (const field of UTM_FIELDS) {
-      const value = utm[field];
-      if (value) url.searchParams.set(`utm_${field}`, value);
-    }
-    if (!utm.source && !url.searchParams.get("utm_source")) url.searchParams.set("utm_source", "tallyo");
-    if (!utm.medium && !url.searchParams.get("utm_medium")) url.searchParams.set("utm_medium", "link");
-  }
+  const url = utmUrl(destination, utm);
   url.searchParams.set(LINK_PARAM, linkId);
   return url.toString();
 }
 
-/** Trimmed UTM with empty fields dropped. */
+/** UTM as stored: each value normalized, empty fields dropped. */
 export function cleanUtm(utm: { readonly [K in keyof LinkUtm]?: string | undefined }): LinkUtm {
   const out: Record<string, string> = {};
   for (const field of UTM_FIELDS) {
-    const value = utm[field]?.trim();
+    const value = normalizeUtmValue(utm[field] ?? "");
     if (value) out[field] = value;
   }
   return out as LinkUtm;

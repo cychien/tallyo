@@ -16,7 +16,7 @@ import { CURRENCIES, CURRENCY_NAMES, timezoneOptions } from "../../../lib/site-o
 
 const m = messages({
   "zh-TW": {
-    title: "一般",
+    title: "網站資料",
     description: "網站的頭像、名稱、網域，以及報表的時區與幣別。",
     adminsOnly: "只有管理員和擁有者可以修改網站設定",
     save: "儲存",
@@ -30,7 +30,7 @@ const m = messages({
     currencyHint: "其他幣別的營收依當天匯率換算成這個幣別。",
   },
   en: {
-    title: "General",
+    title: "Site details",
     description: "The site's avatar, name and domain, and the timezone and currency for reports.",
     adminsOnly: "Only admins and owners can change site settings",
     save: "Save",

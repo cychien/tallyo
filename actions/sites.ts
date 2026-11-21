@@ -104,12 +104,6 @@ const settings = {
     .describe("Hosts (and their subdomains) whose visits never count as a source, added to the built-in gateways and logins"),
 };
 
-export const COLLECT_ORIGIN = "https://t.gettallyo.com";
-
-function collectOrigin(): string {
-  return (process.env.COLLECT_ORIGIN ?? COLLECT_ORIGIN).replace(/\/+$/, "");
-}
-
 type SiteRow = typeof sites.$inferSelect;
 type SiteWithAvatar = { readonly site: SiteRow; readonly avatarHash: string | null };
 
@@ -141,7 +135,7 @@ async function detailOf(db: Database, found: SiteWithAvatar): Promise<SiteDetail
         .where(and(eq(goals.scope, row.scope), eq(goals.siteId, row.id), inArray(goals.id, pinned), isNull(goals.deletedAt)))
     : [];
   const liveIds = new Set(live.map((goal) => goal.id));
-  const origin = collectOrigin();
+  const origin = platform().collectOrigin;
   return {
     ...summaryOf(found, await collectingOf(db, row.scope)),
     excludedIps: row.excludedIps,

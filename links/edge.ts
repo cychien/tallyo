@@ -1,5 +1,5 @@
 import type { Database } from "@parlor/data";
-import { eq, inArray, isNull, lt, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 
 import { type LinkNamespace, type LinkRoute, linkNamespaceKey, linkRouteKey } from "../ingest/index.js";
 import type { Platform } from "../platform/index.js";
@@ -8,7 +8,7 @@ import { targetUrl } from "./rules.js";
 
 /**
  * The link Worker's copy of the links, derived, never edited: one namespace entry per site code
- * (current and retired) and one route entry per link. Actions publish what they change inside
+ * (current and retired) and one route entry per short link. Actions publish what they change inside
  * their transaction; the minute sweep (`publishPendingLinks`) writes whatever a crash or a failed
  * KV write left unpublished, found by `publishedAt` lagging the row.
  */
@@ -24,7 +24,7 @@ export async function publishLinks(db: Database, platform: Platform, ids: readon
     .select({ link: links, chId: sites.chId })
     .from(links)
     .innerJoin(sites, eq(sites.id, links.siteId))
-    .where(inArray(links.id, [...ids]));
+    .where(and(inArray(links.id, [...ids]), isNotNull(links.code)));
   await writeRoutes(db, platform, rows);
 }
 
@@ -37,7 +37,7 @@ export async function publishPendingLinks(db: Database, platform: Platform): Pro
       .select({ link: links, chId: sites.chId })
       .from(links)
       .innerJoin(sites, eq(sites.id, links.siteId))
-      .where(or(isNull(links.publishedAt), lt(links.publishedAt, links.updatedAt)))
+      .where(and(isNotNull(links.code), or(isNull(links.publishedAt), lt(links.publishedAt, links.updatedAt))))
       .limit(SWEEP_LIMIT),
   ]);
   await writeCodes(db, platform, codes);
@@ -56,7 +56,7 @@ async function writeCodes(db: Database, platform: Platform, codes: readonly (typ
 
 async function writeRoutes(db: Database, platform: Platform, rows: readonly { readonly link: typeof links.$inferSelect; readonly chId: number }[]): Promise<void> {
   if (rows.length === 0) return;
-  await Promise.all(rows.map(({ link, chId }) => platform.edge.put(linkRouteKey(link.siteId, link.code), JSON.stringify(routeOf(link, chId)))));
+  await Promise.all(rows.flatMap(({ link, chId }) => (link.code ? [platform.edge.put(linkRouteKey(link.siteId, link.code), JSON.stringify(routeOf(link, chId)))] : [])));
   const publishedAt = platform.now();
   await db
     .update(links)

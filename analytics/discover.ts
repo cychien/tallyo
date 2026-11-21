@@ -112,7 +112,6 @@ WHERE ${window} AND e.session_entry_link != '' GROUP BY name`,
   for (const link of catalog.links) {
     const events = eventsOf.get(link.id) ?? 0;
     if (dimension === "link") add(link.id, link.name, events);
-    else if (dimension === "link_owner") add(link.ownerId, link.ownerName, events);
     else for (const tag of link.tags) add(tag, tag, events);
   }
   return [...totals.entries()]

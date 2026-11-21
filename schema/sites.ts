@@ -40,6 +40,8 @@ export const sites = pgTable(
     pinnedGoalIds: jsonb("pinned_goal_ids").$type<string[]>().notNull().default([]),
     /** SHA-256 hex of server ingest secrets; two while rotating. */
     ingestSecretHashes: jsonb("ingest_secret_hashes").$type<string[]>().notNull().default([]),
+    /** SHA-256 hex of the secret the app derives to send a revenue connection's orders (revenue/ingest-key.ts); null with none. */
+    revenueIngestHash: text("revenue_ingest_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** Stops collection and frees the plan's seat; reports are hidden and the data kept until it is restored. */
     archivedAt: timestamp("archived_at", { withTimezone: true }),

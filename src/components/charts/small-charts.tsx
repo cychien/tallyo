@@ -22,6 +22,48 @@ export function Sparkline({ values, color = "var(--color-brand)", width = 52, he
   );
 }
 
+/**
+ * Several tiny lines on one shared scale, each ending in a dot: an experiment's variants side by
+ * side. A null value leaves a gap before a line's first point; a line of one point is its dot.
+ */
+export function MultiSparkline({
+  series,
+  width = 132,
+  height = 36,
+  className,
+}: {
+  /** A `dashed` line is a reference, such as an average, and ends without a dot. */
+  readonly series: readonly { readonly values: readonly (number | null)[]; readonly color: string; readonly dashed?: boolean }[];
+  readonly width?: number;
+  readonly height?: number;
+  readonly className?: string | undefined;
+}) {
+  const all = series.flatMap((line) => line.values.filter((value): value is number => value !== null));
+  const length = Math.max(0, ...series.map((line) => line.values.length));
+  const max = Math.max(...all);
+  const min = Math.min(...all);
+  const span = max - min || 1;
+  const x = (index: number) => (length < 2 ? width / 2 : 3 + (index / (length - 1)) * (width - 6));
+  const y = (value: number) => height - 3 - ((value - min) / span) * (height - 6);
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={className} aria-hidden>
+      <line x1="0" y1={height - 0.5} x2={width} y2={height - 0.5} stroke="var(--color-line-2)" />
+      {series.map((line, order) => {
+        const points = line.values.flatMap((value, index) => (value === null ? [] : [[x(index), y(value)] as const]));
+        if (points.length === 0) return null;
+        const last = points[points.length - 1]!;
+        const path = points.map(([px, py], index) => `${index ? "L" : "M"}${px.toFixed(1)} ${py.toFixed(1)}`).join(" ");
+        return (
+          <g key={order}>
+            <path d={path} fill="none" stroke={line.color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={line.dashed ? "3 3" : undefined} />
+            {line.dashed && points.length > 1 ? null : <circle cx={last[0]} cy={last[1]} r="2.4" fill={line.color} />}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 /** Minute bars for the live tile: the last bar is the current minute, in full brand green. */
 export function MinuteBars({ values, className }: { readonly values: readonly number[]; readonly className?: string | undefined }) {
   const max = Math.max(1, ...values);

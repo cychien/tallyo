@@ -46,15 +46,17 @@ export function Autocomplete({
     <BaseAutocomplete.Root
       items={items as AutocompleteItem[]}
       value={value}
-      onValueChange={(next) => onChange(next)}
+      // Base UI clears the text on Escape once the list is closed; here the text is the value, so Escape only closes the list.
+      onValueChange={(next, details) => {
+        if (details.reason !== "escape-key") onChange(next);
+      }}
       itemToStringValue={(item: AutocompleteItem) => item.value}
       openOnInputClick
       limit={limit}
     >
       <BaseAutocomplete.InputGroup
         className={cx(
-          "flex h-9 min-w-0 items-center gap-2 rounded-field bg-white px-3 text-13.5 text-ink shadow-field transition-shadow focus-within:shadow-focus",
-          invalid && "shadow-[inset_0_0_0_1px_var(--color-danger)]",
+          "flex h-9 min-w-0 items-center gap-2 rounded-field bg-white px-3 text-13.5 text-ink shadow-field transition-shadow focus-within:shadow-focus has-[[aria-invalid=true]]:shadow-[inset_0_0_0_1px_var(--color-danger)]",
           className,
         )}
       >

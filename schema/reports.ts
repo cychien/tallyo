@@ -7,7 +7,7 @@ import { siteScopeFk } from "./sites.js";
  * The app card a chart was saved from, so the report draws it as that card with its tabs and
  * selects; `map` is the regions card on its map tab, the one card a definition cannot tell apart.
  */
-export const CHART_VIEWS = ["acquisition", "map", "geo", "heatmap", "pages", "events"] as const;
+export const CHART_VIEWS = ["acquisition", "map", "geo", "heatmap", "pages", "devices", "events"] as const;
 export type ChartView = (typeof CHART_VIEWS)[number];
 
 /** One chart of a saved report: its title, its definition as written, and the card it came from. */

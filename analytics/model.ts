@@ -180,7 +180,7 @@ function checkAgainstCatalog(
     context.addIssue({
       code: "custom",
       path: ["report", "breakdown"],
-      message: "A funnel cannot break down by link_tag, because one visit counts under every tag of its link; break down by link_owner or link, or filter by link_tag",
+      message: "A funnel cannot break down by link_tag, because one visit counts under every tag of its link; break down by link, or filter by link_tag",
     });
   }
   if (report.kind === "ranking" && report.sort !== undefined) {

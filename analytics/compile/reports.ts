@@ -194,12 +194,12 @@ function dayBucket(interval: "day" | "week" | "month", day: Sql): Sql {
   return sql`toString(${start})`;
 }
 
-/** The bucket a row falls in, named as the series names it (`intervals.ts`). */
-function bucketExpr(interval: Interval, timezone: string): Sql {
+/** The bucket an instant (by default the row's `ts`) falls in, named as the series names it (`intervals.ts`). */
+export function bucketExpr(interval: Interval, timezone: string, ts: Sql = raw("ts")): Sql {
   const tz = p.string(timezone);
-  if (interval === "hour") return sql`formatDateTime(toStartOfHour(ts, ${tz}), '%Y-%m-%dT%H:00', ${tz})`;
-  if (interval === "minute") return sql`formatDateTime(toStartOfMinute(ts, ${tz}), '%Y-%m-%dT%H:%i', ${tz})`;
-  const date = sql`toDate(ts, ${tz})`;
+  if (interval === "hour") return sql`formatDateTime(toStartOfHour(${ts}, ${tz}), '%Y-%m-%dT%H:00', ${tz})`;
+  if (interval === "minute") return sql`formatDateTime(toStartOfMinute(${ts}, ${tz}), '%Y-%m-%dT%H:%i', ${tz})`;
+  const date = sql`toDate(${ts}, ${tz})`;
   const start = interval === "day" ? date : interval === "week" ? sql`toMonday(${date})` : sql`toStartOfMonth(${date})`;
   return sql`toString(${start})`;
 }

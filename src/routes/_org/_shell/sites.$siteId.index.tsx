@@ -18,7 +18,7 @@ import { Freshness } from "../../../features/report/freshness.js";
 import { isRate, metricRefOf } from "../../../features/report/metrics.js";
 import { usePreviousReport, useSiteReport, useWideTrend } from "../../../features/report/queries.js";
 import { isSettling } from "../../../features/report/settling.js";
-import { COMPARE_KEYS, intervalOf, RANGE_KEYS, RANGE_LABELS, type ReportSearch } from "../../../features/report/search.js";
+import { comparesPrevious, intervalOf, parseRange, RANGE_DOC, rangeLabel, type ReportSearch } from "../../../features/report/search.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
 import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
@@ -33,19 +33,18 @@ type FunnelReport = Extract<QueryInput["report"], { kind: "funnel" }>;
 const overviewView = defineAgentView({
   name: "overview",
   description:
-    "The site overview's settings. range: today, yesterday, 7d, 30d, 90d, this_month, last_month, 12mo or all_time. " +
-    "compare: previous (each number shows its change against the period just before, and the chart draws that period dashed) or none. " +
+    `The site overview's settings. range: ${RANGE_DOC}. Every number shows its change against the period just before, and the chart draws that period dashed, ` +
+    "except over all_time. " +
     "attribution: last_non_direct, first_touch or converting_session. The chart's bucket follows the range (hourly for today " +
     "and yesterday, daily up to 90 days, weekly beyond). metric: the KPI the chart plots, one of visitors, revenue, paying_visitors, " +
     "revenue_rate, revenue_per_visitor, bounce_rate, or goal:<goalId>:conversions for a goal pinned to the overview. Set them to change what the page shows; " +
     "the numbers come from the query tool with the same arguments.",
   schema: z.object({
-    range: z.enum(RANGE_KEYS),
-    compare: z.enum(COMPARE_KEYS),
+    range: z.string(),
     attribution: z.enum(ATTRIBUTION_MODELS),
     metric: z.string(),
   }),
-  writable: ["range", "compare", "attribution", "metric"],
+  writable: ["range", "attribution", "metric"],
 });
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/")({
@@ -81,13 +80,13 @@ function Overview() {
   const canAdmin = useCanAdmin();
   const funnel = funnels.find((report) => report.id === chosenFunnel) ?? funnels[0];
   const interval = intervalOf(search);
-  const comparing = search.compare === "previous" && search.range !== "all_time";
+  const comparing = comparesPrevious(search.range);
 
   const { ref } = useAgentView(overviewView, {
-    get: () => ({ range: search.range, compare: search.compare, attribution: search.attribution, metric }),
+    get: () => ({ range: search.range, attribution: search.attribution, metric }),
     set: (next) => {
       if (tiles.has(next.metric as MetricKey)) setMetric(next.metric as MetricKey);
-      update({ range: next.range, compare: next.compare, attribution: next.attribution });
+      update({ range: parseRange(next.range) ?? search.range, attribution: next.attribution });
     },
   });
 
@@ -146,7 +145,7 @@ function Overview() {
             metric={metric}
             onMetric={setMetric}
             interval={interval}
-            rangeLabel={RANGE_LABELS[search.range]}
+            rangeLabel={rangeLabel(search.range)}
             stale={isSettling(trend) || isSettling(previousTrend)}
           />
           <div className="grid items-stretch gap-4 @5xl/main:grid-cols-[minmax(0,1fr)_340px]">

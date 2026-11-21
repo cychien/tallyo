@@ -16,8 +16,9 @@ function harness(entries: Readonly<Record<string, unknown>> = { [linkNamespaceKe
     CLICKS: { send: async (body) => void sent.push(body) },
   };
   const ctx = { waitUntil: (work: Promise<unknown>) => void waits.push(work), passThroughOnException: () => {} } as unknown as ExecutionContext;
-  const get = async (path: string, headers: Record<string, string> = { "user-agent": SAFARI }, method = "GET") => {
-    const response = await link.fetch(new Request(`https://tallyo.link${path}`, { method, headers }), env, ctx);
+  const get = async (path: string, headers: Record<string, string> = { "user-agent": SAFARI }, method = "GET", asn = 3462) => {
+    const request = Object.assign(new Request(`https://tallyo.link${path}`, { method, headers }), { cf: { asn } });
+    const response = await link.fetch(request, env, ctx);
     await Promise.all(waits);
     return response;
   };
@@ -50,6 +51,18 @@ describe("link Worker", () => {
     expect((await get("/senshop/mia", { "user-agent": SAFARI, "sec-purpose": "prefetch" })).status).toBe(302);
     expect((await get("/senshop/mia", { "user-agent": SAFARI }, "HEAD")).status).toBe(302);
     expect(sent).toEqual([]);
+  });
+
+  test("a browser-looking click from a hosting network (a mail link scanner on Azure) redirects without counting", async () => {
+    const { get, sent } = harness();
+    expect((await get("/senshop/mia", { "user-agent": SAFARI }, "GET", 8075)).status).toBe(302);
+    expect(sent).toEqual([]);
+  });
+
+  test("a person in Pinterest's in-app browser is counted", async () => {
+    const { get, sent } = harness();
+    await get("/senshop/mia", { "user-agent": `${SAFARI} [Pinterest/iOS]` });
+    expect(sent).toHaveLength(1);
   });
 
   test("lookups, unknown codes included, are held in isolate memory, so repeats read KV no more", async () => {

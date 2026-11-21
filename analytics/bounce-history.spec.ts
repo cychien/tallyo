@@ -25,6 +25,7 @@ import { resolveQuery } from "./resolve.js";
 const SITE = 46;
 const UNMOVED = 47;
 const NOW = new Date("2026-11-05T04:00:00Z");
+const CLIENT_COLUMNS = ["session_browser", "session_os", "session_device"];
 const BOUNCE = splitStatements(migrationFiles().find((file) => file.id === "0020_bounce")!.sql);
 
 let ch: TestClickHouse;
@@ -38,6 +39,10 @@ async function writeUnmoved(seed: Seed): Promise<void> {
 
 beforeAll(async () => {
   ch = await testClickHouse({ through: "0019_tracking_links" });
+  // Today's pipeline writes the client columns 0021 adds; the tables it writes and reads take them early (0021 adds them IF NOT EXISTS).
+  for (const table of ["events", "events_v2", "recent_browser_events"]) {
+    await ch.owner.command(`ALTER TABLE ${table} ${CLIENT_COLUMNS.map((column) => `ADD COLUMN IF NOT EXISTS ${column} LowCardinality(String)`).join(", ")}`);
+  }
   pipeline = await createRoleUser(ch, "tallyo_pipeline");
   await createRoleUser(ch, "tallyo_analytics");
   await ch.owner.insert("site_calendars", calendarRows(SITE, { timezone: "Asia/Taipei", gen: 1 }, new Date(Date.now() - 60 * 60_000)));

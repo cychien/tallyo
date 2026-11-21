@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 
+import { createTallyo } from "../sdk/server.js";
+
 import type { OrgId } from "../tenancy/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
 import { applySubscription } from "./account.js";
@@ -26,7 +28,7 @@ const polar: PolarApi = {
 
 beforeAll(async () => {
   process.env.POLAR_PRODUCT_GROWTH = "prod_growth";
-  app = await startApp({ polar });
+  app = await startApp({ polar, selfTracking: createTallyo({ key: `sk_pk_selftest_${"s".repeat(40)}`, fetch: async () => Response.json({ accepted: 0, rejected: [] }, { status: 202 }) }) });
   await addUsers(app.db, { id: "owner", email: "owner@shop.test" });
 }, 60_000);
 
@@ -78,4 +80,14 @@ test("a subscription Polar charges in another currency moves the org to it; one 
   expect(await prices(orgId)).toEqual(["NT$290", "NT$890", "NT$2,490"]);
   await applySubscription(app.db, snapshot(null, 2));
   expect(await prices(orgId)).toEqual(["NT$290", "NT$890", "NT$2,490"]);
+});
+
+test("a checkout carries the buyer's visit on Tallyo's own site, so the website's Polar connection joins the order to it", async () => {
+  const orgId = (await app.as("owner").call("createOrg", { name: "Visited Shop" })).id;
+  const anonId = "0190f1c2-0000-7000-8000-0000000000a1";
+  const sessionId = "0190f1c2-0000-7000-8000-0000000000b2";
+  checkouts.length = 0;
+  await app.as("owner", orgId, { cookie: `other=1; tly_pk_selftest=${anonId}.${sessionId}` }).call("startCheckout", { planId: "growth" });
+  await app.as("owner", orgId).call("startCheckout", { planId: "growth" });
+  expect(checkouts.map((checkout) => checkout.visitorRef)).toEqual([`${anonId}_${sessionId}`, undefined]);
 });

@@ -39,15 +39,13 @@ const FX: FxRate[] = [
   { day: "2026-06-01", currency: "JPY", perUsd: 150 },
 ];
 
-const MIA = "own_mia00001";
-const LINE = "own_line0001";
 const LINKS: LinkCatalog = {
   links: [
-    { id: "lnk_ad000001", name: "Mia 雙 11 開箱", ownerId: MIA, ownerName: "Mia", tags: ["網紅", "雙 11"] },
-    { id: "lnk_line0001", name: "LINE 推播", ownerId: LINE, ownerName: "LINE 官方帳號", tags: ["雙 11"] },
-    { id: "lnk_fb000001", name: "Mia 秋季貼文", ownerId: MIA, ownerName: "Mia", tags: ["網紅"] },
-    { id: "lnk_edm00001", name: "十月電子報", ownerId: "", ownerName: "", tags: [] },
-    { id: "lnk_bio00001", name: "Mia 個人簡介", ownerId: MIA, ownerName: "Mia", tags: ["常駐"] },
+    { id: "lnk_ad000001", name: "Mia 雙 11 開箱", tags: ["Mia", "網紅", "雙 11"] },
+    { id: "lnk_line0001", name: "LINE 推播", tags: ["LINE 官方帳號", "雙 11"] },
+    { id: "lnk_fb000001", name: "Mia 秋季貼文", tags: ["Mia", "網紅"] },
+    { id: "lnk_edm00001", name: "十月電子報", tags: [] },
+    { id: "lnk_bio00001", name: "Mia 個人簡介", tags: ["Mia", "常駐"] },
   ],
 };
 
@@ -259,25 +257,25 @@ describe("A8 rankings", () => {
     });
   });
 
-  test("link owners and tags credit the visit's tracking link, a tag ranking counting a link under each of its tags", async () => {
-    const revenueBy = async (dimension: "link_owner" | "link_tag") => {
+  test("links and tags credit the visit's short link, a tag ranking counting a link under each of its tags", async () => {
+    const revenueBy = async (dimension: "link" | "link_tag") => {
       const { actual } = await both({ range: OCTOBER, report: { kind: "ranking", dimension, metrics: ["revenue", "visitors"] } });
       if (actual.kind !== "ranking") throw new Error("ranking expected");
       return Object.fromEntries(actual.rows.filter((row) => row.values.revenue).map((row) => [row.value, row.values.revenue]));
     };
-    // alice's ad link (Mia; 網紅, 雙 11) 1990, bob's LINE link (雙 11) 4200, carol's Facebook link (Mia; 網紅) 3490;
-    // gina came without a link and hank's last touch is the untagged newsletter link with no owner: 800 + 1000.
-    expect(await revenueBy("link_owner")).toEqual({ [MIA]: 5480, [LINE]: 4200, "": 1800 });
-    expect(await revenueBy("link_tag")).toEqual({ "網紅": 5480, "雙 11": 6190, "": 1800 });
+    // alice's ad link (Mia, 網紅, 雙 11) 1990, bob's LINE link (LINE 官方帳號, 雙 11) 4200, carol's Facebook link (Mia, 網紅) 3490;
+    // gina came without a link (800) and hank's last touch is the untagged newsletter link (1000).
+    expect(await revenueBy("link")).toEqual({ lnk_ad000001: 1990, lnk_line0001: 4200, lnk_fb000001: 3490, lnk_edm00001: 1000, "": 800 });
+    expect(await revenueBy("link_tag")).toEqual({ Mia: 5480, "LINE 官方帳號": 4200, "網紅": 5480, "雙 11": 6190, "": 1800 });
   });
 
-  test("a funnel filtered to visits from links with an owner and broken down by owner matches the reference", async () => {
+  test("a funnel filtered to visits from tagged links and broken down by link matches the reference", async () => {
     for (const attribution of models) {
       const { actual, expected } = await both({
         range: OCTOBER,
         attribution,
-        filters: [{ dimension: "link_owner", op: "is_not", values: [""] }],
-        report: { kind: "funnel", steps: [{ match: { kind: "pageview", path: "/*", where: [] } }, { match: { kind: "event", event: "purchase", where: [] } }], breakdown: "link_owner" },
+        filters: [{ dimension: "link_tag", op: "is_not", values: [""] }],
+        report: { kind: "funnel", steps: [{ match: { kind: "pageview", path: "/*", where: [] } }, { match: { kind: "event", event: "purchase", where: [] } }], breakdown: "link" },
       });
       expect(comparable(actual)).toEqual(comparable(expected));
     }
@@ -350,9 +348,9 @@ describe("A10 filters read conversions through the attribution model", () => {
     [{ dimension: "landing_page", op: "contains", values: ["/pricing"] }, { dimension: "landing_page", op: "is", values: ["/news/oct"] }],
     [{ dimension: "source", op: "is", values: ["google.com.tw · Paid Search", "Email"] }],
     [{ dimension: "source", op: "contains", values: ["· organic"] }, { dimension: "country", op: "is", values: ["TW"] }],
-    [{ dimension: "link_owner", op: "is", values: [MIA] }],
-    [{ dimension: "link_owner", op: "is_not", values: [""] }],
-    [{ dimension: "link_tag", op: "is", values: ["雙 11"] }, { dimension: "link_owner", op: "contains", values: ["mi"] }],
+    [{ dimension: "link_tag", op: "is", values: ["Mia"] }],
+    [{ dimension: "link", op: "is_not", values: [""] }],
+    [{ dimension: "link_tag", op: "is", values: ["雙 11"] }, { dimension: "link", op: "contains", values: ["mi"] }],
     [{ dimension: "link_tag", op: "is_not", values: ["雙 11"] }, { dimension: "channel", op: "is_not", values: ["Direct"] }],
     [{ dimension: "link", op: "contains", values: ["開箱", "電子報"] }],
     [{ dimension: "link", op: "is", values: ["lnk_line0001", ""] }],
@@ -370,7 +368,7 @@ describe("A10 filters read conversions through the attribution model", () => {
   }
 
   test("a filtered view equals the matching ranking row under the same model", async () => {
-    for (const dimension of ["channel", "source", "link", "link_owner", "link_tag"] as const) {
+    for (const dimension of ["channel", "source", "link", "link_tag"] as const) {
       for (const attribution of ["last_non_direct", "first_touch", "converting_session"] as const) {
         const ranking = await both({ range: OCTOBER, attribution, report: { kind: "ranking", dimension, metrics: [...RANKING_METRICS] } });
         if (ranking.actual.kind !== "ranking") throw new Error("ranking expected");

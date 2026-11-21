@@ -115,6 +115,14 @@ describe("POST /e", () => {
     expect(sent[0]?.events).toMatchObject([{ session: { channel: "Organic Social", referrerDomain: domain } }]);
   });
 
+  test("a visit's session carries the browser, OS and device class its user agent names", async () => {
+    const { env: e, sent } = env();
+    const userAgent = "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36";
+    const response = await collect.fetch(browserRequest(payload(), { "user-agent": userAgent }), e, ctx);
+    expect(response.status).toBe(204);
+    expect(sent[0]?.events).toMatchObject([{ session: { client: { browser: "Samsung Internet", os: "Android", device: "Mobile" } } }]);
+  });
+
   test("a send still pending at the deadline answers 204 and keeps retrying in waitUntil until the queue takes it", async () => {
     vi.useFakeTimers();
     let attempts = 0;

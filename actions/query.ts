@@ -14,7 +14,7 @@ import {
   rangeSchema,
   suggestValues,
 } from "../analytics/index.js";
-import { goals, linkOwners, links, sites } from "../schema/index.js";
+import { goals, links, sites } from "../schema/index.js";
 import { siteIdSchema } from "../tenancy/index.js";
 import { siteAction, userAction } from "./define.js";
 import { analyticsDeps, type SnapshotResult, snapshotQuery, snapshotTags } from "./snapshots.js";
@@ -47,7 +47,7 @@ export const queryActions = {
     role: "viewer",
     input: queryInputSchema,
     // Reads, never writes: a stored result is a cache, announced by its refresh, not a change to refetch on.
-    reads: ({ siteId }) => [[getTableName(goals)], [getTableName(sites)], [getTableName(links)], [getTableName(linkOwners)], ...snapshotTags(siteId)],
+    reads: ({ siteId }) => [[getTableName(goals)], [getTableName(sites)], [getTableName(links)], ...snapshotTags(siteId)],
     run: ({ siteId: _siteId, ...definition }, { db, site }): Promise<SnapshotResult> => snapshotQuery(db, site, definition),
   }),
 

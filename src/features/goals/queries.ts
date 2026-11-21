@@ -5,7 +5,7 @@ import type { GoalSummary } from "../../../actions/goals.js";
 import type { MetricKey, QueryInput, RankingResult, TrendResult } from "../../../analytics/index.js";
 import { chunks, type Computed, MAX_QUERY_METRICS, usePreviousReport, useQueryContext, useSiteReport } from "../report/queries.js";
 import { isSettling } from "../report/settling.js";
-import { intervalOf, isLive, liveRefresh, previousRange, rangeOf, type ReportSearch } from "../report/search.js";
+import { comparesPrevious, intervalOf, isLive, liveRefresh, previousRange, rangeOf, type ReportSearch } from "../report/search.js";
 
 /** Two metrics per goal. */
 const GOALS_PER_QUERY = MAX_QUERY_METRICS / 2;
@@ -52,7 +52,7 @@ export function useGoalTrends(siteId: string, search: ReportSearch, goals: reado
   });
   const results = current.map((query) => query.data as (TrendResult & Computed) | undefined);
   const resolved = results[0]?.meta.range;
-  const comparing = search.compare === "previous" && search.range !== "all_time";
+  const comparing = comparesPrevious(search.range);
 
   const previous = useQueries({
     queries: groups.map((group) => ({
@@ -142,7 +142,7 @@ export function useEventStats(siteId: string, search: ReportSearch) {
   const current = useSiteReport(siteId, search, EVENT_REPORT);
   const result = current.data;
   const previous = usePreviousReport(siteId, search, EVENT_REPORT, result);
-  const comparing = search.compare === "previous" && search.range !== "all_time";
+  const comparing = comparesPrevious(search.range);
   const live = isLive(search.range);
   const seen = useActionQuery("listEventNames", { siteId, range: rangeOf(search.range) }, { placeholderData: keepPreviousData, ...liveRefresh(live) });
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { OrgId } from "../tenancy/index.js";
 import { PLANS } from "./plans.js";
-import { parseOrder, parseSubscription, verifyWebhook } from "./polar.js";
+import { parseSubscription, verifyWebhook } from "./polar.js";
 import { type BillingAccount, decide, deletesAt, deletionDue, graceEndsAt, isLocked, lockNoticeDue, noticeSent, trialReminderDue, unpaidSince } from "./state.js";
 
 const NOW = new Date("2026-11-10T00:00:00Z");
@@ -149,20 +149,6 @@ const ORDER = {
 describe("Polar subscriptions and webhooks", () => {
   process.env.POLAR_PRODUCT_GROWTH = "prod_growth";
 
-  test("a paid order maps to its org, plan and amount in major units, after discounts and before tax", () => {
-    expect(parseOrder(ORDER)).toEqual({
-      orgId: "org_abcdef12",
-      orderId: ORDER.id,
-      amount: 990,
-      currency: "TWD",
-      billingReason: "subscription_create",
-      planId: "growth",
-      paidAt: new Date("2026-11-01T00:00:03Z"),
-    });
-    expect(parseOrder({ ...ORDER, currency: "jpy", net_amount: 1500, product_id: "prod_gone" })).toMatchObject({ amount: 1500, currency: "JPY", planId: undefined });
-    expect(() => parseOrder({ ...ORDER, customer: { id: "cus_1", external_id: null } })).toThrow("no org external_id");
-  });
-
   test("a subscription maps to a snapshot; a scheduled cancel stays active until it ends", () => {
     expect(parseSubscription(SUBSCRIPTION)).toEqual({
       orgId: "org_abcdef12",
@@ -201,7 +187,7 @@ describe("Polar subscriptions and webhooks", () => {
     const body = JSON.stringify({ type: "subscription.active", data: SUBSCRIPTION });
     expect(await verifyWebhook(await signed(body, raw), secret, NOW)).toMatchObject({ id: "msg_1", kind: "subscription", subscription: { planId: "growth" } });
     expect(await verifyWebhook(await signed(body, new TextEncoder().encode(secret)), secret, NOW)).toMatchObject({ kind: "subscription" });
-    expect(await verifyWebhook(await signed(JSON.stringify({ type: "order.paid", data: ORDER }), raw), secret, NOW)).toMatchObject({ id: "msg_1", kind: "order", order: { orderId: ORDER.id } });
+    expect(await verifyWebhook(await signed(JSON.stringify({ type: "order.paid", data: ORDER }), raw), secret, NOW)).toEqual({ id: "msg_1", kind: "ignored", type: "order.paid" });
     expect(await verifyWebhook(await signed(JSON.stringify({ type: "checkout.created", data: {} }), raw), secret, NOW)).toEqual({ id: "msg_1", kind: "ignored", type: "checkout.created" });
   });
 

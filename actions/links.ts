@@ -1,6 +1,6 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { type LinkClicks, linkClicks, rangeSchema, suggestValues } from "../analytics/index.js";
@@ -18,17 +18,16 @@ import {
   shortUrl,
   SITE_CODE,
   siteCodeCandidates,
-  targetUrl,
+  type UtmField,
+  utmUrl,
 } from "../links/index.js";
 import { defineMessages, requestLocale } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
-import { linkOwners, links, type LinkUtm, siteLinkCodes } from "../schema/index.js";
+import { links, type LinkUtm, siteLinkCodes, user } from "../schema/index.js";
 import {
   formatScope,
   type LinkId,
   linkIdSchema,
-  type LinkOwnerId,
-  linkOwnerIdSchema,
   newId,
   type SiteHandle,
   siteIdSchema,
@@ -40,10 +39,9 @@ const errors = defineMessages({
   "zh-TW": {
     orgCodes: "這個組織已經用了 {n} 個短網址代碼，無法再新增。如需更多，請聯絡我們。",
     destination: "目的地要是網站上的路徑，或 http(s) 開頭的網址。",
-    offSite: "追蹤連結只能導到這個網站：{domain}、它的子網域，或追蹤碼近 90 天回報過的網域。",
+    offSite: "連結只能導到這個網站：{domain}、它的子網域，或追蹤碼近 90 天回報過的網域。",
     unsafe: "這個目的地被列為不安全的網站 ({threats})，不能建立連結。",
     codeTaken: "短網址 /{code} 已經有連結了，請換一個。",
-    ownerTaken: "已經有叫「{name}」的對象了。",
     siteCode: "代碼要 3 到 32 個小寫英文、數字或 -，頭尾不能是 -。",
     reserved: "「{code}」是保留字，請換一個。",
     siteCodeTaken: "「{code}」已經被使用了，請換一個。",
@@ -52,10 +50,9 @@ const errors = defineMessages({
   en: {
     orgCodes: "This organization already uses {n} short link codes and can't add more. Contact us if you need more.",
     destination: "The destination must be a path on the site or a URL starting with http(s).",
-    offSite: "Tracked links can only lead to this site: {domain}, its subdomains, or domains the snippet reported in the last 90 days.",
+    offSite: "Links can only lead to this site: {domain}, its subdomains, or domains the snippet reported in the last 90 days.",
     unsafe: "This destination is listed as unsafe ({threats}), so a link can't be created.",
     codeTaken: "The short link /{code} is already taken. Choose another.",
-    ownerTaken: "There's already a partner named “{name}”.",
     siteCode: "Codes use 3 to 32 lowercase letters, numbers or -, not starting or ending with -.",
     reserved: "“{code}” is reserved. Choose another.",
     siteCodeTaken: "“{code}” is already in use. Choose another.",
@@ -67,37 +64,37 @@ const errorsFor = (ctx: { readonly request?: Request | undefined }) => errors.in
 
 export interface LinkSummary {
   readonly id: LinkId;
-  readonly name: string;
-  readonly code: string;
-  /** `https://tallyo.link/<site code>/<code>`; null until the site has a code (its first link gives it one). */
+  /** A short link's name; null for a UTM URL saved without one. */
+  readonly name: string | null;
+  /** A short link's code; null for a UTM URL saved without one. */
+  readonly code: string | null;
+  /** `https://tallyo.link/<site code>/<code>`; null for a link without a code, or until the site has a code (its first short link gives it one). */
   readonly shortUrl: string | null;
   readonly destination: string;
-  /** The destination with the link's UTM and id, where a click lands. */
-  readonly target: string;
-  readonly owner: { readonly id: LinkOwnerId; readonly name: string } | null;
+  /** The destination with the link's UTM: the long URL to share. */
+  readonly url: string;
   readonly tags: readonly string[];
   readonly utm: LinkUtm;
   readonly createdAt: string;
+  /** When the link was last saved: created, changed, or saved again from UTM 產生器. */
+  readonly savedAt: string;
+  readonly savedBy: string | null;
   readonly archivedAt: string | null;
   /** Why the link stopped redirecting, when a safety check flagged its destination. */
   readonly blocked: string | null;
 }
 
-export interface LinkOwnerSummary {
-  readonly id: LinkOwnerId;
-  readonly name: string;
-  readonly links: number;
-}
-
 export interface LinkList {
   readonly shortDomain: string;
-  /** The site's code on the short domain; null until its first link, `suggestedSiteCode` until then. */
+  /** The site's code on the short domain; null until its first short link, `suggestedSiteCode` until then. */
   readonly siteCode: string | null;
   readonly suggestedSiteCode: string;
+  /** Short links and saved UTM URLs, last saved first. */
   readonly links: readonly LinkSummary[];
-  readonly owners: readonly LinkOwnerSummary[];
   /** Every tag on the site's links, most used first. */
   readonly tags: readonly string[];
+  /** Every value each UTM field has on the site's links, most used first: what UTM 產生器 offers. */
+  readonly utmValues: { readonly [K in UtmField]: readonly string[] };
 }
 
 const utmSchema = z
@@ -108,12 +105,11 @@ const utmSchema = z
     content: z.string().trim().max(200).optional(),
     term: z.string().trim().max(200).optional(),
   })
-  .describe("UTM parameters added to the destination; omitted ones are not added. Setting only a campaign adds utm_source=tallyo and utm_medium=link.");
+  .describe(
+    "UTM parameters added to the destination; omitted ones are not added. Values are stored lowercase with spaces as `_`. Setting only a campaign adds utm_source=tallyo and utm_medium=link.",
+  );
 
-const ownerInput = z
-  .union([z.object({ id: linkOwnerIdSchema }), z.object({ name: z.string().trim().min(1).max(80) })])
-  .nullable()
-  .describe("Who the link is for: an existing owner's id, or a name (an owner of that name is reused, else created). null for none.");
+const tagsSchema = z.array(z.string().trim().max(40)).max(20).describe("Free labels to group links by in reports: who a link is for, a campaign, e.g. `Mia`, `雙 11`");
 
 const linkFields = {
   name: z.string().trim().min(1).max(120).describe("What the link is, as listed, e.g. `Mia 雙 11 限動`"),
@@ -123,8 +119,7 @@ const linkFields = {
     .min(1)
     .max(2000)
     .describe("Where a click lands: a path on the site (`/collections/sale`) or a full URL on the site's domain or a host its script reported"),
-  owner: ownerInput.optional(),
-  tags: z.array(z.string().trim().max(40)).max(20).optional().describe("Free labels to group links by in reports, e.g. `網紅`, `雙 11`"),
+  tags: tagsSchema.optional(),
   code: z
     .string()
     .trim()
@@ -203,51 +198,26 @@ async function ensureSiteCode(ctx: SiteContext): Promise<string> {
   throw new ActionError("internal", "Could not give the site a short link code; try again.");
 }
 
-async function ownerOf(ctx: SiteContext, owner: z.output<typeof ownerInput> | undefined): Promise<string | null | undefined> {
-  if (owner === undefined) return undefined;
-  if (owner === null) return null;
-  if ("id" in owner) {
-    const [row] = await ctx.db
-      .select({ id: linkOwners.id })
-      .from(linkOwners)
-      .where(and(eq(linkOwners.id, owner.id), eq(linkOwners.scope, scopeOf(ctx)), eq(linkOwners.siteId, ctx.site.id)))
-      .limit(1);
-    if (!row) throw new ActionError("not_found", `No link owner ${owner.id} on this site.`);
-    return row.id;
-  }
-  const [found] = await ctx.db
-    .select({ id: linkOwners.id })
-    .from(linkOwners)
-    .where(and(eq(linkOwners.scope, scopeOf(ctx)), eq(linkOwners.siteId, ctx.site.id), sql`lower(${linkOwners.name}) = lower(${owner.name})`))
-    .limit(1);
-  if (found) return found.id;
-  const [created] = await ctx.db
-    .insert(linkOwners)
-    .values({ id: newId("owner"), scope: scopeOf(ctx), siteId: ctx.site.id, name: owner.name, createdBy: callerOf(ctx) })
-    .returning({ id: linkOwners.id });
-  return created!.id;
-}
-
 function callerOf(ctx: SiteContext): string {
   return ctx.access.caller.kind === "member" ? ctx.access.caller.userId : `key:${ctx.access.caller.keyId}`;
 }
 
-/**
- * The destination, refused unless it is on the site (its domain, a subdomain, or a host its script
- * reported) and no safety list flags it: a tracking link cannot send visitors anywhere else.
- */
-async function checkedDestination(ctx: SiteContext, input: string): Promise<string> {
+/** The destination, refused unless it is on the site: its domain, a subdomain, or a host its script reported. */
+async function onSiteDestination(ctx: SiteContext, input: string): Promise<URL> {
   const url = parseDestination(input, ctx.site.domain);
   if (!url) throw new ActionError("invalid_input", errorsFor(ctx)("destination"));
   if (!allowedHost(url.hostname, ctx.site.domain, [])) {
     const reported = await suggestValues(analyticsDeps(ctx.db), ctx.site, "hostname", { last: "90d" }, "").catch(() => []);
     if (!allowedHost(url.hostname, ctx.site.domain, reported.map((row) => row.name))) {
-      throw new ActionError(
-        "invalid_input",
-        errorsFor(ctx)("offSite", { domain: ctx.site.domain }),
-      );
+      throw new ActionError("invalid_input", errorsFor(ctx)("offSite", { domain: ctx.site.domain }));
     }
   }
+  return url;
+}
+
+/** A short link's destination: on the site, and flagged by no safety list, because Tallyo itself redirects to it. */
+async function safeDestination(ctx: SiteContext, input: string): Promise<string> {
+  const url = await onSiteDestination(ctx, input);
   const verdict = await platform().linkSafety.check(url.toString(), ctx.signal);
   if (!verdict.safe) throw new ActionError("invalid_input", errorsFor(ctx)("unsafe", { threats: verdict.threats.join(", ") }));
   return url.toString();
@@ -267,48 +237,46 @@ async function freeLinkCode(ctx: SiteContext, wanted: string | undefined): Promi
   throw new ActionError("internal", "Could not find a free link code; try again.");
 }
 
+function byUse(values: Iterable<string>): string[] {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([value]) => value);
+}
+
 async function listOf(ctx: SiteContext, archived: boolean): Promise<LinkList> {
-  const scope = scopeOf(ctx);
-  const [code, rows, owners] = await Promise.all([
+  const [code, rows] = await Promise.all([
     currentCode(ctx.db, ctx.site.id),
     ctx.db
-      .select({ link: links, ownerName: linkOwners.name })
+      .select({ link: links, savedBy: user.name })
       .from(links)
-      .leftJoin(linkOwners, eq(linkOwners.id, links.ownerId))
-      .where(and(eq(links.scope, scope), eq(links.siteId, ctx.site.id), archived ? isNotNull(links.archivedAt) : isNull(links.archivedAt)))
-      .orderBy(desc(links.createdAt)),
-    ctx.db
-      .select({ id: linkOwners.id, name: linkOwners.name, links: sql<number>`count(${links.id})::int` })
-      .from(linkOwners)
-      .leftJoin(links, and(eq(links.ownerId, linkOwners.id), isNull(links.archivedAt)))
-      .where(and(eq(linkOwners.scope, scope), eq(linkOwners.siteId, ctx.site.id)))
-      .groupBy(linkOwners.id, linkOwners.name)
-      .orderBy(asc(linkOwners.name)),
+      .leftJoin(user, eq(user.id, links.createdBy))
+      .where(and(eq(links.scope, scopeOf(ctx)), eq(links.siteId, ctx.site.id), archived ? isNotNull(links.archivedAt) : isNull(links.archivedAt)))
+      .orderBy(desc(links.updatedAt)),
   ]);
-  const tagCounts = new Map<string, number>();
-  for (const { link } of rows) for (const tag of link.tags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  const valuesOf = (field: UtmField) => byUse(rows.flatMap(({ link }) => (link.utm[field] ? [link.utm[field]] : [])));
   return {
     shortDomain: SHORT_DOMAIN,
     siteCode: code,
     suggestedSiteCode: code ?? (await suggestedCode(ctx.db, ctx.site)),
-    links: rows.map(({ link, ownerName }) => summaryOf(link, ownerName, code)),
-    owners: owners.map((owner) => ({ id: owner.id as LinkOwnerId, name: owner.name, links: owner.links })),
-    tags: [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag),
+    links: rows.map(({ link, savedBy }) => summaryOf(link, savedBy, code)),
+    tags: byUse(rows.flatMap(({ link }) => link.tags)),
+    utmValues: { source: valuesOf("source"), medium: valuesOf("medium"), campaign: valuesOf("campaign"), content: valuesOf("content"), term: valuesOf("term") },
   };
 }
 
-function summaryOf(link: typeof links.$inferSelect, ownerName: string | null, siteCode: string | null): LinkSummary {
+function summaryOf(link: typeof links.$inferSelect, savedBy: string | null, siteCode: string | null): LinkSummary {
   return {
     id: link.id as LinkId,
     name: link.name,
     code: link.code,
-    shortUrl: siteCode ? shortUrl(siteCode, link.code) : null,
+    shortUrl: siteCode && link.code ? shortUrl(siteCode, link.code) : null,
     destination: link.destination,
-    target: targetUrl(link.destination, link.utm, link.id),
-    owner: link.ownerId && ownerName ? { id: link.ownerId as LinkOwnerId, name: ownerName } : null,
+    url: utmUrl(link.destination, link.utm).toString(),
     tags: link.tags,
     utm: link.utm,
     createdAt: link.createdAt.toISOString(),
+    savedAt: link.updatedAt.toISOString(),
+    savedBy,
     archivedAt: link.archivedAt?.toISOString() ?? null,
     blocked: link.blockedAt ? (link.blockedReason ?? "unsafe") : null,
   };
@@ -326,23 +294,23 @@ async function linkRow(ctx: SiteContext, linkId: LinkId): Promise<typeof links.$
 
 async function summaryById(ctx: SiteContext, linkId: LinkId): Promise<LinkSummary> {
   const row = await linkRow(ctx, linkId);
-  const [owner] = row.ownerId ? await ctx.db.select({ name: linkOwners.name }).from(linkOwners).where(eq(linkOwners.id, row.ownerId)).limit(1) : [];
-  return summaryOf(row, owner?.name ?? null, await currentCode(ctx.db, ctx.site.id));
+  const [saver] = await ctx.db.select({ name: user.name }).from(user).where(eq(user.id, row.createdBy)).limit(1);
+  return summaryOf(row, saver?.name ?? null, await currentCode(ctx.db, ctx.site.id));
 }
 
 export const linkActions = {
   listLinks: siteAction({
     description:
-      "A site's tracking links (short links on tallyo.link that redirect to the site with UTM and the link's id), with their owners and tags. " +
-      "Reports break visits and orders down by `link` (a link's id), `link_owner` (an owner's id) and `link_tag`.",
+      "A site's links: short links on tallyo.link (they have a code and a name, and redirect to the site with UTM and the link's id) and UTM URLs saved from UTM 產生器 (no code), " +
+      "with their tags, plus every tag and UTM value in use. Reports break visits and orders down by `link` (a short link's id) and `link_tag`, and by the utm_* dimensions.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema, archived: z.boolean().default(false).describe("List archived links instead") }),
-    reads: [links, linkOwners, siteLinkCodes],
+    reads: [links, siteLinkCodes],
     run: ({ archived }, ctx): Promise<LinkList> => listOf(ctx, archived),
   }),
 
   linkClicks: siteAction({
-    description: "Counted clicks on the site's tracking links over a range: each link's total and its clicks per day. Clicks leave out bots, link previews and a browser's repeat clicks within 30 minutes; visits and orders are in `query` by link.",
+    description: "Counted clicks on the site's short links over a range: each link's total and its clicks per day. Clicks leave out bots, link previews and a browser's repeat clicks within 30 minutes; visits and orders are in `query` by link.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema, range: rangeSchema.default({ last: "30d" }) }),
     run: ({ range }, ctx): Promise<LinkClicks> => linkClicks(analyticsDeps(ctx.db), ctx.site, range),
@@ -362,16 +330,15 @@ export const linkActions = {
 
   createLink: siteAction({
     description:
-      "Create a tracking link. Its destination must be on the site; it gets a short URL on tallyo.link at once. " +
-      "Give each influencer or channel its own link, an owner and tags, then compare them with `query` by link, link_owner or link_tag.",
+      "Create a short link. Its destination must be on the site; it gets a short URL on tallyo.link at once. " +
+      "Give each influencer or channel its own link and tag it (who it is for, the campaign), then compare them with `query` by link or link_tag.",
     role: "admin",
     input: z.object({ siteId: siteIdSchema, ...linkFields }),
-    writes: [links, linkOwners, siteLinkCodes],
+    writes: [links, siteLinkCodes],
     run: async (input, ctx): Promise<LinkSummary> => {
-      const destination = await checkedDestination(ctx, input.destination);
+      const destination = await safeDestination(ctx, input.destination);
       await ensureSiteCode(ctx);
       const code = await freeLinkCode(ctx, input.code);
-      const ownerId = (await ownerOf(ctx, input.owner)) ?? null;
       const id = newId("link");
       await ctx.db.insert(links).values({
         id,
@@ -380,7 +347,6 @@ export const linkActions = {
         code,
         name: input.name,
         destination,
-        ownerId,
         tags: cleanTags(input.tags ?? []),
         utm: cleanUtm(input.utm ?? {}),
         createdBy: callerOf(ctx),
@@ -390,30 +356,63 @@ export const linkActions = {
     },
   }),
 
+  saveUtmLink: siteAction({
+    description:
+      "Save a UTM URL (the destination with utm_source, utm_medium and utm_campaign, and optionally utm_content and utm_term) without a short link, so its values are offered again " +
+      "and it is listed under UTM 產生器. Saving the same destination and UTM again keeps one entry, adds the new tags and moves it to the top. createLink makes a short link instead.",
+    role: "admin",
+    input: z.object({
+      siteId: siteIdSchema,
+      destination: linkFields.destination,
+      utm: utmSchema.extend({ source: z.string().trim().min(1).max(200), medium: z.string().trim().min(1).max(200), campaign: z.string().trim().min(1).max(200) }),
+      tags: tagsSchema.optional(),
+    }),
+    writes: [links],
+    run: async (input, ctx): Promise<LinkSummary> => {
+      const destination = (await onSiteDestination(ctx, input.destination)).toString();
+      const utm = cleanUtm(input.utm);
+      const tags = cleanTags(input.tags ?? []);
+      // links_saved_url_idx keeps one live copy per destination and UTM, so a save that races another lands on the same row.
+      const [inserted] = await ctx.db
+        .insert(links)
+        .values({ id: newId("link"), scope: scopeOf(ctx), siteId: ctx.site.id, destination, tags, utm, createdBy: callerOf(ctx) })
+        .onConflictDoNothing()
+        .returning({ id: links.id });
+      if (inserted) return summaryById(ctx, inserted.id as LinkId);
+      const [same] = await ctx.db
+        .select()
+        .from(links)
+        .where(and(eq(links.scope, scopeOf(ctx)), eq(links.siteId, ctx.site.id), isNull(links.code), isNull(links.archivedAt), eq(links.destination, destination), sql`${links.utm} = ${JSON.stringify(utm)}::jsonb`))
+        .limit(1);
+      if (!same) throw new ActionError("internal", "Could not save the URL; try again.");
+      await ctx.db.update(links).set({ tags: cleanTags([...same.tags, ...tags]), updatedAt: platform().now() }).where(eq(links.id, same.id));
+      return summaryById(ctx, same.id as LinkId);
+    },
+  }),
+
   updateLink: siteAction({
-    description: "Change a tracking link's name, destination, owner, tags or UTM. Its short URL never changes, so wherever it was shared follows the change.",
+    description: "Change a link's name, destination, tags or UTM. A short link's URL never changes, so wherever it was shared follows the change.",
     role: "admin",
     input: z.object({
       siteId: siteIdSchema,
       linkId: linkIdSchema,
       name: linkFields.name.optional(),
       destination: linkFields.destination.optional(),
-      owner: linkFields.owner,
       tags: linkFields.tags,
       utm: linkFields.utm,
     }),
-    writes: [links, linkOwners],
+    writes: [links],
     run: async (input, ctx): Promise<LinkSummary> => {
       const row = await linkRow(ctx, input.linkId);
-      const destination = input.destination === undefined ? undefined : await checkedDestination(ctx, input.destination);
-      const ownerId = await ownerOf(ctx, input.owner);
+      const short = row.code !== null;
+      const destination =
+        input.destination === undefined ? undefined : short ? await safeDestination(ctx, input.destination) : (await onSiteDestination(ctx, input.destination)).toString();
       const changedDestination = destination !== undefined && destination !== row.destination;
       await ctx.db
         .update(links)
         .set({
-          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.name !== undefined && short ? { name: input.name } : {}),
           ...(destination !== undefined ? { destination } : {}),
-          ...(ownerId !== undefined ? { ownerId } : {}),
           ...(input.tags !== undefined ? { tags: cleanTags(input.tags) } : {}),
           ...(input.utm !== undefined ? { utm: cleanUtm(input.utm) } : {}),
           ...(changedDestination ? { blockedAt: null, blockedReason: null } : {}),
@@ -426,7 +425,7 @@ export const linkActions = {
   }),
 
   archiveLink: siteAction({
-    description: "Archive a tracking link: it leaves the list but keeps redirecting, because it may already be shared or printed. restoreLink brings it back.",
+    description: "Archive a link: it leaves the list, and a short link keeps redirecting, because it may already be shared or printed. restoreLink brings it back.",
     role: "admin",
     input: z.object({ siteId: siteIdSchema, linkId: linkIdSchema }),
     writes: [links],
@@ -438,7 +437,7 @@ export const linkActions = {
   }),
 
   restoreLink: siteAction({
-    description: "Bring an archived tracking link back to the list.",
+    description: "Bring an archived link back to the list.",
     role: "admin",
     input: z.object({ siteId: siteIdSchema, linkId: linkIdSchema }),
     writes: [links],
@@ -446,45 +445,6 @@ export const linkActions = {
       const row = await linkRow(ctx, linkId);
       await ctx.db.update(links).set({ archivedAt: null }).where(eq(links.id, row.id));
       return summaryById(ctx, linkId);
-    },
-  }),
-
-  renameLinkOwner: siteAction({
-    description: "Rename a link owner. Reports group by the owner, so its history follows the new name.",
-    role: "admin",
-    input: z.object({ siteId: siteIdSchema, ownerId: linkOwnerIdSchema, name: z.string().trim().min(1).max(80) }),
-    writes: [linkOwners],
-    run: async ({ ownerId, name }, ctx): Promise<LinkOwnerSummary> => {
-      const clash = await ctx.db
-        .select({ id: linkOwners.id })
-        .from(linkOwners)
-        .where(and(eq(linkOwners.siteId, ctx.site.id), sql`lower(${linkOwners.name}) = lower(${name})`, sql`${linkOwners.id} != ${ownerId}`))
-        .limit(1);
-      if (clash.length > 0) throw new ActionError("invalid_input", errorsFor(ctx)("ownerTaken", { name }));
-      const [row] = await ctx.db
-        .update(linkOwners)
-        .set({ name })
-        .where(and(eq(linkOwners.id, ownerId), eq(linkOwners.scope, scopeOf(ctx)), eq(linkOwners.siteId, ctx.site.id)))
-        .returning();
-      if (!row) throw new ActionError("not_found", `No link owner ${ownerId} on this site.`);
-      const [count] = await ctx.db.select({ n: sql<number>`count(*)::int` }).from(links).where(and(eq(links.ownerId, ownerId), isNull(links.archivedAt)));
-      return { id: row.id as LinkOwnerId, name: row.name, links: count?.n ?? 0 };
-    },
-  }),
-
-  deleteLinkOwner: siteAction({
-    description: "Delete a link owner. Its links stay and keep redirecting, with no owner; reports stop grouping them under it.",
-    role: "admin",
-    input: z.object({ siteId: siteIdSchema, ownerId: linkOwnerIdSchema }),
-    writes: [linkOwners, links],
-    confirm: true,
-    run: async ({ ownerId }, ctx): Promise<{ readonly deleted: LinkOwnerId }> => {
-      const deleted = await ctx.db
-        .delete(linkOwners)
-        .where(and(eq(linkOwners.id, ownerId), eq(linkOwners.scope, scopeOf(ctx)), eq(linkOwners.siteId, ctx.site.id)))
-        .returning({ id: linkOwners.id });
-      if (deleted.length === 0) throw new ActionError("not_found", `No link owner ${ownerId} on this site.`);
-      return { deleted: ownerId };
     },
   }),
 
