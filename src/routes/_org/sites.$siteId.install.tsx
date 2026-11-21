@@ -61,7 +61,7 @@ export const Route = createFileRoute("/_org/sites/$siteId/install")({
   staticData: {
     description:
       "Install a site's tracking snippet: copy it, copy a prompt for a coding agent, or email it to an engineer. " +
-      "Checks every few seconds for the first event; once one arrives it shows where the first visit came from and opens the site's overview.",
+      "Waits for the first event, shown within seconds of it being written; once one arrives it shows where the first visit came from and opens the site's overview.",
   },
   beforeLoad: ({ context }) => redirectIfLocked(context),
   loader: ({ context, params }) =>
@@ -69,14 +69,13 @@ export const Route = createFileRoute("/_org/sites/$siteId/install")({
   component: Install,
 });
 
-const POLL_MS = 3000;
 const ADVANCE_MS = 2600;
 
 function Install() {
   const { siteId } = Route.useParams();
   const { data: site } = useActionSuspenseQuery("getSite", { siteId });
   const { data: sites } = useActionSuspenseQuery("listSites", {});
-  const activity = useActionQuery("getSiteActivity", { siteId }, { refetchInterval: (query) => (query.state.data?.lastEventAt ? false : POLL_MS) });
+  const activity = useActionQuery("getSiteActivity", { siteId });
   const navigate = useNavigate();
   const snippetCopy = useCopy();
   const promptCopy = useCopy();

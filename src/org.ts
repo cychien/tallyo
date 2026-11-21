@@ -15,15 +15,38 @@ export function activeOrg(): string | null {
   }
 }
 
+const listeners = new Set<() => void>();
+
 export function setActiveOrg(orgId: string | null): void {
   if (IN_DEMO) return;
+  const before = activeOrg();
   try {
     if (orgId) localStorage.setItem(KEY, orgId);
     else localStorage.removeItem(KEY);
   } catch {
     // storage blocked: the header falls back to the server's choice (the only org)
   }
+  if (activeOrg() !== before) for (const listener of [...listeners]) listener();
 }
+
+/**
+ * The org as the scope sync connects in (`FrameworkProvider`'s `scope`): sync reconnects in the
+ * new org whenever this browser picks another, here or in another tab.
+ */
+export const orgScope = {
+  current: (): string | undefined => activeOrg() ?? undefined,
+  subscribe(listener: () => void): () => void {
+    const fromAnotherTab = (event: StorageEvent) => {
+      if (event.key === KEY) listener();
+    };
+    listeners.add(listener);
+    window.addEventListener("storage", fromAnotherTab);
+    return () => {
+      listeners.delete(listener);
+      window.removeEventListener("storage", fromAnotherTab);
+    };
+  },
+};
 
 /**
  * Whether the server refused the org this browser remembers: another account's, after a switch

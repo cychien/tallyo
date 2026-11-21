@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { decodeLiveCursor, type LiveEvents, liveEvents, type LiveVisitors, liveVisitors, type SiteActivity, siteActivity } from "../analytics/index.js";
+import { LIVE_TAG } from "../platform/live.js";
 import { siteIdSchema } from "../tenancy/index.js";
 import { siteAction } from "./define.js";
 import { analyticsDeps } from "./snapshots.js";
@@ -12,6 +13,7 @@ export const activityActions = {
       "its first visit (city, country, landing page, time). Cheap enough to poll every few seconds while waiting for a first visitor.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
+    reads: ({ siteId }) => [[LIVE_TAG, siteId]],
     run: (_, { db, site }): Promise<SiteActivity> => siteActivity(analyticsDeps(db), site),
   }),
 
@@ -22,6 +24,7 @@ export const activityActions = {
       "never cached; cheap enough to poll every few seconds.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
+    reads: ({ siteId }) => [[LIVE_TAG, siteId]],
     run: (_, { db, site }): Promise<LiveVisitors> => liveVisitors(analyticsDeps(db), site),
   }),
 
@@ -44,6 +47,8 @@ export const activityActions = {
         .optional()
         .describe("The `older` of the previous page; the 50 events before it"),
     }),
+    // Only the newest page changes when events arrive; a page further back, or what came since a cursor, does not.
+    reads: ({ siteId, since, before }) => (since || before ? [] : [[LIVE_TAG, siteId]]),
     run: ({ since, before }, { db, site }): Promise<LiveEvents> => liveEvents(analyticsDeps(db), site, { since: since ? new Date(since) : undefined, before }),
   }),
 };

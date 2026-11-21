@@ -24,7 +24,7 @@ TALLYO_INSTANCE=v1 .agents/skills/verify-tallyo/scripts/launch.sh
 ```
 
 It starts a local ClickHouse from `dev/clickhouse.xml` with the instance's ports substituted,
-applies every ClickHouse migration with `pnpm ch:migrate`, writes `.dev.vars`, starts `pnpm dev`,
+applies every ClickHouse migration with `pnpm ch:migrate`, writes `.dev.vars`, starts `pnpm dev:local`,
 and prints `verify-tallyo: ready <app url>` once `/sign-in` answers. Ready means the dashboard
 serves a page, not merely that a port is open: `ch:migrate` has finished by then, so the tenant
 views and role users exist.
@@ -44,7 +44,9 @@ launch creates that user from `default` before migrating.
 
 The ingest side (`workers/collect`, `workers/pipeline`) is a separate deployable and is not part of
 this instance. A feature that needs live ingest says so in its `Gotchas`; everything the dashboard
-reads comes from the seeded ClickHouse.
+reads comes from the seeded ClickHouse. To stand in for the pipeline after inserting events, post
+what it posts: `POST <app>/_parlor/tallyo/jobs/fresh` with `Authorization: Bearer verify-tallyo-jobs`
+and `{"sites": [<chId>]}`.
 
 ## Seed
 

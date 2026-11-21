@@ -9,7 +9,7 @@ import { auth } from "./auth/client.js";
 import { announceDemoReady, DEMO_BASEPATH, demoApiUrl, IN_DEMO } from "./demo.js";
 import { locale } from "./i18n/index.js";
 import { adoptLocaleFromUrl } from "./i18n/switch.js";
-import { activeOrg, adoptOrgFromUrl } from "./org.js";
+import { activeOrg, adoptOrgFromUrl, orgScope } from "./org.js";
 import { routeTree } from "./routeTree.gen.js";
 import { startTracking, TrackedPerson, trackPublicPages } from "./lib/tracking.js";
 import { preventFocusZoomOnIos } from "./lib/viewport.js";
@@ -60,7 +60,7 @@ mount(document.getElementById("root")!, {
           <RouterProvider router={router} />
         </FrameworkProvider>
       ) : (
-        <FrameworkProvider client={client} router={router} auth={auth}>
+        <FrameworkProvider client={client} router={router} auth={auth} scope={orgScope}>
           <TrackedPerson />
           <RouterProvider router={router} />
         </FrameworkProvider>
