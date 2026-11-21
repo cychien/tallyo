@@ -56,6 +56,17 @@ export function platform(): Platform {
 
 let host: Pick<PluginHost, "announce" | "database"> | undefined;
 
+const pending = new Set<Promise<unknown>>();
+
+/**
+ * Resolves once the work handed to `background` has ended, including work it started. A
+ * stateless Worker ends a request's work with its response unless it waits for this, which
+ * the app's plugin hands Parlor as its `settle`.
+ */
+export async function settleBackground(): Promise<void> {
+  while (pending.size > 0) await Promise.allSettled([...pending]);
+}
+
 /** The server's plugin host, which owns sync; the app's plugin attaches it at setup. */
 export function attachHost(attached: Pick<PluginHost, "announce" | "database">): void {
   host = attached;
@@ -108,6 +119,12 @@ function build(): Platform {
     now: () => new Date(),
     origin: env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, ""),
     background: (work) => {
+      const tracked = work.then(
+        () => undefined,
+        () => undefined,
+      );
+      pending.add(tracked);
+      void tracked.then(() => pending.delete(tracked));
       void import("cloudflare:workers").then(
         ({ waitUntil }) => waitUntil(work),
         (error: unknown) => console.error(JSON.stringify({ event: "background_unavailable", error: String(error) })),
