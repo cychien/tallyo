@@ -8,7 +8,7 @@ every page goes through actions, so an agent can do everything the UI does.
 
 | Deployable | Code | Runs |
 | --- | --- | --- |
-| The app (dashboard, actions, MCP) | `server.ts`, `actions/`, `src/` | Parlor on Cloudflare (`cloudflare-durable`), Neon Postgres |
+| The app (dashboard, actions, MCP) | `server.ts`, `actions/`, `src/` | Parlor on Cloudflare (`cloudflare-scaled`), Neon Postgres |
 | `tallyo-collect` | `workers/collect/` | Cloudflare edge: `t.js`, `POST /e`, `POST /v1/events` |
 | `tallyo-pipeline` | `workers/pipeline/` | Queue consumer and crons, the only writer of ClickHouse event data |
 | `tallyo-link` | `workers/link/` | Cloudflare edge on `tallyo.link`: tracking links' redirects, clicks onto their own queue (`tallyo-clicks`) |
@@ -35,7 +35,7 @@ cost the app's own people anything:
   `/demo/api/actions/*`), which keeps answers at the edge for 2 to 60 minutes, shares them between
   visitors, rate limits what misses, and adds `DEMO_TOKEN`, the secret the app knows the demo by.
 - `/demo/*` documents are served by the app Worker like every page; the demo opens no session and no sync
-  connection, so it does not wake the Durable Object beyond those cached reads.
+  connection, so it wakes no account's Durable Object.
 - Its data is simulated (`demo/traffic.ts`, deterministic per minute). The pipeline's hourly cron writes it
   through the same path as real events, and on a fresh environment fills 400 days of history a week per run.
   The app's minute job creates the org, site, goals and funnels (`demo/setup.ts`) once `DEMO_TOKEN` is set.

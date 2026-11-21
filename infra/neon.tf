@@ -1,5 +1,5 @@
-# Postgres for the app's control plane (D33): Neon in Singapore, beside the Durable Object Parlor
-# places by the database host's region and beside ClickHouse.
+# Postgres for the app's control plane (D33): Neon in Singapore, beside the app Worker Smart
+# Placement runs near the database, and beside ClickHouse.
 
 resource "neon_project" "app" {
   name                      = local.name

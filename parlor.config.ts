@@ -44,9 +44,10 @@ export default defineConfig({
     },
   },
   deploy: {
-    // D33/D36: the dashboard, actions and MCP in Parlor's Durable Object, placed beside Neon
-    // ap-southeast-1 (hint derived from DATABASE_URL). Ingest runs in workers/, never here.
-    preset: "cloudflare-durable",
+    // D33/D36: pages, actions, sign-in and the jobs run in the stateless Worker, which Smart
+    // Placement keeps beside Neon ap-southeast-1; each account's live connections, agent view
+    // and chat run in that account's Durable Object. Ingest runs in workers/, never here.
+    preset: "cloudflare-scaled",
     cloudflare: {
       wrangler: {
         // Written by edge/ (site configs), read by the collect Worker.
