@@ -13,7 +13,7 @@ import { CodeBlock } from "../../../components/ui/feedback.js";
 import { Segmented } from "../../../components/ui/choice.js";
 import { Field, PasswordInput } from "../../../components/ui/field.js";
 import { messages } from "../../../i18n/index.js";
-import { errorMessage, formatRelative } from "../../../lib/format.js";
+import { errorMessage } from "../../../lib/format.js";
 import { SaveStatus } from "../save-status.js";
 
 const m = messages({
@@ -21,8 +21,6 @@ const m = messages({
     status: "狀態",
     connected: "已連接",
     revoked: "需重新連接",
-    lastOrder: "最近一筆訂單",
-    noOrder: "還沒有訂單",
     disconnect: "中斷連接",
     unavailable: "這個環境還沒設定應用程式密鑰，暫時無法串接。",
     headCode: "Head code",
@@ -62,8 +60,6 @@ const m = messages({
     status: "Status",
     connected: "Connected",
     revoked: "Connect again",
-    lastOrder: "Last order",
-    noOrder: "No orders yet",
     disconnect: "Disconnect",
     unavailable: "The app secret isn't set here yet, so payments can't be connected.",
     headCode: "Head code",
@@ -132,15 +128,6 @@ function StatusRow({ status }: { readonly status: RevenueConnectionStatus }) {
       <dd>
         <StatusBadge status={status} />
       </dd>
-    </div>
-  );
-}
-
-function LastOrderRow({ at }: { readonly at: string | null }) {
-  return (
-    <div className={ROW}>
-      <dt className="text-mute-2">{m("lastOrder")}</dt>
-      <dd className="text-ink">{at ? formatRelative(at) : <span className="text-mute">{m("noOrder")}</span>}</dd>
     </div>
   );
 }
@@ -251,7 +238,6 @@ export function PolarSection({ site }: { readonly site: SiteDetail }) {
                 {polar.environment === "sandbox" ? <Badge tone="amber">{m("sandbox")}</Badge> : null}
               </dd>
             </div>
-            <LastOrderRow at={polar.lastOrderAt} />
           </dl>
         ) : null}
         {linked ? null : (
@@ -300,7 +286,6 @@ export function TeachableSection({ site }: { readonly site: SiteDetail }) {
             {teachable ? (
               <dl>
                 <StatusRow status={teachable.status} />
-                <LastOrderRow at={teachable.lastOrderAt} />
               </dl>
             ) : null}
             {linked ? null : (

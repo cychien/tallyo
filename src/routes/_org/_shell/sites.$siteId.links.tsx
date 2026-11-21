@@ -188,7 +188,7 @@ function LinksPage() {
           />
           <div className="grow" />
           {shortLinks.length > 0 ? <SearchInput value={text} onChange={setText} placeholder={m("search")} className="w-[220px]" /> : null}
-          {shortLinks.length > 0 || archived ? create : null}
+          {create}
         </div>
         {error ? (
           <Notice tone="error" className="mb-4">
