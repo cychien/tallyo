@@ -167,6 +167,30 @@ describe("events on the wire", () => {
   });
 });
 
+describe("automated browsers", () => {
+  test.each([
+    ["navigator.webdriver", () => vi.stubGlobal("navigator", { webdriver: true })],
+    ["PhantomJS", () => vi.stubGlobal("_phantom", {})],
+    ["Nightmare", () => vi.stubGlobal("__nightmare", {})],
+    ["Cypress", () => vi.stubGlobal("Cypress", {})],
+  ])("%s sends nothing, while the page's own calls still work", async (_name, automate) => {
+    automate();
+    const tallyo = install(script({ site: "pk_abcdef" }))!;
+    tallyo.track("signup", { plan: "pro" });
+    tallyo.revenue({ orderId: "A-1", amount: 100, currency: "TWD" });
+    tallyo.identify("user-1");
+    await flush();
+    expect(sent).toHaveLength(0);
+    expect(tallyo.getDistinctId()).toBe("user-1");
+  });
+
+  test("a browser whose navigator.webdriver is false is counted", async () => {
+    vi.stubGlobal("navigator", { webdriver: false });
+    install(script({ site: "pk_abcdef" }));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+  });
+});
+
 const eventsOf = (index: number) => sent[index]!.body.events as Record<string, unknown>[];
 
 describe("cross-domain linking", () => {

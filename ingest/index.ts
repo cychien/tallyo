@@ -47,7 +47,7 @@ export {
   personKeyAtIngest,
 } from "./identity.js";
 export { fromBrowser, fromServer } from "./normalize.js";
-export { type RequestFacts, screen, type ScreenVerdict } from "./screen.js";
+export { isBotRequest, type RequestFacts, screen, type ScreenVerdict } from "./screen.js";
 export {
   type EntryTags,
   nextSession,

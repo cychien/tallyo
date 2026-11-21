@@ -39,6 +39,9 @@ describe("A17 screening", () => {
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/141.0.0.0 Safari/537.36",
     "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
     "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)",
+    "Mozilla/5.0 (compatible; Google-PageRenderer Google (+https://developers.google.com/+/web/snippet/)) Google Web Preview",
+    "facebookexternalhit/1.1;line-poker/1.0",
+    "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
     "curl/8.7.1",
     "python-requests/2.32.3",
     "",
@@ -46,8 +49,27 @@ describe("A17 screening", () => {
     expect(screen(CONFIG, browser({ userAgent }))).toEqual({ keep: false, reason: "bot" });
   });
 
-  test("a datacenter ASN (AWS) is dropped as a bot", () => {
-    expect(screen(CONFIG, browser({ asn: 16509 }))).toEqual({ keep: false, reason: "bot" });
+  test.each([
+    [16509, "AWS"],
+    [396982, "Google Cloud"],
+    [24940, "Hetzner"],
+    [45090, "Tencent Cloud"],
+    [136907, "Huawei Cloud"],
+    [7506, "GMO Internet"],
+  ])("datacenter ASN %i (%s) is dropped as a bot", (asn) => {
+    expect(screen(CONFIG, browser({ asn }))).toEqual({ keep: false, reason: "bot" });
+  });
+
+  test.each([
+    [3462, "HiNet"],
+    [4780, "Seednet"],
+    [9924, "Taiwan Fixed Network"],
+    [24158, "Taiwan Mobile"],
+    [36183, "iCloud Private Relay via Akamai"],
+    [54113, "iCloud Private Relay via Fastly"],
+    [13335, "iCloud Private Relay and WARP via Cloudflare"],
+  ])("people's network ASN %i (%s) is kept", (asn) => {
+    expect(screen(CONFIG, browser({ asn }))).toEqual({ keep: true });
   });
 
   test.each(["203.0.113.9", "2001:db8:1::5", "198.51.100.7"])("owner-excluded IP %s is dropped", (ip) => {

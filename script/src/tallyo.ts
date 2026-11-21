@@ -128,11 +128,25 @@ function watchLinks(decorateHref: (href: string) => string): void {
   for (const type of ["pointerdown", "click", "auxclick"]) document.addEventListener(type, onActivate, true);
 }
 
+/** A browser driven by WebDriver, Puppeteer, Playwright, PhantomJS, Nightmare or Cypress says so. */
+function isAutomated(): boolean {
+  const scope = globalThis as typeof globalThis & { _phantom?: unknown; __nightmare?: unknown; Cypress?: unknown };
+  return (
+    scope.navigator?.webdriver === true ||
+    scope._phantom !== undefined ||
+    scope.__nightmare !== undefined ||
+    scope.Cypress !== undefined
+  );
+}
+
+const ignore: ReturnType<typeof createEmitter> = () => Promise.resolve();
+
 export function install(script: HTMLScriptElement | null): Tallyo | undefined {
   const config = readConfig(script);
   if (!config) return undefined;
   const store = createStore(config.site, config.consentRequired);
-  const emit = createEmitter(config, store);
+  const automated = isAutomated();
+  const emit = automated ? ignore : createEmitter(config, store);
   const reset = () => store.write(fresh());
   const decorateHref = (href: string) => decorate(href, store.read(), Date.now(), config.ownHosts, location);
   const link = takeLink(location, history);
@@ -168,7 +182,7 @@ export function install(script: HTMLScriptElement | null): Tallyo | undefined {
     getSessionId: () => store.read().session?.id ?? "",
     decorate: decorateHref,
   };
-  flushParked(config.api, config.site, config.cookie ? { cookieAnonId: store.read().anonId } : {});
+  if (!automated) flushParked(config.api, config.site, config.cookie ? { cookieAnonId: store.read().anonId } : {});
   watchLinks(decorateHref);
   if (config.auto) {
     api.pageview();
