@@ -26,6 +26,7 @@ export {
   orgIdSchema,
   type ReportId,
   reportIdSchema,
+  type RevenueConnectionId,
   type SiteId,
   siteIdSchema,
 } from "./ids.js";

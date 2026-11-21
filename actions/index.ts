@@ -12,6 +12,7 @@ import { notificationActions } from "./notifications.js";
 import { orgActions } from "./orgs.js";
 import { queryActions } from "./query.js";
 import { reportActions } from "./reports.js";
+import { revenueActions } from "./revenue.js";
 import { searchConsoleActions } from "./search-console.js";
 import { siteActions } from "./sites.js";
 import { visitorActions } from "./visitors.js";
@@ -30,6 +31,7 @@ export const registry = createRegistry({
   ...visitorActions,
   ...reportActions,
   ...searchConsoleActions,
+  ...revenueActions,
   ...apiKeyActions,
   ...billingActions,
   ...notificationActions,

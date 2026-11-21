@@ -19,8 +19,7 @@ const m = messages({
     hostWhat: "主機名稱",
     pathWhat: "以 / 開頭的路徑",
     domainWhat: "網域",
-    title: "排除的流量",
-    description: "這些造訪不會算進報表。機器人與資料中心的流量已經自動排除。",
+    title: "排除規則",
     appliesSoon: "儲存後一分鐘內生效",
     adminsOnly: "只有管理員和擁有者可以修改網站設定",
     save: "儲存",
@@ -48,8 +47,7 @@ const m = messages({
     hostWhat: "a hostname",
     pathWhat: "a path starting with /",
     domainWhat: "a domain",
-    title: "Excluded traffic",
-    description: "These visits don't count in reports. Bots and data-center traffic are already excluded automatically.",
+    title: "Exclusion rules",
     appliesSoon: "Takes effect within a minute of saving",
     adminsOnly: "Only admins and owners can change site settings",
     save: "Save",
@@ -112,7 +110,6 @@ export function TrafficSection({ site, editable }: { readonly site: SiteDetail; 
     <SettingsCard
       id="traffic"
       title={m("title")}
-      description={m("description")}
       footer={
         <>
           <SaveStatus

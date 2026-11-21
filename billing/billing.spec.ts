@@ -203,7 +203,7 @@ describe("billing end to end", () => {
     ]);
   });
 
-  test("a paid order reaches Tallyo's own analytics once, as revenue credited to the org's creator", async () => {
+  test("a paid order changes no account and sends nothing of its own: the website's Polar connection records it", async () => {
     const order = {
       id: "0190f1c2-0000-7000-8000-00000000a001",
       net_amount: 99000,
@@ -215,20 +215,10 @@ describe("billing end to end", () => {
       customer: { id: "cus_1", external_id: orgId },
     };
     const before = await app.as("owner", orgId).call("getBilling", {});
+    const tracked = selfTracked.length;
     expect((await webhook("order.paid", order, "msg_paid")).status).toBe(200);
-    expect((await webhook("order.paid", order, "msg_paid")).status).toBe(200);
-    expect((await webhook("order.paid", { ...order, customer: { id: "cus_x", external_id: "org_unknown01" } })).status).toBe(200);
     await app.settled();
-    expect(selfTracked).toEqual([
-      {
-        name: "subscription_paid",
-        distinct_id: "owner",
-        event_id: order.id,
-        timestamp: order.modified_at,
-        properties: { billing_reason: "subscription_create", plan: "starter" },
-        revenue: { order_id: order.id, amount: 990, currency: "TWD" },
-      },
-    ]);
+    expect(selfTracked).toHaveLength(tracked);
     expect(await app.as("owner", orgId).call("getBilling", {})).toEqual(before);
   });
 

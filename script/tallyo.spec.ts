@@ -193,6 +193,21 @@ describe("automated browsers", () => {
 
 const eventsOf = (index: number) => sent[index]!.body.events as Record<string, unknown>[];
 
+describe("payment checkout links", () => {
+  test("a Polar checkout link carries the visitor and the session as reference_id; one that has a reference keeps it", async () => {
+    const tallyo = install(script({ site: "pk_abcdef" }))!;
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    const reference = `${tallyo.getDistinctId()}_${tallyo.getSessionId()}`;
+    expect(tallyo.decorate("https://buy.polar.sh/polar_cl_AbC123?discount_code=X")).toBe(`https://buy.polar.sh/polar_cl_AbC123?discount_code=X&reference_id=${reference}`);
+    expect(tallyo.decorate("https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_AbC123/redirect")).toBe(
+      `https://sandbox-api.polar.sh/v1/checkout-links/polar_cl_AbC123/redirect?reference_id=${reference}`,
+    );
+    expect(tallyo.decorate("https://buy.polar.sh/polar_cl_AbC123?reference_id=mine")).toBe("https://buy.polar.sh/polar_cl_AbC123?reference_id=mine");
+    expect(tallyo.decorate("https://polar.sh/senshop")).toBe("https://polar.sh/senshop");
+    expect(tallyo.decorate("https://notpolar.sh.example.com/polar_cl_1")).toBe("https://notpolar.sh.example.com/polar_cl_1");
+  });
+});
+
 describe("cross-domain linking", () => {
   const LINK = /[?&]_tly=([^&#]+)/;
 

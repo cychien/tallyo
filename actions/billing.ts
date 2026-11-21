@@ -16,6 +16,7 @@ import {
   PLANS,
   portalUrl,
 } from "../billing/index.js";
+import { formatVisitorRef } from "../ingest/visitor-ref.js";
 import { platform } from "../platform/index.js";
 import { formatScope } from "../tenancy/index.js";
 import { publishOrg } from "../edge/index.js";
@@ -110,11 +111,13 @@ export const billingActions = {
       "Open it in a browser; the subscription applies when Polar confirms the payment.",
     role: "owner",
     input: z.object({ planId: z.enum(PAID_PLAN_IDS) }),
-    run: async ({ planId }, { db, org, access }): Promise<{ readonly url: string }> => {
+    run: async ({ planId }, { db, org, access, request }): Promise<{ readonly url: string }> => {
       if (access.caller.kind !== "member") throw new ActionError("forbidden", "Checkout needs a signed-in owner.");
       const [owner] = await db.select({ email: user.email }).from(user).where(eq(user.id, access.caller.userId)).limit(1);
-      const { polar, origin } = platform();
-      return { url: await checkoutUrl(db, polar, org, planId, owner?.email ?? "", origin) };
+      const { polar, origin, selfTracking } = platform();
+      const { anonId, sessionId } = selfTracking.browser(request);
+      const visitorRef = anonId ? formatVisitorRef(sessionId ? { anonId, sessionId } : { anonId }) : undefined;
+      return { url: await checkoutUrl(db, polar, org, planId, owner?.email ?? "", origin, visitorRef) };
     },
   }),
 

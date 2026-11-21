@@ -266,8 +266,8 @@ async function lifetimeTotals(deps: AnalyticsDeps, site: SiteHandle, pids: reado
   const rows = await deps.clickhouse.run<{ pid: string; visits: string; revenue: number }>(
     tenantQuery(
       site,
-      sql`SELECT toString(person) AS pid, uniqExact(session_id) AS visits, arraySum(x -> x.2, groupUniqArrayIf((order_id, amount), order_id != '')) AS revenue
-FROM (SELECT transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id) AS person, e.session_id AS session_id, e.order_id AS order_id, ${revenueAmount(site)} AS amount
+      sql`SELECT toString(person) AS pid, uniqExactIf(session_id, browser) AS visits, arraySum(x -> x.2, groupUniqArrayIf((order_id, amount), order_id != '')) AS revenue
+FROM (SELECT transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id) AS person, e.session_id AS session_id, e.source = 'browser' AS browser, e.order_id AS order_id, ${revenueAmount(site)} AS amount
   FROM site_events(site_id = ${SITE_PARAM}) AS e WHERE e.distinct_id_hash IN (${ids}))
 WHERE has(${persons}, person)
 GROUP BY person`,
@@ -324,7 +324,7 @@ export async function visitorProfile(deps: AnalyticsDeps, site: SiteHandle, pid:
         site,
         personRows(
           pid,
-          sql`count() AS rows, max(e.timestamp) AS last_seen, min(e.timestamp) AS first_seen, uniqExact(e.session_id) AS visits,
+          sql`count() AS rows, max(e.timestamp) AS last_seen, min(e.timestamp) AS first_seen, uniqExactIf(e.session_id, ${browser}) AS visits,
        argMaxIf(e.distinct_id, e.timestamp, NOT ${ANONYMOUS}) AS user_id, argMaxIf(e.distinct_id, e.timestamp, ${ANONYMOUS}) AS anon_id,
        argMaxIf(toString(e.country), e.timestamp, ${browser}) AS country, argMaxIf(toString(e.region), e.timestamp, ${browser}) AS region,
        argMaxIf(toString(e.city), e.timestamp, ${browser}) AS city, argMaxIf(toString(e.session_browser), e.timestamp, ${browser}) AS browser,

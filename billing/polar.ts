@@ -1,5 +1,6 @@
+import { verifyStandardWebhook, WebhookSignatureError } from "../platform/standard-webhooks.js";
 import type { OrgId } from "../tenancy/index.js";
-import { type BillingCurrency, type PaidPlanId, planForProduct, toBillingCurrency } from "./plans.js";
+import { type BillingCurrency, planForProduct, toBillingCurrency } from "./plans.js";
 import type { SubscriptionSnapshot } from "./state.js";
 
 /**
@@ -15,6 +16,8 @@ export interface PolarApi {
     readonly currency: BillingCurrency;
     readonly customerEmail: string;
     readonly successUrl: string;
+    /** The buyer's visit on Tallyo's own site (ingest/visitor-ref.ts), so the order joins it in Tallyo's analytics. */
+    readonly visitorRef?: string | undefined;
   }): Promise<{ readonly url: string }>;
   /** A pre-authenticated customer portal link: invoices, payment method, plan switch, cancel. */
   createPortalSession(orgId: OrgId): Promise<{ readonly url: string }>;
@@ -86,7 +89,13 @@ export function polarApi(config: PolarConfig): PolarApi {
   }
   return {
     async createCheckout(input) {
-      const body = { products: [input.productId], currency: input.currency.toLowerCase(), external_customer_id: input.orgId, success_url: input.successUrl };
+      const body = {
+        products: [input.productId],
+        currency: input.currency.toLowerCase(),
+        external_customer_id: input.orgId,
+        success_url: input.successUrl,
+        ...(input.visitorRef ? { metadata: { reference_id: input.visitorRef } } : {}),
+      };
       if (!input.customerEmail) return { url: (await post<{ url: string }>("/checkouts/", body)).url };
       try {
         return { url: (await post<{ url: string }>("/checkouts/", { ...body, customer_email: input.customerEmail })).url };
@@ -126,32 +135,7 @@ export function polarUnconfigured(): PolarApi {
 
 export type PolarWebhook =
   | { readonly id: string; readonly kind: "subscription"; readonly subscription: SubscriptionSnapshot }
-  | { readonly id: string; readonly kind: "order"; readonly order: PaidOrder }
   | { readonly id: string; readonly kind: "ignored"; readonly type: string };
-
-/** One payment Polar received from an org: its first subscription payment, a renewal or a plan change. */
-export interface PaidOrder {
-  readonly orgId: OrgId;
-  readonly orderId: string;
-  /** In major units, after discounts and before tax. */
-  readonly amount: number;
-  /** ISO 4217, upper case. */
-  readonly currency: string;
-  /** Polar's `billing_reason`: subscription_create, subscription_cycle, subscription_update... */
-  readonly billingReason: string;
-  readonly planId: PaidPlanId | undefined;
-  readonly paidAt: Date;
-}
-
-/**
- * Verifies a Standard Webhooks signature (`webhook-id`, `webhook-timestamp`, `webhook-signature`)
- * over the raw body with WebCrypto HMAC-SHA256, then parses the payload. Secrets created before
- * 2026-09-08 use Polar's variant (key = UTF-8 bytes of the whsec_ string); both are tried.
- * Rejects timestamps more than 5 minutes off. Throws on a bad signature.
- */
-export class WebhookSignatureError extends Error {
-  override readonly name = "WebhookSignatureError";
-}
 
 const SUBSCRIPTION_EVENTS = new Set([
   "subscription.created",
@@ -163,53 +147,15 @@ const SUBSCRIPTION_EVENTS = new Set([
   "subscription.past_due",
 ]);
 
-export const ORDER_PAID = "order.paid";
+export { WebhookSignatureError };
 
+/** A Polar webhook to Tallyo's own billing, verified (platform/standard-webhooks.ts) and parsed. */
 export async function verifyWebhook(request: Request, secret: string, now: Date = new Date()): Promise<PolarWebhook> {
-  const id = request.headers.get("webhook-id");
-  const timestamp = request.headers.get("webhook-timestamp");
-  const signatures = (request.headers.get("webhook-signature") ?? "")
-    .split(" ")
-    .map((part) => part.split(",", 2))
-    .filter(([version]) => version === "v1")
-    .map(([, signature]) => signature ?? "");
-  if (!id || !timestamp || signatures.length === 0) throw new WebhookSignatureError("Missing webhook signature headers");
-  if (Math.abs(now.getTime() / 1000 - Number(timestamp)) > 300) throw new WebhookSignatureError("Webhook timestamp too far off");
-  const body = await request.text();
-  const content = new TextEncoder().encode(`${id}.${timestamp}.${body}`);
-  const keys: (Uint8Array<ArrayBuffer> | undefined)[] = [new TextEncoder().encode(secret), ...(secret.startsWith("whsec_") ? [base64Bytes(secret.slice(6))] : [])];
-  let valid = false;
-  for (const key of keys) {
-    if (!key) continue;
-    const hmac = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    const expected = bytesBase64(new Uint8Array(await crypto.subtle.sign("HMAC", hmac, content)));
-    if (signatures.some((signature) => constantTimeEqual(signature, expected))) valid = true;
-  }
-  if (!valid) throw new WebhookSignatureError("Bad webhook signature");
+  const { id, body } = await verifyStandardWebhook(request, secret, now);
   const event = JSON.parse(body) as { type?: string; data?: unknown };
   const type = event.type ?? "";
-  if (type === ORDER_PAID) return { id, kind: "order", order: parseOrder(event.data) };
   if (!SUBSCRIPTION_EVENTS.has(type)) return { id, kind: "ignored", type };
   return { id, kind: "subscription", subscription: parseSubscription(event.data) };
-}
-
-function base64Bytes(text: string): Uint8Array<ArrayBuffer> | undefined {
-  try {
-    return Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
-  } catch {
-    return undefined;
-  }
-}
-
-function bytesBase64(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes));
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return difference === 0;
 }
 
 /** Polar subscription JSON -> snapshot; `customer.external_id` must be an org id. */
@@ -255,34 +201,5 @@ export function parseSubscription(data: unknown): SubscriptionSnapshot {
     periodEnd: subscription.current_period_end ? new Date(subscription.current_period_end) : new Date(periodStart.getTime() + 31 * 86_400_000),
     cancelAtPeriodEnd: subscription.cancel_at_period_end && !ended,
     version: Date.parse(subscription.modified_at ?? subscription.created_at),
-  };
-}
-
-/** Polar amounts are in the currency's smallest unit; these have none below the unit. */
-const ZERO_DECIMAL_CURRENCIES = new Set(["JPY", "KRW"]);
-
-/** Polar order JSON -> paid order; `customer.external_id` must be an org id. */
-export function parseOrder(data: unknown): PaidOrder {
-  const order = data as {
-    id: string;
-    net_amount: number;
-    currency: string;
-    billing_reason: string;
-    product_id: string | null;
-    created_at: string;
-    modified_at: string | null;
-    customer?: { external_id: string | null };
-  };
-  const orgId = order.customer?.external_id;
-  if (!orgId || !/^org_[A-Za-z0-9]{6,32}$/.test(orgId)) throw new Error("Order customer has no org external_id");
-  const currency = order.currency.toUpperCase();
-  return {
-    orgId: orgId as OrgId,
-    orderId: order.id,
-    amount: order.net_amount / (ZERO_DECIMAL_CURRENCIES.has(currency) ? 1 : 100),
-    currency,
-    billingReason: order.billing_reason,
-    planId: order.product_id ? planForProduct(order.product_id) : undefined,
-    paidAt: new Date(order.modified_at ?? order.created_at),
   };
 }

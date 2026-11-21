@@ -45,7 +45,7 @@ export function AddSiteDialog({ open, onOpenChange }: { readonly open: boolean; 
     create.mutate(input, {
       onSuccess: async (site) => {
         lastSite.set(site.id);
-        await navigate({ to: "/sites/$siteId/settings", params: { siteId: site.id }, hash: "install" });
+        await navigate({ to: "/sites/$siteId/settings/install", params: { siteId: site.id } });
         onOpenChange(false);
       },
     });

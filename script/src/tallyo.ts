@@ -3,6 +3,7 @@ import { nextSession } from "../../ingest/session.js";
 import { CURRENCIES, EMAIL_PROPERTY, IDENTIFY_EVENT, PAGEVIEW_EVENT } from "../../ingest/vocabulary.js";
 import type { BrowserEvent } from "../../ingest/wire.js";
 import type { Properties, Tallyo } from "./api.js";
+import { tagCheckout } from "./checkout.js";
 import { bareHost, decodeLink, decorate, takeLink } from "./link.js";
 import { pageTags, watchNavigation } from "./page.js";
 import { createStore, distinctIdOf, fresh, type StateStore, type VisitorState } from "./state.js";
@@ -148,7 +149,7 @@ export function install(script: HTMLScriptElement | null): Tallyo | undefined {
   const automated = isAutomated();
   const emit = automated ? ignore : createEmitter(config, store);
   const reset = () => store.write(fresh());
-  const decorateHref = (href: string) => decorate(href, store.read(), Date.now(), config.ownHosts, location);
+  const decorateHref = (href: string) => tagCheckout(decorate(href, store.read(), Date.now(), config.ownHosts, location), store.read(), location);
   const link = takeLink(location, history);
   const linked = link === undefined ? undefined : decodeLink(link, Date.now());
   if (linked) adopt(store, linked, emit);
