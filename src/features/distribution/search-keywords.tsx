@@ -3,7 +3,7 @@ import { ArrowDown01Icon, ArrowUpRight01Icon, Search01Icon } from "@hugeicons/co
 import { keepPreviousData } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { KeywordSort, SearchKeyword } from "../../../analytics/index.js";
+import type { KeywordSort, SearchKeyword, SearchKeywords } from "../../../analytics/index.js";
 import type { SearchConsoleState } from "../../../actions/search-console.js";
 import type { ConnectOutcome } from "../../../search-console/index.js";
 import googleLogo from "../../assets/clients/google.svg";
@@ -57,6 +57,7 @@ const m = messages({
     importingBody: "通常幾分鐘內就會出現。",
     empty: "這段期間 Google 沒有搜尋資料",
     emptyNew: "還沒有搜尋資料。Google 的資料約晚 2~3 天，剛驗證的網站可能要更久；有了就會自動出現。",
+    emptyLate: "Google 的資料約晚 2~3 天，目前只到 {day}，這段期間還沒有資料。",
     source: "來自 Google Search Console，資料到 {day}",
     sourceNoDay: "來自 Google Search Console",
     ignored: "其他篩選不適用於搜尋資料",
@@ -96,6 +97,7 @@ const m = messages({
     importingBody: "It usually shows up within minutes.",
     empty: "Google has no search data for this period",
     emptyNew: "No search data yet. Google's data runs 2 to 3 days late, and longer for a newly verified site; it shows up here on its own.",
+    emptyLate: "Google's data runs 2 to 3 days late and only goes through {day} so far, so this period has none yet.",
     source: "From Google Search Console, through {day}",
     sourceNoDay: "From Google Search Console",
     ignored: "Other filters don't apply to search data",
@@ -200,6 +202,11 @@ export function SearchKeywordsBody({ page, state, sort }: { readonly page: Distr
   }
 }
 
+function emptyMessage(data: SearchKeywords | undefined, recent: boolean): string {
+  if (!data?.latestDay) return recent ? m("emptyNew") : m("empty");
+  return data.range.to > data.latestDay ? m("emptyLate", { day: formatMonthDay(data.latestDay) }) : m("empty");
+}
+
 /** A connection this young may still be waiting on Google for its first days. */
 const RECENT_MS = 7 * 86_400_000;
 
@@ -242,7 +249,7 @@ function KeywordList({ page, sort, recent }: { readonly page: DistributionPage; 
       {keywords.error ? (
         <p className="px-[18px] py-6 text-12.5 text-mute-2">{errorMessage(keywords.error)}</p>
       ) : (
-        <BarList rows={shown} labelHeader={m("keyword")} valueHeader={SORT_LABELS[sort]} shareHeader={m("position")} loading={keywords.isPending} empty={recent ? m("emptyNew") : m("empty")} className="flex-1" />
+        <BarList rows={shown} labelHeader={m("keyword")} valueHeader={SORT_LABELS[sort]} shareHeader={m("position")} loading={keywords.isPending} empty={emptyMessage(data, recent)} className="flex-1" />
       )}
       <div className="mt-0.5 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 pr-[18px] pl-3">
         {hidden > 0 ? (

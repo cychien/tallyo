@@ -194,7 +194,8 @@ export const searchConsoleActions = {
       "rate and average position per query over the range, and an estimate of the revenue each brought (each landing page's revenue " +
       "from Google organic visits under the attribution model, shared among the queries by their clicks to it). Search Console counts " +
       "searches, not visitors: of the filters only a page or landing page `is` filter applies (it keeps the searches that landed there), " +
-      "and `ignoredFilters` says whether others were left out. Needs getSearchConsole status ready.",
+      "and `ignoredFilters` says whether others were left out. Google's data runs 2 to 3 days late: `latestDay` is the newest day it has " +
+      "sent, so a range after it (today, say) has no rows yet. Needs getSearchConsole status ready.",
     role: "viewer",
     input: z.object({
       siteId: siteIdSchema,

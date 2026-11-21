@@ -1,4 +1,4 @@
-import { actionQueryOptions, ensureActionQueryData, useActionClient, useActionSuspenseQuery } from "@parlor/client/react";
+import { type ActionQueryContext, actionQueryOptions, useActionClient, useActionSuspenseQuery } from "@parlor/client/react";
 import { routeActionErrors } from "@parlor/client/router";
 import { ArrowRight01Icon, Login03Icon, ServerStack01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { Card } from "../../../components/ui/card.js";
 import { EmptyState, Notice, Skeleton } from "../../../components/ui/feedback.js";
 import { sourceText } from "../../../components/ui/source-label.js";
 import { parseSource, sourceName } from "../../../lib/channels.js";
+import { liveRefresh } from "../../../features/report/search.js";
 import { EventIcon, EventParams, propertyEntries } from "../../../features/visitors/event-parts.js";
 import { clockTime, dayLabel, fullDateTime, localDayOf, seenAt } from "../../../features/visitors/format.js";
 import { ACTION_ICONS, OnlineDot, UserBadge, VisitorAvatar, visitorName } from "../../../features/visitors/parts.js";
@@ -93,14 +94,28 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/visitors/$visit
       "and every event newest first, grouped by day: each visit's entry and source, pages viewed, events with their properties, sign-ins and " +
       "completed goals with order revenue. From getVisitor and visitorEvents.",
   },
-  loader: ({ context, params }) =>
-    Promise.all([
-      ensureActionQueryData(context, "getVisitor", { siteId: params.siteId, visitorId: params.visitorId }),
-      ensureActionQueryData(context, "visitorEvents", { siteId: params.siteId, visitorId: params.visitorId }),
-    ]).catch(routeActionErrors()),
+  loader: {
+    handler: ({ context, params }) =>
+      Promise.all([
+        fetchFresh(context, "getVisitor", { siteId: params.siteId, visitorId: params.visitorId }),
+        fetchFresh(context, "visitorEvents", { siteId: params.siteId, visitorId: params.visitorId }),
+      ]).catch(routeActionErrors()),
+    staleReloadMode: "blocking",
+  },
   errorComponent: VisitorNotFound,
   component: VisitorPage,
 });
+
+/** Events land in ClickHouse, which no sync invalidates; the server caches answers this long anyway. */
+const SERVER_CACHE_MS = 10_000;
+
+function liveVisitor(live: boolean) {
+  return live ? { ...liveRefresh(true), staleTime: SERVER_CACHE_MS } : liveRefresh(false);
+}
+
+function fetchFresh(context: ActionQueryContext, name: "getVisitor" | "visitorEvents", input: { readonly siteId: string; readonly visitorId: string }) {
+  return context.queryClient.fetchQuery({ ...actionQueryOptions(context, name, input), staleTime: SERVER_CACHE_MS });
+}
 
 function Crumb({ siteId }: { readonly siteId: string }) {
   return (
@@ -135,7 +150,7 @@ function VisitorNotFound({ error }: { readonly error: unknown }) {
 
 function VisitorPage() {
   const { siteId, visitorId } = Route.useParams();
-  const { data: profile } = useActionSuspenseQuery("getVisitor", { siteId, visitorId });
+  const { data: profile } = useActionSuspenseQuery("getVisitor", { siteId, visitorId }, liveVisitor(true));
   return (
     <Page>
       <PageHeader title={<><Crumb siteId={siteId} /><h1>{visitorName(profile)}</h1></>} />
@@ -265,8 +280,9 @@ function Stat({ label, value }: { readonly label: string; readonly value: string
 
 function Timeline({ siteId, profile }: { readonly siteId: string; readonly profile: VisitorProfile }) {
   const visitorId = profile.id;
-  const { data: first } = useActionSuspenseQuery("visitorEvents", { siteId, visitorId });
   const [cursors, setCursors] = useState<readonly string[]>([]);
+  // Older pages hang off the newest page's cursor, so it holds still once one is loaded.
+  const { data: first } = useActionSuspenseQuery("visitorEvents", { siteId, visitorId }, liveVisitor(cursors.length === 0));
   const client = useActionClient();
   const queryClient = useQueryClient();
   const older = useQueries({ queries: cursors.map((before) => actionQueryOptions({ client, queryClient }, "visitorEvents", { siteId, visitorId, before })) });

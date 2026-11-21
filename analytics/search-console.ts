@@ -30,6 +30,10 @@ export interface SearchKeywords {
   readonly totals: Omit<SearchKeyword, "query">;
   /** The latest Google day with rows in the range, null when it has none. */
   readonly lastDay: string | null;
+  /** The latest Google day with rows at all, null before Google has sent any. */
+  readonly latestDay: string | null;
+  /** The site-local days the range resolved to. */
+  readonly range: { readonly from: string; readonly to: string };
   readonly currency: string;
   /** More queries matched than `limit`. */
   readonly truncated: boolean;
@@ -55,7 +59,7 @@ export async function searchKeywords(deps: AnalyticsDeps, site: SiteHandle, requ
   const days = sql`r.day BETWEEN toDate(${p.string(window.dates.from)}) AND toDate(${p.string(window.dates.to)})`;
   const pages = request.pages && request.pages.length > 0 ? sql` AND path(r.page) IN ${p.strings(request.pages)}` : sql``;
   const cache = { cacheSeconds: 600 };
-  const [queries, pageTotals, revenue] = await Promise.all([
+  const [queries, pageTotals, latest, revenue] = await Promise.all([
     deps.clickhouse.run<{ query: string; clicks: string; impressions: string; weighted: number; pages: readonly (readonly [string, string])[]; total: string }>(
       tenantQuery(
         site,
@@ -78,6 +82,10 @@ FROM site_search_console(site_id = ${SITE_PARAM}) AS r
 WHERE ${days}${pages}
 GROUP BY page`,
       ),
+      cache,
+    ),
+    deps.clickhouse.run<{ latest: string | null }>(
+      tenantQuery(site, sql`SELECT toString(maxOrNull(r.day)) AS latest FROM site_search_console(site_id = ${SITE_PARAM}) AS r`),
       cache,
     ),
     runQuery(deps, site, reportDefinitionSchema.parse({
@@ -122,6 +130,8 @@ GROUP BY page`,
     rows: rows.slice(0, request.limit),
     totals: { ...measures(clicks, impressions, sum(pageTotals.map((row) => row.weighted))), revenue: earned.length > 0 ? sum(earned) : null },
     lastDay: pageTotals.reduce<string | null>((last, row) => (last === null || row.last > last ? row.last : last), null),
+    latestDay: latest[0]?.latest ?? null,
+    range: { from: window.dates.from, to: window.dates.to },
     currency: ranking.meta.currency,
     truncated: Number(queries[0]?.total ?? 0) > request.limit,
   };

@@ -12,6 +12,7 @@ import { errorMessage, formatNumber, formatRelative } from "../../lib/format.js"
 import { rangeOf } from "../report/search.js";
 import { settling } from "../report/settling.js";
 import { ActionLabel, KIND_LABELS, ClientMeta, OnlineLabel, VisitorAvatar, VisitorLink } from "../visitors/parts.js";
+import { VISITOR_LIST_REFRESH } from "../visitors/refresh.js";
 import { CardBar } from "./card-bar.js";
 import type { DistributionPage } from "./page.js";
 
@@ -46,7 +47,7 @@ export function VisitorsCard({ page, kind, onKind }: { readonly page: Distributi
   const list = useActionQuery(
     "listVisitors",
     { siteId: page.siteId, range: rangeOf(page.search.range), filters: page.search.filters, kind, search: "", limit: ROWS },
-    { placeholderData: keepPreviousData },
+    { placeholderData: keepPreviousData, ...VISITOR_LIST_REFRESH },
   );
   const data = list.data;
   const stale = list.isPlaceholderData;

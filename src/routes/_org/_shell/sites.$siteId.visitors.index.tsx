@@ -19,6 +19,7 @@ import { settling } from "../../../features/report/settling.js";
 import { ReportToolbar } from "../../../features/report/toolbar.js";
 import { seenAt } from "../../../features/visitors/format.js";
 import { ActionLabel, KIND_LABELS, ClientMeta, OnlineDot, OnlineLabel, VisitorAvatar, VisitorLink, visitorName } from "../../../features/visitors/parts.js";
+import { VISITOR_LIST_REFRESH } from "../../../features/visitors/refresh.js";
 import { messages } from "../../../i18n/index.js";
 import { cx } from "../../../lib/cx.js";
 import { errorMessage, formatMoney, formatNumber, formatRelative } from "../../../lib/format.js";
@@ -121,7 +122,7 @@ function Visitors({ siteId }: { readonly siteId: string }) {
   const list = useActionQuery(
     "listVisitors",
     { siteId, range: rangeOf(report.range), filters: report.filters, kind, search: term, limit: PAGE, offset: (page - 1) * PAGE },
-    { placeholderData: keepPreviousData },
+    { placeholderData: keepPreviousData, ...VISITOR_LIST_REFRESH },
   );
   const live = useActionQuery("getLiveVisitors", { siteId }, { refetchInterval: 30_000 });
   const data = list.data;

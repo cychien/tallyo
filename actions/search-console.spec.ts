@@ -139,6 +139,12 @@ describe("Google Search Console", () => {
     expect(byRevenue.rows.map((row) => row.query)).toEqual(["茶壺推薦", "鑄鐵壺", "馬克杯"]);
   });
 
+  test("a range after Google's newest day has no rows, and says how far Google's data goes", async () => {
+    const today = await app.as("viewer", orgId).call("searchKeywords", { siteId, range: { preset: "today" } });
+    expect(today).toMatchObject({ rows: [], lastDay: null, latestDay: day(3) });
+    expect(today.range.to > today.latestDay!).toBe(true);
+  });
+
   test("a page filter keeps the searches that landed there; other filters are reported as not applied", async () => {
     const keywords = await app.as("viewer", orgId).call("searchKeywords", {
       siteId,
