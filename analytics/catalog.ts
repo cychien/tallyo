@@ -1,5 +1,5 @@
 import type { EventColumn } from "../clickhouse/tables.js";
-import { CHANNELS } from "../ingest/index.js";
+import { BROWSER_NAMES, CHANNELS, DEVICE_CLASSES, OS_NAMES } from "../ingest/index.js";
 
 /**
  * Every dimension and metric a report, filter or funnel can name, as data. The input schemas,
@@ -8,8 +8,8 @@ import { CHANNELS } from "../ingest/index.js";
  *
  * A dimension's level says where its value lives on an events row, which decides what a filter
  * selects (D41):
- * - `session`: stamped by the script on every event of a session (channel, referrer, utm, keyword,
- *   landing page), so a filter is an exact row predicate.
+ * - `session`: stamped on every event of a session (channel, referrer, utm, keyword, landing page by
+ *   the script; browser, OS and device by the collector), so a filter is an exact row predicate.
  * - `event`: can differ between the events of one session (page, event name, hostname, custom
  *   properties, and geo, which the edge stamps per request). A filter keeps the sessions that
  *   contain a matching event.
@@ -36,6 +36,9 @@ export type FirstTouchField =
   | "keyword"
   | "landing_page"
   | "link"
+  | "browser"
+  | "os"
+  | "device"
   | "country"
   | "region"
   | "city";
@@ -47,11 +50,11 @@ interface SessionDimension {
   /** Closed value set, offered to the UI and to agents as suggestions. */
   readonly values?: readonly string[];
   /**
-   * A value of the session's tracking link rather than the column itself: its owner, or its tags (a
-   * visit counts under each tag of its link). Read from the app's links at query time, so a link's
-   * whole history follows a change of owner or tags; filters become link filters when resolved.
+   * A value of the session's short link rather than the column itself: its tags (a visit counts
+   * under each tag of its link). Read from the app's links at query time, so a link's whole history
+   * follows a change of tags; filters become link filters when resolved.
    */
-  readonly ofLink?: "owner" | "tags";
+  readonly ofLink?: "tags";
 }
 interface EventDimension {
   readonly level: "event";
@@ -96,8 +99,10 @@ export const DIMENSIONS = {
   search_keyword: { level: "session", column: "session_entry_keyword", firstTouch: "keyword" },
   landing_page: { level: "session", column: "session_landing_page", firstTouch: "landing_page" },
   link: { level: "session", column: "session_entry_link", firstTouch: "link" },
-  link_owner: { level: "session", column: "session_entry_link", firstTouch: "link", ofLink: "owner" },
   link_tag: { level: "session", column: "session_entry_link", firstTouch: "link", ofLink: "tags" },
+  browser: { level: "session", column: "session_browser", firstTouch: "browser", values: BROWSER_NAMES },
+  os: { level: "session", column: "session_os", firstTouch: "os", values: OS_NAMES },
+  device: { level: "session", column: "session_device", firstTouch: "device", values: DEVICE_CLASSES },
   country: { level: "event", column: "country", firstTouch: "country" },
   region: { level: "event", column: "region", firstTouch: "region" },
   city: { level: "event", column: "city", firstTouch: "city" },
@@ -109,18 +114,22 @@ export const DIMENSIONS = {
 export type DimensionName = keyof typeof DIMENSIONS;
 export const DIMENSION_NAMES = Object.keys(DIMENSIONS) as [DimensionName, ...DimensionName[]];
 
-/** The tracking-link dimensions: a link's id, its owner's id, its tags. */
-export const LINK_DIMENSIONS = ["link", "link_owner", "link_tag"] as const satisfies readonly DimensionName[];
+/** The short-link dimensions: a link's id, its tags. */
+export const LINK_DIMENSIONS = ["link", "link_tag"] as const satisfies readonly DimensionName[];
 export type LinkDimensionName = (typeof LINK_DIMENSIONS)[number];
 
 export function isLinkDimension(name: string): name is LinkDimensionName {
   return (LINK_DIMENSIONS as readonly string[]).includes(name);
 }
 
-/** The dimensions stored in one column that have visit rollup slices; the link dimensions are read from rows only. */
+/** What the collector reads from a visit's user agent. Not in the visit rollups: their reports read rows, like the link's. */
+export const CLIENT_DIMENSIONS = ["browser", "os", "device"] as const satisfies readonly DimensionName[];
+export type ClientDimensionName = (typeof CLIENT_DIMENSIONS)[number];
+
+/** The dimensions stored in one column that have visit rollup slices; the link and client dimensions are read from rows only. */
 export type ColumnDimensionName = Exclude<
   { [K in DimensionName]: (typeof DIMENSIONS)[K] extends { readonly column: EventColumn } ? K : never }[DimensionName],
-  LinkDimensionName
+  LinkDimensionName | ClientDimensionName
 >;
 
 /** The columns a dimension's value is read from, a qualified dimension's qualifier first, each with its first-touch field when recorded. */

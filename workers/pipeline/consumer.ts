@@ -524,7 +524,8 @@ async function inheritedContexts(
            SELECT tupleElement(k, 1) AS kind, tupleElement(k, 2) AS key, timestamp, session_id,
                   session_entry_channel, session_entry_referrer_domain, session_entry_utm_source,
                   session_entry_utm_medium, session_entry_utm_campaign, session_entry_utm_content,
-                  session_entry_utm_term, session_entry_keyword, session_landing_page, session_entry_link, country, region, city
+                  session_entry_utm_term, session_entry_keyword, session_landing_page, session_entry_link,
+                  session_browser, session_os, session_device, country, region, city
            FROM recent_browser_events
            ARRAY JOIN [(toUInt8(${LOOKUP.session}), toUInt128(session_id)),
                        (toUInt8(${LOOKUP.person}), toUInt128(person_id)),
@@ -538,7 +539,8 @@ async function inheritedContexts(
                 b.session_entry_utm_medium AS session_entry_utm_medium, b.session_entry_utm_campaign AS session_entry_utm_campaign,
                 b.session_entry_utm_content AS session_entry_utm_content, b.session_entry_utm_term AS session_entry_utm_term,
                 b.session_entry_keyword AS session_entry_keyword, b.session_landing_page AS session_landing_page,
-                b.session_entry_link AS session_entry_link, b.country AS country, b.region AS region, b.city AS city
+                b.session_entry_link AS session_entry_link, b.session_browser AS session_browser, b.session_os AS session_os,
+                b.session_device AS session_device, b.country AS country, b.region AS region, b.city AS city
          FROM lookups AS l
          ASOF INNER JOIN browser AS b ON l.kind = b.kind AND l.key = b.key AND l.at >= b.timestamp
          WHERE b.timestamp >= l.since
@@ -569,6 +571,9 @@ interface SessionRow {
   readonly session_entry_keyword: string;
   readonly session_landing_page: string;
   readonly session_entry_link: string;
+  readonly session_browser: string;
+  readonly session_os: string;
+  readonly session_device: string;
   readonly country: string;
   readonly region: string;
   readonly city: string;
@@ -591,6 +596,7 @@ function contextOf(row: SessionRow): InheritedContext {
       keyword: row.session_entry_keyword,
       landingPage: row.session_landing_page,
       link: row.session_entry_link,
+      client: { browser: row.session_browser, os: row.session_os, device: row.session_device },
     },
     geo: { country: row.country, region: row.region, city: row.city },
   };
@@ -706,6 +712,7 @@ export function knownIdentities(stored: PersonKeys, siteId: number): KnownIdenti
 }
 
 const NO_UTM = { source: "", medium: "", campaign: "", content: "", term: "" };
+const NO_CLIENT = { browser: "", os: "", device: "" };
 
 export function toRow(
   envelope: IngestEnvelope,
@@ -724,6 +731,7 @@ export function toRow(
           keyword: "",
           landingPage: "",
           link: "",
+          client: NO_CLIENT,
         })
       : event.session;
   const geo = "inherit" in event.session ? inherited?.geo : envelope.geo;
@@ -750,6 +758,9 @@ export function toRow(
     session_entry_keyword: stamp.keyword,
     session_landing_page: stamp.landingPage,
     session_entry_link: stamp.link ?? "",
+    session_browser: stamp.client?.browser ?? "",
+    session_os: stamp.client?.os ?? "",
+    session_device: stamp.client?.device ?? "",
     country: geo?.country ?? "",
     region: geo?.region ?? "",
     city: geo?.city ?? "",

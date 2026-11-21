@@ -1,5 +1,6 @@
 import { defineMessages, HTML_LANG, requestLocale } from "../../i18n/index.js";
 import {
+  isBotRequest,
   type LinkClickMessage,
   type LinkNamespace,
   linkNamespaceKey,
@@ -16,8 +17,9 @@ import {
  * A changed link reaches every isolate within KV's minute plus MEMO_MS.
  *
  * A click is counted unless it is a link preview or crawler (social apps fetch a link when it is
- * pasted), a prefetch, a HEAD, or the same browser's repeat within REPEAT_WINDOW_S (a cookie scoped
- * to the link's path). The visit itself is measured on the site, from the `_tl` it lands with.
+ * pasted), comes from a hosting network (mail link scanners), is a prefetch or a HEAD, or is the same
+ * browser's repeat within REPEAT_WINDOW_S (a cookie scoped to the link's path). The visit itself is
+ * measured on the site, from the `_tl` it lands with.
  */
 export interface LinkEnv {
   /** The KV namespace the app writes (links/edge.ts). */
@@ -48,10 +50,6 @@ async function lookup<T>(env: LinkEnv, key: string): Promise<T | null> {
 export function clearLinkMemo(): void {
   memo.clear();
 }
-
-/** Crawlers and the preview fetchers of social and messaging apps. */
-export const NOT_A_PERSON =
-  /bot\b|bot\/|crawler|spider|preview|facebookexternalhit|facebot|meta-externalagent|twitterbot|slackbot|linkedinbot|discordbot|telegrambot|whatsapp|skypeuripreview|line-poker|embedly|quora link preview|pinterest|redditbot|applebot|bingpreview|yahoo! slurp|headlesschrome|lighthouse|curl\/|wget\/|python-requests|go-http-client|node-fetch|axios\//i;
 
 export const link = {
   async fetch(request: Request, env: LinkEnv, ctx: ExecutionContext): Promise<Response> {
@@ -88,8 +86,7 @@ export const link = {
 export function isPerson(request: Request): boolean {
   const purpose = `${request.headers.get("sec-purpose") ?? ""} ${request.headers.get("purpose") ?? ""} ${request.headers.get("x-purpose") ?? ""}`.toLowerCase();
   if (purpose.includes("prefetch") || purpose.includes("preview")) return false;
-  const agent = request.headers.get("user-agent") ?? "";
-  return agent !== "" && !NOT_A_PERSON.test(agent);
+  return !isBotRequest(request.headers.get("user-agent") ?? "", request.cf?.asn);
 }
 
 const pages = defineMessages({

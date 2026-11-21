@@ -33,6 +33,7 @@ export interface SiteFacts {
     readonly excludedPaths: readonly string[];
     readonly unwantedReferrers: readonly string[];
     readonly ingestSecretHashes: readonly string[];
+    readonly revenueIngestHash?: string | null;
     readonly archivedAt: Date | null;
     readonly deletedAt: Date | null;
   };
@@ -67,7 +68,7 @@ export function project(facts: SiteFacts): Projection {
     trackedPaths: [...site.trackedPaths],
     excludedPaths: [...site.excludedPaths],
     unwantedReferrers: [...site.unwantedReferrers],
-    ingestSecretHashes: [...site.ingestSecretHashes],
+    ingestSecretHashes: [...site.ingestSecretHashes, ...(site.revenueIngestHash ? [site.revenueIngestHash] : [])],
   };
   const policy: Omit<SitePolicyInsertRow, "version"> = {
     site_id: site.chId,

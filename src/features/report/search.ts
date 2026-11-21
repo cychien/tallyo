@@ -9,15 +9,17 @@ import {
   type Range,
 } from "../../../analytics/index.js";
 import { messages, t } from "../../i18n/index.js";
+import { formatMonthDay } from "../../lib/format.js";
 
 const m = messages({
-  "zh-TW": { previous: "前一期間", none: "不比較", minute: "每分鐘", hour: "每小時", day: "每日", week: "每週", month: "每月" },
-  en: { previous: "Previous period", none: "No comparison", minute: "Per minute", hour: "Hourly", day: "Daily", week: "Weekly", month: "Monthly" },
+  "zh-TW": { minute: "每分鐘", hour: "每小時", day: "每日", week: "每週", month: "每月" },
+  en: { minute: "Per minute", hour: "Hourly", day: "Daily", week: "Weekly", month: "Monthly" },
 });
 
 /**
  * What every site page shares, kept in the URL so a view can be linked, reloaded or set by an
- * agent: the range, the comparison, the attribution model, the filters and the trend interval.
+ * agent: the range, the attribution model and the filters. Numbers always compare against the
+ * period just before, except over all time.
  */
 export const RANGE_KEYS = ["today", "yesterday", "7d", "30d", "90d", "this_month", "last_month", "12mo", "all_time"] as const;
 export type RangeKey = (typeof RANGE_KEYS)[number];
@@ -34,11 +36,61 @@ export const RANGE_LABELS: Readonly<Record<RangeKey, string>> = {
   all_time: t("range.all_time"),
 };
 
-export const COMPARE_KEYS = ["previous", "none"] as const;
-export type CompareKey = (typeof COMPARE_KEYS)[number];
-export const COMPARE_LABELS: Readonly<Record<CompareKey, string>> = { previous: m("previous"), none: m("none") };
+/** Dates picked by hand, both site-local and inclusive: `2026-11-01..2026-11-10`. */
+export type CustomRange = `${string}..${string}`;
+/** A range as the URL holds it: a preset or picked dates. */
+export type RangeValue = RangeKey | CustomRange;
 
-export function rangeOf(key: RangeKey): Range {
+const CUSTOM_RANGE = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
+
+function isDate(date: string): boolean {
+  return !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
+}
+
+/** The dates of a picked range; null for a preset. */
+export function customDates(value: string): { readonly from: string; readonly to: string } | null {
+  const match = CUSTOM_RANGE.exec(value);
+  if (!match || !isDate(match[1]!) || !isDate(match[2]!) || match[1]! > match[2]!) return null;
+  return { from: match[1]!, to: match[2]! };
+}
+
+export function customRange(from: string, to: string): CustomRange {
+  return from <= to ? `${from}..${to}` : `${to}..${from}`;
+}
+
+export const rangeValueSchema = z.union([z.enum(RANGE_KEYS), z.custom<CustomRange>((value) => typeof value === "string" && customDates(value) !== null)]);
+
+/** How an agent writes a range. */
+export const RANGE_DOC = "today, yesterday, 7d, 30d, 90d, this_month, last_month, 12mo, all_time, or picked dates as YYYY-MM-DD..YYYY-MM-DD (site-local, both included)";
+
+/** A range value the URL or an agent gave, if it is one. */
+export function parseRange(value: unknown): RangeValue | undefined {
+  const parsed = rangeValueSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** The days a picked range covers, ends included; null for a preset. */
+export function customDays(value: RangeValue): number | null {
+  const dates = customDates(value);
+  return dates ? Math.round((Date.parse(dates.to) - Date.parse(dates.from)) / 86_400_000) + 1 : null;
+}
+
+/** 近 30 天, or picked dates: 11月1日 – 11月10日. */
+export function rangeLabel(value: RangeValue): string {
+  const dates = customDates(value);
+  if (!dates) return RANGE_LABELS[value as RangeKey];
+  return dates.from === dates.to ? formatMonthDay(dates.from) : `${formatMonthDay(dates.from)} – ${formatMonthDay(dates.to)}`;
+}
+
+/** Every range but all time compares against the period just before it. */
+export function comparesPrevious(value: RangeValue): boolean {
+  return value !== "all_time";
+}
+
+export function rangeOf(value: RangeValue): Range {
+  const dates = customDates(value);
+  if (dates) return { from: dates.from, to: dates.to };
+  const key = value as RangeKey;
   switch (key) {
     case "today":
     case "yesterday":
@@ -64,15 +116,25 @@ const RANGE_INTERVALS: Record<RangeKey, Interval> = {
   all_time: "week",
 };
 
+/** Picked dates follow the presets: hours for one day, days up to a quarter, weeks beyond. */
 export function intervalOf(search: Pick<ReportSearch, "range">): Interval {
-  return RANGE_INTERVALS[search.range];
+  const days = customDays(search.range);
+  if (days === null) return RANGE_INTERVALS[search.range as RangeKey];
+  return days === 1 ? "hour" : days <= 92 ? "day" : "week";
 }
 
 export const INTERVAL_LABELS: Readonly<Record<Interval, string>> = { minute: m("minute"), hour: m("hour"), day: m("day"), week: m("week"), month: m("month") };
 
 /** Ranges that include today keep refreshing while open. */
-export function isLive(range: RangeKey): boolean {
+export function isLive(range: RangeValue): boolean {
+  const dates = customDates(range);
+  if (dates) return dates.to >= localToday();
   return range !== "yesterday" && range !== "last_month";
+}
+
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 export const LIVE_REFRESH_MS = 30_000;
@@ -98,8 +160,7 @@ export const filterSearch = z.object({
 });
 
 export const reportSearchSchema = z.object({
-  range: z.enum(RANGE_KEYS).catch("30d").default("30d"),
-  compare: z.enum(COMPARE_KEYS).catch("previous").default("previous"),
+  range: rangeValueSchema.catch("30d").default("30d"),
   attribution: z.enum(ATTRIBUTION_MODELS).catch("last_non_direct").default("last_non_direct"),
   filters: z.array(filterSearch).catch([]).default([]),
 });

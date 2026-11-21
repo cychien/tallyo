@@ -10,16 +10,16 @@ import { SaveStatus } from "../save-status.js";
 
 const m = messages({
   "zh-TW": {
-    title: "追蹤連結",
-    description: "網站在短網址上的代碼，每條追蹤連結都是 tallyo.link/代碼/短碼。",
+    title: "短連結",
+    description: "網站在短網址上的代碼，每條短連結都是 tallyo.link/代碼/短碼。",
     oldStillWorks: "換代碼後，舊的代碼依舊有效。",
     adminsOnly: "只有管理員和擁有者可以修改網站設定",
     save: "儲存",
     code: "短網址代碼",
   },
   en: {
-    title: "Tracked links",
-    description: "The site's code on short links: every tracked link is tallyo.link/code/short-code.",
+    title: "Short links",
+    description: "The site's code on short links: every short link is tallyo.link/code/short-code.",
     oldStillWorks: "After changing the code, the old one keeps working.",
     adminsOnly: "Only admins and owners can change site settings",
     save: "Save",
@@ -27,7 +27,7 @@ const m = messages({
   },
 });
 
-/** 追蹤連結: the site's code on tallyo.link. Earlier codes keep working, so changing it breaks no shared link. */
+/** 短連結: the site's code on tallyo.link. Earlier codes keep working, so changing it breaks no shared link. */
 export function LinkCodeSection({ site, editable }: { readonly site: SiteDetail; readonly editable: boolean }) {
   const formId = useId();
   const list = useActionQuery("listLinks", { siteId: site.id });

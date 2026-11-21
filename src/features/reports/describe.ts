@@ -8,7 +8,7 @@ import { parseSource, sourceName } from "../../lib/channels.js";
 import { countryName } from "../../lib/countries.js";
 import { formatMonthDay, formatPercent, formatRelative } from "../../lib/format.js";
 import { formatMetric, metricLabel, type MetricLabelContext } from "../report/metrics.js";
-import { type FilterSearch, INTERVAL_LABELS, RANGE_KEYS, type RangeKey, type ReportSearch } from "../report/search.js";
+import { customRange, type FilterSearch, INTERVAL_LABELS, RANGE_KEYS, type RangeKey, type RangeValue, type ReportSearch } from "../report/search.js";
 import { dimensionLabel } from "../report/toolbar.js";
 
 const m = messages({
@@ -157,17 +157,18 @@ export function rankingSortKey(definition: ReportDefinitionInput): MetricKey | u
   return typeof sort === "string" ? sort : (`goal:${sort.goal}:${sort.measure}` as MetricKey);
 }
 
-function rangeKeyOf(range: Range): RangeKey | undefined {
+function rangeValueOf(range: Range): RangeValue | undefined {
+  if ("from" in range) return customRange(range.from, range.to);
   const key = "last" in range ? range.last : "preset" in range ? range.preset : undefined;
   return (RANGE_KEYS as readonly string[]).includes(key ?? "") ? (key as RangeKey) : undefined;
 }
 
 /**
  * The report's settings as the site pages' shared search, as far as they map: a range the pages
- * cannot pick (14 days, this year, fixed dates) keeps the page's own.
+ * cannot pick (14 days, this year) keeps the page's own.
  */
 export function searchPatchOf(definition: ReportDefinitionInput): Partial<ReportSearch> {
-  const range = rangeKeyOf(definition.range);
+  const range = rangeValueOf(definition.range);
   return {
     ...(range ? { range } : {}),
     filters: (definition.filters ?? []).map((filter): FilterSearch => ({ dimension: filter.dimension, op: filter.op, values: [...filter.values] })),

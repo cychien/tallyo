@@ -216,11 +216,12 @@ export async function checkoutUrl(
   planId: PaidPlanId,
   customerEmail: string,
   origin: string,
+  visitorRef?: string,
 ): Promise<string> {
   const productId = process.env[PLANS[planId].polarProductEnv];
   if (!productId) throw new ActionError("internal", `Plan ${planId} has no Polar product configured.`);
   const currency = await accountCurrency(db, org);
-  const { url } = await polar.createCheckout({ productId, orgId: org.orgId, currency, customerEmail, successUrl: `${origin}/billing?checkout=done` });
+  const { url } = await polar.createCheckout({ productId, orgId: org.orgId, currency, customerEmail, successUrl: `${origin}/billing?checkout=done`, visitorRef });
   return url;
 }
 

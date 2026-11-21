@@ -3,6 +3,7 @@ import { intlLocale, locale, messages } from "../i18n/index.js";
 const m = messages({
   "zh-TW": {
     yesterday: "昨天",
+    justNow: "剛剛",
     unauthenticated: "請先登入",
     forbidden: "你沒有權限執行這個動作",
     not_found: "找不到這個項目，可能已被刪除",
@@ -12,6 +13,7 @@ const m = messages({
   },
   en: {
     yesterday: "Yesterday",
+    justNow: "Just now",
     unauthenticated: "Please sign in first",
     forbidden: "You don't have permission to do this",
     not_found: "This item couldn't be found. It may have been deleted",
@@ -83,10 +85,11 @@ export function formatMonthDay(value: string): string {
 
 const relativeFormat = new Intl.RelativeTimeFormat(intlLocale, { numeric: "always", style: locale === "zh-TW" ? "long" : "short" });
 
-/** "3 分鐘前" or "3 min. ago"; past a year, the date. */
+/** "剛剛", "3 分鐘前" or "3 min. ago"; past a year, the date. */
 export function formatRelative(iso: string | number, now = Date.now()): string {
   const at = typeof iso === "number" ? iso : Date.parse(iso);
   const seconds = Math.max(0, Math.round((now - at) / 1000));
+  if (seconds < 10) return m("justNow");
   if (seconds < 60) return relative(seconds, "second");
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return relative(minutes, "minute");

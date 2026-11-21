@@ -17,11 +17,12 @@ import { Freshness } from "../report/freshness.js";
 import { useSiteReport } from "../report/queries.js";
 import { isSettling, settling, useSettled } from "../report/settling.js";
 import { SaveChartButton, SaveReportButton, SaveReportDialog } from "../report/save-report-dialog.js";
-import { RANGE_KEYS, rangeOf, type ReportSearch } from "../report/search.js";
+import { parseRange, rangeOf, type ReportSearch } from "../report/search.js";
 import { ReportToolbar } from "../report/toolbar.js";
 import { Page, PageHeader } from "../../shell/app-shell.js";
 import { useCanAdmin } from "../../lib/active-org.js";
-import { DeleteFunnelDialog, type FunnelDraft, FunnelDialog, STEP_ICONS } from "./funnel-dialog.js";
+import { DeleteFunnelDialog, type FunnelDraft, FunnelDialog } from "./funnel-dialog.js";
+import { STEP_ICONS } from "./step-fields.js";
 import {
   DEFAULT_WINDOW_DAYS,
   emptyStep,
@@ -110,7 +111,7 @@ export function FunnelsPage({ siteId, search, onChange }: { readonly siteId: str
       funnels: funnels.map((funnel) => ({ id: funnel.id, name: funnel.name, steps: funnel.definition.report.steps.length })),
     }),
     set: (next) => {
-      const range = RANGE_KEYS.find((key) => key === next.range);
+      const range = parseRange(next.range);
       onChange({
         ...(next.funnelId !== undefined && funnels.some((funnel) => funnel.id === next.funnelId) ? { funnel: next.funnelId ?? undefined } : {}),
         ...(range ? { range } : {}),
@@ -274,7 +275,6 @@ function FunnelView({
         siteId={siteId}
         search={search}
         onChange={onChange}
-        compare={false}
         resolved={result?.meta.range}
         end={result && !loading && !error ? <Summary result={result} comparison={comparison} stale={stale} /> : error ? null : <Skeleton className="h-4 w-72" />}
       />

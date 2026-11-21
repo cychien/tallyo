@@ -1,26 +1,29 @@
 import { useActionQuery } from "@parlor/client/react";
-import { PlusIcon, ArrowDown01Icon, Calendar03Icon, Cancel01Icon, Activity02Icon } from "@hugeicons/core-free-icons";
+import { PlusIcon, ArrowDown01Icon, Calendar03Icon, Cancel01Icon, CheckIcon } from "@hugeicons/core-free-icons";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { DIMENSIONS, type DimensionName, type Operator, OPERATORS } from "../../../analytics/index.js";
 import { Icon } from "../../components/icon.js";
 import { Button } from "../../components/ui/button.js";
 import { Field, Input } from "../../components/ui/field.js";
-import { Menu, MenuCheckItem, Popover, PopoverClose } from "../../components/ui/overlay.js";
+import { Calendar } from "../../components/ui/calendar.js";
+import { Popover, PopoverClose } from "../../components/ui/overlay.js";
 import { Select } from "../../components/ui/select.js";
 import { sourceText } from "../../components/ui/source-label.js";
 import { locale, messages, t } from "../../i18n/index.js";
+import { clientValueText, isClientDimension } from "../../lib/clients.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
 import { formatMonthDay, formatNumber } from "../../lib/format.js";
 import { ANY_LINK_VALUE, isLinkFilterDimension, useLinkLabels } from "../links/labels.js";
-import { COMPARE_KEYS, COMPARE_LABELS, type CompareKey, type FilterSearch, RANGE_KEYS, RANGE_LABELS, type RangeKey, rangeOf, type ReportSearch } from "./search.js";
+import { customDates, customRange, type FilterSearch, RANGE_KEYS, RANGE_LABELS, rangeLabel, rangeOf, type RangeValue, type ReportSearch } from "./search.js";
 
 const m = messages({
   "zh-TW": {
     range: "期間",
-    compare: "比較",
-    vs: "對比",
+    custom: "自訂",
+    pickDates: "選擇開始和結束日期",
+    apply: "套用",
     property: "屬性 {name}",
     removeFilter: "移除篩選 {filter}",
     addFilter: "新增篩選",
@@ -36,8 +39,9 @@ const m = messages({
   },
   en: {
     range: "Period",
-    compare: "Compare",
-    vs: "Compare",
+    custom: "Custom",
+    pickDates: "Pick a start and an end date",
+    apply: "Apply",
     property: "Property {name}",
     removeFilter: "Remove filter {filter}",
     addFilter: "Add filter",
@@ -56,18 +60,30 @@ const m = messages({
 const TOOLBAR_BUTTON =
   "flex h-8 items-center gap-[7px] rounded-md bg-white pr-[9px] pl-2.5 text-13 whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-line-3),0_1px_1px_rgb(28_27_25/0.03)] outline-none hover:bg-sunk focus-visible:shadow-focus data-[popup-open]:shadow-focus [&>svg]:pixel-center";
 
-/** 近 30 天 · 10月9日 – 11月7日. `resolved` is a result's `meta.range`, shown once known. */
-export function RangePicker({ value, onChange, resolved }: { readonly value: RangeKey; readonly onChange: (range: RangeKey) => void; readonly resolved?: { readonly from: string; readonly to: string } | undefined }) {
+/** 近 30 天 · 10月9日 – 11月7日, or picked dates. `resolved` is a result's `meta.range`, shown once known. */
+export function RangePicker({ value, onChange, resolved }: { readonly value: RangeValue; readonly onChange: (range: RangeValue) => void; readonly resolved?: { readonly from: string; readonly to: string } | undefined }) {
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const picked = customDates(value);
+  const choose = (range: RangeValue) => {
+    onChange(range);
+    setOpen(false);
+  };
   return (
-    <Menu
+    <Popover
       label={m("range")}
-      width={200}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        setPicking(next && picked !== null);
+      }}
       triggerClassName={TOOLBAR_BUTTON}
+      bare
       trigger={
         <>
           <Icon icon={Calendar03Icon} size={15} className="text-mute-2" />
-          {RANGE_LABELS[value]}
-          {resolved ? (
+          {picked ? rangeLabel(value) : RANGE_LABELS[value as keyof typeof RANGE_LABELS]}
+          {resolved && !picked ? (
             <em className="hidden not-italic text-mute-2 @xl/main:inline">
               {resolved.from === resolved.to ? formatMonthDay(resolved.from) : `${formatMonthDay(resolved.from)} – ${formatMonthDay(resolved.to)}`}
             </em>
@@ -76,36 +92,94 @@ export function RangePicker({ value, onChange, resolved }: { readonly value: Ran
         </>
       }
     >
-      {RANGE_KEYS.map((key) => (
-        <MenuCheckItem key={key} checked={key === value} onSelect={() => onChange(key)}>
-          {RANGE_LABELS[key]}
-        </MenuCheckItem>
-      ))}
-    </Menu>
+      <div className="flex">
+        <div role="listbox" aria-label={m("range")} className="grid w-[200px] shrink-0 content-start p-1.5">
+          {RANGE_KEYS.map((key) => (
+            <RangeOption key={key} selected={key === value && !picking} onSelect={() => choose(key)}>
+              {RANGE_LABELS[key]}
+            </RangeOption>
+          ))}
+          <div className="mx-0.5 my-[5px] h-px bg-line-2" />
+          <RangeOption selected={picking} onSelect={() => setPicking(true)}>
+            {m("custom")}
+          </RangeOption>
+        </div>
+        {picking ? <CustomRangePane initial={picked} onApply={choose} onCancel={() => setPicking(false)} /> : null}
+      </div>
+    </Popover>
   );
 }
 
-export function ComparePicker({ value, onChange }: { readonly value: CompareKey; readonly onChange: (compare: CompareKey) => void }) {
+function RangeOption({ selected, onSelect, children }: { readonly selected: boolean; readonly onSelect: () => void; readonly children: ReactNode }) {
   return (
-    <Menu
-      label={m("compare")}
-      width={170}
-      triggerClassName={TOOLBAR_BUTTON}
-      trigger={
-        <>
-          <Icon icon={Activity02Icon} size={15} className="text-mute-2" />
-          {m("vs")}
-          <em className="not-italic text-mute-2">{COMPARE_LABELS[value]}</em>
-          <Icon icon={ArrowDown01Icon} size={13} className="text-faint" />
-        </>
-      }
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      onClick={onSelect}
+      className={cx(
+        "flex min-h-[30px] w-full items-center gap-[9px] rounded-[7px] px-2 text-left text-13 text-ink-2 outline-none select-none hover:bg-well focus-visible:bg-well",
+        selected && "font-medium text-ink",
+      )}
     >
-      {COMPARE_KEYS.map((key) => (
-        <MenuCheckItem key={key} checked={key === value} onSelect={() => onChange(key)}>
-          {COMPARE_LABELS[key]}
-        </MenuCheckItem>
-      ))}
-    </Menu>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {selected ? <Icon icon={CheckIcon} size={13} className="text-brand" /> : null}
+    </button>
+  );
+}
+
+function toDate(date: string): Date {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return new Date(y, m - 1, d);
+}
+
+function toDateString(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Two months to drag or click a range across, applied as picked dates. */
+function CustomRangePane({
+  initial,
+  onApply,
+  onCancel,
+}: {
+  readonly initial: { readonly from: string; readonly to: string } | null;
+  readonly onApply: (range: RangeValue) => void;
+  readonly onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState<{ from: Date | undefined; to?: Date | undefined } | undefined>(initial ? { from: toDate(initial.from), to: toDate(initial.to) } : undefined);
+  const today = new Date();
+  const end = draft?.to ?? draft?.from;
+  const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  return (
+    <div className="grid gap-3 border-l border-line-2 p-3">
+      <Calendar
+        classNames={{
+          month: "relative first-of-type:before:hidden before:absolute max-sm:before:inset-x-2 max-sm:before:h-px max-sm:before:-top-2 sm:before:inset-y-2 sm:before:w-px before:bg-line-2 sm:before:-left-4",
+          months: "gap-8",
+        }}
+        mode="range"
+        numberOfMonths={2}
+        pagedNavigation
+        showOutsideDays={false}
+        defaultMonth={draft?.from ? new Date(Math.min(draft.from.getTime(), lastMonth.getTime())) : lastMonth}
+        endMonth={today}
+        disabled={{ after: today }}
+        selected={draft}
+        onSelect={setDraft}
+      />
+      <div className="flex items-center gap-2 border-t border-line-2 pt-3">
+        <span className="min-w-0 flex-1 truncate text-12.5 text-mute">
+          {draft?.from && end ? rangeLabel(customRange(toDateString(draft.from), toDateString(end))) : m("pickDates")}
+        </span>
+        <Button variant="ghost" size="sm" onClick={onCancel}>
+          {m("cancel")}
+        </Button>
+        <Button variant="primary" size="sm" disabled={!draft?.from} onClick={() => draft?.from && onApply(customRange(toDateString(draft.from), toDateString(end ?? draft.from)))}>
+          {m("apply")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -113,10 +187,11 @@ export function dimensionLabel(dimension: FilterSearch["dimension"]): string {
   return typeof dimension === "string" ? t(`dimension.${dimension}`) : m("property", { name: dimension.property });
 }
 
-/** A filter value as people read it: a country by name, a source as "Google · Organic Search". */
+/** A filter value as people read it: a country by name, a source as "Google · Organic Search", a device class in the app's language. */
 export function filterValueText(dimension: FilterSearch["dimension"], value: string): string {
   if (dimension === "country") return countryName(value);
   if (dimension === "source") return sourceText(value);
+  if (isClientDimension(dimension)) return clientValueText(dimension, value);
   return value;
 }
 
@@ -128,7 +203,7 @@ function valuesText(filter: FilterSearch, labelOf?: LabelOf): string {
     : filter.values.map((value) => labelOf?.(filter.dimension, value) ?? filterValueText(filter.dimension, value)).join("、");
 }
 
-/** `is_not ['']` on a link dimension reads as what it keeps: 有對象, 有標籤, 來自追蹤連結. */
+/** `is_not ['']` on a link dimension reads as what it keeps: 有標籤, 來自短連結. */
 function anyValue(filter: FilterSearch): string | undefined {
   return isLinkFilterDimension(filter.dimension) && filter.op === "is_not" && filter.values.length === 1 && filter.values[0] === "" ? ANY_LINK_VALUE[filter.dimension] : undefined;
 }
@@ -169,7 +244,7 @@ export function FilterChips({ filters, onChange, labelOf }: { readonly filters: 
 const FILTER_DIMENSIONS = Object.keys(DIMENSIONS) as DimensionName[];
 
 /** + 篩選: pick a dimension, an operator and values, with suggestions from the site's data. */
-export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; readonly range: RangeKey; readonly onAdd: (filter: FilterSearch) => void }) {
+export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; readonly range: RangeValue; readonly onAdd: (filter: FilterSearch) => void }) {
   const [open, setOpen] = useState(false);
   const [dimension, setDimension] = useState<DimensionName>("source");
   const [op, setOp] = useState<Operator>("is");
@@ -242,7 +317,7 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
             {suggestions.data!.slice(0, 12).map((suggestion) => (
               <li key={suggestion.name}>
                 <button type="button" onClick={() => submit(suggestion.name)} className="flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2 text-left text-13 text-ink-2 hover:bg-well active:scale-none active:bg-well-2">
-                  <span className="min-w-0 flex-1 truncate">{labelOf(dimension, suggestion.name) ?? (suggestion.name || m("blank"))}</span>
+                  <span className="min-w-0 flex-1 truncate">{labelOf(dimension, suggestion.name) ?? (suggestion.name ? filterValueText(dimension, suggestion.name) : m("blank"))}</span>
                   <span className="text-12 text-faint">{formatNumber(suggestion.events)}</span>
                 </button>
               </li>
@@ -261,7 +336,7 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
 }
 
 /**
- * The row under a page header: range, comparison, filters, then page-specific controls.
+ * The row under a page header: range, filters, then page-specific controls.
  * `onChange` patches the URL search.
  */
 export function ReportToolbar({
@@ -269,7 +344,7 @@ export function ReportToolbar({
   search,
   onChange,
   resolved,
-  compare = true,
+  afterRange,
   end,
   className,
 }: {
@@ -277,7 +352,8 @@ export function ReportToolbar({
   readonly search: ReportSearch;
   readonly onChange: (next: Partial<ReportSearch>) => void;
   readonly resolved?: { readonly from: string; readonly to: string } | undefined;
-  readonly compare?: boolean;
+  /** A page's own control between the range and the filter button. */
+  readonly afterRange?: ReactNode;
   readonly end?: ReactNode;
   readonly className?: string | undefined;
 }) {
@@ -286,7 +362,7 @@ export function ReportToolbar({
     <div className={cx("grid gap-2", className)}>
       <div className="flex flex-wrap items-center gap-2">
         <RangePicker value={search.range} onChange={(range) => onChange({ range })} resolved={resolved} />
-        {compare ? <ComparePicker value={search.compare} onChange={(next) => onChange({ compare: next })} /> : null}
+        {afterRange}
         <AddFilter siteId={siteId} range={search.range} onAdd={(filter) => onChange({ filters: [...search.filters, filter] })} />
         {end ? (
           <>

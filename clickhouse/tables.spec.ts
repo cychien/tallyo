@@ -12,9 +12,9 @@ beforeAll(async () => {
   era = await testClickHouse({ through: "0008_conversion_events" });
 }, 60_000);
 
-/** Rows as the era's `events` took them, before 0019 added the link. */
+/** Rows as the era's `events` took them, before 0019 added the link and 0021 the user agent's client. */
 async function writeOld(seed: Seed): Promise<void> {
-  const rows = seed.rows().map(({ session_entry_link: _link, ...row }) => row);
+  const rows = seed.rows().map(({ session_entry_link: _link, session_browser: _browser, session_os: _os, session_device: _device, ...row }) => row);
   await era.owner.insert("events", rows, { settings: { date_time_input_format: "best_effort" } });
 }
 

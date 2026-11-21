@@ -18,7 +18,7 @@ import { joinList } from "../../lib/format.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
 import { dimensionLabel } from "./toolbar.js";
-import { type FilterSearch, RANGE_LABELS, type ReportSearch } from "./search.js";
+import { type FilterSearch, rangeLabel, type ReportSearch } from "./search.js";
 import { DEMO_LOCKED_HINT, IN_DEMO } from "../../demo.js";
 
 const m = messages({
@@ -255,7 +255,7 @@ export function SaveReportDialog({
         <div className="flex flex-wrap gap-1.5">
           <Chip className={CONDITION}>
             <Icon icon={Calendar03Icon} size={13} className="text-mute-2" />
-            {RANGE_LABELS[search.range]}
+            {rangeLabel(search.range)}
           </Chip>
           {search.filters.map((filter, index) => (
             <Chip key={index} className={CONDITION}>

@@ -3,7 +3,7 @@ import { keepPreviousData, useQueries, useQueryClient } from "@tanstack/react-qu
 import { useRef } from "react";
 
 import type { FunnelResult, Interval, QueryInput, RankingResult, TrendResult } from "../../../analytics/index.js";
-import { isLive, liveRefresh, previousRange, rangeOf, type ReportSearch } from "./search.js";
+import { comparesPrevious, isLive, liveRefresh, previousRange, rangeOf, type ReportSearch } from "./search.js";
 import { useSettled } from "./settling.js";
 
 /** The most metrics one trend or ranking takes. */
@@ -46,7 +46,7 @@ export function useSiteReport<R extends Report>(siteId: string, search: ReportSe
  * both use the range the server resolved; off when the page compares nothing.
  */
 export function usePreviousReport<R extends Report>(siteId: string, search: ReportSearch, report: R, current: { readonly meta: { readonly range: { readonly from: string; readonly to: string } } } | undefined, options: { readonly filters?: ReportSearch["filters"] } = {}) {
-  const enabled = search.compare === "previous" && current !== undefined && search.range !== "all_time";
+  const enabled = comparesPrevious(search.range) && current !== undefined;
   const input: QueryInput = {
     siteId,
     range: current ? previousRange(current.meta.range) : rangeOf(search.range),
@@ -94,7 +94,7 @@ export function useWideTrend(siteId: string, search: ReportSearch, interval: Int
     })),
   });
   const resolved = (current[0]?.data as TrendResult | undefined)?.meta.range;
-  const comparing = search.compare === "previous" && search.range !== "all_time";
+  const comparing = comparesPrevious(search.range);
   const previous = useQueries({
     queries: groups.map((group) => ({
       ...actionQueryOptions(context, "query", { ...base, range: resolved ? previousRange(resolved) : rangeOf(search.range), report: report(group) }),

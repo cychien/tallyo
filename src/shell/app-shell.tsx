@@ -1,6 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Menu01Icon } from "@hugeicons/core-free-icons";
-import { useParams, useRouterState } from "@tanstack/react-router";
+import { useParams } from "@tanstack/react-router";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -17,6 +17,7 @@ import { warmImagesWhenIdle } from "../lib/warm-images.js";
 import { AppSidebar } from "./app-sidebar.js";
 import { DemoAskTallyo } from "./demo-parts.js";
 import { ON_DEMAND_ART } from "./on-demand-art.js";
+import { usePageScroll } from "./page-scroll.js";
 import { lastSite, useLastSite, useSidebarCollapsed } from "./preferences.js";
 
 const m = messages({ "zh-TW": { navigation: "導覽", open: "開啟導覽" }, en: { navigation: "Navigation", open: "Open navigation" } });
@@ -44,16 +45,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-
-  // The window no longer scrolls, so the router's scroll-to-top and #hash jumps happen here.
-  useEffect(() => {
-    if (!scroller) return;
-    const hash = window.location.hash.slice(1);
-    const target = hash ? document.getElementById(decodeURIComponent(hash)) : null;
-    if (target) target.scrollIntoView();
-    else scroller.scrollTop = 0;
-  }, [pathname, scroller]);
+  usePageScroll(scroller);
 
   useEffect(() => {
     if (params.siteId) lastSite.set(params.siteId);

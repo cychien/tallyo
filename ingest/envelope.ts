@@ -1,3 +1,4 @@
+import type { ClientStamp } from "./user-agent.js";
 import type { Channel, Currency } from "./vocabulary.js";
 
 /**
@@ -69,6 +70,8 @@ export interface SessionStamp {
   readonly landingPage: string;
   /** The tracking link the session entered through (`_tl` on the landing URL), '' for none. Absent in messages queued before links existed. */
   readonly link?: string;
+  /** The browser, OS and device class of the session's user agent (user-agent.ts), '' when unknown. Absent in messages queued before they were recorded. */
+  readonly client?: ClientStamp;
 }
 
 /** `identify(userId)` on a browser whose anonymous id is `anonId` (D7, ingest/identity.ts). */

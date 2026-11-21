@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
-import { foreignKey, index, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { siteScopeFk } from "./sites.js";
 
-/** The UTM parameters a tracking link adds to its destination; an absent one is not added. */
+/** The UTM parameters a link adds to its destination; an absent one is not added. */
 export interface LinkUtm {
   readonly source?: string;
   readonly medium?: string;
@@ -34,27 +34,12 @@ export const siteLinkCodes = pgTable(
   ],
 );
 
-/** Who a link was made for (an influencer, a medium, one of the site's own channels): a dimension links roll up into. */
-export const linkOwners = pgTable(
-  "link_owners",
-  {
-    id: text("id").primaryKey(),
-    scope: text("scope").notNull(),
-    siteId: text("site_id").notNull(),
-    name: text("name").notNull(),
-    createdBy: text("created_by").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    uniqueIndex("link_owners_name_idx").on(table.siteId, sql`lower(${table.name})`),
-    siteScopeFk([table.scope, table.siteId], "link_owners_site_fk"),
-  ],
-);
-
 /**
- * A tracking link: `tallyo.link/<site code>/<code>` redirects to `destination` with `utm` and
- * `_tl=<id>` added, and the visit it starts carries the id as its `link` (ingest). Links are
- * archived, never deleted, because a deleted one would break wherever it was already shared.
+ * A link a site shares: its destination with `utm`. A short link also has a `code` and a `name`:
+ * `tallyo.link/<site code>/<code>` redirects to the destination with `utm` and `_tl=<id>` added, and
+ * the visit it starts carries the id as its `link` (ingest). A link without a code is a UTM URL saved
+ * from UTM 產生器, shared as is. Links are archived, never deleted, because a deleted one would break
+ * wherever it was already shared.
  */
 export const links = pgTable(
   "links",
@@ -62,10 +47,9 @@ export const links = pgTable(
     id: text("id").primaryKey(),
     scope: text("scope").notNull(),
     siteId: text("site_id").notNull(),
-    code: text("code").notNull(),
-    name: text("name").notNull(),
+    code: text("code"),
+    name: text("name"),
     destination: text("destination").notNull(),
-    ownerId: text("owner_id"),
     tags: jsonb("tags").$type<string[]>().notNull().default([]),
     utm: jsonb("utm").$type<LinkUtm>().notNull().default({}),
     createdBy: text("created_by").notNull(),
@@ -80,8 +64,10 @@ export const links = pgTable(
   },
   (table) => [
     uniqueIndex("links_code_idx").on(table.siteId, table.code),
+    /** A UTM URL is saved once: saving the same destination and UTM again updates that one. */
+    uniqueIndex("links_saved_url_idx").on(table.siteId, table.destination, table.utm).where(sql`${table.code} IS NULL AND ${table.archivedAt} IS NULL`),
     index("links_site_idx").on(table.scope, table.siteId),
     siteScopeFk([table.scope, table.siteId], "links_site_fk"),
-    foreignKey({ columns: [table.ownerId], foreignColumns: [linkOwners.id], name: "links_owner_fk" }).onDelete("set null"),
+    check("links_short_named", sql`(${table.code} IS NULL) = (${table.name} IS NULL)`),
   ],
 );

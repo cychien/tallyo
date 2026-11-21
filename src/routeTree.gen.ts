@@ -39,14 +39,24 @@ import { Route as OrgShellSitesSiteIdRouteImport } from "./routes/_org/_shell/si
 import { Route as OrgSitesSiteIdInstallRouteImport } from "./routes/_org/sites.$siteId.install";
 import { Route as OrgShellSitesSiteIdIndexRouteImport } from "./routes/_org/_shell/sites.$siteId.index";
 import { Route as OrgShellSitesSiteIdDistributionRouteImport } from "./routes/_org/_shell/sites.$siteId.distribution";
+import { Route as OrgShellSitesSiteIdExperimentsRouteImport } from "./routes/_org/_shell/sites.$siteId.experiments";
 import { Route as OrgShellSitesSiteIdFunnelsRouteImport } from "./routes/_org/_shell/sites.$siteId.funnels";
 import { Route as OrgShellSitesSiteIdGoalsRouteImport } from "./routes/_org/_shell/sites.$siteId.goals";
 import { Route as OrgShellSitesSiteIdLinksRouteImport } from "./routes/_org/_shell/sites.$siteId.links";
 import { Route as OrgShellSitesSiteIdLiveRouteImport } from "./routes/_org/_shell/sites.$siteId.live";
 import { Route as OrgShellSitesSiteIdSettingsRouteImport } from "./routes/_org/_shell/sites.$siteId.settings";
 import { Route as OrgShellSitesSiteIdSourcesRouteImport } from "./routes/_org/_shell/sites.$siteId.sources";
+import { Route as OrgShellSitesSiteIdUtmRouteImport } from "./routes/_org/_shell/sites.$siteId.utm";
 import { Route as OrgShellSitesSiteIdReportsIndexRouteImport } from "./routes/_org/_shell/sites.$siteId.reports.index";
 import { Route as OrgShellSitesSiteIdReportsReportIdRouteImport } from "./routes/_org/_shell/sites.$siteId.reports.$reportId";
+import { Route as OrgShellSitesSiteIdSettingsIndexRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.index";
+import { Route as OrgShellSitesSiteIdSettingsGeneralRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.general";
+import { Route as OrgShellSitesSiteIdSettingsInstallRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.install";
+import { Route as OrgShellSitesSiteIdSettingsIntegrationsRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.integrations";
+import { Route as OrgShellSitesSiteIdSettingsPaymentsRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.payments";
+import { Route as OrgShellSitesSiteIdSettingsTrafficRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.traffic";
+import { Route as OrgShellSitesSiteIdVisitorsIndexRouteImport } from "./routes/_org/_shell/sites.$siteId.visitors.index";
+import { Route as OrgShellSitesSiteIdVisitorsVisitorIdRouteImport } from "./routes/_org/_shell/sites.$siteId.visitors.$visitorId";
 
 const OrgRoute = OrgRouteImport.update({
   id: "/_org",
@@ -200,6 +210,12 @@ const OrgShellSitesSiteIdDistributionRoute =
     path: "/distribution",
     getParentRoute: () => OrgShellSitesSiteIdRoute,
   } as any);
+const OrgShellSitesSiteIdExperimentsRoute =
+  OrgShellSitesSiteIdExperimentsRouteImport.update({
+    id: "/experiments",
+    path: "/experiments",
+    getParentRoute: () => OrgShellSitesSiteIdRoute,
+  } as any);
 const OrgShellSitesSiteIdFunnelsRoute =
   OrgShellSitesSiteIdFunnelsRouteImport.update({
     id: "/funnels",
@@ -235,6 +251,11 @@ const OrgShellSitesSiteIdSourcesRoute =
     path: "/sources",
     getParentRoute: () => OrgShellSitesSiteIdRoute,
   } as any);
+const OrgShellSitesSiteIdUtmRoute = OrgShellSitesSiteIdUtmRouteImport.update({
+  id: "/utm",
+  path: "/utm",
+  getParentRoute: () => OrgShellSitesSiteIdRoute,
+} as any);
 const OrgShellSitesSiteIdReportsIndexRoute =
   OrgShellSitesSiteIdReportsIndexRouteImport.update({
     id: "/reports/",
@@ -245,6 +266,54 @@ const OrgShellSitesSiteIdReportsReportIdRoute =
   OrgShellSitesSiteIdReportsReportIdRouteImport.update({
     id: "/reports/$reportId",
     path: "/reports/$reportId",
+    getParentRoute: () => OrgShellSitesSiteIdRoute,
+  } as any);
+const OrgShellSitesSiteIdSettingsIndexRoute =
+  OrgShellSitesSiteIdSettingsIndexRouteImport.update({
+    id: "/",
+    path: "/",
+    getParentRoute: () => OrgShellSitesSiteIdSettingsRoute,
+  } as any);
+const OrgShellSitesSiteIdSettingsGeneralRoute =
+  OrgShellSitesSiteIdSettingsGeneralRouteImport.update({
+    id: "/general",
+    path: "/general",
+    getParentRoute: () => OrgShellSitesSiteIdSettingsRoute,
+  } as any);
+const OrgShellSitesSiteIdSettingsInstallRoute =
+  OrgShellSitesSiteIdSettingsInstallRouteImport.update({
+    id: "/install",
+    path: "/install",
+    getParentRoute: () => OrgShellSitesSiteIdSettingsRoute,
+  } as any);
+const OrgShellSitesSiteIdSettingsIntegrationsRoute =
+  OrgShellSitesSiteIdSettingsIntegrationsRouteImport.update({
+    id: "/integrations",
+    path: "/integrations",
+    getParentRoute: () => OrgShellSitesSiteIdSettingsRoute,
+  } as any);
+const OrgShellSitesSiteIdSettingsPaymentsRoute =
+  OrgShellSitesSiteIdSettingsPaymentsRouteImport.update({
+    id: "/payments",
+    path: "/payments",
+    getParentRoute: () => OrgShellSitesSiteIdSettingsRoute,
+  } as any);
+const OrgShellSitesSiteIdSettingsTrafficRoute =
+  OrgShellSitesSiteIdSettingsTrafficRouteImport.update({
+    id: "/traffic",
+    path: "/traffic",
+    getParentRoute: () => OrgShellSitesSiteIdSettingsRoute,
+  } as any);
+const OrgShellSitesSiteIdVisitorsIndexRoute =
+  OrgShellSitesSiteIdVisitorsIndexRouteImport.update({
+    id: "/visitors/",
+    path: "/visitors/",
+    getParentRoute: () => OrgShellSitesSiteIdRoute,
+  } as any);
+const OrgShellSitesSiteIdVisitorsVisitorIdRoute =
+  OrgShellSitesSiteIdVisitorsVisitorIdRouteImport.update({
+    id: "/visitors/$visitorId",
+    path: "/visitors/$visitorId",
     getParentRoute: () => OrgShellSitesSiteIdRoute,
   } as any);
 
@@ -276,15 +345,25 @@ export interface FileRoutesByFullPath {
   "/sites/$siteId/install": typeof OrgSitesSiteIdInstallRoute;
   "/settings/": typeof OrgShellSettingsIndexRoute;
   "/sites/$siteId/distribution": typeof OrgShellSitesSiteIdDistributionRoute;
+  "/sites/$siteId/experiments": typeof OrgShellSitesSiteIdExperimentsRoute;
   "/sites/$siteId/funnels": typeof OrgShellSitesSiteIdFunnelsRoute;
   "/sites/$siteId/goals": typeof OrgShellSitesSiteIdGoalsRoute;
   "/sites/$siteId/links": typeof OrgShellSitesSiteIdLinksRoute;
   "/sites/$siteId/live": typeof OrgShellSitesSiteIdLiveRoute;
-  "/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsRoute;
+  "/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsRouteWithChildren;
   "/sites/$siteId/sources": typeof OrgShellSitesSiteIdSourcesRoute;
+  "/sites/$siteId/utm": typeof OrgShellSitesSiteIdUtmRoute;
   "/sites/$siteId/": typeof OrgShellSitesSiteIdIndexRoute;
   "/sites/$siteId/reports/$reportId": typeof OrgShellSitesSiteIdReportsReportIdRoute;
+  "/sites/$siteId/settings/general": typeof OrgShellSitesSiteIdSettingsGeneralRoute;
+  "/sites/$siteId/settings/install": typeof OrgShellSitesSiteIdSettingsInstallRoute;
+  "/sites/$siteId/settings/integrations": typeof OrgShellSitesSiteIdSettingsIntegrationsRoute;
+  "/sites/$siteId/settings/payments": typeof OrgShellSitesSiteIdSettingsPaymentsRoute;
+  "/sites/$siteId/settings/traffic": typeof OrgShellSitesSiteIdSettingsTrafficRoute;
+  "/sites/$siteId/visitors/$visitorId": typeof OrgShellSitesSiteIdVisitorsVisitorIdRoute;
   "/sites/$siteId/reports/": typeof OrgShellSitesSiteIdReportsIndexRoute;
+  "/sites/$siteId/settings/": typeof OrgShellSitesSiteIdSettingsIndexRoute;
+  "/sites/$siteId/visitors/": typeof OrgShellSitesSiteIdVisitorsIndexRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof OrgShellIndexRoute;
@@ -312,15 +391,24 @@ export interface FileRoutesByTo {
   "/sites/$siteId/install": typeof OrgSitesSiteIdInstallRoute;
   "/settings": typeof OrgShellSettingsIndexRoute;
   "/sites/$siteId/distribution": typeof OrgShellSitesSiteIdDistributionRoute;
+  "/sites/$siteId/experiments": typeof OrgShellSitesSiteIdExperimentsRoute;
   "/sites/$siteId/funnels": typeof OrgShellSitesSiteIdFunnelsRoute;
   "/sites/$siteId/goals": typeof OrgShellSitesSiteIdGoalsRoute;
   "/sites/$siteId/links": typeof OrgShellSitesSiteIdLinksRoute;
   "/sites/$siteId/live": typeof OrgShellSitesSiteIdLiveRoute;
-  "/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsRoute;
   "/sites/$siteId/sources": typeof OrgShellSitesSiteIdSourcesRoute;
+  "/sites/$siteId/utm": typeof OrgShellSitesSiteIdUtmRoute;
   "/sites/$siteId": typeof OrgShellSitesSiteIdIndexRoute;
   "/sites/$siteId/reports/$reportId": typeof OrgShellSitesSiteIdReportsReportIdRoute;
+  "/sites/$siteId/settings/general": typeof OrgShellSitesSiteIdSettingsGeneralRoute;
+  "/sites/$siteId/settings/install": typeof OrgShellSitesSiteIdSettingsInstallRoute;
+  "/sites/$siteId/settings/integrations": typeof OrgShellSitesSiteIdSettingsIntegrationsRoute;
+  "/sites/$siteId/settings/payments": typeof OrgShellSitesSiteIdSettingsPaymentsRoute;
+  "/sites/$siteId/settings/traffic": typeof OrgShellSitesSiteIdSettingsTrafficRoute;
+  "/sites/$siteId/visitors/$visitorId": typeof OrgShellSitesSiteIdVisitorsVisitorIdRoute;
   "/sites/$siteId/reports": typeof OrgShellSitesSiteIdReportsIndexRoute;
+  "/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsIndexRoute;
+  "/sites/$siteId/visitors": typeof OrgShellSitesSiteIdVisitorsIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -353,15 +441,25 @@ export interface FileRoutesById {
   "/_org/sites/$siteId/install": typeof OrgSitesSiteIdInstallRoute;
   "/_org/_shell/settings/": typeof OrgShellSettingsIndexRoute;
   "/_org/_shell/sites/$siteId/distribution": typeof OrgShellSitesSiteIdDistributionRoute;
+  "/_org/_shell/sites/$siteId/experiments": typeof OrgShellSitesSiteIdExperimentsRoute;
   "/_org/_shell/sites/$siteId/funnels": typeof OrgShellSitesSiteIdFunnelsRoute;
   "/_org/_shell/sites/$siteId/goals": typeof OrgShellSitesSiteIdGoalsRoute;
   "/_org/_shell/sites/$siteId/links": typeof OrgShellSitesSiteIdLinksRoute;
   "/_org/_shell/sites/$siteId/live": typeof OrgShellSitesSiteIdLiveRoute;
-  "/_org/_shell/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsRoute;
+  "/_org/_shell/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsRouteWithChildren;
   "/_org/_shell/sites/$siteId/sources": typeof OrgShellSitesSiteIdSourcesRoute;
+  "/_org/_shell/sites/$siteId/utm": typeof OrgShellSitesSiteIdUtmRoute;
   "/_org/_shell/sites/$siteId/": typeof OrgShellSitesSiteIdIndexRoute;
   "/_org/_shell/sites/$siteId/reports/$reportId": typeof OrgShellSitesSiteIdReportsReportIdRoute;
+  "/_org/_shell/sites/$siteId/settings/general": typeof OrgShellSitesSiteIdSettingsGeneralRoute;
+  "/_org/_shell/sites/$siteId/settings/install": typeof OrgShellSitesSiteIdSettingsInstallRoute;
+  "/_org/_shell/sites/$siteId/settings/integrations": typeof OrgShellSitesSiteIdSettingsIntegrationsRoute;
+  "/_org/_shell/sites/$siteId/settings/payments": typeof OrgShellSitesSiteIdSettingsPaymentsRoute;
+  "/_org/_shell/sites/$siteId/settings/traffic": typeof OrgShellSitesSiteIdSettingsTrafficRoute;
+  "/_org/_shell/sites/$siteId/visitors/$visitorId": typeof OrgShellSitesSiteIdVisitorsVisitorIdRoute;
   "/_org/_shell/sites/$siteId/reports/": typeof OrgShellSitesSiteIdReportsIndexRoute;
+  "/_org/_shell/sites/$siteId/settings/": typeof OrgShellSitesSiteIdSettingsIndexRoute;
+  "/_org/_shell/sites/$siteId/visitors/": typeof OrgShellSitesSiteIdVisitorsIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -393,15 +491,25 @@ export interface FileRouteTypes {
     | "/sites/$siteId/install"
     | "/settings/"
     | "/sites/$siteId/distribution"
+    | "/sites/$siteId/experiments"
     | "/sites/$siteId/funnels"
     | "/sites/$siteId/goals"
     | "/sites/$siteId/links"
     | "/sites/$siteId/live"
     | "/sites/$siteId/settings"
     | "/sites/$siteId/sources"
+    | "/sites/$siteId/utm"
     | "/sites/$siteId/"
     | "/sites/$siteId/reports/$reportId"
-    | "/sites/$siteId/reports/";
+    | "/sites/$siteId/settings/general"
+    | "/sites/$siteId/settings/install"
+    | "/sites/$siteId/settings/integrations"
+    | "/sites/$siteId/settings/payments"
+    | "/sites/$siteId/settings/traffic"
+    | "/sites/$siteId/visitors/$visitorId"
+    | "/sites/$siteId/reports/"
+    | "/sites/$siteId/settings/"
+    | "/sites/$siteId/visitors/";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -429,15 +537,24 @@ export interface FileRouteTypes {
     | "/sites/$siteId/install"
     | "/settings"
     | "/sites/$siteId/distribution"
+    | "/sites/$siteId/experiments"
     | "/sites/$siteId/funnels"
     | "/sites/$siteId/goals"
     | "/sites/$siteId/links"
     | "/sites/$siteId/live"
-    | "/sites/$siteId/settings"
     | "/sites/$siteId/sources"
+    | "/sites/$siteId/utm"
     | "/sites/$siteId"
     | "/sites/$siteId/reports/$reportId"
-    | "/sites/$siteId/reports";
+    | "/sites/$siteId/settings/general"
+    | "/sites/$siteId/settings/install"
+    | "/sites/$siteId/settings/integrations"
+    | "/sites/$siteId/settings/payments"
+    | "/sites/$siteId/settings/traffic"
+    | "/sites/$siteId/visitors/$visitorId"
+    | "/sites/$siteId/reports"
+    | "/sites/$siteId/settings"
+    | "/sites/$siteId/visitors";
   id:
     | "__root__"
     | "/_org"
@@ -469,15 +586,25 @@ export interface FileRouteTypes {
     | "/_org/sites/$siteId/install"
     | "/_org/_shell/settings/"
     | "/_org/_shell/sites/$siteId/distribution"
+    | "/_org/_shell/sites/$siteId/experiments"
     | "/_org/_shell/sites/$siteId/funnels"
     | "/_org/_shell/sites/$siteId/goals"
     | "/_org/_shell/sites/$siteId/links"
     | "/_org/_shell/sites/$siteId/live"
     | "/_org/_shell/sites/$siteId/settings"
     | "/_org/_shell/sites/$siteId/sources"
+    | "/_org/_shell/sites/$siteId/utm"
     | "/_org/_shell/sites/$siteId/"
     | "/_org/_shell/sites/$siteId/reports/$reportId"
-    | "/_org/_shell/sites/$siteId/reports/";
+    | "/_org/_shell/sites/$siteId/settings/general"
+    | "/_org/_shell/sites/$siteId/settings/install"
+    | "/_org/_shell/sites/$siteId/settings/integrations"
+    | "/_org/_shell/sites/$siteId/settings/payments"
+    | "/_org/_shell/sites/$siteId/settings/traffic"
+    | "/_org/_shell/sites/$siteId/visitors/$visitorId"
+    | "/_org/_shell/sites/$siteId/reports/"
+    | "/_org/_shell/sites/$siteId/settings/"
+    | "/_org/_shell/sites/$siteId/visitors/";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -706,6 +833,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof OrgShellSitesSiteIdDistributionRouteImport;
       parentRoute: typeof OrgShellSitesSiteIdRoute;
     };
+    "/_org/_shell/sites/$siteId/experiments": {
+      id: "/_org/_shell/sites/$siteId/experiments";
+      path: "/experiments";
+      fullPath: "/sites/$siteId/experiments";
+      preLoaderRoute: typeof OrgShellSitesSiteIdExperimentsRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdRoute;
+    };
     "/_org/_shell/sites/$siteId/funnels": {
       id: "/_org/_shell/sites/$siteId/funnels";
       path: "/funnels";
@@ -748,6 +882,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof OrgShellSitesSiteIdSourcesRouteImport;
       parentRoute: typeof OrgShellSitesSiteIdRoute;
     };
+    "/_org/_shell/sites/$siteId/utm": {
+      id: "/_org/_shell/sites/$siteId/utm";
+      path: "/utm";
+      fullPath: "/sites/$siteId/utm";
+      preLoaderRoute: typeof OrgShellSitesSiteIdUtmRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdRoute;
+    };
     "/_org/_shell/sites/$siteId/reports/": {
       id: "/_org/_shell/sites/$siteId/reports/";
       path: "/reports";
@@ -760,6 +901,62 @@ declare module "@tanstack/react-router" {
       path: "/reports/$reportId";
       fullPath: "/sites/$siteId/reports/$reportId";
       preLoaderRoute: typeof OrgShellSitesSiteIdReportsReportIdRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdRoute;
+    };
+    "/_org/_shell/sites/$siteId/settings/": {
+      id: "/_org/_shell/sites/$siteId/settings/";
+      path: "/";
+      fullPath: "/sites/$siteId/settings/";
+      preLoaderRoute: typeof OrgShellSitesSiteIdSettingsIndexRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdSettingsRoute;
+    };
+    "/_org/_shell/sites/$siteId/settings/general": {
+      id: "/_org/_shell/sites/$siteId/settings/general";
+      path: "/general";
+      fullPath: "/sites/$siteId/settings/general";
+      preLoaderRoute: typeof OrgShellSitesSiteIdSettingsGeneralRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdSettingsRoute;
+    };
+    "/_org/_shell/sites/$siteId/settings/install": {
+      id: "/_org/_shell/sites/$siteId/settings/install";
+      path: "/install";
+      fullPath: "/sites/$siteId/settings/install";
+      preLoaderRoute: typeof OrgShellSitesSiteIdSettingsInstallRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdSettingsRoute;
+    };
+    "/_org/_shell/sites/$siteId/settings/integrations": {
+      id: "/_org/_shell/sites/$siteId/settings/integrations";
+      path: "/integrations";
+      fullPath: "/sites/$siteId/settings/integrations";
+      preLoaderRoute: typeof OrgShellSitesSiteIdSettingsIntegrationsRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdSettingsRoute;
+    };
+    "/_org/_shell/sites/$siteId/settings/payments": {
+      id: "/_org/_shell/sites/$siteId/settings/payments";
+      path: "/payments";
+      fullPath: "/sites/$siteId/settings/payments";
+      preLoaderRoute: typeof OrgShellSitesSiteIdSettingsPaymentsRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdSettingsRoute;
+    };
+    "/_org/_shell/sites/$siteId/settings/traffic": {
+      id: "/_org/_shell/sites/$siteId/settings/traffic";
+      path: "/traffic";
+      fullPath: "/sites/$siteId/settings/traffic";
+      preLoaderRoute: typeof OrgShellSitesSiteIdSettingsTrafficRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdSettingsRoute;
+    };
+    "/_org/_shell/sites/$siteId/visitors/": {
+      id: "/_org/_shell/sites/$siteId/visitors/";
+      path: "/visitors";
+      fullPath: "/sites/$siteId/visitors/";
+      preLoaderRoute: typeof OrgShellSitesSiteIdVisitorsIndexRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdRoute;
+    };
+    "/_org/_shell/sites/$siteId/visitors/$visitorId": {
+      id: "/_org/_shell/sites/$siteId/visitors/$visitorId";
+      path: "/visitors/$visitorId";
+      fullPath: "/sites/$siteId/visitors/$visitorId";
+      preLoaderRoute: typeof OrgShellSitesSiteIdVisitorsVisitorIdRouteImport;
       parentRoute: typeof OrgShellSitesSiteIdRoute;
     };
   }
@@ -788,31 +985,71 @@ const OrgShellSettingsRouteChildren: OrgShellSettingsRouteChildren = {
 const OrgShellSettingsRouteWithChildren =
   OrgShellSettingsRoute._addFileChildren(OrgShellSettingsRouteChildren);
 
+interface OrgShellSitesSiteIdSettingsRouteChildren {
+  OrgShellSitesSiteIdSettingsGeneralRoute: typeof OrgShellSitesSiteIdSettingsGeneralRoute;
+  OrgShellSitesSiteIdSettingsInstallRoute: typeof OrgShellSitesSiteIdSettingsInstallRoute;
+  OrgShellSitesSiteIdSettingsIntegrationsRoute: typeof OrgShellSitesSiteIdSettingsIntegrationsRoute;
+  OrgShellSitesSiteIdSettingsPaymentsRoute: typeof OrgShellSitesSiteIdSettingsPaymentsRoute;
+  OrgShellSitesSiteIdSettingsTrafficRoute: typeof OrgShellSitesSiteIdSettingsTrafficRoute;
+  OrgShellSitesSiteIdSettingsIndexRoute: typeof OrgShellSitesSiteIdSettingsIndexRoute;
+}
+
+const OrgShellSitesSiteIdSettingsRouteChildren: OrgShellSitesSiteIdSettingsRouteChildren =
+  {
+    OrgShellSitesSiteIdSettingsGeneralRoute:
+      OrgShellSitesSiteIdSettingsGeneralRoute,
+    OrgShellSitesSiteIdSettingsInstallRoute:
+      OrgShellSitesSiteIdSettingsInstallRoute,
+    OrgShellSitesSiteIdSettingsIntegrationsRoute:
+      OrgShellSitesSiteIdSettingsIntegrationsRoute,
+    OrgShellSitesSiteIdSettingsPaymentsRoute:
+      OrgShellSitesSiteIdSettingsPaymentsRoute,
+    OrgShellSitesSiteIdSettingsTrafficRoute:
+      OrgShellSitesSiteIdSettingsTrafficRoute,
+    OrgShellSitesSiteIdSettingsIndexRoute:
+      OrgShellSitesSiteIdSettingsIndexRoute,
+  };
+
+const OrgShellSitesSiteIdSettingsRouteWithChildren =
+  OrgShellSitesSiteIdSettingsRoute._addFileChildren(
+    OrgShellSitesSiteIdSettingsRouteChildren,
+  );
+
 interface OrgShellSitesSiteIdRouteChildren {
   OrgShellSitesSiteIdDistributionRoute: typeof OrgShellSitesSiteIdDistributionRoute;
+  OrgShellSitesSiteIdExperimentsRoute: typeof OrgShellSitesSiteIdExperimentsRoute;
   OrgShellSitesSiteIdFunnelsRoute: typeof OrgShellSitesSiteIdFunnelsRoute;
   OrgShellSitesSiteIdGoalsRoute: typeof OrgShellSitesSiteIdGoalsRoute;
   OrgShellSitesSiteIdLinksRoute: typeof OrgShellSitesSiteIdLinksRoute;
   OrgShellSitesSiteIdLiveRoute: typeof OrgShellSitesSiteIdLiveRoute;
-  OrgShellSitesSiteIdSettingsRoute: typeof OrgShellSitesSiteIdSettingsRoute;
+  OrgShellSitesSiteIdSettingsRoute: typeof OrgShellSitesSiteIdSettingsRouteWithChildren;
   OrgShellSitesSiteIdSourcesRoute: typeof OrgShellSitesSiteIdSourcesRoute;
+  OrgShellSitesSiteIdUtmRoute: typeof OrgShellSitesSiteIdUtmRoute;
   OrgShellSitesSiteIdIndexRoute: typeof OrgShellSitesSiteIdIndexRoute;
   OrgShellSitesSiteIdReportsReportIdRoute: typeof OrgShellSitesSiteIdReportsReportIdRoute;
+  OrgShellSitesSiteIdVisitorsVisitorIdRoute: typeof OrgShellSitesSiteIdVisitorsVisitorIdRoute;
   OrgShellSitesSiteIdReportsIndexRoute: typeof OrgShellSitesSiteIdReportsIndexRoute;
+  OrgShellSitesSiteIdVisitorsIndexRoute: typeof OrgShellSitesSiteIdVisitorsIndexRoute;
 }
 
 const OrgShellSitesSiteIdRouteChildren: OrgShellSitesSiteIdRouteChildren = {
   OrgShellSitesSiteIdDistributionRoute: OrgShellSitesSiteIdDistributionRoute,
+  OrgShellSitesSiteIdExperimentsRoute: OrgShellSitesSiteIdExperimentsRoute,
   OrgShellSitesSiteIdFunnelsRoute: OrgShellSitesSiteIdFunnelsRoute,
   OrgShellSitesSiteIdGoalsRoute: OrgShellSitesSiteIdGoalsRoute,
   OrgShellSitesSiteIdLinksRoute: OrgShellSitesSiteIdLinksRoute,
   OrgShellSitesSiteIdLiveRoute: OrgShellSitesSiteIdLiveRoute,
-  OrgShellSitesSiteIdSettingsRoute: OrgShellSitesSiteIdSettingsRoute,
+  OrgShellSitesSiteIdSettingsRoute:
+    OrgShellSitesSiteIdSettingsRouteWithChildren,
   OrgShellSitesSiteIdSourcesRoute: OrgShellSitesSiteIdSourcesRoute,
+  OrgShellSitesSiteIdUtmRoute: OrgShellSitesSiteIdUtmRoute,
   OrgShellSitesSiteIdIndexRoute: OrgShellSitesSiteIdIndexRoute,
   OrgShellSitesSiteIdReportsReportIdRoute:
     OrgShellSitesSiteIdReportsReportIdRoute,
+  OrgShellSitesSiteIdVisitorsVisitorIdRoute:
+    OrgShellSitesSiteIdVisitorsVisitorIdRoute,
   OrgShellSitesSiteIdReportsIndexRoute: OrgShellSitesSiteIdReportsIndexRoute,
+  OrgShellSitesSiteIdVisitorsIndexRoute: OrgShellSitesSiteIdVisitorsIndexRoute,
 };
 
 const OrgShellSitesSiteIdRouteWithChildren =

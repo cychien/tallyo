@@ -47,7 +47,7 @@ export {
   personKeyAtIngest,
 } from "./identity.js";
 export { fromBrowser, fromServer } from "./normalize.js";
-export { type RequestFacts, screen, type ScreenVerdict } from "./screen.js";
+export { isBotRequest, type RequestFacts, screen, type ScreenVerdict } from "./screen.js";
 export {
   type EntryTags,
   nextSession,
@@ -57,6 +57,7 @@ export {
   SESSION_MAX_MS,
   type SessionState,
 } from "./session.js";
+export { BROWSER_NAMES, type ClientStamp, clientOf, DEVICE_CLASSES, type DeviceClass, OS_NAMES } from "./user-agent.js";
 export * from "./vocabulary.js";
 export {
   type BrowserEvent,

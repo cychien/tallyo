@@ -131,7 +131,7 @@ export function BarList({
           );
         })}
       </div>
-      {!loading && rows.length === 0 ? <div className="grid min-h-[120px] flex-1 place-items-center px-[18px] text-12.5 text-faint">{empty}</div> : null}
+      {!loading && rows.length === 0 ? <div className="grid min-h-[120px] flex-1 place-items-center px-[18px] text-center text-12.5 text-balance text-faint">{empty}</div> : null}
       {tip}
     </div>
   );

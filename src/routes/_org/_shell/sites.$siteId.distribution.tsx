@@ -1,19 +1,22 @@
 import { ensureActionQueryData, useActionSuspenseQuery, useAgentView } from "@parlor/client/react";
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import * as z from "zod";
 
 import type { MetricKey } from "../../../../analytics/index.js";
 import type { ChartView } from "../../../../actions/reports.js";
 import { Notice, Skeleton } from "../../../components/ui/feedback.js";
 import { AcquisitionCard, acquisitionRanking } from "../../../features/distribution/acquisition-card.js";
-import { EventsCard, EVENTS_RANKING } from "../../../features/distribution/events-card.js";
+import { DevicesCard, devicesRanking } from "../../../features/distribution/devices-card.js";
 import { GeoCard, geoRanking } from "../../../features/distribution/geo-card.js";
 import { HEATMAP_LABEL, HeatmapCard, heatmapChart } from "../../../features/distribution/heatmap-card.js";
 import { HEATMAP_METRICS, labelOf, metricChoices, RANKING_METRICS, validMetric } from "../../../features/distribution/metrics.js";
 import { type DistributionPage, useDistributionTotals, withValueFilter } from "../../../features/distribution/page.js";
 import { PagesCard, pagesRanking } from "../../../features/distribution/pages-card.js";
 import { type CardRanking, rankingDefinition } from "../../../features/distribution/ranking.js";
+import { announceConnectOutcome, CONNECT_OUTCOMES, KeywordsCard } from "../../../features/distribution/search-keywords.js";
 import { type DistributionState, distributionView, INITIAL_STATE } from "../../../features/distribution/view.js";
+import { VisitorsCard } from "../../../features/distribution/visitors-card.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import { formatMetric } from "../../../features/report/metrics.js";
 import { type SaveableChart, SaveReportButton, SaveReportDialog } from "../../../features/report/save-report-dialog.js";
@@ -34,12 +37,14 @@ const m = messages({
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/distribution")({
   staticData: {
     description:
-      "Where a site's visitors come from (channel, referrer domain, campaign, keyword, UTM), where they are (world map, countries, regions, cities), " +
-      "when they visit (weekday by local hour heatmap), which pages they view and enter on, and which events they fire, with goals marked. " +
+      "Where a site's visitors come from (channel, referrer domain, UTM), the Google searches that bring them (from Search Console), the latest visitors and what they last did, where they are (world map, countries, regions, cities), " +
+      "when they visit (weekday by local hour heatmap), which pages they view and enter on, and which browser, OS and device they use. " +
       "Every card ranks by a chosen metric under the page's range, filters and attribution; clicking a value filters the whole page by it. " +
       "Admins can save any of the cards, or several at once, as reports.",
     views: [distributionView],
   },
+  // Brings the keywords card into view, after Google's return from connecting Search Console (announced) or from settings (`view`); read once and dropped.
+  validateSearch: z.object({ searchConsole: z.enum([...CONNECT_OUTCOMES, "view"]).optional().catch(undefined) }),
   loader: ({ context, params }) => ensureActionQueryData(context, "listGoals", { siteId: params.siteId }),
   component: Distribution,
 });
@@ -51,7 +56,17 @@ function Distribution() {
   const update = (patch: Partial<ReportSearch>) => void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
   const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
   const canAdmin = useCanAdmin();
+  const { searchConsole: connectOutcome } = Route.useSearch();
   const [state, setState] = useState<DistributionState>(INITIAL_STATE);
+  // Development's double effect run must not announce twice; a ref outlives it.
+  const announced = useRef(false);
+  useEffect(() => {
+    if (!connectOutcome) return;
+    if (connectOutcome !== "view" && !announced.current) announceConnectOutcome(connectOutcome);
+    if (!announced.current) document.getElementById("keywords")?.scrollIntoView({ block: "center" });
+    announced.current = true;
+    void navigate({ search: (previous) => ({ ...previous, searchConsole: undefined }), replace: true });
+  }, [connectOutcome, navigate]);
   const [saving, setSaving] = useState<ChartKey | "page" | null>(null);
   const patch = (next: Partial<DistributionState>) => setState((previous) => ({ ...previous, ...next }));
 
@@ -59,14 +74,18 @@ function Distribution() {
   const acquisitionMetric = validMetric(state.acquisitionMetric, rankingChoices);
   const geoMetric = validMetric(state.geoMetric, rankingChoices);
   const pagesMetric = validMetric(state.pagesMetric, rankingChoices);
+  const devicesMetric = validMetric(state.devicesMetric, rankingChoices);
   const heatmapMetric = validMetric(state.heatmapMetric, metricChoices(HEATMAP_METRICS, goals, true));
 
   const { ref } = useAgentView(distributionView, {
-    get: () => ({ ...state, acquisitionMetric, geoMetric, pagesMetric, heatmapMetric }),
-    set: (next) => setState(next),
+    get: () => {
+      const { eventsMetric: _, ...cards } = state;
+      return { ...cards, acquisitionMetric, geoMetric, pagesMetric, devicesMetric, heatmapMetric };
+    },
+    set: (next) => setState((previous) => ({ ...previous, ...next })),
   });
 
-  const totals = useDistributionTotals(siteId, search, [acquisitionMetric, geoMetric, pagesMetric]);
+  const totals = useDistributionTotals(siteId, search, [acquisitionMetric, geoMetric, pagesMetric, devicesMetric]);
   const page: DistributionPage = {
     siteId,
     search,
@@ -89,7 +108,7 @@ function Distribution() {
     ranked("geo", geoRanking(state.geo), geoMetric, state.geo === "map" ? "map" : "geo"),
     { key: "heatmap", view: "heatmap", label: HEATMAP_LABEL, hint: labelOf(heatmapMetric, goals), definition: heatmap.definition, note: heatmap.note, defaultChecked: saving === "page" || saving === "heatmap" },
     ranked("pages", pagesRanking(state.pages), pagesMetric),
-    ranked("events", EVENTS_RANKING, state.eventsMetric),
+    ranked("devices", devicesRanking(state.devices), devicesMetric),
   ];
   const saveChart = (key: ChartKey) => (canAdmin ? () => setSaving(key) : undefined);
 
@@ -102,7 +121,6 @@ function Distribution() {
           search={search}
           onChange={update}
           resolved={totals.data?.meta.range}
-          compare={false}
           end={
             <>
               <TotalsLine totals={totals.data} stale={isSettling(totals)} />
@@ -121,10 +139,14 @@ function Distribution() {
             <AcquisitionCard page={page} tab={state.acquisition} utm={state.utm} metric={acquisitionMetric} onChange={patch} onSave={saveChart("acquisition")} />
             <GeoCard page={page} tab={state.geo} metric={geoMetric} onChange={patch} onSave={saveChart("geo")} />
           </div>
+          <div className="grid items-stretch gap-4 @3xl/main:grid-cols-2">
+            <KeywordsCard page={page} sort={state.keywordSort} onSort={(next) => patch({ keywordSort: next })} />
+            <VisitorsCard page={page} kind={state.visitors} onKind={(next) => patch({ visitors: next })} />
+          </div>
           <HeatmapCard page={page} metric={heatmapMetric} onChange={(next: MetricKey) => patch({ heatmapMetric: next })} onSave={saveChart("heatmap")} />
           <div className="grid items-stretch gap-4 @3xl/main:grid-cols-2">
             <PagesCard page={page} tab={state.pages} metric={pagesMetric} onChange={patch} onSave={saveChart("pages")} />
-            <EventsCard page={page} metric={state.eventsMetric} onChange={patch} onSave={saveChart("events")} />
+            <DevicesCard page={page} tab={state.devices} metric={devicesMetric} onChange={patch} onSave={saveChart("devices")} />
           </div>
         </div>
       </div>
@@ -142,7 +164,7 @@ function Distribution() {
   );
 }
 
-type ChartKey = "acquisition" | "geo" | "heatmap" | "pages" | "events";
+type ChartKey = "acquisition" | "geo" | "heatmap" | "pages" | "devices";
 
 function TotalsLine({ totals, stale }: { readonly totals: DistributionPage["totals"]; readonly stale: boolean }) {
   if (!totals) return <Skeleton className="h-4 w-56" />;

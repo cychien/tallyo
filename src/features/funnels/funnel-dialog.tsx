@@ -1,7 +1,7 @@
 import { useActionMutation, useActionQuery } from "@parlor/client/react";
-import { PlusIcon, Bookmark01Icon, Cancel01Icon, File01Icon, FlashIcon, Target02Icon } from "@hugeicons/core-free-icons";
+import { Bookmark01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { keepPreviousData } from "@tanstack/react-query";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import type { Range } from "../../../analytics/index.js";
 import type { ReportId } from "../../../tenancy/index.js";
@@ -10,9 +10,8 @@ import { Button, IconButton } from "../../components/ui/button.js";
 import { Field, FormError, Input } from "../../components/ui/field.js";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog.js";
 import { Dialog } from "../../components/ui/overlay.js";
-import { Select, type SelectOption } from "../../components/ui/select.js";
+import { Select } from "../../components/ui/select.js";
 import { DragHandle, useSortable } from "../../components/ui/sortable.js";
-import { SuggestInput, type Suggestion } from "../../components/ui/suggest-input.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage, formatNumber } from "../../lib/format.js";
 import {
@@ -21,15 +20,14 @@ import {
   type GoalRef,
   MAX_STEPS,
   MIN_STEPS,
-  type PageOp,
   type SavedFunnel,
   type StepDraft,
-  type StepKind,
   stepLabel,
   stepProblem,
   toStepInput,
   WINDOW_DAYS,
 } from "./steps.js";
+import { StepFields, SUGGESTION_RANGE, useDebounced } from "./step-fields.js";
 import { messages } from "../../i18n/index.js";
 
 const m = messages({
@@ -56,16 +54,9 @@ const m = messages({
     deleteWithReports: "參考這個漏斗的 {n} 份報表會一起刪除，無法復原。用到它們的儀表板會留下空位。",
     deleteBody: "刪除後無法復原。用到它的儀表板會留下空位。",
     deleteConfirm: "刪除漏斗",
-    page: "頁面",
-    goal: "目標",
-    event: "事件",
-    urlContains: "網址包含",
-    urlIs: "網址是",
-    nameIs: "名稱是",
     drag: "拖曳以調整第 {n} 步的順序",
     stepKind: "第 {n} 步的類型",
     stepGoal: "第 {n} 步的目標",
-    chooseGoal: "選擇目標",
     stepOp: "第 {n} 步的條件",
     stepUrl: "第 {n} 步的網址",
     stepEvent: "第 {n} 步的事件名稱",
@@ -100,16 +91,9 @@ const m = messages({
     deleteWithReports: { one: "The report that uses this funnel is deleted with it, and this can't be undone. Dashboards using it will have an empty spot.", other: "The {n} reports that use this funnel are deleted with it, and this can't be undone. Dashboards using them will have empty spots." },
     deleteBody: "This can't be undone. Dashboards using it will have an empty spot.",
     deleteConfirm: "Delete funnel",
-    page: "Page",
-    goal: "Goal",
-    event: "Event",
-    urlContains: "URL contains",
-    urlIs: "URL is",
-    nameIs: "Name is",
     drag: "Drag to reorder step {n}",
     stepKind: "Step {n} type",
     stepGoal: "Step {n} goal",
-    chooseGoal: "Choose a goal",
     stepOp: "Step {n} condition",
     stepUrl: "Step {n} URL",
     stepEvent: "Step {n} event name",
@@ -123,9 +107,7 @@ const m = messages({
   },
 });
 
-export const STEP_ICONS = { page: File01Icon, goal: Target02Icon, event: FlashIcon } as const;
-
-const PREVIEW_RANGE: Range = { last: "30d" };
+const PREVIEW_RANGE: Range = SUGGESTION_RANGE;
 
 export interface FunnelDraft {
   readonly name: string;
@@ -247,9 +229,8 @@ export function FunnelDialog({
             <button
               type="button"
               onClick={() => setSteps([...steps, emptyStep()])}
-              className="mt-0.5 flex h-[30px] w-fit items-center gap-1.5 rounded-md px-2.5 text-12.5 font-medium text-brand outline-none hover:bg-brand-soft focus-visible:shadow-focus sm:ml-[44px]"
+              className="mt-0.5 flex h-[30px] w-fit items-center rounded-[4px] text-12.5 font-medium text-brand outline-none hover:text-brand-ink focus-visible:shadow-focus sm:ml-[50px]"
             >
-              <Icon icon={PlusIcon} size={13} strokeWidth={2.2} className="pixel-center" />
               {m("addStep")}
             </button>
           ) : null}
@@ -348,21 +329,8 @@ function DependentReports({ names }: { readonly names: readonly string[] }) {
   );
 }
 
-const KIND_OPTIONS = (hasGoals: boolean): readonly SelectOption<StepKind>[] => [
-  { value: "page", label: m("page"), icon: STEP_ICONS.page },
-  { value: "goal", label: m("goal"), icon: STEP_ICONS.goal, disabled: !hasGoals },
-  { value: "event", label: m("event"), icon: STEP_ICONS.event },
-];
-
-const PAGE_OPS: readonly SelectOption<PageOp>[] = [
-  { value: "contains", label: m("urlContains") },
-  { value: "is", label: m("urlIs") },
-];
-
 /** On a phone the value takes its own line under the step's selects; `w-0` keeps its text from widening the row. */
 const VALUE_SLOT = "order-2 ml-[44px] w-0 basis-[calc(100%-44px)] sm:order-none sm:ml-0 sm:flex-1 sm:basis-0";
-
-const EVENT_OPS: readonly SelectOption<"is">[] = [{ value: "is", label: m("nameIs") }];
 
 function StepRow({
   siteId,
@@ -388,46 +356,19 @@ function StepRow({
   readonly handleProps: ReturnType<ReturnType<typeof useSortable>["handleProps"]>;
 }) {
   const number = index + 1;
-  const suggestions = useStepSuggestions(siteId, step);
   return (
     <li {...rowProps} className="flex flex-wrap items-center gap-1.5 bg-white sm:flex-nowrap">
       <DragHandle {...handleProps} label={m("drag", { n: number })} />
       <span className="grid size-[22px] shrink-0 place-items-center rounded-full bg-well text-11.5 font-medium text-mute">{number}</span>
-      <Select
-        label={m("stepKind", { n: number })}
-        value={step.kind}
-        onChange={(kind) => onChange({ kind, pageOp: kind === "page" ? "contains" : "is", value: "", goalId: kind === "goal" ? (goals[0]?.id ?? null) : null, where: [] })}
-        options={KIND_OPTIONS(goals.length > 0)}
-        className="w-[100px] shrink-0"
+      <StepFields
+        siteId={siteId}
+        step={step}
+        goals={goals}
+        invalid={invalid}
+        onChange={onChange}
+        labels={{ kind: m("stepKind", { n: number }), goal: m("stepGoal", { n: number }), op: m("stepOp", { n: number }), url: m("stepUrl", { n: number }), event: m("stepEvent", { n: number }) }}
+        valueClassName={VALUE_SLOT}
       />
-      {step.kind === "goal" ? (
-        <Select
-          label={m("stepGoal", { n: number })}
-          value={step.goalId}
-          onChange={(goalId) => onChange({ goalId })}
-          options={goals.map((goal) => ({ value: goal.id, label: goal.name }))}
-          placeholder={m("chooseGoal")}
-          className={cx(VALUE_SLOT, invalid && "shadow-[inset_0_0_0_1px_var(--color-danger)]")}
-        />
-      ) : (
-        <>
-          {step.kind === "page" ? (
-            <Select label={m("stepOp", { n: number })} value={step.pageOp} onChange={(pageOp) => onChange({ pageOp })} options={PAGE_OPS} className="w-[104px] shrink-0" />
-          ) : (
-            <Select label={m("stepOp", { n: number })} value="is" onChange={() => {}} options={EVENT_OPS} className="w-[104px] shrink-0" />
-          )}
-          <SuggestInput
-            label={m(step.kind === "page" ? "stepUrl" : "stepEvent", { n: number })}
-            value={step.value}
-            onChange={(value) => onChange({ value })}
-            suggestions={suggestions}
-            filter={step.kind === "event" || step.pageOp === "contains"}
-            placeholder={step.kind === "page" ? (step.pageOp === "contains" ? "/products/" : "/checkout") : "order_completed"}
-            invalid={invalid}
-            className={VALUE_SLOT}
-          />
-        </>
-      )}
       <Input
         aria-label={m("stepLabel", { n: number })}
         value={step.kind === "goal" ? "" : step.label}
@@ -441,25 +382,6 @@ function StepRow({
       <IconButton icon={Cancel01Icon} label={m("removeStep", { n: number })} size="sm" onClick={onRemove} disabled={!canRemove} className="order-1 ml-auto text-faint sm:order-none sm:ml-0" />
     </li>
   );
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return settled;
-}
-
-/** Pages that start with what was typed (or the most visited, for 包含), and the site's custom events. */
-function useStepSuggestions(siteId: string, step: StepDraft): readonly Suggestion[] {
-  const prefix = useDebounced(step.kind === "page" && step.pageOp === "is" ? step.value.trim() : "", 200);
-  const pages = useActionQuery("suggestValues", { siteId, dimension: "page", range: PREVIEW_RANGE, prefix }, { enabled: step.kind === "page", placeholderData: keepPreviousData });
-  const events = useActionQuery("listEventNames", { siteId, range: PREVIEW_RANGE }, { enabled: step.kind === "event" });
-  if (step.kind === "page") return (pages.data ?? []).filter((row) => row.name).map((row) => ({ value: row.name, hint: formatNumber(row.events) }));
-  if (step.kind === "event") return (events.data ?? []).filter((row) => !row.name.startsWith("$")).map((row) => ({ value: row.name, hint: formatNumber(row.events) }));
-  return [];
 }
 
 function Preview({ siteId, report, ready, steps, goals }: { readonly siteId: string; readonly report: FunnelSpec; readonly ready: boolean; readonly steps: readonly StepDraft[]; readonly goals: readonly GoalRef[] }) {

@@ -1,6 +1,6 @@
 import { Toast } from "@base-ui/react/toast";
 import { Cancel01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import { messages } from "../../i18n/index.js";
 import { Icon } from "../icon.js";
@@ -8,6 +8,10 @@ import { Icon } from "../icon.js";
 const m = messages({ "zh-TW": { close: "關閉", notifications: "通知" }, en: { close: "Close", notifications: "Notifications" } });
 
 const manager = Toast.createToastManager();
+
+/** Toasts asked for before the Toaster mounted (a page announcing on its first load); shown once it has. */
+let mounted = false;
+const waiting: (() => void)[] = [];
 
 /** A short confirmation at the top center that leaves on its own, with at most one follow-up action. */
 export function toast({
@@ -19,21 +23,25 @@ export function toast({
   readonly description?: ReactNode;
   readonly action?: { readonly label: string; readonly onClick: () => void };
 }): void {
-  const id: string = manager.add({
-    title,
-    description,
-    ...(action
-      ? {
-          actionProps: {
-            children: action.label,
-            onClick: () => {
-              manager.close(id);
-              action.onClick();
+  const show = () => {
+    const id: string = manager.add({
+      title,
+      description,
+      ...(action
+        ? {
+            actionProps: {
+              children: action.label,
+              onClick: () => {
+                manager.close(id);
+                action.onClick();
+              },
             },
-          },
-        }
-      : {}),
-  });
+          }
+        : {}),
+    });
+  };
+  if (mounted) show();
+  else waiting.push(show);
 }
 
 function ToastList() {
@@ -48,7 +56,7 @@ function ToastList() {
       <Icon icon={CheckmarkCircle02Icon} size={16} className="shrink-0 text-brand" />
       <Toast.Content className="min-w-0 flex-1">
         <Toast.Title className="text-13.5 leading-[20px] font-medium text-ink" />
-        <Toast.Description className="text-13 leading-[20px] text-mute" />
+        <Toast.Description className="text-13 leading-[20px] [overflow-wrap:anywhere] text-mute" />
       </Toast.Content>
       <div className="flex shrink-0 items-center gap-0.5">
         <Toast.Action className="h-7 cursor-pointer rounded-md px-2 text-13 font-medium text-brand hover:bg-brand-soft" />
@@ -61,6 +69,13 @@ function ToastList() {
 }
 
 export function Toaster() {
+  useEffect(() => {
+    mounted = true;
+    for (const show of waiting.splice(0)) show();
+    return () => {
+      mounted = false;
+    };
+  }, []);
   return (
     <Toast.Provider toastManager={manager}>
       <Toast.Portal>

@@ -13,7 +13,7 @@ import { parseSource } from "../../lib/channels.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
 import { HourOfWeekHeatmap } from "../distribution/heatmap-card.js";
-import { STEP_ICONS } from "../funnels/funnel-dialog.js";
+import { STEP_ICONS } from "../funnels/step-fields.js";
 import { StepIntervals } from "../funnels/step-intervals.js";
 import { kindOf } from "../funnels/steps.js";
 import { formatMetric, formatMetricAxis, isMoney, metricLabel, type MetricLabelContext } from "../report/metrics.js";

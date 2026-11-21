@@ -31,14 +31,13 @@ export function dimensionExpr(dimension: ResolvedDimension, alias = "e"): Sql {
 }
 
 /**
- * The value a ranking or breakdown groups a row under, from the value it credits: a link owner or tag
- * ranking credits the link and groups by its owner, or by each of its tags (`arrayJoin`, so a row
- * counts once under every tag; '' when the link has none or there is no link).
+ * The value a ranking or breakdown groups a row under, from the value it credits: a link tag ranking
+ * credits the link and groups by each of its tags (`arrayJoin`, so a row counts once under every tag;
+ * '' when the link has none or there is no link).
  */
 export function groupedValue(dimension: ResolvedDimension, credited: Sql): Sql {
   if (dimension.kind !== "builtin" || !dimension.lookup) return credited;
   const lookup = dimension.lookup;
-  if (lookup.kind === "owner") return sql`transform(${credited}, ${p.strings(lookup.links)}, ${p.strings(lookup.owners)}, '')`;
   const links = p.strings(lookup.links);
   return sql`arrayJoin(arrayConcat(arrayFilter((tag_, link_) -> link_ = ${credited}, ${p.strings(lookup.tags)}, ${links}), if(has(${links}, ${credited}), [], [''])))`;
 }

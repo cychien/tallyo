@@ -6,6 +6,8 @@
 export {
   ATTRIBUTION_MODELS,
   type AttributionModel,
+  CLIENT_DIMENSIONS,
+  type ClientDimensionName,
   DIMENSIONS,
   type DimensionName,
   isLinkDimension,
@@ -20,13 +22,48 @@ export {
 } from "./catalog.js";
 export { type FirstVisit, type SiteActivity, siteActivity } from "./activity.js";
 export { LIVE_WINDOW_MINUTES, type LiveVisitors, liveVisitors } from "./live.js";
-export { LIVE_EVENTS_LIMIT, LIVE_EVENTS_WINDOW_MINUTES, type LiveEvent, type LiveEvents, liveEvents } from "./live-events.js";
+export { decodeLiveCursor, LIVE_EVENTS_PAGE, LIVE_EVENTS_WINDOW_MINUTES, type LiveEvent, type LiveEvents, liveEvents } from "./live-events.js";
 export { analyticsClickHouse, type AnalyticsClickHouse } from "./clickhouse.js";
 export { liveSources, type NotableEvent, type NotableGoal, notableEvents, priorOrders, sourceKey, type SourceKey } from "./notable.js";
 export { describeQueryModel, type QueryModelDescription } from "./describe.js";
 export { cityCountries, type EventNameStats, listEventNames, listPropertyKeys, suggestValues, type NameCount } from "./discover.js";
 export { type Interval, INTERVALS } from "./intervals.js";
+export { KEYWORD_SORTS, type KeywordSort, type SearchKeyword, type SearchKeywords, searchKeywords } from "./search-console.js";
+export {
+  listVisitors,
+  MAX_VISITORS,
+  type VisitorAction,
+  type VisitorActionKind,
+  type VisitorBrowser,
+  type VisitorClient,
+  type VisitorEvent,
+  type VisitorGoal,
+  VISITOR_KINDS,
+  type VisitorKind,
+  type VisitorList,
+  type VisitorProfile,
+  visitorProfile,
+  type VisitorSummary,
+  type VisitorTimeline,
+  visitorTimeline,
+} from "./visitors.js";
 export { type AnalyticsDeps, type PreparedQuery, prepareQuery, runQuery } from "./engine.js";
+export {
+  EXPERIMENT_MEASURES,
+  type ExperimentArmResult,
+  type ExperimentInterval,
+  type ExperimentMeasure,
+  type ExperimentPoint,
+  type ExperimentResult,
+  type ExperimentSpec,
+  type ExperimentSpecInput,
+  type ExperimentWindow,
+  experimentSpecSchema,
+  experimentWindow,
+  MAX_ARM_CONDITIONS,
+  MAX_EXPERIMENT_ARMS,
+  runExperiment,
+} from "./experiment.js";
 export { type CatalogLink, EMPTY_LINK_CATALOG, type LinkCatalog } from "./links.js";
 export { type LinkClicks, linkClicks } from "./link-clicks.js";
 export {
@@ -46,6 +83,8 @@ export {
   filterSchema,
   type FunnelCounts,
   type FunnelResult,
+  funnelStepSchema,
+  type FunnelStep,
   type MetricKey,
   metricKey,
   type MetricRef,
@@ -57,6 +96,7 @@ export {
   type RankingResult,
   rangeSchema,
   type Range,
+  type ResolvedRange,
   type ReportDefinition,
   type ReportDefinitionInput,
   reportDefinitionSchema,

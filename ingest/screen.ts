@@ -1,3 +1,4 @@
+import { DATACENTER_ASNS } from "./datacenter-asns.js";
 import type { EdgeSiteConfig } from "./edge-config.js";
 
 /**
@@ -26,9 +27,7 @@ export function screen(config: EdgeSiteConfig | undefined, facts: RequestFacts):
   if (!config) return { keep: false, reason: "unknown_site" };
   if (!config.collecting) return { keep: false, reason: "not_collecting" };
   if (facts.source === "browser") {
-    if (isBot(facts.userAgent) || (facts.asn !== undefined && DATACENTER_ASNS.has(facts.asn))) {
-      return { keep: false, reason: "bot" };
-    }
+    if (isBotRequest(facts.userAgent, facts.asn)) return { keep: false, reason: "bot" };
     if (config.excludedIps.some((cidr) => cidrContains(cidr, facts.ip))) return { keep: false, reason: "excluded_ip" };
   }
   const hostname = facts.hostname?.toLowerCase();
@@ -38,19 +37,13 @@ export function screen(config: EdgeSiteConfig | undefined, facts: RequestFacts):
   return { keep: true };
 }
 
-/** Cloud and hosting networks no person browses from (AWS, GCP, Azure, Oracle, Alibaba, Tencent, DO, OVH, Hetzner...). */
-export const DATACENTER_ASNS: ReadonlySet<number> = new Set([
-  16509, 14618, 8987, 396982, 8075, 31898, 45102, 132203, 14061, 16276, 24940, 63949, 20473, 12876, 51167,
-  60781, 9009, 36352, 62567, 197540,
-]);
-
 const BOT_PATTERN = new RegExp(
   [
     "bot\\b", "bot[/_-]", "crawl", "spider", "slurp", "scrape", "headless", "phantomjs", "puppeteer", "playwright",
     "selenium", "webdriver", "lighthouse", "pagespeed", "pingdom", "uptimerobot", "site24x7", "curl/", "wget/",
     "python-requests", "python-urllib", "aiohttp", "httpx", "go-http-client", "java/", "okhttp", "axios/",
     "node-fetch", "undici", "libwww", "httpclient", "facebookexternalhit", "facebot", "embedly",
-    "quora link", "whatsapp/", "telegrambot", "discordbot", "slackbot", "linkedinbot", "twitterbot",
+    "quora link", "preview", "meta-externalagent", "line-poker", "whatsapp/", "telegrambot", "discordbot", "slackbot", "linkedinbot", "twitterbot",
     "applebot", "bingpreview", "google-inspectiontool", "googleother", "mediapartners", "adsbot", "feedfetcher",
     "chrome-lighthouse", "gptbot", "chatgpt-user", "oai-searchbot", "claudebot", "claude-web", "anthropic-ai",
     "perplexitybot", "bytespider", "petalbot", "ccbot", "amazonbot", "yandex", "baiduspider", "semrush",
@@ -58,6 +51,11 @@ const BOT_PATTERN = new RegExp(
   ].join("|"),
   "i",
 );
+
+/** A crawler, preview fetcher or script by its user agent, or a hosting network no person browses from. */
+export function isBotRequest(userAgent: string, asn: number | undefined): boolean {
+  return isBot(userAgent) || (asn !== undefined && DATACENTER_ASNS.has(asn));
+}
 
 /** UA test against the isbot pattern list plus headless markers (HeadlessChrome, PhantomJS...). */
 export function isBot(userAgent: string): boolean {

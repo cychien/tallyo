@@ -34,6 +34,9 @@ function randomFilters(random: ReturnType<typeof prng>): NonNullable<ReportDefin
     city: ["Taipei", "Kaohsiung", "Tokyo"],
     event: ["signup", "purchase", "$pageview", "click_cta"],
     hostname: ["shop.example.com", "blog.example.com"],
+    browser: ["Chrome", "Safari", "Instagram", ""],
+    os: ["iOS", "Android", "Windows", ""],
+    device: ["Desktop", "Mobile", "Tablet", ""],
     plan: PLANS,
   };
   const groups = random.int(3);

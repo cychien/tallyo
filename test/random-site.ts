@@ -1,4 +1,4 @@
-import type { Channel, Currency } from "../ingest/index.js";
+import type { Channel, ClientStamp, Currency } from "../ingest/index.js";
 import type { GoalRecord } from "../analytics/resolve.js";
 import type { GoalId } from "../tenancy/index.js";
 import type { FxRate, Seed, VisitEvent } from "./analytics-seed.js";
@@ -33,6 +33,13 @@ export const GEOS = [
   { country: "JP", region: "JP-13", city: "Tokyo" },
   { country: "", region: "", city: "" },
 ];
+export const CLIENTS: readonly ClientStamp[] = [
+  { browser: "Chrome", os: "Windows", device: "Desktop" },
+  { browser: "Safari", os: "iOS", device: "Mobile" },
+  { browser: "Instagram", os: "Android", device: "Mobile" },
+  { browser: "Safari", os: "iPadOS", device: "Tablet" },
+  { browser: "", os: "", device: "" },
+];
 export const PAGES = ["/", "/pricing", "/pricing/pro", "/blog/a", "/blog/b", "/checkout"];
 export const CAMPAIGNS = ["brand", "generic", "autumn", ""];
 export const PLANS = ["pro", "basic", "addon"];
@@ -61,6 +68,7 @@ export function generate(seed: Seed, random: ReturnType<typeof prng>): void {
     const email = random.chance(0.2) ? `em_${person.toString(16).padStart(64, "e")}` : undefined;
     for (let device = 0; device < devices; device++) {
       const anon = `anon-${person}-${device}`;
+      const client = random.pick(CLIENTS);
       let identified = false;
       const sessions = 1 + random.int(4);
       for (let s = 0; s < sessions; s++) {
@@ -96,6 +104,7 @@ export function generate(seed: Seed, random: ReturnType<typeof prng>): void {
           utm: { source: source.source, medium: source.medium, campaign: source.source ? random.pick(CAMPAIGNS) : "" },
           landing: random.pick(PAGES),
           geo: random.pick(GEOS),
+          client,
           hostname: random.chance(0.9) ? "shop.example.com" : "blog.example.com",
           events,
         });

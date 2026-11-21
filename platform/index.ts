@@ -6,8 +6,11 @@ import { type AnalyticsClickHouse, analyticsClickHouse } from "../analytics/inde
 import { type PolarApi, polarApi, polarUnconfigured } from "../billing/index.js";
 import { type ClickHouseHttp, createClickHouseHttp } from "../clickhouse/http.js";
 import { type LinkSafety, unconfiguredSafety, webRiskSafety } from "../links/index.js";
+import { polarClient, type RevenueKit, teachableClient } from "../revenue/index.js";
+import { CALLBACK_PATH, type SearchConsoleKit, searchConsoleApi, sealer, stateSigner } from "../search-console/index.js";
 import { createTallyo, type Tallyo } from "../sdk/server.js";
 import { cloudflareMailer, consoleMailer, type Mailer } from "./mailer.js";
+import { sealer as sealerFor } from "./sealer.js";
 
 /**
  * The app's outside world, built once on first use (workerd allows no I/O while `server.ts`
@@ -22,6 +25,12 @@ export interface Platform {
   readonly mailer: Mailer;
   /** Checks a tracking link's destination against known malware and phishing (links/safety.ts). */
   readonly linkSafety: LinkSafety;
+  /** Google Search Console, through the sign-in Google client; undefined while Google sign-in is not configured. */
+  readonly searchConsole: SearchConsoleKit | undefined;
+  /** Polar and Teachable orders as sites' revenue (revenue/); undefined without the app secret. */
+  readonly revenue: RevenueKit | undefined;
+  /** The collector's public origin: the snippet's script, the server API, and where the app sends platform orders. */
+  readonly collectOrigin: string;
   /** Tallyo's own product analytics, on the website's site; does nothing without SELF_TRACKING_KEY. */
   readonly selfTracking: Tallyo;
   readonly now: () => Date;
@@ -99,6 +108,8 @@ function build(): Platform {
   const clickhouseUrl = env("CLICKHOUSE_URL", "http://127.0.0.1:18123");
   const control = createClickHouseHttp({ url: clickhouseUrl, user: "tallyo_control", password: env("CLICKHOUSE_CONTROL_PASSWORD", "") });
   let polar: PolarApi | undefined;
+  const origin = env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, "");
+  const collectOrigin = env("COLLECT_ORIGIN", "https://t.gettallyo.com").replace(/\/+$/, "");
   return {
     analytics: analyticsClickHouse({ url: clickhouseUrl, user: "tallyo_analytics", password: env("CLICKHOUSE_ANALYTICS_PASSWORD", "") }),
     control,
@@ -111,13 +122,16 @@ function build(): Platform {
     },
     mailer: process.env.MAIL_FROM ? cloudflareMailer({ from: process.env.MAIL_FROM }) : consoleMailer(),
     linkSafety: process.env.WEB_RISK_API_KEY ? webRiskSafety(process.env.WEB_RISK_API_KEY) : unconfiguredSafety,
+    searchConsole: searchConsoleKit(origin),
+    revenue: revenueKit(origin, collectOrigin),
+    collectOrigin,
     selfTracking: createTallyo({
       key: process.env.SELF_TRACKING_KEY,
       ...(process.env.SELF_TRACKING_ENDPOINT ? { endpoint: process.env.SELF_TRACKING_ENDPOINT } : {}),
       onError: (error) => console.error(JSON.stringify({ event: "self_tracking_failed", error: error.message, status: error.status, detail: error.detail })),
     }),
     now: () => new Date(),
-    origin: env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, ""),
+    origin,
     background: (work) => {
       const tracked = work.then(
         () => undefined,
@@ -135,6 +149,22 @@ function build(): Platform {
       await host.announce(scope, tags);
     },
   };
+}
+
+function searchConsoleKit(origin: string): SearchConsoleKit | undefined {
+  const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, BETTER_AUTH_SECRET: secret } = process.env;
+  if (!clientId || !clientSecret || !secret) return undefined;
+  return {
+    google: searchConsoleApi({ clientId, clientSecret, redirectUri: `${origin}${CALLBACK_PATH}` }),
+    sealer: sealer(secret),
+    signer: stateSigner(secret),
+  };
+}
+
+function revenueKit(origin: string, collectOrigin: string): RevenueKit | undefined {
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret) return undefined;
+  return { appSecret: secret, sealer: sealerFor(secret, "tallyo/revenue/credential"), polar: polarClient(), teachable: teachableClient(), origin, collectOrigin };
 }
 
 interface KvBinding {
