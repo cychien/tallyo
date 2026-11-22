@@ -24,6 +24,7 @@ COLLECT_HOST="${COLLECT_HOST:-t$SUFFIX.$ZONE}"
 CLICKHOUSE_URL="$(out .clickhouse_url.value)"
 KV_ID="$(out .edge_config_kv_id.value)"
 JOBS_SECRET="$(out .jobs_secret.value)"
+HYPERDRIVE_ID="$(out .hyperdrive_id.value)"
 cd "$ROOT"
 
 echo "== configs: KV namespace $KV_ID, collector on $COLLECT_HOST, app on $APP_HOST"
@@ -66,7 +67,7 @@ echo "== link Worker (production only: tallyo.link has no staging twin)"
 if [ "$ENVIRONMENT" = production ]; then npx wrangler deploy -c workers/link/wrangler.jsonc; fi
 
 echo "== app"
-APP_HOST="$APP_HOST" pnpm -s parlor deploy
+APP_HOST="$APP_HOST" HYPERDRIVE_ID="$HYPERDRIVE_ID" pnpm -s parlor deploy
 APP_WORKER="${APP_WORKER:-app-tallyo}"
 app_secret() { printf %s "$2" | npx wrangler secret put "$1" --name "$APP_WORKER" >/dev/null; }
 app_secret DATABASE_URL "$(out .database_url.value)"

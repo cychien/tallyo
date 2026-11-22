@@ -44,18 +44,25 @@ export default defineConfig({
     },
   },
   deploy: {
-    // D33/D36: pages, actions, sign-in and the jobs run in the stateless Worker, which Smart
-    // Placement keeps beside Neon ap-southeast-1; each account's live connections, agent view
-    // and chat run in that account's Durable Object. Ingest runs in workers/, never here.
+    // D33/D36: each account's Durable Object serves its signed-in browser, with connections kept
+    // warm beside Neon and ClickHouse in ap-southeast-1; the stateless Worker routes to it and
+    // serves the rest. Ingest runs in workers/, never here.
     preset: "cloudflare-scaled",
     cloudflare: {
       wrangler: {
+        // The Worker runs in Singapore, so the account objects it creates are there too; Smart
+        // Placement left it beside the caller, and the `apac` hint alone put objects in Tokyo.
+        placement: { mode: "targeted", region: "aws:ap-southeast-1" },
+        // Workers Logs: what failed stays searchable after the request, not only while a tail runs.
+        observability: { enabled: true },
         // Written by edge/ (site configs), read by the collect Worker.
         kv_namespaces: [{ binding: "EDGE_CONFIG", id: "44b6fc10c80f4a95a7ea842d5d20cf62" }],
         // Cloudflare Email Sending (D3): invitations and collection notices, from MAIL_FROM.
         send_email: [{ name: "EMAIL" }],
         // The app's custom domain, set by infra/deploy.sh for the environment it deploys.
         ...(process.env.APP_HOST ? { routes: [{ pattern: process.env.APP_HOST, custom_domain: true }] } : {}),
+        // Postgres through Hyperdrive (infra/neon.tf), set by infra/deploy.sh; `pnpm dev` connects directly.
+        ...(process.env.HYPERDRIVE_ID ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.HYPERDRIVE_ID }] } : {}),
       },
     },
   },
