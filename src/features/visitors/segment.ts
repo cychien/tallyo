@@ -11,7 +11,7 @@ const m = messages({
 /** Who the visitor list narrows to, as its URL holds it: a preset (see listVisitors) or a goal's id. */
 export type SegmentSearch = (typeof VISITOR_SEGMENTS)[number] | `goal_${string}`;
 
-export const segmentSearchSchema = z.union([z.enum(VISITOR_SEGMENTS), z.custom<`goal_${string}`>((value) => typeof value === "string" && /^goal_[A-Za-z0-9]{6,32}$/.test(value))]);
+export const segmentSearchSchema = z.union([z.enum(VISITOR_SEGMENTS), z.templateLiteral(["goal_", z.string().check(z.regex(/^[A-Za-z0-9]{6,32}$/))])]);
 
 export function segmentLabel(segment: SegmentSearch, goalNames: ReadonlyMap<string, string>): string {
   if (segment.startsWith("goal_")) {
