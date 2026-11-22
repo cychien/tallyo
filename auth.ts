@@ -19,13 +19,22 @@ import { apiKeyVerifier } from "./tenancy/index.js";
 type Auth = ReturnType<typeof betterAuth<BetterAuthOptions>>;
 
 let options: BetterAuthOptions | undefined;
-let created: Auth | undefined;
+let started: Auth | undefined;
 
-/** Created on first use: Better Auth queries the database at once, and workerd allows no I/O while `server.ts` loads. */
+/**
+ * Created on use: Better Auth queries the database as it starts, and workerd allows no I/O while
+ * `server.ts` loads. Only one that finished starting is kept: on a stateless Worker a start still
+ * pending when its request ends never settles, and would fail every later request.
+ */
 function instance(): Auth {
+  if (started) return started;
   if (!options) throw new Error("createAuth() has not run in this process.");
-  created ??= betterAuth(options);
-  return created;
+  const auth = betterAuth(options);
+  auth.$context.then(
+    () => void (started ??= auth),
+    () => {},
+  );
+  return auth;
 }
 
 export function createAuth(database: DatabaseHandle) {
