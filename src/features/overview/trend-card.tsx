@@ -1,4 +1,5 @@
 import { Target02Icon } from "@hugeicons/core-free-icons";
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Interval, MetricKey, TrendResult } from "../../../analytics/index.js";
@@ -7,14 +8,16 @@ import { MinuteBars } from "../../components/charts/small-charts.js";
 import { Icon } from "../../components/icon.js";
 import { Card } from "../../components/ui/card.js";
 import { Delta, Skeleton } from "../../components/ui/feedback.js";
-import { KpiTile } from "../../components/ui/kpi.js";
+import { KPI_VALUE_LINK, KpiTile } from "../../components/ui/kpi.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { changeOf, formatNumber } from "../../lib/format.js";
 import { changeKind, formatMetric, formatMetricAxis, isMoney, isRate, lowerIsBetter } from "../report/metrics.js";
+import type { ReportSearch } from "../report/search.js";
 import { settling } from "../report/settling.js";
 import { bucketTick, bucketTitle, trendRows } from "../report/trend.js";
 import { KPI_HINTS, KPI_METRICS, overviewLabel } from "./metrics.js";
+import { metricSegment, type SegmentSearch } from "../visitors/segment.js";
 import type { LiveVisitors } from "./live.js";
 
 const m = messages({
@@ -23,12 +26,16 @@ const m = messages({
     liveHint: "近 {n} 分鐘內在網站上的不重複訪客 (全站，不套用篩選)，每 10 秒更新",
     live: "當前線上",
     minutes: "最近 30 分鐘，每分鐘的不重複訪客",
+    who: "看看是哪些訪客",
+    whoOnline: "看看現在誰在線上",
   },
   en: {
     previous: "Previous period",
     liveHint: "Unique visitors on the site in the last {n} minutes (whole site, filters not applied), updated every 10 seconds",
     live: "Online now",
     minutes: "Unique visitors per minute, last 30 minutes",
+    who: "See who they are",
+    whoOnline: "See who is online",
   },
 });
 
@@ -47,7 +54,18 @@ function fillerClasses(tiles: number): string[] {
   );
 }
 
+/** A KPI value linking to the visitor list narrowed to the people it counts. */
+function VisitorsLink({ siteId, search, segment, title, children }: { readonly siteId: string; readonly search: ReportSearch; readonly segment: SegmentSearch | undefined; readonly title: string; readonly children: ReactNode }) {
+  return (
+    <Link to="/sites/$siteId/visitors" params={{ siteId }} search={{ ...search, segment }} title={title} className={KPI_VALUE_LINK}>
+      {children}
+    </Link>
+  );
+}
+
 export function TrendCard({
+  siteId,
+  search,
   trend,
   previous,
   comparing,
@@ -60,6 +78,9 @@ export function TrendCard({
   rangeLabel,
   stale,
 }: {
+  readonly siteId: string;
+  /** The page's range, attribution and filters, which a value's visitor list keeps. */
+  readonly search: ReportSearch;
   readonly trend: TrendResult | undefined;
   readonly previous: TrendResult | undefined;
   readonly comparing: boolean;
@@ -77,6 +98,7 @@ export function TrendCard({
   const fade = settling(stale);
   const tile = (key: MetricKey, label: ReactNode, hint?: string) => {
     const value = trend?.totals[key];
+    const shown = formatMetric(key, value, currency);
     return (
       <KpiTile
         key={key}
@@ -84,7 +106,21 @@ export function TrendCard({
         title={hint}
         selected={metric === key}
         onSelect={() => onMetric(key)}
-        value={trend ? <span className={fade}>{formatMetric(key, value, currency)}</span> : <Skeleton className="my-1 h-5 w-24" />}
+        value={
+          trend ? (
+            <span className={fade}>
+              {typeof value === "number" && value > 0 ? (
+                <VisitorsLink siteId={siteId} search={search} segment={metricSegment(key)} title={m("who")}>
+                  {shown}
+                </VisitorsLink>
+              ) : (
+                shown
+              )}
+            </span>
+          ) : (
+            <Skeleton className="my-1 h-5 w-24" />
+          )
+        }
         foot={comparing ? <Delta value={changeOf(value, previous?.totals[key], changeKind(key))} kind={changeKind(key)} invert={lowerIsBetter(key)} className={fade} /> : null}
       />
     );
@@ -99,7 +135,7 @@ export function TrendCard({
     <Card>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-t-card border-b border-line-2 bg-line-2 @xl/main:grid-cols-3 @5xl/main:grid-cols-5">
         {KPI_METRICS.map((key) => tile(key, overviewLabel(key, goalNames), KPI_HINTS[key]))}
-        <LiveTile live={live} />
+        <LiveTile siteId={siteId} search={search} live={live} />
         {pinnedGoals.map((key) =>
           tile(
             key,
@@ -140,7 +176,7 @@ export function TrendCard({
   );
 }
 
-function LiveTile({ live }: { readonly live: LiveVisitors | undefined }) {
+function LiveTile({ siteId, search, live }: { readonly siteId: string; readonly search: ReportSearch; readonly live: LiveVisitors | undefined }) {
   return (
     <KpiTile
       title={m("liveHint", { n: live?.windowMinutes ?? 5 })}
@@ -150,7 +186,17 @@ function LiveTile({ live }: { readonly live: LiveVisitors | undefined }) {
           {m("live")}
         </span>
       }
-      value={live ? formatNumber(live.now) : <Skeleton className="my-1 h-5 w-10" />}
+      value={
+        !live ? (
+          <Skeleton className="my-1 h-5 w-10" />
+        ) : live.now > 0 ? (
+          <VisitorsLink siteId={siteId} search={{ ...search, range: "today", filters: [] }} segment="online" title={m("whoOnline")}>
+            {formatNumber(live.now)}
+          </VisitorsLink>
+        ) : (
+          formatNumber(live.now)
+        )
+      }
       foot={<span title={m("minutes")}>{live ? <MinuteBars values={live.minutes} className="mt-px" /> : <span className="block h-4" />}</span>}
     />
   );

@@ -36,7 +36,7 @@ export function EventParams({ entries }: { readonly entries: readonly (readonly 
       aria-expanded={open}
       className={cx(
         "min-w-0 rounded-md bg-well px-2 py-px text-left text-12 leading-[18px] text-mute-2 hover:bg-well-2",
-        open ? "whitespace-normal" : "max-w-[240px] truncate",
+        open ? "whitespace-normal wrap-anywhere" : "max-w-[240px] truncate",
       )}
     >
       {entries.map(([key, value], index) => (

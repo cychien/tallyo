@@ -185,16 +185,18 @@ function ProfileCard({ profile }: { readonly profile: VisitorProfile }) {
   const place = [latest.country ? countryName(latest.country) : "", latest.city].filter(Boolean).join(" · ");
   return (
     <Card className="overflow-hidden">
-      <div className="grid justify-items-start gap-2.5 px-5 pt-5 pb-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start gap-2.5 px-5 pt-5 pb-4">
         <VisitorAvatar visitor={profile} size={48} online={profile.online} />
         <div className="flex min-w-0 max-w-full items-center gap-2">
           <span className="truncate text-17 font-semibold tracking-[-0.01em] text-ink">{visitorName(profile)}</span>
           {profile.userId ? <UserBadge /> : null}
         </div>
         {profile.online ? (
-          <span className="inline-flex items-center gap-1.5 text-12.5 text-brand-ink">
+          <span className="flex max-w-full items-center gap-1.5 text-12.5 text-brand-ink">
             <OnlineDot />
-            {profile.currentPage ? m("onlineAt", { page: profile.currentPage }) : m("online")}
+            <span className="min-w-0 truncate" title={profile.currentPage ?? undefined}>
+              {profile.currentPage ? m("onlineAt", { page: profile.currentPage }) : m("online")}
+            </span>
           </span>
         ) : (
           <span className="text-12.5 text-mute-2">{m("lastSeen", { at: seenAt(profile.lastSeen) })}</span>
@@ -367,15 +369,18 @@ function EventRow({ event, profile }: { readonly event: VisitorEvent; readonly p
   const icon = event.origin === "server" && event.kind === "event" ? ServerStack01Icon : KIND_ICONS[event.kind];
   const tone = event.kind === "goal" ? "goal" : event.kind === "identify" ? "identify" : event.origin === "server" ? "server" : "plain";
   return (
-    <li className="relative grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 pb-2.5">
+    <li className="relative grid grid-cols-[24px_minmax(0,1fr)_auto] items-start gap-3 pb-2.5">
       <EventIcon icon={icon} tone={tone} />
-      <span className="flex min-w-0 items-baseline gap-2.5 whitespace-nowrap">
-        <span className={cx("shrink-0 text-13.5 leading-5", event.kind === "goal" ? "font-medium text-brand-ink" : "text-ink")}>
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1 py-0.5">
+        <span
+          title={event.kind === "pageview" ? (event.path ?? "/") : undefined}
+          className={cx("line-clamp-2 min-w-0 text-13.5 leading-5 wrap-anywhere", event.kind === "goal" ? "font-medium text-brand-ink" : "text-ink")}
+        >
           <EventTitle event={event} profile={profile} />
         </span>
         <Params event={event} />
       </span>
-      <time dateTime={event.at} title={fullDateTime(event.at)} className="text-12.5 text-faint tabular-nums">
+      <time dateTime={event.at} title={fullDateTime(event.at)} className="text-12.5 leading-6 text-faint tabular-nums">
         {clockTime(event.at)}
       </time>
     </li>

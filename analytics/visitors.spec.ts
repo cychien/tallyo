@@ -95,6 +95,19 @@ describe("visitor list", () => {
     expect((await listVisitors(deps, siteHandle(SITE), request({ search: "add_to_cart" }))).visitors).toHaveLength(1);
   });
 
+  test("a segment keeps the people an overview number counts", async () => {
+    const ids = async (patch: Partial<VisitorListRequest>) => (await listVisitors(deps, siteHandle(SITE), request(patch))).visitors.map((visitor) => visitor.userId ?? visitor.anonymousId);
+    expect(await ids({ segment: "paying" })).toEqual(["u_4821"]);
+    expect(await ids({ segment: "paying", filters: [{ dimension: "country", op: "is", values: ["JP"] }] })).toEqual([]);
+    expect(await ids({ segment: "online" })).toEqual(["u_4821"]);
+    expect(await ids({ segment: { goal: GOALS[1]!.matcher } })).toEqual([GUEST]);
+    expect(await ids({ segment: { goal: null } })).toEqual([]);
+    expect(await ids({ segment: "bounced" })).toEqual([]);
+    expect(await ids({ segment: "bounced", range: { from: "2026-10-01", to: "2026-11-12" } })).toEqual([TOKYO]);
+    const paying = await listVisitors(deps, siteHandle(SITE), request({ segment: "paying" }));
+    expect(paying.counts).toEqual({ all: 1, anonymous: 0, users: 1 });
+  });
+
   test("the limit cuts the list and says so", async () => {
     const list = await listVisitors(deps, siteHandle(SITE), request({ limit: 1 }));
     expect(list.visitors).toHaveLength(1);

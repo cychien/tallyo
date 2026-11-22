@@ -6,11 +6,11 @@ import { EVENTS, firstTouchSource, selectSessions, windowPredicate } from "./com
 import { join, p, PENDING_HASHES, PENDING_PERSONS, raw, SITE_PARAM, type Sql, sql, tenantQuery } from "./compile/sql.js";
 import { isoInstant } from "./discover.js";
 import type { AnalyticsDeps } from "./engine.js";
-import { LIVE_WINDOW_MINUTES } from "./live.js";
+import { LIVE_WINDOW_MINUTES, liveWindow } from "./live.js";
 import { EMPTY_LINK_CATALOG } from "./links.js";
 import type { Matcher } from "./matcher.js";
 import type { Filter, Range } from "./model.js";
-import { resolveFilterGroups, resolveRange } from "./resolve.js";
+import { resolveFilterGroups, resolveRange, type UtcWindow } from "./resolve.js";
 
 /**
  * Who visited and what they did: the persons (devices merged) with an event in a range, newest
@@ -20,6 +20,14 @@ import { resolveFilterGroups, resolveRange } from "./resolve.js";
  */
 export const VISITOR_KINDS = ["all", "anonymous", "users"] as const;
 export type VisitorKind = (typeof VISITOR_KINDS)[number];
+
+/**
+ * The people an overview number counts, to see who they are: those with an order in the range,
+ * those with a visit that bounced, those on the site now (as the live count, whatever the range),
+ * or those who completed a goal in the range (`goal: null`, a deleted one, keeps no one).
+ */
+export const VISITOR_SEGMENTS = ["paying", "bounced", "online"] as const;
+export type VisitorSegment = (typeof VISITOR_SEGMENTS)[number] | { readonly goal: Matcher | null };
 
 export const MAX_VISITORS = 500;
 export const TIMELINE_PAGE = 200;
@@ -81,6 +89,7 @@ export interface VisitorListRequest {
   readonly kind: VisitorKind;
   /** Keeps persons with an event whose user id, page or event name contains it. */
   readonly search: string;
+  readonly segment?: VisitorSegment | undefined;
   readonly limit: number;
   /** Persons to skip, for a later page. */
   readonly offset?: number | undefined;
@@ -139,6 +148,7 @@ export interface VisitorTimeline {
 const MINUTE_MS = 60_000;
 const ANONYMOUS = raw(`match(e.distinct_id, '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')`);
 const SOURCE = qualifiedValue(raw("e.session_entry_referrer_domain"), raw("e.session_entry_channel"));
+const PERSON = sql`transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id)`;
 
 function revenueAmount(site: SiteHandle): Sql {
   const currency = p.string(site.currency);
@@ -190,20 +200,23 @@ export async function listVisitors(deps: AnalyticsDeps, site: SiteHandle, reques
        toString(e.source) AS origin, toString(e.event) AS event, toString(e.url_path) AS path,
        toString(e.country) AS country, toString(e.region) AS region, toString(e.city) AS city,
        toString(e.session_browser) AS browser, toString(e.session_os) AS os, toString(e.session_device) AS device,
-       ${goalIndex(request.goals)} AS goal, ${notIdentify} AS shown,
-       transform(e.distinct_id_hash, ${PENDING_HASHES}, ${PENDING_PERSONS}, e.person_id) AS pid
+       ${goalIndex(request.goals)} AS goal, ${notIdentify} AS shown, e.is_session_entry = 1 AS entry,
+       ${PERSON} AS pid
 FROM site_events(site_id = ${SITE_PARAM}) AS e
 WHERE ${and([windowPredicate(window), selection?.predicate])}`;
   const term = request.search.trim();
-  const matches = term
-    ? sql` HAVING countIf(positionCaseInsensitiveUTF8(distinct_id, ${p.string(term)}) > 0 OR positionCaseInsensitiveUTF8(path, ${p.string(term)}) > 0 OR positionCaseInsensitiveUTF8(event, ${p.string(term)}) > 0) > 0`
-    : sql``;
+  const matches = and([
+    term
+      ? sql`countIf(positionCaseInsensitiveUTF8(distinct_id, ${p.string(term)}) > 0 OR positionCaseInsensitiveUTF8(path, ${p.string(term)}) > 0 OR positionCaseInsensitiveUTF8(event, ${p.string(term)}) > 0) > 0`
+      : undefined,
+    request.segment ? segmentCondition(request.segment, window, now) : undefined,
+  ]);
   const persons = sql`SELECT pid, max(ts) AS last_seen,
        argMaxIf(distinct_id, ts, NOT anonymous) AS user_id, argMaxIf(distinct_id, ts, anonymous) AS anon_id,
        argMaxIf(country, ts, origin = 'browser') AS country, argMaxIf(region, ts, origin = 'browser') AS region, argMaxIf(city, ts, origin = 'browser') AS city,
        argMaxIf(browser, ts, origin = 'browser') AS browser, argMaxIf(os, ts, origin = 'browser') AS os, argMaxIf(device, ts, origin = 'browser') AS device,
        argMaxIf(event, ts, shown) AS latest_event, argMaxIf(path, ts, shown) AS latest_path, argMaxIf(goal, ts, shown) AS latest_goal
-FROM (${rows}) GROUP BY pid${matches}`;
+FROM (${rows}) GROUP BY pid HAVING ${matches}`;
   const kind = request.kind === "users" ? sql`WHERE user_id != ''` : request.kind === "anonymous" ? sql`WHERE user_id = ''` : sql``;
   const query = sql`SELECT toString(pid) AS pid, last_seen, user_id, anon_id, country, region, city, browser, os, device,
        latest_event, latest_path, latest_goal, n_all, n_users
@@ -244,6 +257,21 @@ LIMIT ${raw(String(request.limit + 1))} OFFSET ${raw(String(request.offset ?? 0)
     truncated: found.length > request.limit,
     range: { from: window.dates.from, to: window.dates.to },
   };
+}
+
+/** A HAVING condition over a person's rows in the list's window keeping the segment's people. */
+function segmentCondition(segment: VisitorSegment, window: Pick<UtcWindow, "start" | "end">, now: Date): Sql {
+  const personsWhere = (where: Sql) => sql`pid IN (SELECT ${PERSON} FROM site_events(site_id = ${SITE_PARAM}) AS e WHERE ${where})`;
+  if (typeof segment === "object") return segment.goal ? personsWhere(sql`${windowPredicate(window)} AND ${matcherPredicate(segment.goal)}`) : raw("0");
+  switch (segment) {
+    case "paying":
+      return personsWhere(sql`${windowPredicate(window)} AND e.order_id != ''`);
+    case "online":
+      return personsWhere(sql`e.source = 'browser' AND ${windowPredicate(liveWindow(now))}`);
+    case "bounced":
+      // A visit bounces when the window holds none of its events besides its entry.
+      return raw("uniqExact(session_id) > uniqExactIf(session_id, NOT entry)");
+  }
 }
 
 /** Each person's first touch over all history, as a `source` dimension value. */

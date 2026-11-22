@@ -51,7 +51,8 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/")({
   staticData: {
     description:
       "A site's overview: unique visitors, revenue, paying visitors, paid conversion rate, revenue per visitor, bounce rate and pinned goals for the range with their change against the previous period, " +
-      "visitors on the site now, a trend of the selected number, sources ranked by a chosen metric with each one's share of the site's total and the channel mix, and a saved funnel with its weakest step.",
+      "visitors on the site now, a trend of the selected number, sources ranked by a chosen metric with each one's share of the site's total and the channel mix, and a saved funnel with its weakest step. " +
+      "Each number opens 訪客歷程 narrowed to the people it counts (paying, bounced, online now or a goal's completers) under the same range and filters.",
     views: [overviewView],
   },
   loader: ({ context, params }) =>
@@ -136,6 +137,8 @@ function Overview() {
         <div className="mt-4 grid gap-4">
           {error ? <Notice tone="error">{errorMessage(error)}</Notice> : null}
           <TrendCard
+            siteId={siteId}
+            search={search}
             trend={trend.data}
             previous={previousTrend.data}
             comparing={comparing}

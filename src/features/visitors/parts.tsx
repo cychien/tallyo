@@ -39,7 +39,7 @@ export function VisitorAvatar({ visitor, size = 28, online = false }: { readonly
 }
 
 export function OnlineDot({ className }: { readonly className?: string | undefined }) {
-  return <i aria-hidden className={cx("block size-2 rounded-full bg-brand", className)} />;
+  return <i aria-hidden className={cx("block size-2 shrink-0 rounded-full bg-brand", className)} />;
 }
 
 export function UserBadge() {
@@ -119,7 +119,7 @@ export function ActionLabel({ action, quiet = true, className }: { readonly acti
     );
   }
   return (
-    <span className={cx("min-w-0 truncate", quiet ? "text-mute-2" : "text-ink-2", className)} title={text}>
+    <span className={cx("block min-w-0 truncate", quiet ? "text-mute-2" : "text-ink-2", className)} title={text}>
       {text}
     </span>
   );

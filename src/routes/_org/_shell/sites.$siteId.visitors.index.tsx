@@ -16,10 +16,11 @@ import { SourceLabel } from "../../../components/ui/source-label.js";
 import { Table, Td, Th, Tr } from "../../../components/ui/table.js";
 import { type ReportSearch, rangeOf } from "../../../features/report/search.js";
 import { settling } from "../../../features/report/settling.js";
-import { ReportToolbar } from "../../../features/report/toolbar.js";
+import { RemovableChip, ReportToolbar } from "../../../features/report/toolbar.js";
 import { seenAt } from "../../../features/visitors/format.js";
 import { ActionLabel, KIND_LABELS, ClientMeta, OnlineDot, OnlineLabel, VisitorAvatar, VisitorLink, visitorName } from "../../../features/visitors/parts.js";
 import { VISITOR_LIST_REFRESH } from "../../../features/visitors/refresh.js";
+import { type SegmentSearch, segmentLabel, segmentSearchSchema } from "../../../features/visitors/segment.js";
 import { messages } from "../../../i18n/index.js";
 import { cx } from "../../../lib/cx.js";
 import { errorMessage, formatMoney, formatNumber, formatRelative } from "../../../lib/format.js";
@@ -44,6 +45,10 @@ const m = messages({
     noMatchBody: "換個關鍵字再試試。",
     noUsers: "這段期間沒有登入用戶",
     noUsersBody: "網站在使用者登入後呼叫 tallyo.identify(userId)，他們就會以你的用戶 ID 出現在這裡，登入前的足跡也會一起合併。",
+    removeSegment: "移除篩選 {segment}",
+    noSegment: "這段期間沒有{segment}",
+    noOnline: "現在沒有人在線上",
+    noSegmentBody: "換一段期間，或拿掉一些篩選再看看。",
   },
   en: {
     title: "Visitor journeys",
@@ -63,6 +68,10 @@ const m = messages({
     noMatchBody: "Try another keyword.",
     noUsers: "No signed-in users in this period",
     noUsersBody: "Call tallyo.identify(userId) after people sign in, and they show up here by your user ID, with what they did before signing in merged in.",
+    removeSegment: "Remove filter {segment}",
+    noSegment: "No one in this period matches “{segment}”",
+    noOnline: "No one is online now",
+    noSegmentBody: "Try another period, or remove some filters.",
   },
 });
 
@@ -73,13 +82,15 @@ const visitorsView = defineAgentView({
   description:
     "The 訪客 page: the people who visited the site in the page's range and filters, latest first, one row per person with devices merged " +
     "(see listVisitors). kind keeps everyone (all), anonymous visitors or signed-in users; search keeps people with an event whose user id, " +
-    "page or event name contains it. visitors lists the rows on screen; a row opens the person's page at /sites/$siteId/visitors/<id>.",
+    "page or event name contains it. segment, when set, keeps the people an overview number counts: paying, bounced, online (on the site now) " +
+    "or a goal id (completed it); empty for everyone. visitors lists the rows on screen; a row opens the person's page at /sites/$siteId/visitors/<id>.",
   schema: z.object({
     kind: z.enum(VISITOR_KINDS),
     search: z.string(),
+    segment: z.string(),
     visitors: z.array(z.object({ id: z.string(), name: z.string() })),
   }),
-  writable: ["kind", "search"],
+  writable: ["kind", "search", "segment"],
 });
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/visitors/")({
@@ -88,10 +99,15 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/visitors/")({
       "The people who visited a site, latest first, under the page's range, filters and attribution: anonymous visitors (each browser) and " +
       "users the site identified, their devices merged. Each row shows who (user id or an anonymous visitor), where and on what, their latest " +
       "page, event or completed goal, their first source, their visits and revenue over all history (as on their page), and when they were last seen (online now in green). " +
-      "全部 / 匿名訪客 / 登入用戶 narrows to a kind; the search box matches user ids, pages and event names. A row opens the visitor's history.",
+      "全部 / 匿名訪客 / 登入用戶 narrows to a kind; the search box matches user ids, pages and event names. A segment chip (付費訪客, 跳出的訪客, 正在線上, " +
+      "完成「goal」) narrows to the people an overview number counts; the overview's numbers open this page with it. A row opens the visitor's history.",
     views: [visitorsView],
   },
-  validateSearch: z.object({ kind: z.optional(z.catch(z.enum(VISITOR_KINDS), "all")), q: z.optional(z.catch(z.string(), "")) }),
+  validateSearch: z.object({
+    kind: z.optional(z.catch(z.enum(VISITOR_KINDS), "all")),
+    q: z.optional(z.catch(z.string(), "")),
+    segment: z.catch(z.optional(segmentSearchSchema), undefined),
+  }),
   component: VisitorsPage,
 });
 
@@ -105,8 +121,9 @@ function Visitors({ siteId }: { readonly siteId: string }) {
   const own = Route.useSearch();
   const kind: VisitorKind = own.kind ?? "all";
   const term = own.q ?? "";
+  const segment = own.segment;
   const navigate = useNavigate({ from: "/sites/$siteId/visitors/" });
-  const update = (patch: Partial<ReportSearch> & { kind?: VisitorKind | undefined; q?: string | undefined }) => void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
+  const update = (patch: Partial<ReportSearch> & { kind?: VisitorKind | undefined; q?: string | undefined; segment?: SegmentSearch | undefined }) => void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
   const [draft, setDraft] = useState(term);
   const [page, setPage] = useState(1);
 
@@ -116,21 +133,23 @@ function Visitors({ siteId }: { readonly siteId: string }) {
     const timer = setTimeout(() => update({ q: draft || undefined }), 300);
     return () => clearTimeout(timer);
   });
-  const filterKey = JSON.stringify([report.range, report.filters, kind, term]);
+  const filterKey = JSON.stringify([report.range, report.filters, kind, term, segment]);
   useEffect(() => setPage(1), [filterKey]);
 
   const list = useActionQuery(
     "listVisitors",
-    { siteId, range: rangeOf(report.range), filters: report.filters, kind, search: term, limit: PAGE, offset: (page - 1) * PAGE },
+    { siteId, range: rangeOf(report.range), filters: report.filters, kind, search: term, segment, limit: PAGE, offset: (page - 1) * PAGE },
     { placeholderData: keepPreviousData, ...VISITOR_LIST_REFRESH },
   );
   const live = useActionQuery("getLiveVisitors", { siteId }, { refetchInterval: 30_000 });
+  const goals = useActionQuery("listGoals", { siteId }, { enabled: segment?.startsWith("goal_") ?? false });
+  const segmentText = segment ? segmentLabel(segment, new Map((goals.data ?? []).map((goal) => [goal.id as string, goal.name]))) : "";
   const data = list.data;
   const stale = list.isPlaceholderData;
 
   const { ref } = useAgentView(visitorsView, {
-    get: () => ({ kind, search: term, visitors: (data?.visitors ?? []).map((visitor) => ({ id: visitor.id, name: visitorName(visitor) })) }),
-    set: (next) => update({ kind: next.kind, q: next.search || undefined }),
+    get: () => ({ kind, search: term, segment: segment ?? "", visitors: (data?.visitors ?? []).map((visitor) => ({ id: visitor.id, name: visitorName(visitor) })) }),
+    set: (next) => update({ kind: next.kind, q: next.search || undefined, segment: segmentSearchSchema.safeParse(next.segment).data }),
   });
 
   return (
@@ -161,10 +180,17 @@ function Visitors({ siteId }: { readonly siteId: string }) {
             />
           }
           end={<SearchInput value={draft} onChange={setDraft} placeholder={m("search")} className="w-[240px]" />}
+          chips={
+            segment && (!segment.startsWith("goal_") || goals.data) ? (
+              <RemovableChip removeLabel={m("removeSegment", { segment: segmentText })} onRemove={() => update({ segment: undefined })}>
+                <span className="truncate">{segmentText}</span>
+              </RemovableChip>
+            ) : null
+          }
         />
         {list.error ? <Notice tone="error">{errorMessage(list.error)}</Notice> : null}
         <Card aria-busy={stale || undefined} className={cx("overflow-hidden", settling(stale))}>
-          {!data ? <ListSkeleton /> : data.visitors.length === 0 ? <Empty kind={kind} searching={term !== ""} /> : <VisitorTable siteId={siteId} list={data} />}
+          {!data ? <ListSkeleton /> : data.visitors.length === 0 ? <Empty kind={kind} searching={term !== ""} segment={segment} segmentText={segmentText} /> : <VisitorTable siteId={siteId} list={data} />}
           {data && data.visitors.length > 0 ? (
             <Pagination
               page={page}
@@ -241,8 +267,10 @@ function VisitorTable({ siteId, list }: { readonly siteId: string; readonly list
   );
 }
 
-function Empty({ kind, searching }: { readonly kind: VisitorKind; readonly searching: boolean }) {
+function Empty({ kind, searching, segment, segmentText }: { readonly kind: VisitorKind; readonly searching: boolean; readonly segment: SegmentSearch | undefined; readonly segmentText: string }) {
   if (searching) return <EmptyState icon={UserMultipleIcon} title={m("noMatch")}>{m("noMatchBody")}</EmptyState>;
+  if (segment === "online") return <EmptyState icon={UserMultipleIcon} title={m("noOnline")} />;
+  if (segment) return <EmptyState icon={UserMultipleIcon} title={m("noSegment", { segment: segmentText })}>{m("noSegmentBody")}</EmptyState>;
   if (kind === "users") return <EmptyState icon={UserMultipleIcon} title={m("noUsers")}>{m("noUsersBody")}</EmptyState>;
   return <EmptyState icon={UserMultipleIcon} title={m("empty")}>{m("emptyBody")}</EmptyState>;
 }

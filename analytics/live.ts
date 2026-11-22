@@ -23,13 +23,18 @@ const MINUTE_MS = 60_000;
 /** Client clocks run a little ahead; an event stamped up to this far in the future still counts as now. */
 const CLOCK_SKEW_MS = 2 * MINUTE_MS;
 
+/** The instants a browser event counts as someone being on the site now. */
+export function liveWindow(now: Date): { readonly start: Date; readonly end: Date } {
+  return { start: new Date(now.getTime() - LIVE_WINDOW_MINUTES * MINUTE_MS), end: new Date(now.getTime() + CLOCK_SKEW_MS) };
+}
+
 export async function liveVisitors(deps: AnalyticsDeps, site: SiteHandle): Promise<LiveVisitors> {
   const now = deps.now();
   const current = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS;
   const seriesStart = new Date(current - (SERIES_MINUTES - 1) * MINUTE_MS);
-  const liveStart = new Date(now.getTime() - LIVE_WINDOW_MINUTES * MINUTE_MS);
+  const live = liveWindow(now);
   const recent = eventsSource({
-    window: { start: seriesStart, end: new Date(now.getTime() + CLOCK_SKEW_MS) },
+    window: { start: seriesStart, end: live.end },
     where: sql`e.source = 'browser'`,
     columns: [sql`e.timestamp AS timestamp`],
   });
@@ -39,7 +44,7 @@ export async function liveVisitors(deps: AnalyticsDeps, site: SiteHandle): Promi
       { cacheSeconds: 0 },
     ),
     deps.clickhouse.run<{ visitors: string | number }>(
-      tenantQuery(site, sql`SELECT uniqExactIf(pid, timestamp >= ${p.instant(liveStart)}) AS visitors FROM (${recent})`),
+      tenantQuery(site, sql`SELECT uniqExactIf(pid, timestamp >= ${p.instant(live.start)}) AS visitors FROM (${recent})`),
       { cacheSeconds: 0 },
     ),
   ]);

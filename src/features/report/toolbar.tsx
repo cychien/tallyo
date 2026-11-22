@@ -93,7 +93,7 @@ export function RangePicker({ value, onChange, resolved }: { readonly value: Ran
       }
     >
       <div className="flex">
-        <div role="listbox" aria-label={m("range")} className="grid w-[200px] shrink-0 content-start p-1.5">
+        <div role="listbox" aria-label={m("range")} className={cx("grid w-full shrink-0 content-start p-1.5 sm:w-[200px]", picking && "max-sm:hidden")}>
           {RANGE_KEYS.map((key) => (
             <RangeOption key={key} selected={key === value && !picking} onSelect={() => choose(key)}>
               {RANGE_LABELS[key]}
@@ -152,8 +152,9 @@ function CustomRangePane({
   const end = draft?.to ?? draft?.from;
   const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   return (
-    <div className="grid gap-3 border-l border-line-2 p-3">
+    <div className="grid min-w-0 flex-1 gap-3 p-3 max-sm:px-0 sm:border-l sm:border-line-2">
       <Calendar
+        className="max-sm:mx-auto max-sm:[--cell-size:--spacing(11)]"
         classNames={{
           month: "relative first-of-type:before:hidden before:absolute max-sm:before:inset-x-2 max-sm:before:h-px max-sm:before:-top-2 sm:before:inset-y-2 sm:before:w-px before:bg-line-2 sm:before:-left-4",
           months: "gap-8",
@@ -212,12 +213,24 @@ export function filterText(filter: FilterSearch, labelOf?: LabelOf): string {
   return anyValue(filter) ?? `${dimensionLabel(filter.dimension)} ${t(`op.${filter.op}`)} ${valuesText(filter, labelOf)}`;
 }
 
+/** A green chip for something narrowing the page, with an × that takes it away. */
+export function RemovableChip({ children, removeLabel, onRemove }: { readonly children: ReactNode; readonly removeLabel: string; readonly onRemove: () => void }) {
+  return (
+    <span className="flex h-8 min-w-0 items-center gap-1.5 rounded-md bg-brand-soft pr-1.5 pl-2.5 text-13 text-brand-ink shadow-[inset_0_0_0_1px_var(--color-brand-line)]">
+      {children}
+      <button type="button" aria-label={removeLabel} onClick={onRemove} className="grid size-5 shrink-0 place-items-center rounded-sm text-[#5e7a6e] hover:bg-white/70 hover:text-brand-ink">
+        <Icon icon={Cancel01Icon} size={11} strokeWidth={2} />
+      </button>
+    </span>
+  );
+}
+
 /** The active filters as removable green chips. */
 export function FilterChips({ filters, onChange, labelOf }: { readonly filters: readonly FilterSearch[]; readonly onChange: (filters: FilterSearch[]) => void; readonly labelOf?: LabelOf | undefined }) {
   return (
     <>
       {filters.map((filter, index) => (
-        <span key={index} className="flex h-8 items-center gap-1.5 rounded-md bg-brand-soft pr-1.5 pl-2.5 text-13 text-brand-ink shadow-[inset_0_0_0_1px_var(--color-brand-line)]">
+        <RemovableChip key={index} removeLabel={m("removeFilter", { filter: filterText(filter, labelOf) })} onRemove={() => onChange(filters.filter((_, i) => i !== index))}>
           {anyValue(filter) ? (
             <span>{anyValue(filter)}</span>
           ) : (
@@ -227,15 +240,7 @@ export function FilterChips({ filters, onChange, labelOf }: { readonly filters: 
               <span className="max-w-56 truncate">{valuesText(filter, labelOf)}</span>
             </>
           )}
-          <button
-            type="button"
-            aria-label={m("removeFilter", { filter: filterText(filter, labelOf) })}
-            onClick={() => onChange(filters.filter((_, i) => i !== index))}
-            className="grid size-5 place-items-center rounded-sm text-[#5e7a6e] hover:bg-white/70 hover:text-brand-ink"
-          >
-            <Icon icon={Cancel01Icon} size={11} strokeWidth={2} />
-          </button>
-        </span>
+        </RemovableChip>
       ))}
     </>
   );
@@ -346,6 +351,7 @@ export function ReportToolbar({
   resolved,
   afterRange,
   end,
+  chips,
   className,
 }: {
   readonly siteId: string;
@@ -355,6 +361,8 @@ export function ReportToolbar({
   /** A page's own control between the range and the filter button. */
   readonly afterRange?: ReactNode;
   readonly end?: ReactNode;
+  /** A page's own removable chips, before the filters'. */
+  readonly chips?: ReactNode;
   readonly className?: string | undefined;
 }) {
   const labelOf = useLinkLabels(siteId, search.filters.some((filter) => isLinkFilterDimension(filter.dimension)));
@@ -372,8 +380,9 @@ export function ReportToolbar({
           </>
         ) : null}
       </div>
-      {search.filters.length > 0 ? (
+      {chips || search.filters.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1">
+          {chips}
           <FilterChips filters={search.filters} onChange={(filters) => onChange({ filters })} labelOf={labelOf} />
         </div>
       ) : null}
