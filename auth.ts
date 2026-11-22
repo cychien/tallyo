@@ -20,20 +20,31 @@ type Auth = ReturnType<typeof betterAuth<BetterAuthOptions>>;
 
 let options: BetterAuthOptions | undefined;
 let started: Auth | undefined;
+let starting: Auth | undefined;
 
 /**
  * Created on use: Better Auth queries the database as it starts, and workerd allows no I/O while
- * `server.ts` loads. Only one that finished starting is kept: on a stateless Worker a start still
- * pending when its request ends never settles, and would fail every later request.
+ * `server.ts` loads. One start at a time, shared by the requests that wait for it: two at once
+ * register cimd twice on the shared plugins and race to insert the MCP resource, failing one. The
+ * request that begins it stays alive until it settles, since workerd never settles I/O whose
+ * request has ended. A failed start is tried again.
  */
 function instance(): Auth {
   if (started) return started;
+  if (starting) return starting;
   if (!options) throw new Error("createAuth() has not run in this process.");
   const auth = betterAuth(options);
-  auth.$context.then(
-    () => void (started ??= auth),
+  starting = auth;
+  const settled = auth.$context.then(
+    () => {
+      started = auth;
+    },
     () => {},
   );
+  void settled.then(() => {
+    if (starting === auth) starting = undefined;
+  });
+  platform().background(settled);
   return auth;
 }
 
