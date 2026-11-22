@@ -15,7 +15,7 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 const m = messages({
   "zh-TW": {
     title: "即時事件",
-    hint: "事件寫入後幾秒內出現",
+    hint: "每 2 秒讀一次新寫入的事件",
     live: "即時更新",
     search: "搜尋事件、使用者或頁面",
     window: "最近 15 分鐘",
@@ -23,7 +23,7 @@ const m = messages({
   },
   en: {
     title: "Live events",
-    hint: "Events show up within seconds of being written",
+    hint: "Reads newly written events every 2 seconds",
     live: "Live",
     search: "Search events, users or pages",
     window: "Last 15 minutes",
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/live")({
   staticData: {
     description:
       "即時事件: a site's events of the last 15 minutes, newest first, for checking that tracking and identify work. New events " +
-      "are added on top within seconds of being written; older ones load a page at a time as the list is scrolled. Each line is the event (a " +
+      "are added on top every few seconds; older ones load a page at a time as the list is scrolled. Each line is the event (a " +
       "page viewed, an event triggered, a server event or a sign-in) with its properties, who sent it (a user id or an anonymous " +
       "visitor, with their avatar, linking to their visitor page) and when it was received. The search box filters the events " +
       "already loaded by event, user or page.",

@@ -23,7 +23,7 @@ function useNow(everyMs: number): number {
 
 /** Whether tracking works: when the site last received an event, kept fresh while the page is open. */
 export function SiteActivityPill({ siteId }: { readonly siteId: string }) {
-  const activity = useActionQuery("getSiteActivity", { siteId });
+  const activity = useActionQuery("getSiteActivity", { siteId }, { refetchInterval: 10_000 });
   const lastEventAt = activity.data?.lastEventAt ?? null;
   const age = lastEventAt ? Date.now() - Date.parse(lastEventAt) : Infinity;
   const now = useNow(age < 60_000 ? 1000 : 15_000);
