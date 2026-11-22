@@ -7,7 +7,7 @@ import { billingAccounts, siteAvatars, sites } from "../schema/index.js";
 import { formatScope, type OrgId, type OrgScope, type Role, type SiteId } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
 import { type BillingCurrency, type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
-import { FIT_DAYS, overPlan, seatsOf } from "./seats.js";
+import { FIT_DAYS, overPlan, seatColumns, seatsFrom, seatsOf } from "./seats.js";
 import { type BillingAccount, type BillingStatus, decide, DELETE_AFTER_DAYS, deletesAt, GRACE_DAYS, graceEndsAt, isLocked, type StopReason, type SubscriptionSnapshot } from "./state.js";
 
 /** What the billing page and the `getBilling` tool show. */
@@ -179,6 +179,7 @@ export async function requireSiteAccess(db: Database, org: OrgScope, role: Role,
       trialEndsAt: billingAccounts.trialEndsAt,
       unpaidSince: billingAccounts.unpaidSince,
       periodEnd: billingAccounts.periodEnd,
+      ...seatColumns(scope, now),
     })
     .from(billingAccounts)
     .where(eq(billingAccounts.scope, scope))
@@ -192,7 +193,7 @@ export async function requireSiteAccess(db: Database, org: OrgScope, role: Role,
         "An owner can choose a plan (startCheckout) or update the payment method (openBillingPortal); see getBilling.",
     );
   }
-  if (role === "owner" && overPlan(row.planId, await seatsOf(db, scope, now))) {
+  if (role === "owner" && overPlan(row.planId, seatsFrom(row))) {
     throw new ActionError(
       "forbidden",
       `This organization has more sites or members than its ${PLANS[row.planId].label} plan allows. ` +

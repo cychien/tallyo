@@ -1,6 +1,6 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, count, eq, gt, inArray, isNull, max } from "drizzle-orm";
+import { and, count, eq, gt, inArray, isNull, max, sql } from "drizzle-orm";
 
 import { avatarUrl, userImage } from "../avatars/index.js";
 import type { ClickHouseHttp } from "../clickhouse/http.js";
@@ -31,13 +31,22 @@ function pendingOf(scope: string, now: Date) {
   return and(eq(invitations.scope, scope), isNull(invitations.acceptedAt), gt(invitations.expiresAt, now));
 }
 
+/** The org's seats as columns of one select, so the gate every site action passes costs a single round trip. */
+export function seatColumns(scope: string, now: Date) {
+  return {
+    liveSites: sql<number>`(select count(*) from ${sites} where ${liveSiteOf(scope)})`.mapWith(Number),
+    members: sql<number>`(select count(*) from ${memberships} where ${eq(memberships.scope, scope)})`.mapWith(Number),
+    pending: sql<number>`(select count(*) from ${invitations} where ${pendingOf(scope, now)})`.mapWith(Number),
+  };
+}
+
+export function seatsFrom(row: { readonly liveSites: number; readonly members: number; readonly pending: number }): Seats {
+  return { sites: row.liveSites, members: row.members + row.pending };
+}
+
 export async function seatsOf(db: Database, scope: string, now: Date): Promise<Seats> {
-  const [[live], [members], [pending]] = await Promise.all([
-    db.select({ n: count() }).from(sites).where(liveSiteOf(scope)),
-    db.select({ n: count() }).from(memberships).where(eq(memberships.scope, scope)),
-    db.select({ n: count() }).from(invitations).where(pendingOf(scope, now)),
-  ]);
-  return { sites: live?.n ?? 0, members: (members?.n ?? 0) + (pending?.n ?? 0) };
+  const [row] = await db.select(seatColumns(scope, now)).from(sql`(select 1) as one`);
+  return row ? seatsFrom(row) : { sites: 0, members: 0 };
 }
 
 /** Whether the org has more sites or members than `planId` allows, as after moving to a smaller plan. */
