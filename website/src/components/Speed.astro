@@ -4,7 +4,7 @@ import { defineMessages, localeOf } from "../lib/i18n";
 const t = defineMessages({
   "zh-TW": {
     kicker: "良好使用者體驗",
-    title: "數據收集穩，資料呈現快又即時",
+    title: "數據收集穩、報表呈現即時",
     body: "Tallyo 的架構是為了「查得快」特別設計的：事件在邊緣節點收下，存進專為分析打造的欄式資料庫，常用指標再預先彙總，打開報表不必每次重算所有原始事件。",
     stableTitle: "收得穩，不漏資料",
     stableBody: "從離訪客最近的地方接收，流量突然暴增也會先存好再處理；裝了擋廣告的訪客也收得到。",
@@ -17,7 +17,7 @@ const t = defineMessages({
   },
   en: {
     kicker: "A great experience",
-    title: "Reliable collection, fast and live reporting",
+    title: "Reliable collection, real-time reports",
     body: "Tallyo is built to answer fast: events are received at edge locations, stored in a columnar database made for analytics, and common metrics are pre-aggregated, so opening a report never means recounting every raw event.",
     stableTitle: "Reliable, with nothing lost",
     stableBody: "Events are received close to each visitor and stored before processing, even when traffic suddenly spikes, and visitors with ad blockers still count.",
@@ -31,7 +31,7 @@ const t = defineMessages({
 }).in(localeOf(Astro));
 ---
 
-<section class="blk">
+<section class="blk" data-section="speed">
 <div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p>{t("body")}</p></div>
 <div class="trust">
 <div class="tc"><span class="fi"><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/></svg></span><b>{t("stableTitle")}</b><p>{t("stableBody")}</p></div>

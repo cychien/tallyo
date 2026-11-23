@@ -1,0 +1,109 @@
+---
+/**
+ * One visitor's journey as the app shows it (src/routes/_org/_shell/sites.$siteId.visitors.$visitorId.tsx),
+ * drawn in plain HTML with a paying visitor from the demo store.
+ */
+type Kind = "page" | "goal" | "event" | "entry";
+const t = defineMessages({
+  "zh-TW": {
+    label: "Tallyo 的訪客歷程：一位付費訪客從進站到下單",
+    visitor: "訪客 D8349E", lastSeen: "最後出現 今天 21:08", visits: "全部造訪", revenue: "累計營收",
+    latest: "最近一次", place: "位置", taiwan: "台灣", browser: "瀏覽器", device: "裝置", phone: "手機 · iOS",
+    day: "11月23日 星期一", view: "瀏覽", fired: "觸發", cart: "加入購物車", checkout: "開始結帳", entered: "從 Facebook 進站",
+  },
+  en: {
+    label: "Tallyo's visitor journey: a paying visitor from landing to purchase",
+    visitor: "Visitor D8349E", lastSeen: "Last seen today 21:08", visits: "Visits", revenue: "Revenue",
+    latest: "Latest visit", place: "Location", taiwan: "Taiwan", browser: "Browser", device: "Device", phone: "Phone · iOS",
+    day: "Monday, November 23", view: "Viewed", fired: "Fired", cart: "Add to cart", checkout: "Begin checkout", entered: "Arrived from Facebook",
+  },
+}).in(localeOf(Astro));
+const events: readonly { kind: Kind; name: string; path?: string; props?: string; time: string }[] = [
+  { kind: "page", name: t("view"), path: "/checkout/complete", time: "21:08" },
+  { kind: "event", name: t("fired"), path: "purchase", props: "revenue 1260", time: "21:08" },
+  { kind: "page", name: t("view"), path: "/checkout/payment", time: "21:07" },
+  { kind: "goal", name: t("checkout"), props: "value 1180", time: "21:06" },
+  { kind: "goal", name: t("cart"), props: "price 1180", time: "21:05" },
+  { kind: "page", name: t("view"), path: "/products/olive-board", time: "21:04" },
+  { kind: "page", name: t("view"), path: "/products/cast-iron-pan", time: "21:03" },
+  { kind: "entry", name: t("entered"), time: "21:03" },
+];
+const ICON: Record<Kind, string> = {
+  page: "M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5zM9 12h6M9 15.5h4",
+  goal: "M12 3.5a8.5 8.5 0 1 0 8.5 8.5M12 7.5a4.5 4.5 0 1 0 4.5 4.5M12 12l6-6M15.5 5.5 18 6l.5 2.5",
+  event: "M13 3 5 13.5h6L10 21l9-11.5h-6z",
+  entry: "m10 7 5 5-5 5",
+};
+import visitorAvatar from "../../assets/illustrations/visitor-avatar.svg";
+import chromeLogo from "../../../../src/assets/clients/chrome.svg";
+import mobileIcon from "../../../../src/assets/clients/device-mobile.svg";
+import { defineMessages, localeOf } from "../../lib/i18n";
+---
+
+<section class="card" aria-label={t("label")}>
+  <aside>
+    <img class="avatar" src={visitorAvatar.src} alt="" width="44" height="44" />
+    <h3>{t("visitor")}</h3>
+    <span class="seen">{t("lastSeen")}</span>
+    <div class="stats"><div><small>{t("visits")}</small><b>1</b></div><div><small>{t("revenue")}</small><b>NT$1,260</b></div></div>
+    <dl>
+      <dt class="head">{t("latest")}</dt>
+      <dt>{t("place")}</dt><dd><span class="flag" aria-hidden="true">🇹🇼</span>{t("taiwan")} · New Taipei</dd>
+      <dt>{t("browser")}</dt><dd><img src={chromeLogo.src} alt="" width="14" height="14" />Chrome</dd>
+      <dt>{t("device")}</dt><dd><img src={mobileIcon.src} alt="" width="14" height="14" />{t("phone")}</dd>
+    </dl>
+  </aside>
+  <div class="feed">
+    <div class="day">{t("day")}</div>
+    <ol>
+      {events.map((event) => (
+        <li class={event.kind}>
+          <span class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[event.kind]} /></svg></span>
+          <span class="what">{event.name}{event.path ? <code>{event.path}</code> : null}{event.props ? <em>{event.props}</em> : null}</span>
+          <time>{event.time}</time>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+.card { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-width: 0; border-radius: 14px; background: #fff; box-shadow: var(--shadow-card); text-align: left; overflow: hidden; }
+aside { padding: 18px; border-right: 1px solid #F1EEE8; }
+.avatar { display: block; width: 44px; height: 44px; border-radius: 50%; outline: 1px solid rgb(28 27 25 / .1); outline-offset: -1px; }
+h3 { margin-top: 12px; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.seen { display: block; margin-top: 3px; font-size: 12px; color: #8A877F; }
+.stats { display: flex; gap: 28px; margin-top: 16px; }
+.stats small { display: block; font-size: 11.5px; color: #8A877F; }
+.stats b { display: block; margin-top: 3px; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #F1EEE8; font-size: 12.5px; }
+dt { color: #8A877F; }
+dt.head { grid-column: 1 / -1; font-size: 11.5px; }
+dd { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; color: #1C1B19; }
+dd img { width: 14px; height: 14px; flex: none; object-fit: contain; }
+.flag { font-size: 13px; line-height: 1; }
+.feed { padding: 16px 18px 14px; min-width: 0; }
+.day { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: #1C1B19; }
+.day::after { content: ""; flex: 1; height: 1px; background: #E2DFD8; }
+ol { position: relative; display: grid; gap: 6px; margin-top: 10px; list-style: none; }
+ol::before { content: ""; position: absolute; left: 11px; top: 12px; bottom: 12px; width: 1px; background: #E8E5DE; }
+li { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 28px; font-size: 13px; color: #1C1B19; }
+.dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1px #E2DFD8; }
+.dot svg { width: 13px; height: 13px; fill: none; stroke: #8A877F; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+li.goal .dot { background: #E6F0E9; box-shadow: none; }
+li.goal .dot svg { stroke: #2F6B55; }
+li.goal .what { font-weight: 500; color: #24402F; }
+.what { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; }
+code { font: inherit; overflow: hidden; text-overflow: ellipsis; }
+em { flex: none; padding: 2px 8px; border-radius: 999px; background: #F4F1EA; font-size: 11.5px; font-style: normal; color: #6B6860; }
+time { font-size: 12px; color: #A3A098; font-variant-numeric: tabular-nums; }
+
+@media (max-width:900px) {
+  .card { grid-template-columns: 1fr; }
+  aside { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; border-right: 0; border-bottom: 1px solid #F1EEE8; }
+  .avatar { grid-row: span 2; }
+  h3 { margin: 0; }
+  .stats, dl { grid-column: 1 / -1; }
+  dl { display: none; }
+}
+</style>

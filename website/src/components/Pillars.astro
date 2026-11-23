@@ -4,19 +4,25 @@ import { linksFor } from "../lib/links";
 import trendSrc from "../assets/illustrations/trend.webp";
 import channelSrc from "../assets/illustrations/channel.webp";
 import funnelSrc from "../assets/illustrations/funnel.webp";
+import visitorsSrc from "../assets/illustrations/visitors.webp";
 import FunnelCard from "./app-ui/FunnelCard.astro";
 import SourcesCard from "./app-ui/SourcesCard.astro";
 import TrendCard from "./app-ui/TrendCard.astro";
+import VisitorsCard from "./app-ui/VisitorsCard.astro";
 
 const trend = await art(trendSrc, 170);
 const channel = await art(channelSrc, 170);
 const funnel = await art(funnelSrc, 170);
+const visitors = await art(visitorsSrc, 170);
 import { defineMessages, localeOf } from "../lib/i18n";
 
 const locale = localeOf(Astro);
 const { signUp } = linksFor(locale);
 const t = defineMessages({
   "zh-TW": {
+    kicker: "豐富報表",
+    title: "趨勢、渠道、訪客歷程與漏斗分析",
+    body: "打開就是整理好的報表，不用自己拉圖表，也不用先學 GA。",
     trend: "趨勢",
     trendTitle: "最近的趨勢，<br>跟過去比起來如何？",
     trendBody: "顯示當期和前期的趨勢，並可以選擇營收、訪客、轉換率和你自訂的目標，關注不同指標的變化。",
@@ -31,6 +37,13 @@ const t = defineMessages({
     channelTag2: "最多 6 個來源並排比較走勢",
     channelTag3: "3 種歸因模型可切換",
     channelTag4: "用 UTM、活動、進站頁篩選",
+    visitors: "訪客歷程",
+    visitorsTitle: "有哪些訪客？<br>他們的使用歷程又是如何？",
+    visitorsBody: "每位訪客從哪裡來、看了哪些頁面、什麼時候下單，依時間排成一條完整歷程。依付費、跳出或完成目標篩出一群人，看懂他們怎麼走到轉換。",
+    visitorsTag1: "跨裝置合併同一個人",
+    visitorsTag2: "付費、跳出、正在線上分群",
+    visitorsTag3: "第一次來源與進站頁",
+    visitorsTag4: "累計營收與造訪次數",
     funnel: "漏斗",
     funnelTitle: "關鍵流程卡在哪一步？<br>哪些人最容易流失？",
     funnelBody: "把結帳、註冊這類關鍵流程設成漏斗，看每一步留下多少人。透過渠道、來源、活動與地區的篩選，找出不同客群下的關鍵卡點。",
@@ -41,6 +54,9 @@ const t = defineMessages({
     tryIt: "用你的網站看看",
   },
   en: {
+    kicker: "Rich reports",
+    title: "Trends, channels, visitor journeys and funnels",
+    body: "Every report is ready when you open it, with no charts to build and no GA to learn first.",
     trend: "Trends",
     trendTitle: "How do recent trends<br>compare with the past?",
     trendBody: "See this period against the last, for revenue, visitors, conversion rate or your own goals, and follow how each metric moves.",
@@ -55,6 +71,13 @@ const t = defineMessages({
     channelTag2: "Compare up to 6 sources side by side",
     channelTag3: "Switch between 3 attribution models",
     channelTag4: "Filter by UTM, campaign or landing page",
+    visitors: "Visitors",
+    visitorsTitle: "Who are your visitors,<br>and what path did each take?",
+    visitorsBody: "Where each visitor came from, which pages they read and when they bought, laid out as one timeline. Filter to paying, bounced or goal-completing visitors to see how people find their way to converting.",
+    visitorsTag1: "One person across devices",
+    visitorsTag2: "Paying, bounced and online segments",
+    visitorsTag3: "First source and landing page",
+    visitorsTag4: "Lifetime revenue and visits",
     funnel: "Funnels",
     funnelTitle: "Where does the key flow get stuck?<br>Who is most likely to drop off?",
     funnelBody: "Turn key flows like checkout and sign-up into funnels and see how many people make it through each step. Filter by channel, source, campaign and region to find where each audience gets stuck.",
@@ -67,13 +90,15 @@ const t = defineMessages({
 }).in(locale);
 ---
 
-<section class="blk" id="features">
+<section class="blk" id="features" data-section="reports">
+<div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p>{t("body")}</p></div>
+
 <div class="feat">
 <div class="txt"><img loading="lazy" decoding="async" class="qart" src={trend.src} srcset={trend.srcset} alt=""><div class="qn"><b>1</b>{t("trend")}</div>
 <h3 set:html={t("trendTitle")} />
 <p>{t("trendBody")}</p>
 <div class="tags"><span>{t("trendTag1")}</span><span>{t("trendTag2")}</span><span>{t("trendTag3")}</span><span>{t("trendTag4")}</span></div>
-<a class="more" href={signUp}>{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<a class="more" href={signUp} data-track="cta_click" data-track-location="pillar_trend" data-track-target="sign_up">{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <div class="stage"><TrendCard /></div>
 </div>
 
@@ -82,16 +107,25 @@ const t = defineMessages({
 <h3 set:html={t("channelTitle")} />
 <p>{t("channelBody")}</p>
 <div class="tags"><span>{t("channelTag1")}</span><span>{t("channelTag2")}</span><span>{t("channelTag3")}</span><span>{t("channelTag4")}</span></div>
-<a class="more" href={signUp}>{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<a class="more" href={signUp} data-track="cta_click" data-track-location="pillar_channel" data-track-target="sign_up">{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <div class="stage"><SourcesCard /></div>
 </div>
 
 <div class="feat">
-<div class="txt"><img loading="lazy" decoding="async" class="qart" src={funnel.src} srcset={funnel.srcset} alt=""><div class="qn"><b>3</b>{t("funnel")}</div>
+<div class="txt"><img loading="lazy" decoding="async" class="qart" src={visitors.src} srcset={visitors.srcset} alt=""><div class="qn"><b>3</b>{t("visitors")}</div>
+<h3 set:html={t("visitorsTitle")} />
+<p>{t("visitorsBody")}</p>
+<div class="tags"><span>{t("visitorsTag1")}</span><span>{t("visitorsTag2")}</span><span>{t("visitorsTag3")}</span><span>{t("visitorsTag4")}</span></div>
+<a class="more" href={signUp} data-track="cta_click" data-track-location="pillar_visitors" data-track-target="sign_up">{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<div class="stage"><VisitorsCard /></div>
+</div>
+
+<div class="feat r">
+<div class="txt"><img loading="lazy" decoding="async" class="qart" src={funnel.src} srcset={funnel.srcset} alt=""><div class="qn"><b>4</b>{t("funnel")}</div>
 <h3 set:html={t("funnelTitle")} />
 <p>{t("funnelBody")}</p>
 <div class="tags"><span>{t("funnelTag1")}</span><span>{t("funnelTag2")}</span><span>{t("funnelTag3")}</span><span>{t("funnelTag4")}</span></div>
-<a class="more" href={signUp}>{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+<a class="more" href={signUp} data-track="cta_click" data-track-location="pillar_funnel" data-track-target="sign_up">{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <div class="stage"><FunnelCard /></div>
 </div>
 
@@ -99,6 +133,7 @@ const t = defineMessages({
 
 <style>
 .feat { display: grid; grid-template-columns: 400px 1fr; gap: 64px; align-items: center; margin-top: 120px; }
+.sh + .feat { margin-top: 72px; }
 .feat.r { grid-template-columns: 1fr 400px; }
 .feat.r .txt { order: 2; }
 .qn { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--green); }
@@ -120,7 +155,7 @@ const t = defineMessages({
 
 @media (max-width:900px) {
   .feat, .feat.r { grid-template-columns: 1fr; margin-top: 52px; gap: 20px; }
-  .blk>.feat:first-child { margin-top: 0; }
+  .sh + .feat { margin-top: 36px; }
   .feat.r .txt { order: 0; }
   /* The art sits on the step label's row, its bottom on the label's baseline. */
   .txt { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; }

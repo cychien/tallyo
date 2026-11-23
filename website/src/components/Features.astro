@@ -1,18 +1,16 @@
 ---
 import { art } from "../lib/art";
 import appIconSrc from "../assets/app-icon.png";
-import linksSrc from "../assets/illustrations/links.webp";
 import askSrc from "../assets/illustrations/ask.webp";
 
 const appIcon = await art(appIconSrc, 34);
-const links = await art(linksSrc, 220);
 const ask = await art(askSrc, 200);
 import { defineMessages, localeOf } from "../lib/i18n";
 
 const t = defineMessages({
   "zh-TW": {
-    kicker: "更多強大功能",
-    title: "完整行銷功能，<br>幫助你隨心所欲探索與追蹤",
+    kicker: "增長建議與消息推播",
+    title: "推播通知、AI 助理與自訂報表",
     push: "推播通知",
     pushTitle: "消息直接推到手機",
     pushBody: "不用一直盯著後台，網站消息直接通知你",
@@ -26,14 +24,6 @@ const t = defineMessages({
     ago1h: "1 小時前",
     n3Title: "新訂單",
     n3Body: "tallyo.link/rui-fall 帶來第 50 筆訂單",
-    links: "追蹤連結",
-    linksTitle: "短連結生成工具",
-    linksBody: "在 tallyo.link 建立短連結，幫助你掌握連結績效。",
-    owner: "對象",
-    orders: "訂單",
-    revenue: "營收",
-    owner1: "芮芮的日常",
-    owner2: "小鹿媽咪團購",
     ask: "問 Tallyo",
     askTitle: "Tallyo AI 直接給你 insight",
     askBody: "內建 Tallyo AI 功能，讓你問任何問題或代你操作。用你電腦上的 Claude Code 或 Codex，不用另外申請 API key。",
@@ -48,8 +38,8 @@ const t = defineMessages({
     r3: "電子報營收趨勢",
   },
   en: {
-    kicker: "More powerful features",
-    title: "A complete marketing toolkit<br>to explore and track as you like",
+    kicker: "Growth advice and alerts",
+    title: "Push notifications, an AI assistant and saved reports",
     push: "Push notifications",
     pushTitle: "News pushed straight to your phone",
     pushBody: "No need to keep watching the dashboard: your site's news comes to you",
@@ -63,14 +53,6 @@ const t = defineMessages({
     ago1h: "1h ago",
     n3Title: "New order",
     n3Body: "tallyo.link/rui-fall brought its 50th order",
-    links: "Tracked links",
-    linksTitle: "A short link builder",
-    linksBody: "Create short links on tallyo.link and see how each one performs.",
-    owner: "Partner",
-    orders: "Orders",
-    revenue: "Revenue",
-    owner1: "Rui's Everyday",
-    owner2: "Fawn Mom Group Buy",
     ask: "Ask Tallyo",
     askTitle: "Tallyo AI gives you insights directly",
     askBody: "Built-in Tallyo AI answers any question or takes actions for you. It uses Claude Code or Codex on your computer, with no separate API key needed.",
@@ -87,19 +69,15 @@ const t = defineMessages({
 }).in(localeOf(Astro));
 ---
 
-<section class="blk" id="more">
+<section class="blk" id="more" data-section="alerts">
 <div class="sh c"><div class="kick">{t("kicker")}</div><h2 set:html={t("title")} /></div>
 <div class="bento">
 <div class="bx push"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></i>{t("push")}</span>
 <h3>{t("pushTitle")}</h3><p>{t("pushBody")}</p>
 <div class="iph"><i class="btn-a"></i><i class="btn-b"></i><i class="btn-c"></i><div class="scr"><div class="sb2"><b>9:41</b><span class="di"></span><span class="ic"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".7"/><rect x="5" y="5.5" width="3" height="6.5" rx=".7"/><rect x="10" y="3" width="3" height="9" rx=".7"/><rect x="15" y="0" width="3" height="12" rx=".7"/></svg><svg viewBox="0 0 16 12"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.2 10.2 0 0 0 8 .4 10.2 10.2 0 0 0 .8 3.3L2 4.6a8.5 8.5 0 0 1 6-2.4zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.8 6.8 0 0 0 8 4 6.8 6.8 0 0 0 3.4 5.8l1.2 1.3A5 5 0 0 1 8 5.8zm0 3.5c-.4 0-.8.2-1.1.4L8 11l1.1-1.3c-.3-.2-.7-.4-1.1-.4z"/></svg><span class="bat"><i></i></span></span></div><div class="lk"><div class="date">{t("lockDate")}</div><div class="time">9:41</div></div><div class="nts"><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>{t("now")}</span></div><b class="tt">{t("n1Title")}</b><p>{t("n1Body")}</p></div></div><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>{t("ago12")}</span></div><b class="tt">{t("n2Title")}</b><p>{t("n2Body")}</p></div></div><div class="nt"><img loading="lazy" decoding="async" src={appIcon.src} srcset={appIcon.srcset} alt=""><div class="nb"><div class="nh"><b>Tallyo</b><span>{t("ago1h")}</span></div><b class="tt">{t("n3Title")}</b><p>{t("n3Body")}</p></div></div></div></div></div>
 </div>
-<div class="bx links"><div><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i>{t("links")}</span>
-<h3>{t("linksTitle")}</h3><p>{t("linksBody")}</p>
-<div class="minil"><div><span>{t("owner")}</span><span class="r">{t("orders")}</span><span class="r">{t("revenue")}</span></div><div><span>{t("owner1")}<small>tallyo.link/rui-fall</small></span><span class="r">96</span><span class="r m">NT$218,400</span></div><div><span>{t("owner2")}<small>tallyo.link/deer-group</small></span><span class="r">74</span><span class="r m">NT$126,300</span></div></div></div>
-<div class="art"><img loading="lazy" decoding="async" src={links.src} srcset={links.srcset} alt=""></div></div>
-<div class="bx askq"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 13.9 8a2 2 0 0 0 1.1 1.1l4.5 1.9-4.5 1.9a2 2 0 0 0-1.1 1.1L12 18.5 10.1 14a2 2 0 0 0-1.1-1.1L4.5 11 9 9.1A2 2 0 0 0 10.1 8z"/></svg></i>{t("ask")}</span>
-<h3>{t("askTitle")}</h3><p>{t("askBody")}</p>
+<div class="bx askq"><div><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3.5 13.9 8a2 2 0 0 0 1.1 1.1l4.5 1.9-4.5 1.9a2 2 0 0 0-1.1 1.1L12 18.5 10.1 14a2 2 0 0 0-1.1-1.1L4.5 11 9 9.1A2 2 0 0 0 10.1 8z"/></svg></i>{t("ask")}</span>
+<h3>{t("askTitle")}</h3><p>{t("askBody")}</p></div>
 <div class="art"><img loading="lazy" decoding="async" src={ask.src} srcset={ask.srcset} alt=""></div></div>
 <div class="bx tw"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></i>{t("reports")}</span>
 <h3>{t("reportsTitle")}</h3><p>{t("reportsBody")}</p>
@@ -118,15 +96,9 @@ const t = defineMessages({
 .bx .art { margin-top: auto; display: flex; justify-content: center; align-items: flex-end; padding-top: 16px; }
 .bx .art img { max-height: 190px; max-width: 100%; }
 .bx.push { grid-row: span 2; background: linear-gradient(180deg,#fff 0%,#F4F8F5 100%); padding-bottom: 0; }
-.bx.links { grid-column: span 2; display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; padding: 26px; }
-.bx.links .art { margin: 0; padding: 0; align-items: center; }
-.bx.links .art img { max-height: 220px; }
-.minil { margin-top: 16px; border-radius: 12px; background: #fff; box-shadow: var(--shadow-card); overflow: hidden; }
-.minil div { display: grid; grid-template-columns: 1fr 60px 92px; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--line2); font-size: 12.5px; align-items: center; }
-.minil div:first-child { border-top: 0; background: #F4F1EA; font-size: 11px; font-weight: 500; color: var(--mute2); }
-.minil .r { text-align: right; font-variant-numeric: tabular-nums; }
-.minil .m { font-weight: 600; }
-.minil small { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--mute2); }
+.bx.askq { grid-column: span 2; display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; padding: 26px; }
+.bx.askq .art { margin: 0; padding: 0; align-items: center; }
+.bx.tw { grid-column: span 2; }
 .bx.tw { padding-bottom: 26px; }
 .bx .nt { margin-top: 5px; display: flex; gap: 9px; padding: 10px 11px; border-radius: 18px; background: rgba(245,245,240,.78); backdrop-filter: blur(14px); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset; }
 .bx .nt:first-of-type { margin-top: 22px; }
@@ -173,11 +145,10 @@ const t = defineMessages({
   .bx { padding: 22px 20px 0; }
   .sbp { margin-right: -20px; padding-right: 20px; }
   .bx.push { grid-row: auto; }
-  .bx.links { grid-column: auto; grid-template-columns: 1fr; padding: 22px 20px; }
+  .bx.askq { grid-column: auto; grid-template-columns: 1fr; padding: 22px 20px; }
+  .bx.tw { grid-column: auto; }
   .bx h3 { font-size: 19px; }
-  .minil div { grid-template-columns: 1fr 44px 86px; }
   .bx .art img { max-height: 150px; }
-  .bx.links .art img { max-height: 140px; }
   .bx .iph { min-height: 460px; width: min(310px, 100%); }
   .bx.askq .art img { max-height: 110px; }
 }

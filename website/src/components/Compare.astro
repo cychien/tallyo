@@ -10,9 +10,9 @@ const SMALLEST = PLAN_CARDS[0]!;
 const t = defineMessages({
   "zh-TW": {
     kicker: "和其他工具比較",
-    title: "更便宜的價格，更強大的功能",
+    title: "Tallyo 與 GA、Plausible 等工具比較",
     body: "GA 和 PostHog 什麼都能做，但要花時間學；Plausible 和 Fathom 很簡單，但主要回答「多少人來」。Tallyo 節省你的時間，直接顯示你需要的關鍵數據。",
-    tagline: "簡單直覺的流量追蹤工具",
+    tagline: "簡單直覺的流量分析工具",
     who: "為誰設計",
     whoGa: "需要完整分析的團隊",
     whoPh: "工程與產品團隊",
@@ -26,19 +26,15 @@ const t = defineMessages({
     revPh: "可以，要自己建報表",
     business: "Business 方案",
     revFathom: "可記錄事件的金額",
-    builtIn: "內建，每個方案都有",
     funnels: "漏斗＋篩選比較",
     funGa: "在探索報表裡建",
     yes: "有",
-    notListed: "官網未列出",
+    none: "-",
     links: "網紅追蹤短連結",
-    separate: "要另外找工具",
-    tyLinks: "tallyo.link 內建",
     push: "好消息推到手機",
     pushEmail: "以 Email 提醒為主",
     pushPh: "Email、Slack 提醒",
     pushFathom: "以 Email 報表為主",
-    pushTy: "網站通知與手機推播",
     language: "介面語言",
     langGa: "繁體中文",
     english: "英文",
@@ -49,12 +45,17 @@ const t = defineMessages({
     pricePlausible: "約 US$9／月起",
     priceFathom: "US$15／月起",
     priceTy: "{price}／月起",
+    journey: "每位訪客的完整歷程",
+    journeyGa: "探索報表的使用者多層檢視",
+    utm: "UTM 產生器",
+    utmGa: "Google 另有獨立網頁工具",
+    utmWebTool: "官網有免費網頁工具",
     note: "資料整理自各家官網，2026 年 11 月。價格和功能可能變動，以官網為準。",
     full: "看完整比較",
   },
   en: {
     kicker: "Compared with other tools",
-    title: "A lower price, more powerful features",
+    title: "Tallyo vs GA, Plausible and other tools",
     body: "GA and PostHog can do everything but take time to learn; Plausible and Fathom are simple but mostly answer “how many came”. Tallyo saves you time and shows the numbers you need, straight away.",
     tagline: "Simple traffic analytics",
     who: "Built for",
@@ -70,19 +71,15 @@ const t = defineMessages({
     revPh: "Yes, with reports you build",
     business: "Business plan",
     revFathom: "Can record event values",
-    builtIn: "Built in, on every plan",
     funnels: "Funnels + filtered comparison",
     funGa: "Built in Explorations",
     yes: "Yes",
-    notListed: "Not listed on their site",
+    none: "-",
     links: "Short links for influencers",
-    separate: "Needs a separate tool",
-    tyLinks: "Built in with tallyo.link",
     push: "Good news on your phone",
     pushEmail: "Mostly email alerts",
     pushPh: "Email and Slack alerts",
     pushFathom: "Mostly email reports",
-    pushTy: "In-app and phone push notifications",
     language: "Interface language",
     langGa: "Traditional Chinese and more",
     english: "English",
@@ -93,23 +90,30 @@ const t = defineMessages({
     pricePlausible: "From about US$9/mo",
     priceFathom: "From US$15/mo",
     priceTy: "From {price}/mo",
+    journey: "Each visitor's full journey",
+    journeyGa: "User explorer in Explorations",
+    utm: "UTM builder",
+    utmGa: "A separate Google web tool",
+    utmWebTool: "Free tool on their website",
     note: "Compiled from each vendor's website, November 2026. Prices and features may change; their websites are authoritative.",
     full: "See the full comparison",
   },
 }).in(locale);
 ---
 
-<section class="blk" id="compare">
+<section class="blk" id="compare" data-section="compare">
 <div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p>{t("body")}</p></div>
 <div class="cmpw"><table class="cmpt">
 <thead><tr><th></th><th>Google Analytics</th><th>PostHog</th><th>Plausible</th><th>Fathom</th><th class="ty"><span class="tyh"><img loading="lazy" decoding="async" src={mark.src} alt="">Tallyo</span><small>{t("tagline")}</small></th></tr></thead>
 <tbody>
 <tr><th>{t("who")}</th><td>{t("whoGa")}</td><td>{t("whoPh")}</td><td>{t("whoSimple")}</td><td>{t("whoSimple")}</td><td class="ty">{t("whoTy")}</td></tr>
 <tr><th>{t("ease")}</th><td>{t("hard")}</td><td>{t("hard")}</td><td class="y">{t("easy")}</td><td class="y">{t("easy")}</td><td class="ty y">{t("easy")}</td></tr>
-<tr><th>{t("revenue")}</th><td>{t("revGa")}</td><td>{t("revPh")}</td><td>{t("business")}</td><td>{t("revFathom")}</td><td class="ty y">{t("builtIn")}</td></tr>
-<tr><th>{t("funnels")}</th><td>{t("funGa")}</td><td class="y">{t("yes")}</td><td>{t("business")}</td><td class="n">{t("notListed")}</td><td class="ty y">{t("builtIn")}</td></tr>
-<tr><th>{t("links")}</th><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="n">{t("separate")}</td><td class="ty y">{t("tyLinks")}</td></tr>
-<tr><th>{t("push")}</th><td class="n">{t("pushEmail")}</td><td class="n">{t("pushPh")}</td><td class="n">{t("pushEmail")}</td><td class="n">{t("pushFathom")}</td><td class="ty y">{t("pushTy")}</td></tr>
+<tr><th>{t("revenue")}</th><td>{t("revGa")}</td><td>{t("revPh")}</td><td>{t("business")}</td><td>{t("revFathom")}</td><td class="ty y">{t("yes")}</td></tr>
+<tr><th>{t("funnels")}</th><td>{t("funGa")}</td><td class="y">{t("yes")}</td><td>{t("business")}</td><td class="n">{t("none")}</td><td class="ty y">{t("yes")}</td></tr>
+<tr><th>{t("journey")}</th><td>{t("journeyGa")}</td><td class="y">{t("yes")}</td><td class="n">{t("none")}</td><td class="n">{t("none")}</td><td class="ty y">{t("yes")}</td></tr>
+<tr><th>{t("links")}</th><td class="n">{t("none")}</td><td class="n">{t("none")}</td><td class="n">{t("none")}</td><td class="n">{t("none")}</td><td class="ty y">{t("yes")}</td></tr>
+<tr><th>{t("utm")}</th><td>{t("utmGa")}</td><td class="n">{t("none")}</td><td>{t("utmWebTool")}</td><td>{t("utmWebTool")}</td><td class="ty y">{t("yes")}</td></tr>
+<tr><th>{t("push")}</th><td class="n">{t("pushEmail")}</td><td class="n">{t("pushPh")}</td><td class="n">{t("pushEmail")}</td><td class="n">{t("pushFathom")}</td><td class="ty y">{t("yes")}</td></tr>
 <tr><th>{t("language")}</th><td class="y">{t("langGa")}</td><td>{t("english")}</td><td>{t("english")}</td><td>{t("english")}</td><td class="ty y">{t("langTy")}</td></tr>
 <tr><th>{t("price")}</th><td>{t("free")}</td><td>{t("pricePh")}</td><td>{t("pricePlausible")}</td><td>{t("priceFathom")}</td><td class="ty">{BILLING_CURRENCIES.map((currency) => <b data-ccy={currency}>{t("priceTy", { price: priceLabel(SMALLEST.monthlyPrice[currency], currency) })}</b>)}</td></tr>
 </tbody></table>

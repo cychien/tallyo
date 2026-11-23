@@ -5,6 +5,7 @@ import Hero from "./Hero.astro";
 import Pain from "./Pain.astro";
 import Pillars from "./Pillars.astro";
 import Features from "./Features.astro";
+import Tools from "./Tools.astro";
 import Speed from "./Speed.astro";
 import Compare from "./Compare.astro";
 import Install from "./Install.astro";
@@ -14,24 +15,28 @@ import Faq from "./Faq.astro";
 import Cta from "./Cta.astro";
 import Footer from "./Footer.astro";
 import { defineMessages, localeOf } from "../lib/i18n";
+import { homeStructuredData } from "../lib/seo";
 
 const t = defineMessages({
   "zh-TW": {
-    title: "Tallyo · 簡單直覺的網站流量追蹤工具",
-    description: "最簡單的流量追蹤工具，不需自己拉圖表，一眼看出流量排名、漏斗轉化等關鍵數據。內建短網址、自訂目標與 AI 助手功能，讓你完全掌握網站流量成效。",
+    title: "簡單直覺的網站流量分析工具 · Tallyo",
+    description: "Tallyo 是簡單直覺的 Google Analytics 替代品，適用於品牌官網、電商、SaaS。找出確切流量來源，一眼看出最佳渠道、Google 搜尋關鍵字、漏斗卡點與每位訪客的歷程，內建 UTM 產生器、短連結、推播與 AI 助理。",
   },
   en: {
-    title: "Tallyo · Simple website traffic analytics",
-    description: "The simplest way to track your traffic: no charts to build, just the numbers that matter at a glance, from top sources to funnel conversion. Short links, custom goals and an AI assistant built in.",
+    title: "Simple website traffic analytics · Tallyo",
+    description: "A simple Google Analytics alternative for any website. See where your traffic comes from, your best channels and Google keywords, funnel drop-offs and each visitor's journey, with a UTM builder, short links and an AI assistant built in.",
   },
 }).in(localeOf(Astro));
+const structuredData = homeStructuredData({ site: Astro.site!, url: new URL(Astro.url.pathname, Astro.site), description: t("description"), locale: localeOf(Astro) });
 ---
 
 <Base title={t("title")} description={t("description")}>
+  <script slot="head" type="application/ld+json" is:inline set:html={structuredData} />
   <Nav />
   <Hero />
   <Pain />
   <Pillars />
+  <Tools />
   <Features />
   <Speed />
   <Compare />

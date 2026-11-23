@@ -6,6 +6,7 @@ export const APP: string = import.meta.env.PUBLIC_APP_ORIGIN ?? "https://app.get
 export const AUTHOR = "https://github.com/cychien";
 export const CONTACT_EMAIL = "xyz030206@gmail.com";
 export const THREADS = "https://www.threads.net/@justin.build";
+export const BOOK_DEMO = "https://cal.com/justin-8y9cfg/demo";
 
 export interface PageLink {
   readonly title: string;
@@ -73,8 +74,9 @@ const m = defineMessages({
     "changelog.blurb": "最近推出的功能",
     "contact.title": "聯絡我們",
     "contact.blurb": "",
-    features: "功能",
-    more: "更多功能",
+    features: "分析",
+    tools: "行銷工具",
+    more: "推播與 AI",
     compareSection: "比較",
     pricing: "價格",
     faq: "常見問題",
@@ -114,8 +116,9 @@ const m = defineMessages({
     "changelog.blurb": "Recently shipped features",
     "contact.title": "Contact us",
     "contact.blurb": "",
-    features: "Features",
-    more: "More features",
+    features: "Analytics",
+    tools: "Marketing tools",
+    more: "Alerts & AI",
     compareSection: "Compare",
     pricing: "Pricing",
     faq: "FAQ",
@@ -145,6 +148,7 @@ export function linksFor(locale: Locale) {
     /** The landing page is one page for now: the header jumps to its sections. */
     sections: [
       { label: t("features"), href: localePath("/#features", locale) },
+      { label: t("tools"), href: localePath("/#tools", locale) },
       { label: t("more"), href: localePath("/#more", locale) },
       { label: t("compareSection"), href: localePath("/#compare", locale) },
       { label: t("pricing"), href: pricing },

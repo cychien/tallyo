@@ -6,6 +6,7 @@ import "../styles/global.css";
 import { HTML_LANG, LOCALES } from "../../../i18n/index.js";
 import { localeOf, SITE_DEFAULT_LOCALE, translatedPath } from "../lib/i18n";
 import { BILLING_CURRENCIES, currencyOf } from "../lib/plans";
+import { shareImagePath } from "../lib/seo";
 
 interface Props {
   title: string;
@@ -51,8 +52,9 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL(locale === "zh-TW" ? "/og.png" : "/og-en.png", Astro.site)} />
+    <meta property="og:image" content={new URL(shareImagePath(locale), Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
     <style is:inline set:html={SHOW_ONE_CURRENCY}></style>
     <script defer src={TRACKER} data-site={TRACKED_SITE} data-domains="gettallyo.com,app.gettallyo.com"></script>
   </head>
@@ -64,8 +66,11 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
       import { SITE_DEFAULT_LOCALE } from "../lib/i18n";
       import { preventFocusZoomOnIos } from "../../../src/lib/viewport";
       import { loadCrisp } from "../../../src/lib/crisp";
+      import { trackMarkedActions, trackSectionViews } from "../lib/analytics";
 
       preventFocusZoomOnIos();
+      trackMarkedActions();
+      trackSectionViews();
 
       // The chat bubble waits for the page to finish loading and go idle, so it never delays the page.
       const pageLocale = document.documentElement.dataset["locale"];

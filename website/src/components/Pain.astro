@@ -1,51 +1,53 @@
 ---
 import { art } from "../lib/art";
 import painDashboardSrc from "../assets/illustrations/pain-dashboard.webp";
-import painReportsSrc from "../assets/illustrations/pain-reports.webp";
-import painChannelsSrc from "../assets/illustrations/pain-channels.webp";
+import painLaunchSrc from "../assets/illustrations/pain-launch.webp";
+import painAnalystSrc from "../assets/illustrations/pain-analyst.webp";
 
 const painDashboard = await art(painDashboardSrc, 220);
-const painReports = await art(painReportsSrc, 220);
-const painChannels = await art(painChannelsSrc, 220);
+const painLaunch = await art(painLaunchSrc, 220);
+const painAnalyst = await art(painAnalystSrc, 220);
 import { defineMessages, localeOf } from "../lib/i18n";
 
 const t = defineMessages({
   "zh-TW": {
     kicker: "你是不是也這樣",
     title: "網站分析不該這麼累",
-    reportsTitle: "每週都在拼報表",
-    reportsBody: "要給老闆或客戶看成效，只能從好幾個後台抓數字，再自己貼成一份簡報。",
+    launchTitle: "網站上線了，有人來嗎？",
+    launchBody: "官網或新產品剛上線，想知道每天多少人來、從哪來、最常看哪一頁，網站到底熱不熱。",
     gaTitle: "GA 打開就想關掉",
     gaBody: "報表、維度、探索一大堆，想知道上週賣得好不好，卻要先學習 GA。",
-    spendTitle: "錢花出去，不知道哪裡回來",
-    spendBody: "IG 廣告、網紅業配、LINE 推播都有做，但到底是哪一個帶來訂單，說不清楚。",
-    bridge: "Tallyo 節省你的時間，直接顯示你需要的{key}",
-    key: "關鍵數據",
+    analystTitle: "看不懂數據",
+    analystBody: "數字都在後台，卻看不出代表什麼、下一步該做什麼，希望有人直接告訴我哪裡該改。",
+    bridge: "Tallyo {saved}，預設即有豐富報表。也有強大工具幫你發現{growth}。",
+    saved: "節省你的時間",
+    growth: "增長機會",
   },
   en: {
     kicker: "Sound familiar?",
     title: "Website analytics shouldn't be this tiring",
-    reportsTitle: "Stitching reports together every week",
-    reportsBody: "To show results to your boss or clients, you pull numbers from several dashboards and paste them into a deck yourself.",
+    launchTitle: "Your site just launched. Is anyone coming?",
+    launchBody: "Your site or new product page is live, and you want to know how many people visit each day, where they come from and which pages they read.",
     gaTitle: "Opening GA makes you want to close it",
     gaBody: "Reports, dimensions, explorations everywhere. You just want to know if last week sold well, but first you have to learn GA.",
-    spendTitle: "Money goes out, and you can't tell what comes back",
-    spendBody: "IG ads, influencer posts, LINE broadcasts: you do them all, but can't say which one actually brought the orders.",
-    bridge: "Tallyo saves you time and shows you the {key}, straight away",
-    key: "numbers that matter",
+    analystTitle: "The numbers don't make sense",
+    analystBody: "The numbers are all there, but you can't tell what they mean or what to do next. You want someone to tell you what's working and what to fix.",
+    bridge: "Tallyo {saved} with rich reports out of the box, and powerful tools that help you spot {growth}.",
+    saved: "saves you time",
+    growth: "growth opportunities",
   },
 }).in(localeOf(Astro));
-const bridge = t("bridge").split("{key}");
+const bridge = t("bridge").split(/\{(saved|growth)\}/).map((part, index) => (index % 2 ? { strong: t(part as "saved" | "growth") } : { text: part }));
 ---
 
-<section class="blk">
+<section class="blk" data-section="pain">
 <div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2></div>
 <div class="pain">
-<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painReports.src} srcset={painReports.srcset} alt=""></div><b>{t("reportsTitle")}</b><p>{t("reportsBody")}</p></div>
+<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painLaunch.src} srcset={painLaunch.srcset} alt=""></div><b>{t("launchTitle")}</b><p>{t("launchBody")}</p></div>
 <div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painDashboard.src} srcset={painDashboard.srcset} alt=""></div><b>{t("gaTitle")}</b><p>{t("gaBody")}</p></div>
-<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painChannels.src} srcset={painChannels.srcset} alt=""></div><b>{t("spendTitle")}</b><p>{t("spendBody")}</p></div>
+<div class="pc"><div class="pa"><img loading="lazy" decoding="async" src={painAnalyst.src} srcset={painAnalyst.srcset} alt=""></div><b>{t("analystTitle")}</b><p>{t("analystBody")}</p></div>
 </div>
-<div class="bridge">{bridge[0]}<b>{t("key")}</b>{bridge[1]}</div>
+<div class="bridge">{bridge.map((part) => ("strong" in part ? <b>{part.strong}</b> : part.text))}</div>
 </section>
 
 <style>
@@ -60,7 +62,7 @@ const bridge = t("bridge").split("{key}");
 .pc b { display: block; padding: 20px 24px 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
 .pc p { padding: 6px 24px 0; font-size: 14px; line-height: 1.7; color: var(--mute); }
 .bridge { margin-top: 28px; text-align: center; font-size: 15px; color: var(--ink2); }
-.bridge b { font-weight: 600; color: var(--green); }
+.bridge b { padding: 0 2px; font-weight: 600; color: var(--green); background: linear-gradient(transparent 55%,#CFE7D9 55%,#CFE7D9 92%,transparent 92%); }
 
 @media (max-width:900px) {
   .pain { grid-template-columns: 1fr; gap: 12px; margin-top: 28px; }

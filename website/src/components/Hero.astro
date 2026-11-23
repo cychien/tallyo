@@ -1,6 +1,6 @@
 ---
 import { art } from "../lib/art";
-import { linksFor } from "../lib/links";
+import { BOOK_DEMO, linksFor } from "../lib/links";
 import lookoutSrc from "../assets/illustrations/lookout.webp";
 
 const lookout = await art(lookoutSrc, 160);
@@ -12,17 +12,20 @@ const t = defineMessages({
   "zh-TW": {
     headlineMark: "簡單直覺",
     headlineRest: "的",
-    headlineLine2: "網站流量追蹤工具",
-    sub1: "收集你的網站流量，為你找到屬於你的網站轉化 insight。",
-    sub2: "另內建推播與 AI 助理，讓你輕鬆掌握流量動向。",
+    headlineLine2: "網站流量分析工具",
+    sub1: "Google Analytics 替代品。適用於品牌官網、電商、SaaS 等任一網站。",
+    sub2: "透過追蹤技術找出確切流量來源，再以多維度圖表、AI 助理",
+    sub3: "幫助你發現 insight，提高流量與轉化。",
     q1: "最近的趨勢，跟過去比起來如何？",
     q2: "哪個渠道最值得發力？不同目標下各渠道表現如何？",
-    q3: "關鍵流程卡在哪一步？哪些人卡住？",
+    q3: "有哪些訪客？他們的使用歷程又是如何？",
     trial: "免費試用 14 天",
-    demo: "看示範數據",
+    bookDemo: "預約 15 分鐘 Demo",
+    trialBonus: "試用延長至",
+    trialBonusRest: "30 天",
     noCard: "不用信用卡",
     oneLine: "貼一行程式碼就能裝",
-    anySite: "電商、課程網站、SaaS 都能用",
+    setupGuide: "手把手串接教學",
     closeDemo: "關閉放大的 Demo",
     expand: "放大",
     collapse: "收合",
@@ -35,16 +38,19 @@ const t = defineMessages({
     headlineMark: "Simple",
     headlineRest: " website",
     headlineLine2: "traffic analytics",
-    sub1: "Collect your site's traffic and find the conversion insights that are yours.",
-    sub2: "Push notifications and an AI assistant built in, so you always know where your traffic is heading.",
+    sub1: "A Google Analytics alternative for any website: brand sites, online stores, SaaS and more.",
+    sub2: "Pinpoint where your traffic comes from, then let rich charts and an AI assistant",
+    sub3: "find what lifts traffic and conversions.",
     q1: "How do recent trends compare with the past?",
     q2: "Which channel deserves more effort, and which wins for each goal?",
-    q3: "Where does the key flow get stuck, and who gets stuck?",
+    q3: "Who are your visitors, and what path did each of them take?",
     trial: "Try free for 14 days",
-    demo: "See the live demo",
+    bookDemo: "Book a 15-min demo",
+    trialBonus: "Trial extended",
+    trialBonusRest: "to 30 days",
     noCard: "No credit card",
     oneLine: "One line of code to install",
-    anySite: "For stores, course sites and SaaS",
+    setupGuide: "Step-by-step setup guide",
     closeDemo: "Close the expanded demo",
     expand: "Expand",
     collapse: "Collapse",
@@ -62,10 +68,10 @@ const t = defineMessages({
 <div class="hgrid">
 <div>
 <h1><mark class="hl">{t("headlineMark")}</mark>{t("headlineRest")}<br>{t("headlineLine2")}</h1>
-<p class="sub"><span class="ln">{t("sub1")}</span><br class="dk"><span class="ln">{t("sub2")}</span></p>
+<p class="sub"><span class="ln">{t("sub1")}</span><span class="ln">{t("sub2")}</span><span class="ln">{t("sub3")}</span></p>
 <ul class="qs"><li><b>1</b>{t("q1")}</li><li><b>2</b>{t("q2")}</li><li><b>3</b>{t("q3")}</li></ul>
-<div class="ctas"><a class="btn pri lg" href={signUp}>{t("trial")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg demo" href={demo} data-demo-open>{t("demo")}</a></div>
-<div class="fine"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("noCard")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("oneLine")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("anySite")}</span></div>
+<div class="ctas"><a class="btn pri lg" href={signUp} data-track="cta_click" data-track-location="hero" data-track-target="sign_up">{t("trial")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg book" href={BOOK_DEMO} target="_blank" rel="noopener" data-track="cta_click" data-track-location="hero" data-track-target="book_demo">{t("bookDemo")}</a><span class="perk"><svg class="side" viewBox="0 0 28 16" aria-hidden="true"><path d="M26 12C19 13 11 10 5.5 4.5M5 9.5 5.5 4.5 10.5 4"/></svg><svg class="up" viewBox="0 0 18 22" aria-hidden="true"><path d="M16 19C9.5 19 6 14.5 6 3.5M2.5 7 6 3.5 9.5 7"/></svg><span class="lines"><span>{t("trialBonus")}</span><span>{t("trialBonusRest")}</span></span></span></div>
+<div class="fine"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("noCard")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("oneLine")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("setupGuide")}</span></div>
 </div>
 </div>
 <div class="shot" data-demo data-expand={t("expand")} data-collapse={t("collapse")} data-expand-label={t("expandDemo")} data-collapse-label={t("collapseDemo")}>
@@ -79,6 +85,7 @@ const t = defineMessages({
 
 <script>
   import { DEMO_READY_MESSAGE } from "../../../demo/identity.js";
+  import { track } from "../lib/analytics";
 
   /** The app below this width is its phone layout; framed on a phone, the hero shows that, at its own size. */
   const PHONE_WIDTH = 390;
@@ -122,23 +129,36 @@ const t = defineMessages({
     }
   };
 
-  const setOpen = (open: boolean) => {
+  // Focus moving into the demo means the visitor clicked into it, unless the page just put it there on opening.
+  let focusedByPage = 0;
+  const onBlur = () => {
+    if (document.activeElement !== frame || performance.now() - focusedByPage < 500) return;
+    track("demo_interact");
+    window.removeEventListener("blur", onBlur);
+  };
+  window.addEventListener("blur", onBlur);
+
+  const setOpen = (open: boolean, via?: string) => {
     if (open === shot.classList.contains("open")) return;
+    if (open && via) track("demo_open", { via });
     shot.classList.toggle("open", open);
     lockScroll(open);
     toggle.setAttribute("aria-expanded", String(open));
     toggle.querySelector("span")!.textContent = (open ? shot.dataset["collapse"] : shot.dataset["expand"]) ?? "";
     toggle.setAttribute("aria-label", (open ? shot.dataset["collapseLabel"] : shot.dataset["expandLabel"]) ?? "");
     fit();
-    if (open) frame.focus();
+    if (open) {
+      focusedByPage = performance.now();
+      frame.focus();
+    }
   };
 
-  toggle.addEventListener("click", () => setOpen(!shot.classList.contains("open")));
+  toggle.addEventListener("click", () => setOpen(!shot.classList.contains("open"), "expand"));
   shot.querySelector("[data-demo-close]")!.addEventListener("click", () => setOpen(false));
   for (const opener of document.querySelectorAll<HTMLElement>("[data-demo-open]")) {
     opener.addEventListener("click", (event) => {
       event.preventDefault();
-      setOpen(true);
+      setOpen(true, "tap");
     });
   }
   document.addEventListener("keydown", (event) => {
@@ -156,6 +176,14 @@ const t = defineMessages({
 .qs li { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 500; color: var(--ink2); }
 .qs b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #fff; font-size: 11.5px; font-weight: 600; flex: none; }
 .ctas { display: flex; gap: 12px; margin-top: 32px; }
+.ctas { align-items: center; }
+/* jf open 粉圓 (OFL) cut to the note's characters, small enough to be inlined into this CSS: re-subset when the text changes. */
+@font-face { font-family: "Tallyo Note"; src: url("../assets/fonts/perk-note.woff2") format("woff2"); font-display: swap; }
+.perk { display: inline-flex; align-items: center; gap: 6px; font-family: "Tallyo Note", var(--sans); font-size: 13.5px; font-weight: 400; line-height: 1.3; color: var(--green); white-space: nowrap; }
+.perk svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.perk .side { width: 28px; height: 16px; }
+.perk .lines { display: grid; }
+.perk .up { display: none; width: 18px; height: 22px; }
 .fine { display: flex; gap: 18px; margin-top: 14px; font-size: 12.5px; color: var(--mute2); }
 .fine span { display: inline-flex; align-items: center; gap: 6px; }
 .fine svg { width: 14px; height: 14px; color: var(--green); }
@@ -201,7 +229,7 @@ const t = defineMessages({
 /* The trend line stretches with the viewport; the lookout stands on its 1040/1280 point, its feet 67px into the image. */
 .hero .perch { position: absolute; left: calc(81.25% - 67px); top: 147px; width: 160px; z-index: 1; pointer-events: none; }
 mark.hl { color: inherit; background: linear-gradient(transparent 58%,#CFE7D9 58%,#CFE7D9 92%,transparent 92%); padding: 0 2px; }
-.hero .sub .ln { white-space: nowrap; }
+.hero .sub .ln { display: block; white-space: nowrap; }
 
 @media (max-width:900px) {
   .hgrid { grid-template-columns: 1fr; gap: 0; padding: 28px 20px 0; }
@@ -211,6 +239,13 @@ mark.hl { color: inherit; background: linear-gradient(transparent 58%,#CFE7D9 58
   .qs li { align-items: flex-start; font-size: 13.5px; }
   .ctas { flex-direction: column; gap: 10px; margin-top: 24px; }
   .ctas .btn { width: 100%; height: 48px; }
+  .ctas { align-items: stretch; }
+  /* Below the full-width button, the arrow rises from the text up to it. */
+  .perk { justify-content: center; align-items: flex-end; gap: 4px; margin-top: -4px; font-size: 13px; }
+  .perk .side { display: none; }
+  .perk .up { display: block; margin-bottom: 7px; }
+  .perk .lines { display: block; }
+  .perk .lines span + span::before { content: " "; }
   .fine { flex-wrap: wrap; gap: 6px 14px; }
   .hero .tl { display: none; }
   .shot { width: auto; height: 512px; margin: 32px 12px 0; padding: 46px 12px 12px; border-radius: 20px; }
@@ -222,8 +257,8 @@ mark.hl { color: inherit; background: linear-gradient(transparent 58%,#CFE7D9 58
   .shot.open .winwrap { inset: 16px 14px auto; height: calc(100dvh - 30px); }
   .shot.open .zoom { top: -10px; right: -10px; }
   .hero .perch { display: none; }
-  .hero .sub .ln { white-space: normal; }
-  .hero .sub br.dk { display: none; }
+  .hero .sub .ln { display: inline; white-space: normal; }
+  .hero .sub:lang(en) .ln + .ln::before { content: " "; }
 }
 
 </style>

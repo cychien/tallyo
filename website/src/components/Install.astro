@@ -39,7 +39,7 @@ const t = defineMessages({
 }).in(localeOf(Astro));
 ---
 
-<section class="blk">
+<section class="blk" data-section="install">
 <div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p set:html={t("body")} /></div>
 <div class="inst">
 <div class="step"><span class="no">1</span><b>{t("s1Title")}</b><p>{t("s1Body")}</p><div class="inp2">shop.senmori.tw<span class="cur"></span><small>{t("url")}</small></div></div>

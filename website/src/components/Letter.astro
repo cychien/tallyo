@@ -32,7 +32,7 @@ const t = defineMessages({
 const [beforeFace, afterAuthor] = t("p1").split(/\{face\}\{author\}/);
 ---
 
-<section class="lband"><div class="letter" data-letter><div class="sheet">
+<section class="lband" data-section="letter"><div class="letter" data-letter><div class="sheet">
 <div class="stamp" aria-hidden="true"><div class="perf"><div><img loading="lazy" decoding="async" src={mark.src} alt="">TALLYO</div></div></div>
 <h2>{t("title")}</h2>
 <div class="ruled" id="letter-body">
@@ -46,6 +46,8 @@ const [beforeFace, afterAuthor] = t("p1").split(/\{face\}\{author\}/);
 </div></div></section>
 
 <script>
+  import { track } from "../lib/analytics";
+
   for (const letter of document.querySelectorAll<HTMLElement>("[data-letter]")) {
     const body = letter.querySelector<HTMLElement>(".ruled")!;
     const button = letter.querySelector<HTMLButtonElement>(".lmore")!;
@@ -56,6 +58,7 @@ const [beforeFace, afterAuthor] = t("p1").split(/\{face\}\{author\}/);
       body.style.maxHeight = `${from}px`;
       void body.offsetHeight;
       letter.classList.toggle("open", open);
+      if (open) track("letter_expand");
       body.style.maxHeight = open ? `${body.scrollHeight}px` : "";
       button.setAttribute("aria-expanded", String(open));
       button.querySelector("span")!.textContent = (open ? button.dataset.less : button.dataset.more)!;
