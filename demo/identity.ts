@@ -27,7 +27,7 @@ export const DEMO_READY_MESSAGE = "tallyo-demo:ready";
 /** The URL prefix the app runs the demo under: `/demo/sites/...`. */
 export const DEMO_BASEPATH = "/demo";
 
-/** The only actions the demo may call: what the overview, distribution, sources, funnels and goals pages read. */
+/** The only actions the demo may call: what the overview, distribution, visitors, sources, funnels and goals pages read. */
 export const DEMO_ACTIONS: ReadonlySet<string> = new Set([
   "listMyOrgs",
   "listSites",
@@ -43,4 +43,7 @@ export const DEMO_ACTIONS: ReadonlySet<string> = new Set([
   "cityCountries",
   "getLiveVisitors",
   "describeQueryModel",
+  "listVisitors",
+  "getVisitor",
+  "visitorEvents",
 ]);

@@ -255,26 +255,45 @@ interface Source {
 }
 
 const PRODUCTS = [
-  { slug: "ceramic-mug", category: "kitchen", price: 680, weight: 14 },
-  { slug: "linen-towel", category: "bath", price: 420, weight: 12 },
-  { slug: "hinoki-soap", category: "bath", price: 280, weight: 11 },
-  { slug: "glass-teapot", category: "kitchen", price: 1_280, weight: 9 },
-  { slug: "wool-blanket", category: "bedroom", price: 2_480, weight: 8 },
-  { slug: "aroma-stone", category: "bedroom", price: 890, weight: 8 },
-  { slug: "cast-iron-pan", category: "kitchen", price: 1_680, weight: 7 },
-  { slug: "olive-board", category: "kitchen", price: 1_180, weight: 6 },
-  { slug: "cotton-pajamas", category: "bedroom", price: 1_980, weight: 6 },
-  { slug: "bamboo-tray", category: "living", price: 560, weight: 5 },
-  { slug: "pothos-pot", category: "living", price: 450, weight: 5 },
-  { slug: "tea-gift-box", category: "gifts", price: 1_580, weight: 4 },
-  { slug: "brass-lamp", category: "living", price: 3_280, weight: 3 },
-  { slug: "kids-cutlery", category: "kitchen", price: 720, weight: 2 },
+  { slug: "ceramic-mug", category: "kitchen", price: 680, weight: 14, terms: ["陶瓷馬克杯", "手作馬克杯"] },
+  { slug: "linen-towel", category: "bath", price: 420, weight: 12, terms: ["亞麻毛巾", "快乾毛巾 推薦"] },
+  { slug: "hinoki-soap", category: "bath", price: 280, weight: 11, terms: ["檜木手工皂", "天然手工皂"] },
+  { slug: "glass-teapot", category: "kitchen", price: 1_280, weight: 9, terms: ["玻璃茶壺", "耐熱玻璃茶壺"] },
+  { slug: "wool-blanket", category: "bedroom", price: 2_480, weight: 8, terms: ["羊毛毯", "保暖毯子 推薦"] },
+  { slug: "aroma-stone", category: "bedroom", price: 890, weight: 8, terms: ["擴香石", "擴香石 精油"] },
+  { slug: "cast-iron-pan", category: "kitchen", price: 1_680, weight: 7, terms: ["鑄鐵鍋", "鑄鐵平底鍋"] },
+  { slug: "olive-board", category: "kitchen", price: 1_180, weight: 6, terms: ["橄欖木砧板", "木頭砧板"] },
+  { slug: "cotton-pajamas", category: "bedroom", price: 1_980, weight: 6, terms: ["純棉睡衣", "睡衣 女"] },
+  { slug: "bamboo-tray", category: "living", price: 560, weight: 5, terms: ["竹托盤", "托盤 日式"] },
+  { slug: "pothos-pot", category: "living", price: 450, weight: 5, terms: ["黃金葛盆栽", "室內盆栽"] },
+  { slug: "tea-gift-box", category: "gifts", price: 1_580, weight: 4, terms: ["茶葉禮盒", "伴手禮 茶"] },
+  { slug: "brass-lamp", category: "living", price: 3_280, weight: 3, terms: ["黃銅檯燈", "床頭燈"] },
+  { slug: "kids-cutlery", category: "kitchen", price: 720, weight: 2, terms: ["兒童餐具", "幼兒學習餐具"] },
 ] as const;
 type Product = (typeof PRODUCTS)[number];
 
 const COLLECTIONS = ["new-arrivals", "kitchen", "bath", "bedroom", "living", "gifts"] as const;
 const JOURNAL = ["linen-care", "small-apartment-storage", "gift-guide", "morning-tea", "plant-care-101", "cast-iron-seasoning"] as const;
 const INFO_PAGES = ["/pages/about", "/pages/faq", "/pages/shipping"] as const;
+
+/** What people typed into a search engine before landing on each kind of page. */
+const BRAND_TERMS = ["森森選物", "森森選物 評價", "小森生活 選物"] as const;
+const COLLECTION_TERMS: Readonly<Record<(typeof COLLECTIONS)[number], readonly string[]>> = {
+  "new-arrivals": ["選物店 新品", "生活選物"],
+  kitchen: ["質感廚房用品", "北歐風餐具"],
+  bath: ["浴室用品 推薦", "天然沐浴用品"],
+  bedroom: ["臥室佈置", "寢具 推薦"],
+  living: ["居家佈置 小物", "客廳擺飾"],
+  gifts: ["交換禮物 推薦", "質感送禮"],
+};
+const JOURNAL_TERMS: Readonly<Record<(typeof JOURNAL)[number], readonly string[]>> = {
+  "linen-care": ["亞麻 洗滌 保養"],
+  "small-apartment-storage": ["小坪數 收納"],
+  "gift-guide": ["生日禮物 推薦"],
+  "morning-tea": ["玻璃茶壺 泡茶"],
+  "plant-care-101": ["室內植物 照顧"],
+  "cast-iron-seasoning": ["鑄鐵鍋 開鍋"],
+};
 
 const productPath = (product: Product) => `/products/${product.slug}`;
 const anyProduct = (r: Random) => r.weighted(PRODUCTS.map((product) => [product, product.weight] as const));
@@ -382,6 +401,27 @@ const SOURCES: Readonly<Record<SourceKey, Source>> = {
 
 const SOURCE_KEYS = Object.keys(SOURCES) as SourceKey[];
 
+function searchTermFor(r: Random, landing: string): string {
+  const [, section = "", slug = ""] = landing.split("/");
+  const terms =
+    section === "products" ? PRODUCTS.find((product) => product.slug === slug)?.terms
+    : section === "collections" ? COLLECTION_TERMS[slug as (typeof COLLECTIONS)[number]]
+    : section === "journal" ? JOURNAL_TERMS[slug as (typeof JOURNAL)[number]]
+    : undefined;
+  return r.pick(terms ?? BRAND_TERMS);
+}
+
+/**
+ * The search a visit came from, where it would be known: an ad's keyword in utm_term, or the query a
+ * Yahoo or Bing referrer still carries. Drawn from its own random so the rest of a visit stays as it was.
+ */
+function withSearchTerm(source: SourceKey, entry: Entry, r: Random): Entry {
+  if (source === "googleAds") return { ...entry, query: `${entry.query}&${new URLSearchParams({ utm_term: searchTermFor(r, entry.landing) })}` };
+  if (source === "yahoo" && r.chance(0.7)) return { ...entry, referrer: `https://tw.search.yahoo.com/search?${new URLSearchParams({ p: searchTermFor(r, entry.landing) })}` };
+  if (source === "bing" && r.chance(0.5)) return { ...entry, referrer: `https://www.bing.com/search?${new URLSearchParams({ q: searchTermFor(r, entry.landing) })}` };
+  return entry;
+}
+
 // --- who visits ---------------------------------------------------------------------------
 
 const PLACES: readonly (readonly [Geo, number])[] = [
@@ -485,7 +525,7 @@ function visitAt(minute: number, index: number): Visit {
   const day = dayOf(localDayOf(minute));
   const source = SOURCES[head.source];
   const r = random(`plan:${key}`);
-  const entry = source.entry(r, day);
+  const entry = withSearchTerm(head.source, source.entry(r, day), random(`term:${key}`));
   const start = minute * MINUTE + r.int(MINUTE);
   const returning = head.visitorKey !== `${minute}.${index}`;
   const intent = source.intent * (returning ? 1.6 : 1) * (visitor.loyal ? 1.4 : 1) * (day.campaign === "double11" ? 1.5 : 1);

@@ -34,7 +34,7 @@ export function demoSignUpUrl(): string {
 export const DEMO_LOCKED_HINT = m("locked");
 
 /** The site pages the demo opens; every other page sends it back to the overview. */
-const DEMO_PAGES = [/^\/sites\/[^/]+\/?$/, /^\/sites\/[^/]+\/(distribution|sources|funnels|goals)\/?$/];
+const DEMO_PAGES = [/^\/sites\/[^/]+\/?$/, /^\/sites\/[^/]+\/(distribution|visitors|sources|funnels|goals)\/?$/, /^\/sites\/[^/]+\/visitors\/[^/]+\/?$/];
 
 export function demoAllows(pathname: string): boolean {
   return DEMO_PAGES.some((page) => page.test(pathname));

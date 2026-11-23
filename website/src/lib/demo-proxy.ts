@@ -29,7 +29,7 @@ export interface EdgeCache {
 const ACTIONS_PREFIX = `${DEMO_API_PATH}/actions/`;
 const MAX_BODY_BYTES = 16_384;
 /** Seconds an answer is shared. The demo's data changes hourly; the live count is the only quick one. */
-const TTL: Readonly<Record<string, number>> = { getLiveVisitors: 120, query: 900, suggestValues: 900 };
+const TTL: Readonly<Record<string, number>> = { getLiveVisitors: 120, query: 900, suggestValues: 900, listVisitors: 900 };
 const DEFAULT_TTL = 3_600;
 
 export function isDemoApi(url: URL): boolean {

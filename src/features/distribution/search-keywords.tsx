@@ -178,7 +178,7 @@ export function KeywordsCard({ page, sort, onSort }: { readonly page: Distributi
 
 function DemoKeywords({ page }: { readonly page: DistributionPage }) {
   const ranking = useRanking(page, "search_keyword", "visitors");
-  const rows = rankingRows(page, "search_keyword", "visitors", ranking.data);
+  const rows = rankingRows(page, "search_keyword", "visitors", ranking.data).filter((row) => row.key !== "");
   return <RankingBars page={page} dimension="search_keyword" metric="visitors" result={ranking.data} loading={ranking.isPending} stale={false} rows={rows} labelHeader={m("keyword")} />;
 }
 

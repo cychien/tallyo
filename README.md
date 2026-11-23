@@ -28,7 +28,7 @@ listed in `UPCOMING` there and render a noindex placeholder.
 ## Public demo
 
 The landing page frames the real app at `app.gettallyo.com/demo` (`demo/`): one org and site, read-only,
-showing the overview, distribution, sources, funnels and goals pages; the rest is locked. It is built not to
+showing the overview, distribution, visitors, sources, funnels and goals pages; the rest is locked. It is built not to
 cost the app's own people anything:
 
 - The demo never calls the app directly. Its actions go to the website Worker (`website/worker.ts`,
