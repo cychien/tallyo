@@ -4,6 +4,7 @@ import { accountActions } from "./account.js";
 import { activityActions } from "./activity.js";
 import { apiKeyActions } from "./api-keys.js";
 import { billingActions } from "./billing.js";
+import { embedActions } from "./embeds.js";
 import { experimentActions } from "./experiments.js";
 import { goalActions } from "./goals.js";
 import { linkActions } from "./links.js";
@@ -25,6 +26,7 @@ export const registry = createRegistry({
   ...siteActions,
   ...goalActions,
   ...linkActions,
+  ...embedActions,
   ...experimentActions,
   ...queryActions,
   ...activityActions,

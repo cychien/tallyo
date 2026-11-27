@@ -15,6 +15,8 @@ export type InvitationId = EntityId<"invitation">;
 export type LinkId = EntityId<"link">;
 export type ExperimentId = EntityId<"experiment">;
 export type RevenueConnectionId = EntityId<"revenue">;
+export type EmbedId = EntityId<"embed">;
+export type ShareId = EntityId<"share">;
 
 /**
  * The site's key in ClickHouse. Never leaves the server: the public API speaks `SiteId`,
@@ -33,6 +35,8 @@ const PREFIX = {
   link: "lnk_",
   experiment: "exp_",
   revenue: "rev_",
+  embed: "emb_",
+  share: "shr_",
 } as const;
 
 type Kind = keyof typeof PREFIX;
@@ -52,6 +56,8 @@ export const dashboardIdSchema = idSchema("dashboard");
 export const apiKeyIdSchema = idSchema("key");
 export const linkIdSchema = idSchema("link");
 export const experimentIdSchema = idSchema("experiment");
+export const embedIdSchema = idSchema("embed");
+export const shareIdSchema = idSchema("share");
 
 export function newId<K extends Kind>(kind: K): EntityId<K> {
   return (PREFIX[kind] + randomBase62(16)) as EntityId<K>;

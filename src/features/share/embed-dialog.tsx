@@ -1,0 +1,122 @@
+import { useActionMutation, useActionQuery } from "@parlor/client/react";
+import { CheckIcon, Copy01Icon } from "@hugeicons/core-free-icons";
+import { keepPreviousData } from "@tanstack/react-query";
+import { useState } from "react";
+
+import type { EmbedSettings } from "../../../actions/embeds.js";
+import type { WidgetPayload, WidgetSpec } from "../../../embeds/types.js";
+import { Button } from "../../components/ui/button.js";
+import { Segmented } from "../../components/ui/choice.js";
+import { CODE, Notice, Skeleton } from "../../components/ui/feedback.js";
+import { Dialog } from "../../components/ui/overlay.js";
+import { toast } from "../../components/ui/toast.js";
+import { messages } from "../../i18n/index.js";
+import { cx } from "../../lib/cx.js";
+import { errorMessage } from "../../lib/format.js";
+import { widgetName } from "./labels.js";
+import { WidgetOptions } from "./options.js";
+import { WidgetPreview } from "./widget-preview.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "嵌入{name}",
+    light: "淺色網站",
+    dark: "深色網站",
+    preview: "預覽",
+    copy: "複製程式碼",
+    copied: "已複製程式碼",
+    copiedHint: "貼到網站上想放的位置就會出現。",
+    once: "下面這行整個網站只要放一次；放過了就只要貼上面的 div",
+    adminOnly: "只有管理員可以嵌入元件，因為它會公開網站的數字。",
+  },
+  en: {
+    title: "Embed {name}",
+    light: "Light site",
+    dark: "Dark site",
+    preview: "Preview",
+    copy: "Copy code",
+    copied: "Code copied",
+    copiedHint: "Paste it where the widget should appear on your site.",
+    once: "The line below goes on each site once; with it there, paste only the div above",
+    adminOnly: "Only admins can embed widgets, since they publish the site's numbers.",
+  },
+});
+
+/** The snippet for an embed: its div, then the script, which a site includes once. */
+export function embedSnippet(id: string, scriptUrl: string): string {
+  return `<div data-tallyo="${id}"></div>\n<!-- ${m("once")} -->\n<script async src="${scriptUrl}"></script>`;
+}
+
+export function EmbedDialog({
+  siteId,
+  settings,
+  initial,
+  canAdmin,
+  onClose,
+}: {
+  readonly siteId: string;
+  readonly settings: EmbedSettings;
+  readonly initial: WidgetSpec;
+  readonly canAdmin: boolean;
+  readonly onClose: () => void;
+}) {
+  const [spec, setSpec] = useState<WidgetSpec>(initial);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [created, setCreated] = useState<{ readonly key: string; readonly id: string } | null>(null);
+  const key = JSON.stringify(spec);
+  const id = created?.key === key ? created.id : null;
+  const data = useActionQuery("getWidgetData", { siteId, spec } as never, { placeholderData: keepPreviousData });
+  const create = useActionMutation("createEmbed");
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      const embed = id ?? (await create.mutateAsync({ siteId, spec } as never)).id;
+      setCreated({ key, id: embed });
+      await navigator.clipboard.writeText(embedSnippet(embed, settings.scriptUrl));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+      toast({ title: m("copied"), description: m("copiedHint") });
+    } catch (error) {
+      toast({ title: errorMessage(error) });
+    }
+  };
+
+  const shownId = id ?? "emb_••••••••";
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())} title={m("title", { name: widgetName(spec.kind) })} width={600}>
+      <div className="-mx-5 -mt-3">
+        <div className={cx("relative grid min-h-[220px] place-items-center px-5 pt-12 pb-6", theme === "dark" ? "bg-[#141517]" : "bg-[repeating-linear-gradient(135deg,#f6f4ef_0_10px,#f3f1eb_10px_20px)]")}>
+          <div className="absolute top-3 left-3.5">
+            <Segmented size="sm" label={m("preview")} value={theme} onChange={setTheme} options={[{ value: "light", label: m("light") }, { value: "dark", label: m("dark") }]} />
+          </div>
+          {data.data ? <WidgetPreview payload={data.data as WidgetPayload} theme={theme} /> : <Skeleton className="h-40 w-[300px] rounded-xl" />}
+        </div>
+      </div>
+      <div className="pt-1.5">
+        <WidgetOptions spec={spec} onChange={setSpec} variant="embed" />
+      </div>
+      <div className="-mx-5 mt-2 border-t border-line-2 px-5 pt-4 pb-2">
+        {canAdmin ? null : <Notice className="mb-3">{m("adminOnly")}</Notice>}
+        <pre className="overflow-x-auto rounded-lg bg-sunk px-3.5 py-3 font-mono text-12 leading-[20px] whitespace-pre-wrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-3)]">
+          <span className={CODE.punct}>&lt;</span>
+          <span className={CODE.tag}>div</span> <span className={CODE.attr}>data-tallyo</span>
+          <span className={CODE.punct}>=</span>&quot;<span className={cx(id ? "" : "text-faint")}>{shownId}</span>&quot;<span className={CODE.punct}>&gt;&lt;/</span>
+          <span className={CODE.tag}>div</span>
+          <span className={CODE.punct}>&gt;</span>
+          {"\n"}
+          <span className={CODE.comment}>&lt;!-- {m("once")} --&gt;</span>
+          {"\n"}
+          <span className={CODE.punct}>&lt;</span>
+          <span className={CODE.tag}>script</span> <span className={CODE.attr}>async src</span>
+          <span className={CODE.punct}>=</span>&quot;{settings.scriptUrl}&quot;<span className={CODE.punct}>&gt;&lt;/</span>
+          <span className={CODE.tag}>script</span>
+          <span className={CODE.punct}>&gt;</span>
+        </pre>
+        <Button variant="primary" size="md" className="mt-3 w-full" icon={copied ? CheckIcon : Copy01Icon} loading={create.isPending} disabled={!canAdmin} onClick={() => void copy()}>
+          {copied ? m("copied") : m("copy")}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

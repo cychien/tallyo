@@ -24,6 +24,8 @@ COLLECT_HOST="${COLLECT_HOST:-t$SUFFIX.$ZONE}"
 CLICKHOUSE_URL="$(out .clickhouse_url.value)"
 KV_ID="$(out .edge_config_kv_id.value)"
 JOBS_SECRET="$(out .jobs_secret.value)"
+# 分享與嵌入: the edge proxies (collect and website Workers) read embeds and share links from the app with this; derived, so no new state.
+EMBED_TOKEN="${EMBED_TOKEN:-$(printf %s "embed:$JOBS_SECRET" | shasum -a 256 | cut -d' ' -f1)}"
 HYPERDRIVE_ID="$(out .hyperdrive_id.value)"
 cd "$ROOT"
 
@@ -54,7 +56,9 @@ DATABASE_URL="$(out .database_direct_url.value)" pnpm -s db:migrate
 
 echo "== collect Worker"
 pnpm -s build:script
-npx wrangler deploy -c workers/collect/wrangler.jsonc
+pnpm -s build:widgets
+printf %s "$EMBED_TOKEN" | npx wrangler secret put EMBED_TOKEN -c workers/collect/wrangler.jsonc >/dev/null
+npx wrangler deploy -c workers/collect/wrangler.jsonc --var "APP_ORIGIN:https://$APP_HOST"
 
 echo "== pipeline Worker"
 put() { printf %s "$2" | npx wrangler secret put "$1" -c "$3" >/dev/null; }
@@ -76,6 +80,7 @@ app_secret CLICKHOUSE_URL "$CLICKHOUSE_URL"
 app_secret CLICKHOUSE_ANALYTICS_PASSWORD "$(out .clickhouse_role_passwords.value.analytics)"
 app_secret CLICKHOUSE_CONTROL_PASSWORD "$(out .clickhouse_role_passwords.value.control)"
 app_secret JOBS_SECRET "$JOBS_SECRET"
+app_secret EMBED_TOKEN "$EMBED_TOKEN"
 app_secret PARLOR_ORIGIN "https://$APP_HOST"
 app_secret COLLECT_ORIGIN "https://$COLLECT_HOST"
 app_secret BETTER_AUTH_SECRET "${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}"
@@ -90,3 +95,4 @@ app_secret POLAR_PRODUCT_SCALE "${POLAR_PRODUCT_SCALE:?}"
 if [ -n "${SELF_TRACKING_KEY:-}" ]; then app_secret SELF_TRACKING_KEY "$SELF_TRACKING_KEY"; fi
 
 echo "== done: https://$APP_HOST (collector https://$COLLECT_HOST); commit the KV id written into the configs"
+echo "   Share pages need the same EMBED_TOKEN on the website Worker: printf %s \"\$EMBED_TOKEN\" | (cd website && npx wrangler secret put EMBED_TOKEN)"

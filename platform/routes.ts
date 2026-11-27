@@ -9,6 +9,7 @@ import { AVATAR_ROUTE, serveAvatar } from "../avatars/index.js";
 import { importSearchConsoleNow } from "../actions/search-console.js";
 import { autoFit, deletedNotices, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
 import { ensureDemo } from "../demo/setup.js";
+import { bearerMatches, EMBED_DATA_ROUTE, serveEmbedData, serveShare, SHARE_IMAGE_ROUTE, SHARE_ROUTE } from "../embeds/public.js";
 import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
 import { publishPendingLinks } from "../links/index.js";
 import { flushClosed, minute as notificationMinute, nudge, pruneSignals } from "../notifications/index.js";
@@ -38,6 +39,8 @@ import { liveAnnouncer, sitesByChId } from "./live.js";
  *   links.publishPendingLinks -> edge.syncDataPlane -> pruneSnapshots; and, in the background, notifications' window checks
  *   and summaries (notifications.minute -> flushClosed -> pruneSignals), a Search Console import step (search-console.syncSearchConsole)
  *   and a read of the Teachable schools due (revenue.syncTeachable).
+ * - `GET /_parlor/tallyo/embeds/:id`, `/shares/:id` and `/shares/:id/image` (public routes, `Authorization: Bearer $EMBED_TOKEN`):
+ *   分享與嵌入's widget data and share links, read only through the edge caches (embeds/public.ts).
  * - `POST /_parlor/tallyo/jobs/fresh` (public route, same bearer): the pipeline Worker posts
  *   `{ sites: [<ClickHouse site id>] }` after each batch it wrote; notifications.nudge reads them
  *   in the background and the route answers 202 at once (docs/notifications.md).
@@ -63,6 +66,17 @@ export function tallyoRoutes(): ServerPlugin {
             access: "public",
             handle: async (request) => (host.database ? serveAvatar(host.database.read() as Database, request) : new Response(null, { status: 500 })),
           },
+          ...[EMBED_DATA_ROUTE, SHARE_ROUTE, SHARE_IMAGE_ROUTE].map((path) => ({
+            method: "GET" as const,
+            path,
+            access: "public" as const,
+            handle: async (request: Request) => {
+              if (!(await bearerMatches(request, process.env.EMBED_TOKEN))) return new Response(null, { status: 401 });
+              if (!host.database) return new Response(null, { status: 500 });
+              const db = host.database.read() as Database;
+              return path === EMBED_DATA_ROUTE ? serveEmbedData(db, request) : serveShare(db, request);
+            },
+          })),
           {
             method: "POST",
             path: "/jobs/minute",

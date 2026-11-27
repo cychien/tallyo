@@ -46,6 +46,30 @@ Locally: `DEMO_TOKEN` in `.dev.vars` and in `website/.env.development` (with `PU
 local app), restart `pnpm dev` and `pnpm website:dev`, call the minute job once, then
 `CLICKHOUSE_URL=... pnpm demo:traffic` fills the local ClickHouse at once.
 
+## Share & embed
+
+分享與嵌入 (`src/features/share/`, `actions/embeds.ts`, `embeds/`) lets a site place live widgets on its own
+pages and share them to social media. Every visitor of every embedding site reads them, so they follow the
+demo's rule: no request from a page reaches the app directly.
+
+- An embed is a row (`embeds`) holding a kind and the options the owner chose; the snippet carries only its id
+  (`<div data-tallyo="emb_...">` plus `<script async src="https://t.gettallyo.com/w.js">`), so nobody can ask
+  for numbers the owner did not publish. The same kind and options reuse one id.
+- `w.js` (`script/widgets/`, built by `pnpm build:widgets` into the collect Worker's assets) draws each widget
+  in a shadow root with `embeds/render.ts`, the renderer the app's previews use, light or dark after the page.
+- It reads `t.gettallyo.com/w/<id>`: the collect Worker answers from the edge cache, shared by all visitors
+  (30 s for live widgets, an hour for the rest, per page only for an online widget counting one page), and a
+  miss calls the app's `GET /_parlor/tallyo/embeds/<id>` with `EMBED_TOKEN`. That request has no session, so
+  the app serves it without an account's Durable Object.
+- A share link (`share_links`) keeps the 1:1 card the browser drew (`embeds/share-card.ts`, an SVG turned into a
+  PNG) as a data URL; `gettallyo.com/s/<id>` is the website Worker's page for it, whose Open Graph image is that
+  card, cached at the edge and read from the app's `/_parlor/tallyo/shares/<id>` with the same token.
+
+Turning it on: `infra/deploy.sh` derives `EMBED_TOKEN` from the jobs secret and sets it on the app and the
+collect Worker; put the same value on the website Worker (`wrangler secret put EMBED_TOKEN` in `website/`)
+and deploy it. Locally, run the collect and website Workers with `APP_ORIGIN` and `EMBED_TOKEN` pointing at
+the dev app, and give the app the same `EMBED_TOKEN`, `COLLECT_ORIGIN` and `WEBSITE_ORIGIN`.
+
 ## Develop
 
 `pnpm dev` runs the app on a copy of production's Postgres and a local ClickHouse, writing nothing to

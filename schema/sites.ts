@@ -38,6 +38,8 @@ export const sites = pgTable(
     /** D51: host suffixes added to the built-in unwanted referrers (ingest UNWANTED_REFERRERS). */
     unwantedReferrers: jsonb("unwanted_referrers").$type<string[]>().notNull().default([]),
     pinnedGoalIds: jsonb("pinned_goal_ids").$type<string[]>().notNull().default([]),
+    /** 分享與嵌入: the color every embed and share image of the site is drawn in, `#rrggbb`; null is Tallyo's green. */
+    embedAccent: text("embed_accent"),
     /** SHA-256 hex of server ingest secrets; two while rotating. */
     ingestSecretHashes: jsonb("ingest_secret_hashes").$type<string[]>().notNull().default([]),
     /** SHA-256 hex of the secret the app derives to send a revenue connection's orders (revenue/ingest-key.ts); null with none. */

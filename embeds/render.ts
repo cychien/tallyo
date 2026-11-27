@@ -1,0 +1,440 @@
+import { COUNTRY_CENTROIDS, GRID, landCells, TAIWAN_CITIES, TAIWAN_PATH, toGrid, toTaiwanBox } from "./geo.js";
+import type { FeedItem, WidgetPayload } from "./types.js";
+
+/**
+ * Draws a widget as HTML for a shadow root, from its payload alone, so the embed script and the
+ * app's previews show exactly the same thing. Dependency-free. The host decides light or dark from
+ * the page behind the widget (`theme`), and the language from the reader (`locale`).
+ */
+
+export type WidgetLocale = "zh-TW" | "en";
+
+export interface RenderOptions {
+  readonly locale: WidgetLocale;
+  readonly theme: "light" | "dark";
+  /** The Tallyo mark's URL. */
+  readonly markUrl: string;
+  /** Where the mark links, the site's domain added for attribution. */
+  readonly homeUrl: string;
+  readonly now: Date;
+}
+
+const TEXT = {
+  "zh-TW": {
+    online: "{n} 人正在看這個網站",
+    last30m: "過去 30 分鐘",
+    last24h: "過去 24 小時",
+    views: "次瀏覽",
+    visitors: "位訪客",
+    mapToday: "今天的訪客來自 {n} 個國家",
+    map7d: "近 7 天的訪客來自 {n} 個國家",
+    map30d: "近 30 天的訪客來自 {n} 個國家",
+    taiwanToday: "今天的訪客在",
+    taiwan7d: "近 7 天的訪客在",
+    taiwan30d: "近 30 天的訪客在",
+    range7d: "近 7 天",
+    range30d: "近 30 天",
+    range90d: "近 90 天",
+    rangeYear: "今年",
+    metricVisitors: "訪客",
+    metricOrders: "訂單",
+    metricRevenue: "營收",
+    metricConversion: "轉換率",
+    metricPageviews: "瀏覽次數",
+    feedTitle: "剛剛在這裡發生",
+    feedPurchase: "{city}的顧客買了《{product}》",
+    feedPurchaseNoProduct: "{city}的顧客完成了一筆訂單",
+    feedTotal: "過去 24 小時有 {n} 人買了這個",
+    feedGoal: "{city}的訪客完成了「{goal}」",
+    feedPageview: "{city}的訪客正在看 {path}",
+    someone: "有顧客",
+    someoneVisitor: "有訪客",
+    justNow: "剛剛",
+    minutesAgo: "{n} 分鐘前",
+    hoursAgo: "{n} 小時前",
+    daysAgo: "{n} 天前",
+    feedEmpty: "還沒有新的動態",
+    summaryVisitors: "人來過這個網站",
+    summaryPageviews: "次瀏覽",
+    summaryOrders: "筆訂單",
+    topCity: "最多人來",
+    topSource: "成長最快",
+    topHour: "最熱時段",
+    topPage: "最多人看",
+    hourValue: "{h} 點",
+    heatYear: "過去一年，{site}有 {n} 次{metric}",
+    heatThisYear: "今年，{site}有 {n} 次{metric}",
+    heat26w: "過去 26 週，{site}有 {n} 次{metric}",
+    heatVisits: "造訪",
+    heatVisitors: "訪客",
+    heatOrders: "訂單",
+    peakWeek: "最熱的一週：{date}",
+    less: "少",
+    more: "多",
+  },
+  en: {
+    online: "{n} people are viewing this site",
+    last30m: "Last 30 minutes",
+    last24h: "Last 24 hours",
+    views: "pageviews",
+    visitors: "visitors",
+    mapToday: "Visitors from {n} countries today",
+    map7d: "Visitors from {n} countries in 7 days",
+    map30d: "Visitors from {n} countries in 30 days",
+    taiwanToday: "Today's visitors are in",
+    taiwan7d: "Visitors in the last 7 days are in",
+    taiwan30d: "Visitors in the last 30 days are in",
+    range7d: "Last 7 days",
+    range30d: "Last 30 days",
+    range90d: "Last 90 days",
+    rangeYear: "This year",
+    metricVisitors: "Visitors",
+    metricOrders: "Orders",
+    metricRevenue: "Revenue",
+    metricConversion: "Conversion",
+    metricPageviews: "Pageviews",
+    feedTitle: "Happening now",
+    feedPurchase: "Someone in {city} bought {product}",
+    feedPurchaseNoProduct: "Someone in {city} placed an order",
+    feedTotal: "{n} people bought this in the last 24 hours",
+    feedGoal: "Someone in {city} completed {goal}",
+    feedPageview: "Someone in {city} is viewing {path}",
+    someone: "A customer",
+    someoneVisitor: "A visitor",
+    justNow: "just now",
+    minutesAgo: "{n} min ago",
+    hoursAgo: "{n} h ago",
+    daysAgo: "{n} d ago",
+    feedEmpty: "Nothing new yet",
+    summaryVisitors: "people visited this site",
+    summaryPageviews: "pageviews",
+    summaryOrders: "orders",
+    topCity: "Top city",
+    topSource: "Fastest growing",
+    topHour: "Busiest hour",
+    topPage: "Top page",
+    hourValue: "{h}:00",
+    heatYear: "{site} had {n} {metric} in the past year",
+    heatThisYear: "{site} had {n} {metric} this year",
+    heat26w: "{site} had {n} {metric} in 26 weeks",
+    heatVisits: "visits",
+    heatVisitors: "visitors",
+    heatOrders: "orders",
+    peakWeek: "Busiest week: {date}",
+    less: "Less",
+    more: "More",
+  },
+} as const;
+
+type TextKey = keyof (typeof TEXT)["zh-TW"];
+
+export type WidgetTextKey = TextKey;
+
+export function t(locale: WidgetLocale, key: TextKey, values: Readonly<Record<string, string | number>> = {}): string {
+  return TEXT[locale][key].replace(/\{(\w+)\}/g, (placeholder, name: string) => (name in values ? String(values[name]) : placeholder));
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+}
+
+export function number(locale: WidgetLocale, value: number): string {
+  return new Intl.NumberFormat(locale === "zh-TW" ? "zh-TW" : "en-US").format(Math.round(value));
+}
+
+export function compactMoney(locale: WidgetLocale, value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(locale === "zh-TW" ? "zh-TW" : "en-US", { style: "currency", currency, notation: value >= 100_000 ? "compact" : "standard", maximumFractionDigits: value >= 100_000 ? 1 : 0 }).format(value);
+  } catch {
+    return number(locale, value);
+  }
+}
+
+export function percent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+const SHORT_COUNTRY: Readonly<Record<WidgetLocale, Readonly<Record<string, string>>>> = { "zh-TW": { HK: "香港", MO: "澳門", TW: "台灣" }, en: { HK: "Hong Kong", MO: "Macao", TW: "Taiwan" } };
+
+export function countryLabel(locale: WidgetLocale, code: string): string {
+  const upper = code.toUpperCase();
+  const short = SHORT_COUNTRY[locale][upper];
+  if (short) return short;
+  try {
+    return new Intl.DisplayNames([locale === "zh-TW" ? "zh-Hant-TW" : "en"], { type: "region" }).of(upper) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+export function cityLabel(locale: WidgetLocale, city: string): string {
+  return locale === "zh-TW" ? (TAIWAN_CITIES[city]?.zh ?? city) : city;
+}
+
+export function ago(locale: WidgetLocale, at: string, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 60_000));
+  if (minutes < 1) return t(locale, "justNow");
+  if (minutes < 60) return t(locale, "minutesAgo", { n: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t(locale, "hoursAgo", { n: hours });
+  return t(locale, "daysAgo", { n: Math.floor(hours / 24) });
+}
+
+function mark(options: RenderOptions, extra = ""): string {
+  return `<a class="by${extra}" href="${escapeHtml(options.homeUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(options.markUrl)}" alt="" width="12" height="12">Tallyo</a>`;
+}
+
+/** The widget's HTML; an online widget with nobody there and `hideWhenEmpty` renders nothing. */
+export function renderWidget(payload: WidgetPayload, options: RenderOptions): string {
+  const body = renderBody(payload, options);
+  if (body === "") return "";
+  return `<div class="tly ${options.theme}" style="--accent:${escapeHtml(payload.accent)}">${body}</div>`;
+}
+
+function renderBody(payload: WidgetPayload, options: RenderOptions): string {
+  const locale = options.locale;
+  switch (payload.kind) {
+    case "online": {
+      const { visitors } = payload.data;
+      if (visitors === 0 && payload.options.hideWhenEmpty) return "";
+      const template = payload.options.text.includes("{n}") ? payload.options.text : t(locale, "online");
+      const text = escapeHtml(template).replace("{n}", `<b>${number(locale, visitors)}</b>`);
+      return `<div class="online"><div class="card pill"><span class="dot"></span><span>${text}</span></div>${mark(options)}</div>`;
+    }
+    case "pulse": {
+      const { total, buckets } = payload.data;
+      const max = Math.max(1, ...buckets);
+      const bars = buckets.map((value, index) => `<i class="${index === buckets.length - 1 ? "now" : ""}" style="height:${Math.max(4, Math.round((value / max) * 100))}%"></i>`).join("");
+      const label = payload.options.range === "30m" ? t(locale, "last30m") : t(locale, "last24h");
+      const unit = payload.options.metric === "views" ? t(locale, "views") : t(locale, "visitors");
+      return `<div class="card pulse"><div class="head"><span class="dot"></span>${label}</div><div class="big"><b>${number(locale, total)}</b><span>${unit}</span></div><div class="bars">${bars}</div><div class="foot">${mark(options)}</div></div>`;
+    }
+    case "map":
+      return renderMap(payload, options);
+    case "dashboard": {
+      const { values, series, currency } = payload.data;
+      const label: Record<string, TextKey> = { visitors: "metricVisitors", orders: "metricOrders", revenue: "metricRevenue", conversion: "metricConversion", pageviews: "metricPageviews" };
+      const cells = payload.options.metrics
+        .map((metric) => {
+          const value = values[metric];
+          const shown = value === null || value === undefined ? "-" : metric === "revenue" ? compactMoney(locale, value, currency) : metric === "conversion" ? `${(value * 100).toFixed(1)}%` : number(locale, value);
+          return `<div><small>${t(locale, label[metric]!)}</small><b>${escapeHtml(shown)}</b></div>`;
+        })
+        .join("");
+      return `<div class="card dash"><div class="head spread"><span>${escapeHtml(payload.site.name)}</span><span class="muted">${t(locale, rangeKey(payload.options.range))}</span></div><div class="metrics" style="grid-template-columns:repeat(${Math.min(payload.options.metrics.length, 3)},1fr)">${cells}</div>${sparkline(series)}<div class="foot">${mark(options)}</div></div>`;
+    }
+    case "feed": {
+      const rows = payload.data.items.slice(0, 3).map((item) => feedRow(item, payload.options.city, options)).join("");
+      return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div><div class="rows">${rows || `<p class="muted empty">${t(locale, "feedEmpty")}</p>`}</div><div class="foot">${mark(options)}</div></div>`;
+    }
+    case "summary": {
+      const { data } = payload;
+      const unit: Record<string, TextKey> = { visitors: "summaryVisitors", pageviews: "summaryPageviews", orders: "summaryOrders" };
+      const highlights = payload.options.highlights
+        .map((key) => {
+          const value =
+            key === "city" ? (data.city ? cityLabel(locale, data.city) : null) : key === "source" ? data.source : key === "hour" ? (data.hour === null ? null : t(locale, "hourValue", { h: data.hour })) : data.page;
+          const caption: Record<string, TextKey> = { city: "topCity", source: "topSource", hour: "topHour", page: "topPage" };
+          return value ? `<div><b>${escapeHtml(value)}</b><small>${t(locale, caption[key]!)}</small></div>` : "";
+        })
+        .join("");
+      return `<div class="card summary"><div class="head spread"><span>${escapeHtml(payload.site.name)}</span><span class="muted">${t(locale, payload.options.range === "year" ? "rangeYear" : rangeKey(payload.options.range))}</span></div><div class="total">${number(locale, data.total)}</div><div class="muted unit">${t(locale, unit[payload.options.metric]!)}</div>${highlights ? `<div class="highlights">${highlights}</div>` : ""}<div class="foot">${mark(options)}</div></div>`;
+    }
+    case "heatmap":
+      return renderHeatmap(payload, options);
+  }
+}
+
+function rangeKey(range: string): TextKey {
+  return range === "7d" ? "range7d" : range === "90d" ? "range90d" : "range30d";
+}
+
+/** A feed item as plain text: its icon character, its sentence and the line under it. */
+export function feedParts(item: FeedItem, showCity: boolean, locale: WidgetLocale, now: Date): { readonly icon: string; readonly text: string; readonly sub: string } {
+  const who = (value: string | null, fallback: TextKey) => (showCity && value ? cityLabel(locale, value) : t(locale, fallback));
+  const has = (value: string | null) => showCity && value !== null;
+  switch (item.type) {
+    case "purchase": {
+      const sentence = item.product ? t(locale, "feedPurchase", { city: "\u0000", product: item.product }) : t(locale, "feedPurchaseNoProduct", { city: "\u0000" });
+      return { icon: "✓", text: withWho(sentence, who(item.city, "someone"), has(item.city), locale), sub: ago(locale, item.at, now) };
+    }
+    case "total":
+      return { icon: String(item.count), text: t(locale, "feedTotal", { n: item.count }), sub: item.product ?? "" };
+    case "goal":
+      return { icon: "★", text: withWho(t(locale, "feedGoal", { city: "\u0000", goal: item.goal }), who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
+    case "pageview":
+      return { icon: "●", text: withWho(t(locale, "feedPageview", { city: "\u0000", path: item.path }), who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
+  }
+}
+
+function feedRow(item: FeedItem, showCity: boolean, options: RenderOptions): string {
+  const parts = feedParts(item, showCity, options.locale, options.now);
+  return `<div class="row"><span class="ic">${escapeHtml(parts.icon)}</span><div>${escapeHtml(parts.text)}<small>${escapeHtml(parts.sub)}</small></div></div>`;
+}
+
+/**
+ * Puts who did it into a sentence: "台中的顧客買了…" with a city, or "有顧客買了…" without one. The
+ * sentence holds a \0 where the city goes; without a city the phrase around it gives way to `who`.
+ */
+function withWho(sentence: string, who: string, hasCity: boolean, locale: WidgetLocale): string {
+  if (hasCity) return sentence.replace("\u0000", who);
+  if (locale === "zh-TW") return sentence.replace(/^\u0000的(顧客|訪客)/, who);
+  return sentence.replace(/^Someone in \u0000/, who);
+}
+
+function sparkline(series: readonly number[]): string {
+  if (series.length < 2) return "";
+  const max = Math.max(1, ...series);
+  const points = series.map((value, index) => `${((index / (series.length - 1)) * 240).toFixed(1)} ${(44 - (value / max) * 38).toFixed(1)}`);
+  const line = `M${points.join(" L")}`;
+  return `<svg class="spark" viewBox="0 0 240 46" preserveAspectRatio="none"><path d="${line} V46 H0Z" class="area"/><path d="${line}" class="line"/></svg>`;
+}
+
+let landCache: readonly (readonly [number, number])[] | undefined;
+
+function renderMap(payload: Extract<WidgetPayload, { kind: "map" }>, options: RenderOptions): string {
+  const locale = options.locale;
+  const { data } = payload;
+  const range = payload.options.range;
+  if (!data.world) {
+    const titleKey: TextKey = range === "today" ? "taiwanToday" : range === "7d" ? "taiwan7d" : "taiwan30d";
+    const dots = data.cities
+      .map((city, index) => {
+        const known = TAIWAN_CITIES[city.name];
+        if (!known) return "";
+        const [x, y] = toTaiwanBox(known.at[0], known.at[1]);
+        const r = (1.6 + city.share * 3).toFixed(1);
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>${index < 3 ? `<circle class="blip" style="animation-delay:${index * 0.8}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>` : ""}`;
+      })
+      .join("");
+    const list = payload.options.ranking ? data.cities.slice(0, 4).map((city) => `<div>${escapeHtml(cityLabel(locale, city.name))}<span>${percent(city.share)}</span></div>`).join("") : "";
+    return `<div class="card map tw"><svg viewBox="0 0 100 160"><path class="land" d="${TAIWAN_PATH}"/><g class="pts">${dots}</g></svg><div><div class="head">${t(locale, titleKey)}</div><div class="list">${list}</div></div><div class="foot wide">${mark(options)}</div></div>`;
+  }
+  landCache ??= landCells();
+  const cell = 2;
+  const width = GRID.cols * cell;
+  const height = GRID.rows * cell;
+  const land = landCache.map(([col, row]) => `<circle cx="${col * cell + 1}" cy="${row * cell + 1}" r="0.62"/>`).join("");
+  const blips = data.countries
+    .slice(0, 8)
+    .map((country, index) => {
+      const centroid = COUNTRY_CENTROIDS[country.code];
+      if (!centroid) return "";
+      const [gx, gy] = toGrid(centroid[0], centroid[1]);
+      const x = (gx * cell).toFixed(1);
+      const y = (gy * cell).toFixed(1);
+      const r = (1.3 + Math.sqrt(country.share) * 2.6).toFixed(1);
+      return `<circle cx="${x}" cy="${y}" r="${r}"/><circle class="blip" style="animation-delay:${(index * 0.6) % 2.4}s" cx="${x}" cy="${y}" r="${r}"/>`;
+    })
+    .join("");
+  const titleKey: TextKey = range === "today" ? "mapToday" : range === "7d" ? "map7d" : "map30d";
+  const list = payload.options.ranking ? `<div class="rank">${data.countries.slice(0, 4).map((country) => `<span>${escapeHtml(countryLabel(locale, country.code))} <em>${percent(country.share)}</em></span>`).join("")}</div>` : "";
+  return `<div class="card map world"><div class="head">${t(locale, titleKey, { n: data.countryCount })}</div><svg viewBox="0 0 ${width} ${height}"><g class="land">${land}</g><g class="pts">${blips}</g></svg>${list}<div class="foot">${mark(options)}</div></div>`;
+}
+
+function renderHeatmap(payload: Extract<WidgetPayload, { kind: "heatmap" }>, options: RenderOptions): string {
+  const locale = options.locale;
+  const { data } = payload;
+  const level = heatLevels(data.days);
+  const first = new Date(Date.parse(`${data.end}T00:00:00Z`) - (data.days.length - 1) * 86_400_000);
+  const pad = (first.getUTCDay() + 6) % 7;
+  const cells = [...Array.from({ length: pad }, () => `<i class="pad"></i>`), ...data.days.map((value) => `<i class="l${level(value)}"></i>`)].join("");
+  const metric: Record<string, TextKey> = { visits: "heatVisits", visitors: "heatVisitors", orders: "heatOrders" };
+  const titleKey: TextKey = payload.options.range === "year" ? "heatThisYear" : payload.options.range === "26w" ? "heat26w" : "heatYear";
+  const title = escapeHtml(t(locale, titleKey, { site: payload.site.name, n: "\u0001", metric: t(locale, metric[payload.options.metric]!) })).replace("\u0001", `<b>${number(locale, data.total)}</b>`);
+  const peak = data.peakWeekStart ? `<span class="muted">${t(locale, "peakWeek", { date: formatDay(locale, data.peakWeekStart) })}</span>` : "";
+  return `<div class="card heat"><div class="head spread"><span>${title}</span></div><div class="grid">${cells}</div><div class="foot spread">${mark(options)}${peak}</div></div>`;
+}
+
+/**
+ * A heatmap cell's level, 0 to 4, by the quartiles of the days that had any: one spike day (a launch,
+ * today) would otherwise leave every other day in the palest color.
+ */
+export function heatLevels(days: readonly number[]): (value: number) => number {
+  const sorted = days.filter((value) => value > 0).sort((a, b) => a - b);
+  const at = (fraction: number) => sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))] ?? 0;
+  const cuts = [at(0.25), at(0.5), at(0.75)];
+  return (value) => (value <= 0 ? 0 : value <= cuts[0]! ? 1 : value <= cuts[1]! ? 2 : value <= cuts[2]! ? 3 : 4);
+}
+
+export function formatDay(locale: WidgetLocale, date: string): string {
+  const [, month, day] = date.split("-").map(Number);
+  return locale === "zh-TW" ? `${month} 月 ${day} 日` : new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+/** The widget styles, for the shadow root. `--accent` comes from the payload; `.dark` follows the page. */
+export const WIDGET_CSS = `
+:host{all:initial;display:block}
+.tly{--bg:#fff;--ink:#1c1b19;--ink2:#3a3833;--mute:#6b6860;--faint:#a3a098;--line:#eceae5;--well:#eeece7;--shadow:0 0 0 1px rgba(28,27,25,.08),0 6px 18px -8px rgba(28,27,25,.16);--acc:var(--accent);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.tly.dark{--bg:#1f2023;--ink:#edebe6;--ink2:#d9d6cf;--mute:#a9a69e;--faint:#77746d;--line:#303236;--well:#2b2d31;--shadow:0 0 0 1px rgba(255,255,255,.08),0 6px 18px -8px rgba(0,0,0,.5);--acc:color-mix(in srgb,var(--accent) 62%,#fff)}
+.tly *{box-sizing:border-box}
+.card{background:var(--bg);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 12px;max-width:100%}
+.head{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:var(--mute)}
+.spread{justify-content:space-between;gap:12px}
+.muted{color:var(--faint);font-weight:400}
+.dot{position:relative;display:inline-block;width:7px;height:7px;border-radius:50%;background:#2fa36b;flex:none}
+.dot:after{content:"";position:absolute;inset:-4px;border-radius:50%;background:#2fa36b;opacity:.3;animation:tly-pulse 1.8s ease-out infinite}
+@keyframes tly-pulse{0%{transform:scale(.4);opacity:.5}100%{transform:scale(1.6);opacity:0}}
+.foot{display:flex;align-items:center;margin-top:8px}
+.by{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--faint);text-decoration:none}
+.by img{width:12px;height:12px;border-radius:3px}
+.online{display:inline-grid;justify-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:9px;height:36px;padding:0 15px 0 13px;border-radius:999px;font-size:13px;white-space:nowrap}
+.pill b{font-weight:600}
+.pulse{width:300px}
+.big{display:flex;align-items:baseline;gap:8px;margin:4px 0 10px}
+.big b{font-size:28px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.big span{font-size:12px;color:var(--mute)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:64px}
+.bars i{flex:1;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--acc) 32%,var(--bg))}
+.bars i.now{background:var(--acc)}
+.dark .bars i{background:color-mix(in srgb,var(--acc) 48%,var(--bg))}
+.dark .bars i.now{background:var(--acc)}
+.map.world{width:300px}
+.map svg{display:block;width:100%;height:auto;margin:10px 0 8px}
+.map .land{fill:color-mix(in srgb,var(--acc) 30%,var(--bg))}
+.map .pts{fill:var(--acc)}
+.blip{animation:tly-blip 2.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes tly-blip{0%{transform:scale(.3);opacity:.9}100%{transform:scale(2.8);opacity:0}}
+.rank{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink2)}
+.rank em{font-style:normal;color:var(--faint)}
+.map.tw{display:grid;grid-template-columns:92px 1fr;gap:16px;align-items:center;width:300px}
+.map.tw svg{width:92px;margin:0}
+.map.tw .land{fill:color-mix(in srgb,var(--acc) 9%,var(--bg));stroke:color-mix(in srgb,var(--acc) 28%,var(--bg));stroke-width:1.2;stroke-linejoin:round}
+.map.tw .head{margin-bottom:10px}
+.list{display:grid;gap:7px;font-size:12.5px}
+.list div{display:flex;justify-content:space-between}
+.list span{color:var(--faint)}
+.foot.wide{grid-column:1/-1;margin-top:-4px}
+.dash{width:440px}
+.metrics{display:grid;gap:8px;margin-top:10px}
+.metrics small{display:block;font-size:10.5px;color:var(--mute)}
+.metrics b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.spark{display:block;width:100%;height:46px;margin-top:8px}
+.spark .area{fill:var(--acc);fill-opacity:.1}
+.spark .line{fill:none;stroke:var(--acc);stroke-width:1.6}
+.feed{width:300px}
+.rows{display:grid;gap:10px;margin-top:10px}
+.row{display:flex;gap:9px;align-items:flex-start;font-size:12px;color:var(--ink2);line-height:1.4;animation:tly-in .4s ease-out}
+@keyframes tly-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.row small{display:block;font-size:10.5px;color:var(--faint)}
+.ic{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--acc) 12%,var(--bg));color:var(--acc)}
+.empty{margin:4px 0;font-size:12px}
+.summary{width:272px}
+.total{font-size:36px;font-weight:600;letter-spacing:-.03em;line-height:1;margin-top:12px;color:var(--acc);font-variant-numeric:tabular-nums}
+.unit{font-size:12px;margin-top:6px}
+.highlights{display:grid;grid-template-columns:1fr 1fr;gap:10px 6px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.highlights b{display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.highlights small{font-size:11px;color:var(--faint)}
+.heat{width:560px;max-width:100%}
+.heat .head{color:var(--ink2)}
+.heat .head b{font-weight:600;color:var(--ink)}
+.heat .grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,8px);gap:2px;margin:12px 0 2px;overflow:hidden}
+.heat .grid i{width:8px;height:8px;border-radius:2px;background:var(--well)}
+.heat .grid i.pad{background:none}
+.heat .grid .l1{background:color-mix(in srgb,var(--acc) 24%,var(--well))}
+.heat .grid .l2{background:color-mix(in srgb,var(--acc) 50%,var(--well))}
+.heat .grid .l3{background:color-mix(in srgb,var(--acc) 76%,var(--well))}
+.heat .grid .l4{background:var(--acc)}
+.heat .foot .muted{font-size:10.5px}
+`;

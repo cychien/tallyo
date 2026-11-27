@@ -3,6 +3,7 @@ export * from "./auth.js";
 export * from "./avatars.js";
 export * from "./billing.js";
 export * from "./edge.js";
+export * from "./embeds.js";
 export * from "./experiments.js";
 export * from "./links.js";
 export * from "./notifications.js";

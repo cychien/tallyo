@@ -13,6 +13,7 @@ import {
   serverPayloadSchema,
   siteConfigKey,
 } from "../../ingest/index.js";
+import { isWidgetRequest, serveWidget, type WidgetEnv } from "./widgets.js";
 
 /**
  * The collect Worker (D36): runs at the visitor's nearest Cloudflare edge (TPE for Taiwan) and
@@ -23,6 +24,7 @@ import {
  *   GET  /t.js        the browser script (static asset, Workers Assets, not this code)
  *   POST /e           browser events, text/plain JSON; 204 accepted, 503 resend, 4xx dropped
  *   POST /v1/events   server events, Bearer sk_<public key>_<secret>, 202 with rejections
+ *   GET  /w.js        the embed script (static asset), and GET /w/<embed id> its widgets' data (widgets.ts)
  *
  * A1 (100 ms p95 from Taiwan) and A15 (nothing accepted is lost) meet at the queue send, whose
  * latency from the edge was unmeasured (research 2.2). `enqueue` races the send against
@@ -37,7 +39,7 @@ import {
  * The server path always awaits the send: its callers retry on non-2xx and revenue matters more
  * than 50 ms.
  */
-export interface CollectEnv {
+export interface CollectEnv extends WidgetEnv {
   /** The same KV namespace the app writes as EDGE_CONFIG. */
   readonly EDGE_CONFIG: KVNamespace;
   readonly EVENTS: Queue<IngestEnvelope>;
@@ -55,9 +57,15 @@ export const collect = {
     if (request.method === "OPTIONS") return preflight(request);
     if (request.method === "POST" && pathname === "/e") return collectBrowser(request, env, ctx);
     if (request.method === "POST" && pathname === "/v1/events") return collectServer(request, env);
+    if (isWidgetRequest(request, pathname)) return serveWidget(request, env, edgeCache(), (work) => ctx.waitUntil(work));
     return new Response(null, { status: 404 });
   },
 };
+
+/** Workers' shared edge cache; absent outside Workers (tests, local runs without it). */
+function edgeCache(): Cache | undefined {
+  return (globalThis as { caches?: { default?: Cache } }).caches?.default;
+}
 
 const MAX_BROWSER_BODY = 32 * 1024;
 const MAX_SERVER_BODY = 512 * 1024;

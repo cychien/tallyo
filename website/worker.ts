@@ -1,17 +1,21 @@
 import { handleDemoApi, isDemoApi } from "./src/lib/demo-proxy";
 import { homeRedirect, legacyEnglishRedirect, VARY } from "./src/lib/locale-redirect";
 import { currencyOf } from "./src/lib/plans";
+import { handleSharePage, sharePath } from "./src/lib/share-page";
 
 /**
  * gettallyo.com: static pages from `dist/`, served without running this script, except the paths
  * `run_worker_first` sends here: the home page in both languages, priced in the visitor's
  * currency, with the root sent to /zh-tw/ for Chinese readers and the old /en addresses to the
- * root (src/lib/locale-redirect.ts), and the public demo's caching proxy (src/lib/demo-proxy.ts).
+ * root (src/lib/locale-redirect.ts), the public demo's caching proxy (src/lib/demo-proxy.ts), and
+ * share links' pages (src/lib/share-page.ts).
  */
 interface Env {
   readonly ASSETS: { fetch(request: Request): Promise<Response> };
   readonly APP_ORIGIN: string;
   readonly DEMO_TOKEN?: string;
+  /** The app's token for share links (分享與嵌入), the same value as the app's EMBED_TOKEN. */
+  readonly EMBED_TOKEN?: string;
   /** Uncached demo calls per visitor, and for all visitors together. */
   readonly DEMO_VISITOR_LIMIT: RateLimit;
   readonly DEMO_TOTAL_LIMIT: RateLimit;
@@ -39,6 +43,8 @@ export default {
     if (url.pathname === "/zh-tw/") return priced(request, env);
     const legacy = legacyEnglishRedirect(url);
     if (legacy) return legacy;
+    const share = sharePath(url);
+    if (share) return handleSharePage(request, { APP_ORIGIN: env.APP_ORIGIN, EMBED_TOKEN: env.EMBED_TOKEN }, share, caches.default, (work) => context.waitUntil(work));
     if (!isDemoApi(url)) return env.ASSETS.fetch(request);
     if (!env.DEMO_TOKEN) return new Response(null, { status: 503 });
     return handleDemoApi(

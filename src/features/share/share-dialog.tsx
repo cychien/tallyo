@@ -1,0 +1,181 @@
+import { useActionMutation, useActionQuery } from "@parlor/client/react";
+import { CheckIcon, Copy01Icon, Download04Icon } from "@hugeicons/core-free-icons";
+import { keepPreviousData } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+
+import type { EmbedSettings } from "../../../actions/embeds.js";
+import type { WidgetLocale } from "../../../embeds/render.js";
+import { shareCardSvg } from "../../../embeds/share-card.js";
+import type { WidgetPayload, WidgetSpec } from "../../../embeds/types.js";
+import { Icon } from "../../components/icon.js";
+import { Button } from "../../components/ui/button.js";
+import { Notice, Skeleton } from "../../components/ui/feedback.js";
+import { Dialog } from "../../components/ui/overlay.js";
+import { toast } from "../../components/ui/toast.js";
+import { locale, messages } from "../../i18n/index.js";
+import { errorMessage } from "../../lib/format.js";
+import { dataUrlToFile, download, markDataUrl, svgToPng } from "./image.js";
+import { widgetName } from "./labels.js";
+import { WidgetOptions } from "./options.js";
+
+const m = messages({
+  "zh-TW": {
+    title: "分享{name}",
+    download: "下載圖片",
+    copyLink: "複製連結",
+    copied: "已複製連結",
+    text: "{site} 的即時數據",
+    downloaded: "已下載圖片",
+    instagramHint: "打開 Instagram 選這張圖發佈就行。",
+    adminOnly: "只有管理員可以分享，因為它會公開網站的數字。",
+    linkPlaceholder: "分享時會產生連結",
+  },
+  en: {
+    title: "Share {name}",
+    download: "Download",
+    copyLink: "Copy link",
+    copied: "Link copied",
+    text: "{site}, live",
+    downloaded: "Image downloaded",
+    instagramHint: "Open Instagram and post this image.",
+    adminOnly: "Only admins can share, since it publishes the site's numbers.",
+    linkPlaceholder: "Sharing makes a link",
+  },
+});
+
+type Network = "threads" | "instagram" | "line" | "facebook" | "x";
+
+const NETWORKS: readonly { readonly id: Network; readonly label: string; readonly mark: ReactNode; readonly style: string }[] = [
+  { id: "threads", label: "Threads", mark: "@", style: "bg-black" },
+  { id: "instagram", label: "Instagram", mark: "IG", style: "bg-[radial-gradient(circle_at_30%_110%,#fdcb52_0,#f2563a_40%,#c13584_65%,#5b51d8_100%)]" },
+  { id: "line", label: "LINE", mark: <span className="text-10.5">LINE</span>, style: "bg-[#06c755]" },
+  { id: "facebook", label: "Facebook", mark: "f", style: "bg-[#1877f2]" },
+  { id: "x", label: "X", mark: "X", style: "bg-[#111]" },
+];
+
+function intent(network: Exclude<Network, "instagram">, url: string, text: string): string {
+  const u = encodeURIComponent(url);
+  const t = encodeURIComponent(text);
+  switch (network) {
+    case "threads":
+      return `https://www.threads.net/intent/post?text=${t}%20${u}`;
+    case "line":
+      return `https://social-plugins.line.me/lineit/share?url=${u}`;
+    case "facebook":
+      return `https://www.facebook.com/sharer/sharer.php?u=${u}`;
+    case "x":
+      return `https://x.com/intent/post?text=${t}&url=${u}`;
+  }
+}
+
+export function ShareDialog({
+  siteId,
+  settings,
+  initial,
+  canAdmin,
+  onClose,
+}: {
+  readonly siteId: string;
+  readonly settings: EmbedSettings;
+  readonly initial: WidgetSpec;
+  readonly canAdmin: boolean;
+  readonly onClose: () => void;
+}) {
+  const [spec, setSpec] = useState<WidgetSpec>(initial);
+  const key = JSON.stringify(spec);
+  const [shares, setShares] = useState<Readonly<Record<string, string>>>({});
+  const [mark, setMark] = useState<string | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
+  const data = useActionQuery("getWidgetData", { siteId, spec } as never, { placeholderData: keepPreviousData });
+  const create = useActionMutation("createShareLink");
+  useEffect(() => void markDataUrl().then(setMark), []);
+
+  const payload = data.data as WidgetPayload | undefined;
+  const svg = useMemo(() => (payload ? shareCardSvg(payload, { locale: locale as WidgetLocale, now: new Date(), markDataUrl: mark }) : null), [payload, mark]);
+  const preview = useMemo(() => (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null), [svg]);
+  const shareId = shares[key];
+  const link = shareId ? `${settings.shareOrigin}/s/${shareId}` : null;
+  const fileName = `${settings.site.domain}-${spec.kind}.png`;
+  const text = m("text", { site: settings.site.name });
+
+  const png = async () => {
+    if (!svg) throw new Error("Not ready");
+    return svgToPng(svg);
+  };
+
+  const ensureLink = async (): Promise<string> => {
+    if (link) return link;
+    const image = await png();
+    const { id } = await create.mutateAsync({ siteId, spec, image } as never);
+    setShares((current) => ({ ...current, [key]: id }));
+    return `${settings.shareOrigin}/s/${id}`;
+  };
+
+  const share = async (network: Network) => {
+    try {
+      if (network === "instagram") {
+        const image = await png();
+        const file = dataUrlToFile(image, fileName);
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file], text });
+          return;
+        }
+        download(image, fileName);
+        toast({ title: m("downloaded"), description: m("instagramHint") });
+        return;
+      }
+      // Opened now, while the click still counts, then pointed at the share page once the link exists.
+      const opened = window.open("", "_blank");
+      const url = await ensureLink();
+      if (opened) opened.location.href = intent(network, url, text);
+      else window.location.href = intent(network, url, text);
+    } catch (error) {
+      if ((error as { name?: string }).name !== "AbortError") toast({ title: errorMessage(error) });
+    }
+  };
+
+  const copyLink = async () => {
+    try {
+      const url = await ensureLink();
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+      toast({ title: m("copied"), description: url });
+    } catch (error) {
+      toast({ title: errorMessage(error) });
+    }
+  };
+
+  const ready = svg !== null;
+  return (
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())} title={m("title", { name: widgetName(spec.kind) })} width={480}>
+      <div className="-mx-5 -mt-3 grid place-items-center bg-well-2 px-5 py-5">
+        {preview ? <img src={preview} alt="" width={300} height={300} className="size-[300px] rounded-[14px] shadow-[0_0_0_1px_rgb(28_27_25/0.07),0_14px_30px_-18px_rgb(28_27_25/0.35)]" /> : <Skeleton className="size-[300px] rounded-[14px]" />}
+      </div>
+      <div className="pt-1.5">
+        <WidgetOptions spec={spec} onChange={setSpec} variant="share" />
+      </div>
+      {canAdmin ? null : <Notice className="mt-2">{m("adminOnly")}</Notice>}
+      <div className="mt-2 grid grid-cols-6 gap-1 pt-2">
+        {NETWORKS.map((network) => (
+          <button key={network.id} type="button" disabled={!ready || !canAdmin} onClick={() => void share(network.id)} className="grid justify-items-center gap-1.5 rounded-lg py-1 text-11.5 text-mute outline-none hover:text-ink focus-visible:shadow-focus disabled:opacity-45">
+            <span className={`grid size-11 place-items-center rounded-full text-14 font-bold text-white ${network.style}`}>{network.mark}</span>
+            {network.label}
+          </button>
+        ))}
+        <button type="button" disabled={!ready} onClick={() => void png().then((image) => download(image, fileName), (error: unknown) => toast({ title: errorMessage(error) }))} className="grid justify-items-center gap-1.5 rounded-lg py-1 text-11.5 text-mute outline-none hover:text-ink focus-visible:shadow-focus disabled:opacity-45">
+          <span className="grid size-11 place-items-center rounded-full bg-well text-ink-2">
+            <Icon icon={Download04Icon} size={18} />
+          </span>
+          {m("download")}
+        </button>
+      </div>
+      <div className="mt-3 flex gap-2 pb-2">
+        <div className="flex h-9 min-w-0 flex-1 items-center truncate rounded-lg bg-well px-3 font-mono text-12.5 text-ink-2">{link ?? <span className="font-sans text-mute-2">{m("linkPlaceholder")}</span>}</div>
+        <Button variant="primary" size="md" icon={copied ? CheckIcon : Copy01Icon} loading={create.isPending} disabled={!ready || !canAdmin} onClick={() => void copyLink()}>
+          {copied ? m("copied") : m("copyLink")}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

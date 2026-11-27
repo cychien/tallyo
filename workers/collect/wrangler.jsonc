@@ -5,7 +5,7 @@
   "compatibility_date": "2026-10-01",
   "routes": [{ "pattern": "t.gettallyo.com", "custom_domain": true }],
   // The built browser script (pnpm build:script) is served as /t.js by Workers Assets.
-  "assets": { "directory": "./public", "run_worker_first": ["/e", "/v1/*"] },
+  "assets": { "directory": "./public", "run_worker_first": ["/e", "/v1/*", "/w/*"] },
   // No placement hint: this Worker must run at the visitor's edge (A1).
   "kv_namespaces": [{ "binding": "EDGE_CONFIG", "id": "44b6fc10c80f4a95a7ea842d5d20cf62" }],
   "queues": { "producers": [{ "binding": "EVENTS", "queue": "tallyo-events" }] },
