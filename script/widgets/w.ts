@@ -30,9 +30,11 @@ function themeOf(element: Element): "light" | "dark" {
   return "light";
 }
 
-async function load(id: string): Promise<WidgetPayload | null> {
+/** The payload, or how long to wait before asking again: a minute when busy, five when the widget is gone. */
+async function load(id: string): Promise<WidgetPayload | number> {
   const response = await fetch(`${ORIGIN}/w/${id}?path=${encodeURIComponent(location.pathname)}`, { credentials: "omit" });
-  return response.ok ? ((await response.json()) as WidgetPayload) : null;
+  if (response.ok) return (await response.json()) as WidgetPayload;
+  return response.status === 404 ? 5 * 60_000 : 60_000;
 }
 
 function mount(host: HTMLElement): void {
@@ -46,8 +48,8 @@ function mount(host: HTMLElement): void {
   root.append(style, content);
   let last = "";
   const draw = async () => {
-    const payload = await load(id).catch(() => null);
-    if (payload) {
+    const payload = await load(id).catch(() => 60_000);
+    if (typeof payload !== "number") {
       const html = renderWidget(payload, {
         locale: locale(),
         theme: themeOf(host),
@@ -62,7 +64,7 @@ function mount(host: HTMLElement): void {
       }
       window.setTimeout(draw, Math.max(30, EDGE_TTL_SECONDS[payload.kind]) * 1000);
     } else {
-      window.setTimeout(draw, 5 * 60_000);
+      window.setTimeout(draw, payload);
     }
   };
   void draw();

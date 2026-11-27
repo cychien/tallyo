@@ -73,7 +73,8 @@ async function map(options: WidgetOptionsByKind["map"], context: WidgetDataConte
   const rows = await ranking(context, range, "country", "visitors", 250);
   const sum = rows.reduce((total, row) => total + row.count, 0);
   const countries: CountryShare[] = rows.map((row) => ({ code: row.value, visitors: row.count, share: sum > 0 ? row.count / sum : 0 }));
-  const world = rows.some((row) => row.value !== "TW");
+  // No visitors yet draws the empty world map; only an all-Taiwan audience gets the Taiwan map.
+  const world = rows.length === 0 || rows.some((row) => row.value !== "TW");
   if (world) return { world: true, countries: countries.slice(0, 12), countryCount: rows.length, cities: [] };
   const cityRows = await ranking(context, range, "city", "visitors", 8, [{ dimension: "country", op: "is", values: ["TW"] }] as never);
   const citySum = cityRows.reduce((total, row) => total + row.count, 0);

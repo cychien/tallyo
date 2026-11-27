@@ -1,15 +1,14 @@
 import { useActionMutation, useActionQuery } from "@parlor/client/react";
-import { CheckIcon, Copy01Icon, Download04Icon } from "@hugeicons/core-free-icons";
+import { CheckIcon, Download04Icon, Facebook01Icon, InstagramIcon, LineIcon, Link01Icon, NewTwitterIcon, ThreadsIcon } from "@hugeicons/core-free-icons";
 import { keepPreviousData } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { EmbedSettings } from "../../../actions/embeds.js";
 import type { WidgetLocale } from "../../../embeds/render.js";
 import { shareCardSvg } from "../../../embeds/share-card.js";
 import type { WidgetPayload, WidgetSpec } from "../../../embeds/types.js";
-import { Icon } from "../../components/icon.js";
-import { Button } from "../../components/ui/button.js";
-import { Notice, Skeleton } from "../../components/ui/feedback.js";
+import { Icon, type IconData } from "../../components/icon.js";
+import { Notice } from "../../components/ui/feedback.js";
 import { Dialog } from "../../components/ui/overlay.js";
 import { toast } from "../../components/ui/toast.js";
 import { locale, messages } from "../../i18n/index.js";
@@ -17,40 +16,39 @@ import { errorMessage } from "../../lib/format.js";
 import { dataUrlToFile, download, markDataUrl, svgToPng } from "./image.js";
 import { widgetName } from "./labels.js";
 import { WidgetOptions } from "./options.js";
+import { PreviewLoading } from "./preview-loading.js";
 
 const m = messages({
   "zh-TW": {
     title: "分享{name}",
-    download: "下載圖片",
+    download: "下載",
     copyLink: "複製連結",
-    copied: "已複製連結",
+    copied: "已複製",
     text: "{site} 的即時數據",
     downloaded: "已下載圖片",
     instagramHint: "打開 Instagram 選這張圖發佈就行。",
     adminOnly: "只有管理員可以分享，因為它會公開網站的數字。",
-    linkPlaceholder: "分享時會產生連結",
   },
   en: {
     title: "Share {name}",
     download: "Download",
     copyLink: "Copy link",
-    copied: "Link copied",
+    copied: "Copied",
     text: "{site}, live",
     downloaded: "Image downloaded",
     instagramHint: "Open Instagram and post this image.",
     adminOnly: "Only admins can share, since it publishes the site's numbers.",
-    linkPlaceholder: "Sharing makes a link",
   },
 });
 
 type Network = "threads" | "instagram" | "line" | "facebook" | "x";
 
-const NETWORKS: readonly { readonly id: Network; readonly label: string; readonly mark: ReactNode; readonly style: string }[] = [
-  { id: "threads", label: "Threads", mark: "@", style: "bg-black" },
-  { id: "instagram", label: "Instagram", mark: "IG", style: "bg-[radial-gradient(circle_at_30%_110%,#fdcb52_0,#f2563a_40%,#c13584_65%,#5b51d8_100%)]" },
-  { id: "line", label: "LINE", mark: <span className="text-10.5">LINE</span>, style: "bg-[#06c755]" },
-  { id: "facebook", label: "Facebook", mark: "f", style: "bg-[#1877f2]" },
-  { id: "x", label: "X", mark: "X", style: "bg-[#111]" },
+const NETWORKS: readonly { readonly id: Network; readonly label: string; readonly icon: IconData; readonly style: string }[] = [
+  { id: "threads", label: "Threads", icon: ThreadsIcon, style: "bg-black" },
+  { id: "instagram", label: "Instagram", icon: InstagramIcon, style: "bg-[radial-gradient(circle_at_30%_110%,#fdcb52_0,#f2563a_40%,#c13584_65%,#5b51d8_100%)]" },
+  { id: "line", label: "LINE", icon: LineIcon, style: "bg-[#06c755]" },
+  { id: "facebook", label: "Facebook", icon: Facebook01Icon, style: "bg-[#1877f2]" },
+  { id: "x", label: "X", icon: NewTwitterIcon, style: "bg-[#111]" },
 ];
 
 function intent(network: Exclude<Network, "instagram">, url: string, text: string): string {
@@ -147,34 +145,37 @@ export function ShareDialog({
   };
 
   const ready = svg !== null;
+  const tile = "grid justify-items-center gap-1 rounded-lg py-1 text-11 text-mute outline-none transition-colors hover:text-ink focus-visible:shadow-focus disabled:opacity-45";
   return (
-    <Dialog open onOpenChange={(open) => (open ? null : onClose())} title={m("title", { name: widgetName(spec.kind) })} width={480}>
-      <div className="-mx-5 -mt-3 grid place-items-center bg-well-2 px-5 py-5">
-        {preview ? <img src={preview} alt="" width={300} height={300} className="size-[300px] rounded-[14px] shadow-[0_0_0_1px_rgb(28_27_25/0.07),0_14px_30px_-18px_rgb(28_27_25/0.35)]" /> : <Skeleton className="size-[300px] rounded-[14px]" />}
+    <Dialog open onOpenChange={(open) => (open ? null : onClose())} title={m("title", { name: widgetName(spec.kind) })} width={440}>
+      <div className="-mx-5 -mt-3 grid h-[296px] place-items-center bg-well-2">
+        {preview ? <img src={preview} alt="" width={256} height={256} className="size-64 rounded-xl shadow-[0_0_0_1px_rgb(28_27_25/0.07),0_14px_30px_-18px_rgb(28_27_25/0.35)]" /> : <PreviewLoading />}
       </div>
       <div className="pt-1.5">
         <WidgetOptions spec={spec} onChange={setSpec} variant="share" />
       </div>
       {canAdmin ? null : <Notice className="mt-2">{m("adminOnly")}</Notice>}
-      <div className="mt-2 grid grid-cols-6 gap-1 pt-2">
+      <div className="mt-1 grid grid-cols-7 gap-0.5 border-t border-line-2 pt-3 pb-2">
         {NETWORKS.map((network) => (
-          <button key={network.id} type="button" disabled={!ready || !canAdmin} onClick={() => void share(network.id)} className="grid justify-items-center gap-1.5 rounded-lg py-1 text-11.5 text-mute outline-none hover:text-ink focus-visible:shadow-focus disabled:opacity-45">
-            <span className={`grid size-11 place-items-center rounded-full text-14 font-bold text-white ${network.style}`}>{network.mark}</span>
+          <button key={network.id} type="button" disabled={!ready || !canAdmin} onClick={() => void share(network.id)} className={tile}>
+            <span className={`grid size-9 place-items-center rounded-full text-white ${network.style}`}>
+              <Icon icon={network.icon} size={17} />
+            </span>
             {network.label}
           </button>
         ))}
-        <button type="button" disabled={!ready} onClick={() => void png().then((image) => download(image, fileName), (error: unknown) => toast({ title: errorMessage(error) }))} className="grid justify-items-center gap-1.5 rounded-lg py-1 text-11.5 text-mute outline-none hover:text-ink focus-visible:shadow-focus disabled:opacity-45">
-          <span className="grid size-11 place-items-center rounded-full bg-well text-ink-2">
-            <Icon icon={Download04Icon} size={18} />
+        <button type="button" disabled={!ready || !canAdmin} onClick={() => void copyLink()} className={tile}>
+          <span className="grid size-9 place-items-center rounded-full bg-well text-ink-2">
+            <Icon icon={copied ? CheckIcon : Link01Icon} size={17} />
+          </span>
+          {copied ? m("copied") : m("copyLink")}
+        </button>
+        <button type="button" disabled={!ready} onClick={() => void png().then((image) => download(image, fileName), (error: unknown) => toast({ title: errorMessage(error) }))} className={tile}>
+          <span className="grid size-9 place-items-center rounded-full bg-well text-ink-2">
+            <Icon icon={Download04Icon} size={17} />
           </span>
           {m("download")}
         </button>
-      </div>
-      <div className="mt-3 flex gap-2 pb-2">
-        <div className="flex h-9 min-w-0 flex-1 items-center truncate rounded-lg bg-well px-3 font-mono text-12.5 text-ink-2">{link ?? <span className="font-sans text-mute-2">{m("linkPlaceholder")}</span>}</div>
-        <Button variant="primary" size="md" icon={copied ? CheckIcon : Copy01Icon} loading={create.isPending} disabled={!ready || !canAdmin} onClick={() => void copyLink()}>
-          {copied ? m("copied") : m("copyLink")}
-        </Button>
       </div>
     </Dialog>
   );

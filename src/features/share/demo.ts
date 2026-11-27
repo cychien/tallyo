@@ -1,3 +1,5 @@
+import { useEffect, useMemo, useState } from "react";
+
 import { DEFAULT_OPTIONS, type WidgetData, type WidgetKind, type WidgetPayload } from "../../../embeds/types.js";
 
 /**
@@ -37,6 +39,8 @@ function sample(kind: WidgetKind, now: Date): WidgetData {
           { type: "total", count: 38, product: "冬季香氛禮盒" },
           { type: "goal", at: new Date(now.getTime() - 5 * 60_000).toISOString(), city: "Taipei", goal: "訂閱電子報" },
           { type: "purchase", at: new Date(now.getTime() - 0.15 * HOUR_MS).toISOString(), city: "Kaohsiung", product: "木質調蠟燭" },
+          { type: "goal", at: new Date(now.getTime() - 0.2 * HOUR_MS).toISOString(), city: "Tainan", goal: "預約體驗" },
+          { type: "purchase", at: new Date(now.getTime() - 0.3 * HOUR_MS).toISOString(), city: "Hsinchu", product: "陶瓷擴香石" },
         ],
       };
     case "summary":
@@ -56,4 +60,28 @@ function sample(kind: WidgetKind, now: Date): WidgetData {
 
 export function samplePayload(kind: WidgetKind, site: { readonly name: string; readonly domain: string }, accent: string, now: Date): WidgetPayload {
   return { kind, options: DEFAULT_OPTIONS[kind], data: sample(kind, now), site, accent } as WidgetPayload;
+}
+
+
+/** Seconds between a live sample's steps. */
+const STEP_MS: Partial<Record<WidgetKind, number>> = { online: 1600 };
+
+/** The sample for a gallery card: the online count drifts like the real widget (the feed moves by itself). */
+export function useLiveSample(kind: WidgetKind, site: WidgetPayload["site"], accent: string): WidgetPayload {
+  const base = useMemo(() => samplePayload(kind, site, accent, new Date()), [kind, site, accent]);
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const every = STEP_MS[kind];
+    if (!every || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setStep((current) => current + 1), every);
+    return () => window.clearInterval(timer);
+  }, [kind]);
+  if (step === 0) return base;
+  const wave = (n: number) => Math.sin(n * 1.7) + Math.sin(n * 0.6);
+  switch (base.kind) {
+    case "online":
+      return { ...base, data: { visitors: Math.max(12, Math.round(23 + wave(step) * 3)) } };
+    default:
+      return base;
+  }
 }

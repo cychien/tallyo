@@ -11,7 +11,7 @@ describe("shareCardSvg", () => {
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="1080" height="1080"/);
     expect(svg).toContain("森森&lt;選物&gt;");
     expect(svg).toContain(">senlife.tw<");
-    expect(svg).toContain('fill="#8A5A3B" font-size="200" font-weight="600" letter-spacing="-6">9,842<');
+    expect(svg).toContain('fill="#8A5A3B" font-size="190" font-weight="600" letter-spacing="-5.7">9,842<');
     expect(svg).toContain(">台中<");
     expect(svg).toContain(">threads.net<");
   });

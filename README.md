@@ -60,7 +60,11 @@ demo's rule: no request from a page reaches the app directly.
 - It reads `t.gettallyo.com/w/<id>`: the collect Worker answers from the edge cache, shared by all visitors
   (30 s for live widgets, an hour for the rest, per page only for an online widget counting one page), and a
   miss calls the app's `GET /_parlor/tallyo/embeds/<id>` with `EMBED_TOKEN`. That request has no session, so
-  the app serves it without an account's Durable Object.
+  the app serves it without an account's Durable Object. Misses are rate limited per visitor and in total
+  (`WIDGET_*_LIMIT`); cached answers never are.
+- The app publishes each embed to the edge KV (`emb:<id>`, its accent) when it is created and when the site's
+  accent changes. The collect Worker answers an id missing there with a 404 without asking the app, and draws
+  every answer in the KV's accent, so a new color shows within about a minute whatever the data's cache time.
 - A share link (`share_links`) keeps the 1:1 card the browser drew (`embeds/share-card.ts`, an SVG turned into a
   PNG) as a data URL; `gettallyo.com/s/<id>` is the website Worker's page for it, whose Open Graph image is that
   card, cached at the edge and read from the app's `/_parlor/tallyo/shares/<id>` with the same token.

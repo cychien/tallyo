@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { FeedGoal } from "../analytics/index.js";
 import { widgetData } from "../embeds/data.js";
 import { accentSchema, specKey, widgetSpecSchema } from "../embeds/options.js";
-import { DEFAULT_ACCENT, type WidgetPayload, type WidgetSpec } from "../embeds/types.js";
+import { DEFAULT_ACCENT, embedConfigKey, type EmbedEdgeConfig, type WidgetPayload, type WidgetSpec } from "../embeds/types.js";
 import { embeds, goals, shareLinks, sites } from "../schema/index.js";
 import { type EmbedId, embedIdSchema, formatScope, type GoalId, newId, type OrgScope, parseScope, resolveSite, type ShareId, type SiteHandle, siteIdSchema } from "../tenancy/index.js";
 import { type SiteContext, siteAction } from "./define.js";
@@ -51,6 +51,12 @@ function callerOf(ctx: SiteContext): string {
 async function accentOf(db: Database, site: SiteHandle): Promise<string> {
   const [row] = await db.select({ accent: sites.embedAccent }).from(sites).where(eq(sites.id, site.id)).limit(1);
   return row?.accent ?? DEFAULT_ACCENT;
+}
+
+/** Writes the embeds' edge configs (embedConfigKey); the collect Worker answers only ids it finds there. */
+async function publishEmbeds(ids: readonly string[], accent: string): Promise<void> {
+  const config = JSON.stringify({ v: 1, accent } satisfies EmbedEdgeConfig);
+  await Promise.all(ids.map((id) => platform().edge.put(embedConfigKey(id), config)));
 }
 
 async function liveGoals(db: Database, site: SiteHandle): Promise<readonly FeedGoal[]> {
@@ -124,6 +130,11 @@ export const embedActions = {
     writes: [sites],
     run: async ({ accent }, { db, site }): Promise<EmbedSettings> => {
       await db.update(sites).set({ embedAccent: accent }).where(eq(sites.id, site.id));
+      const placed = await db
+        .select({ id: embeds.id })
+        .from(embeds)
+        .where(and(eq(embeds.scope, formatScope({ kind: "org", orgId: site.orgId })), eq(embeds.siteId, site.id), isNull(embeds.revokedAt)));
+      await publishEmbeds(placed.map((row) => row.id), accent);
       return settingsOf(site, accent);
     },
   }),
@@ -154,6 +165,7 @@ export const embedActions = {
         .limit(1);
       if (existing[0]) {
         await ctx.db.update(embeds).set({ revokedAt: null }).where(eq(embeds.id, existing[0].id));
+        await publishEmbeds([existing[0].id], await accentOf(ctx.db, ctx.site));
         return { id: existing[0].id as EmbedId };
       }
       const id = newId("embed");
@@ -166,7 +178,9 @@ export const embedActions = {
         .from(embeds)
         .where(and(eq(embeds.scope, scopeOf(ctx)), eq(embeds.siteId, ctx.site.id), eq(embeds.specKey, key)))
         .limit(1);
-      return { id: (row?.id ?? id) as EmbedId };
+      const placed = (row?.id ?? id) as EmbedId;
+      await publishEmbeds([placed], await accentOf(ctx.db, ctx.site));
+      return { id: placed };
     },
   }),
 

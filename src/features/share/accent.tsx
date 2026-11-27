@@ -50,7 +50,6 @@ export function AccentPicker({ siteId, accent, onPreview, canAdmin }: { readonly
           <input type="color" aria-label={m("custom")} disabled={!canAdmin} value={value.toLowerCase()} onChange={(event) => pick(event.target.value, 500)} className="absolute inset-0 cursor-[inherit] opacity-0" />
         </label>
       </div>
-      <span className="w-[62px] font-mono text-11.5 text-ink-2">{value}</span>
     </div>
   );
 }

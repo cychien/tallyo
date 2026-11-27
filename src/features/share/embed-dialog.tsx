@@ -1,13 +1,13 @@
 import { useActionMutation, useActionQuery } from "@parlor/client/react";
 import { CheckIcon, Copy01Icon } from "@hugeicons/core-free-icons";
 import { keepPreviousData } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { EmbedSettings } from "../../../actions/embeds.js";
 import type { WidgetPayload, WidgetSpec } from "../../../embeds/types.js";
 import { Button } from "../../components/ui/button.js";
 import { Segmented } from "../../components/ui/choice.js";
-import { CODE, Notice, Skeleton } from "../../components/ui/feedback.js";
+import { CODE, Notice } from "../../components/ui/feedback.js";
 import { Dialog } from "../../components/ui/overlay.js";
 import { toast } from "../../components/ui/toast.js";
 import { messages } from "../../i18n/index.js";
@@ -15,6 +15,7 @@ import { cx } from "../../lib/cx.js";
 import { errorMessage } from "../../lib/format.js";
 import { widgetName } from "./labels.js";
 import { WidgetOptions } from "./options.js";
+import { PreviewLoading } from "./preview-loading.js";
 import { WidgetPreview } from "./widget-preview.js";
 
 const m = messages({
@@ -82,15 +83,26 @@ export function EmbedDialog({
     }
   };
 
-  const shownId = id ?? "emb_••••••••";
+  // The snippet shows the real id: an admin's embed is made as the options settle (copying one again reuses it).
+  useEffect(() => {
+    if (!canAdmin || id) return;
+    const timer = window.setTimeout(() => {
+      create.mutate({ siteId, spec } as never, { onSuccess: (embed) => setCreated({ key, id: (embed as { id: string }).id }) });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [key, canAdmin, id]);
+  const shownId = id ?? "emb_";
+  const payload = data.data as WidgetPayload | undefined;
+  // The preview shows an online widget even while nobody is there, so the owner sees what they place.
+  const preview = payload?.kind === "online" ? { ...payload, options: { ...payload.options, hideWhenEmpty: false } } : payload;
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())} title={m("title", { name: widgetName(spec.kind) })} width={600}>
       <div className="-mx-5 -mt-3">
-        <div className={cx("relative grid min-h-[220px] place-items-center px-5 pt-12 pb-6", theme === "dark" ? "bg-[#141517]" : "bg-[repeating-linear-gradient(135deg,#f6f4ef_0_10px,#f3f1eb_10px_20px)]")}>
+        <div className={cx("relative grid h-[320px] place-items-center overflow-hidden px-5 pt-10", theme === "dark" ? "bg-[repeating-linear-gradient(135deg,#17181b_0_10px,#131416_10px_20px)]" : "bg-[repeating-linear-gradient(135deg,#f6f4ef_0_10px,#f3f1eb_10px_20px)]")}>
           <div className="absolute top-3 left-3.5">
             <Segmented size="sm" label={m("preview")} value={theme} onChange={setTheme} options={[{ value: "light", label: m("light") }, { value: "dark", label: m("dark") }]} />
           </div>
-          {data.data ? <WidgetPreview payload={data.data as WidgetPayload} theme={theme} /> : <Skeleton className="h-40 w-[300px] rounded-xl" />}
+          {preview ? <WidgetPreview payload={preview} theme={theme} /> : <PreviewLoading dark={theme === "dark"} />}
         </div>
       </div>
       <div className="pt-1.5">

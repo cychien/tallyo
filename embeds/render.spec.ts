@@ -24,6 +24,7 @@ describe("renderWidget", () => {
     });
     const withCity = renderWidget(feed(true), options);
     expect(withCity).toContain("台中的顧客買了《冬季香氛禮盒》<small>2 分鐘前</small>");
+    expect(withCity).toContain('class="ticker still"');
     expect(withCity).toContain("有訪客完成了「訂閱電子報」<small>1 小時前</small>");
     expect(renderWidget(feed(false), options)).toContain("有顧客買了《冬季香氛禮盒》");
     expect(renderWidget(feed(true), { ...options, locale: "en" })).toContain("Someone in Taichung bought 冬季香氛禮盒");
@@ -40,5 +41,16 @@ describe("heatLevels", () => {
   test("cells are graded by the quartiles of active days, so one spike does not wash out the rest", () => {
     const level = heatLevels([0, 1, 2, 3, 4, 5, 6, 7, 8, 200]);
     expect([0, 1, 3, 5, 7, 200].map(level)).toEqual([0, 1, 1, 2, 3, 4]);
+  });
+});
+
+describe("feed ticker", () => {
+  test("more items than three move up one row at a time and loop", () => {
+    const items = Array.from({ length: 5 }, (_, index) => ({ type: "goal" as const, at: "2026-11-27T09:00:00Z", city: null, goal: `目標${index}` }));
+    const html = renderWidget({ kind: "feed", options: { types: ["goal"], city: false }, data: { items }, site, accent: "#2F6B55" }, options);
+    expect(html).toContain("@keyframes tly-feed-5{0.00%,16.40%{transform:translateY(-0px)}20.00%,36.40%{transform:translateY(-48px)}");
+    expect(html).toContain("100%{transform:translateY(-240px)}");
+    expect(html).toContain("animation:tly-feed-5 15s");
+    expect(html.match(/class="row"/g)).toHaveLength(8);
   });
 });

@@ -50,9 +50,18 @@ describe("embeds", () => {
     const again = await owner.call("createEmbed", { siteId, spec: { kind: "dashboard", options: { metrics: ["visitors", "revenue"], range: "30d" } } });
     const other = await owner.call("createEmbed", { siteId, spec: { kind: "dashboard", options: { range: "7d", metrics: ["visitors", "revenue"] } } });
     expect(first.id).toMatch(/^emb_[A-Za-z0-9]{16}$/);
+    expect(JSON.parse(app.kv.get(`emb:${first.id}`)!)).toEqual({ v: 1, accent: "#8A5A3B" });
     expect(again.id).toBe(first.id);
     expect(other.id).not.toBe(first.id);
     await expect(app.as("vera", orgId).call("createEmbed", { siteId, spec: { kind: "pulse", options: { range: "30m", metric: "views" } } })).rejects.toMatchObject({ code: "not_found" });
+  });
+
+  test("a new accent is published to every placed embed at once, so the edge draws it without waiting for the cache", async () => {
+    const owner = app.as("olivia", orgId);
+    const { id } = await owner.call("createEmbed", { siteId, spec: { kind: "heatmap", options: { range: "26w", metric: "visitors" } } });
+    await owner.call("setEmbedAccent", { siteId, accent: "#3F6FB5" });
+    expect(JSON.parse(app.kv.get(`emb:${id}`)!)).toEqual({ v: 1, accent: "#3F6FB5" });
+    await owner.call("setEmbedAccent", { siteId, accent: "#8A5A3B" });
   });
 
   test("the public route answers an embed's payload with how long the edge may keep it, only with the token", async () => {

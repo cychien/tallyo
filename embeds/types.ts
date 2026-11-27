@@ -95,6 +95,20 @@ export type WidgetPayload = {
 
 export const DEFAULT_ACCENT = "#2F6B55";
 
+/**
+ * What the app publishes to the edge KV for each embed (`emb:<id>`): the collect Worker answers
+ * an id without it at the edge, without asking the app, and draws every answer in its accent, so a
+ * color change shows within the KV's minute instead of when the cached data expires.
+ */
+export interface EmbedEdgeConfig {
+  readonly v: 1;
+  readonly accent: string;
+}
+
+export function embedConfigKey(id: string): string {
+  return `emb:${id}`;
+}
+
 /** Seconds the edge may share one answer: live widgets update quickly, the rest hourly. */
 export const EDGE_TTL_SECONDS: { readonly [K in WidgetKind]: number } = {
   online: 30,

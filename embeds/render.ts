@@ -41,7 +41,7 @@ const TEXT = {
     metricRevenue: "營收",
     metricConversion: "轉換率",
     metricPageviews: "瀏覽次數",
-    feedTitle: "剛剛在這裡發生",
+    feedTitle: "剛剛這裡發生",
     feedPurchase: "{city}的顧客買了《{product}》",
     feedPurchaseNoProduct: "{city}的顧客完成了一筆訂單",
     feedTotal: "過去 24 小時有 {n} 人買了這個",
@@ -54,6 +54,8 @@ const TEXT = {
     hoursAgo: "{n} 小時前",
     daysAgo: "{n} 天前",
     feedEmpty: "還沒有新的動態",
+    noData: "這段期間還沒有資料",
+    noDataHint: "網站有人造訪後，這裡就會出現數字",
     summaryVisitors: "人來過這個網站",
     summaryPageviews: "次瀏覽",
     summaryOrders: "筆訂單",
@@ -106,6 +108,8 @@ const TEXT = {
     hoursAgo: "{n} h ago",
     daysAgo: "{n} d ago",
     feedEmpty: "Nothing new yet",
+    noData: "No data in this period yet",
+    noDataHint: "Numbers show here once people visit the site",
     summaryVisitors: "people visited this site",
     summaryPageviews: "pageviews",
     summaryOrders: "orders",
@@ -184,6 +188,26 @@ function mark(options: RenderOptions, extra = ""): string {
   return `<a class="by${extra}" href="${escapeHtml(options.homeUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(options.markUrl)}" alt="" width="12" height="12">Tallyo</a>`;
 }
 
+/** Whether a payload has nothing to draw: its chart would be an empty frame, so a calm empty state takes its place. */
+export function isEmptyPayload(payload: WidgetPayload): boolean {
+  switch (payload.kind) {
+    case "online":
+      return false;
+    case "pulse":
+      return payload.data.total === 0;
+    case "map":
+      return payload.data.countries.length === 0;
+    case "dashboard":
+      return payload.options.metrics.every((metric) => !payload.data.values[metric]);
+    case "feed":
+      return payload.data.items.length === 0;
+    case "summary":
+      return payload.data.total === 0;
+    case "heatmap":
+      return payload.data.total === 0;
+  }
+}
+
 /** The widget's HTML; an online widget with nobody there and `hideWhenEmpty` renders nothing. */
 export function renderWidget(payload: WidgetPayload, options: RenderOptions): string {
   const body = renderBody(payload, options);
@@ -224,8 +248,9 @@ function renderBody(payload: WidgetPayload, options: RenderOptions): string {
       return `<div class="card dash"><div class="head spread"><span>${escapeHtml(payload.site.name)}</span><span class="muted">${t(locale, rangeKey(payload.options.range))}</span></div><div class="metrics" style="grid-template-columns:repeat(${Math.min(payload.options.metrics.length, 3)},1fr)">${cells}</div>${sparkline(series)}<div class="foot">${mark(options)}</div></div>`;
     }
     case "feed": {
-      const rows = payload.data.items.slice(0, 3).map((item) => feedRow(item, payload.options.city, options)).join("");
-      return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div><div class="rows">${rows || `<p class="muted empty">${t(locale, "feedEmpty")}</p>`}</div><div class="foot">${mark(options)}</div></div>`;
+      const items = payload.data.items.slice(0, 6);
+      if (items.length === 0) return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div><p class="muted empty">${t(locale, "feedEmpty")}</p><div class="foot">${mark(options)}</div></div>`;
+      return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div>${feedTicker(items, payload.options.city, options)}<div class="foot">${mark(options)}</div></div>`;
     }
     case "summary": {
       const { data } = payload;
@@ -265,6 +290,31 @@ export function feedParts(item: FeedItem, showCity: boolean, locale: WidgetLocal
     case "pageview":
       return { icon: "●", text: withWho(t(locale, "feedPageview", { city: "\u0000", path: item.path }), who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
   }
+}
+
+const FEED_ROW_PX = 48;
+const FEED_VISIBLE = 3;
+/** Seconds each item holds before the list moves up by one. */
+const FEED_HOLD_SECONDS = 3;
+
+/**
+ * The feed as a message list moving up: three rows show, and every few seconds the list slides up
+ * one row, the next item rising in from below and the top one fading out under the mask, looping
+ * through the items. Three or fewer items stand still.
+ */
+function feedTicker(items: readonly FeedItem[], showCity: boolean, options: RenderOptions): string {
+  const rows = items.map((item) => feedRow(item, showCity, options));
+  if (items.length <= FEED_VISIBLE) return `<div class="ticker still"><div class="track">${rows.join("")}</div></div>`;
+  const n = items.length;
+  const name = `tly-feed-${n}`;
+  const frames = Array.from({ length: n }, (_, index) => {
+    const start = (index / n) * 100;
+    const hold = ((index + 0.82) / n) * 100;
+    return `${start.toFixed(2)}%,${hold.toFixed(2)}%{transform:translateY(-${index * FEED_ROW_PX}px)}`;
+  }).join("");
+  const keyframes = `@keyframes ${name}{${frames}100%{transform:translateY(-${n * FEED_ROW_PX}px)}}`;
+  const track = [...rows, ...rows.slice(0, FEED_VISIBLE)].join("");
+  return `<style>${keyframes}</style><div class="ticker"><div class="track" style="animation:${name} ${n * FEED_HOLD_SECONDS}s cubic-bezier(.6,0,.2,1) infinite">${track}</div></div>`;
 }
 
 function feedRow(item: FeedItem, showCity: boolean, options: RenderOptions): string {
@@ -328,8 +378,10 @@ function renderMap(payload: Extract<WidgetPayload, { kind: "map" }>, options: Re
     })
     .join("");
   const titleKey: TextKey = range === "today" ? "mapToday" : range === "7d" ? "map7d" : "map30d";
-  const list = payload.options.ranking ? `<div class="rank">${data.countries.slice(0, 4).map((country) => `<span>${escapeHtml(countryLabel(locale, country.code))} <em>${percent(country.share)}</em></span>`).join("")}</div>` : "";
-  return `<div class="card map world"><div class="head">${t(locale, titleKey, { n: data.countryCount })}</div><svg viewBox="0 0 ${width} ${height}"><g class="land">${land}</g><g class="pts">${blips}</g></svg>${list}<div class="foot">${mark(options)}</div></div>`;
+  const list = payload.options.ranking && data.countries.length > 0 ? `<div class="rank">${data.countries.slice(0, 4).map((country) => `<span>${escapeHtml(countryLabel(locale, country.code))} <em>${percent(country.share)}</em></span>`).join("")}</div>` : "";
+  // No visitors yet: the world map alone, without a "0 countries" title.
+  const title = data.countries.length > 0 ? `<div class="head">${t(locale, titleKey, { n: data.countryCount })}</div>` : "";
+  return `<div class="card map world">${title}<svg viewBox="0 0 ${width} ${height}"><g class="land">${land}</g><g class="pts">${blips}</g></svg>${list}<div class="foot">${mark(options)}</div></div>`;
 }
 
 function renderHeatmap(payload: Extract<WidgetPayload, { kind: "heatmap" }>, options: RenderOptions): string {
@@ -365,8 +417,8 @@ export function formatDay(locale: WidgetLocale, date: string): string {
 /** The widget styles, for the shadow root. `--accent` comes from the payload; `.dark` follows the page. */
 export const WIDGET_CSS = `
 :host{all:initial;display:block}
-.tly{--bg:#fff;--ink:#1c1b19;--ink2:#3a3833;--mute:#6b6860;--faint:#a3a098;--line:#eceae5;--well:#eeece7;--shadow:0 0 0 1px rgba(28,27,25,.08),0 6px 18px -8px rgba(28,27,25,.16);--acc:var(--accent);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
-.tly.dark{--bg:#1f2023;--ink:#edebe6;--ink2:#d9d6cf;--mute:#a9a69e;--faint:#77746d;--line:#303236;--well:#2b2d31;--shadow:0 0 0 1px rgba(255,255,255,.08),0 6px 18px -8px rgba(0,0,0,.5);--acc:color-mix(in srgb,var(--accent) 62%,#fff)}
+.tly{--bg:#fff;--ink:#1c1b19;--ink2:#3a3833;--mute:#5f5c55;--faint:#8c8981;--line:#eceae5;--well:#eeece7;--shadow:0 0 0 1px rgba(28,27,25,.08),0 6px 18px -8px rgba(28,27,25,.16);--acc:var(--accent);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.tly.dark{--bg:#25272b;--ink:#f4f2ee;--ink2:#e4e1da;--mute:#c2bfb7;--faint:#9a978f;--line:#393b40;--well:#34363b;--shadow:0 0 0 1px rgba(255,255,255,.08),0 6px 18px -8px rgba(0,0,0,.5);--acc:color-mix(in srgb,var(--accent) 62%,#fff)}
 .tly *{box-sizing:border-box}
 .card{background:var(--bg);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 12px;max-width:100%}
 .head{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:var(--mute)}
@@ -414,10 +466,13 @@ export const WIDGET_CSS = `
 .spark .area{fill:var(--acc);fill-opacity:.1}
 .spark .line{fill:none;stroke:var(--acc);stroke-width:1.6}
 .feed{width:300px}
-.rows{display:grid;gap:10px;margin-top:10px}
-.row{display:flex;gap:9px;align-items:flex-start;font-size:12px;color:var(--ink2);line-height:1.4;animation:tly-in .4s ease-out}
-@keyframes tly-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.row small{display:block;font-size:10.5px;color:var(--faint)}
+.ticker{box-sizing:content-box;height:144px;margin-top:0;padding-top:10px;overflow:hidden;mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.35) 10px,#000 22px);-webkit-mask-image:linear-gradient(180deg,transparent 0,rgba(0,0,0,.35) 10px,#000 22px)}
+.ticker.still{mask-image:none;-webkit-mask-image:none}
+.track{will-change:transform}
+@media (prefers-reduced-motion:reduce){.track{animation:none!important}}
+.row{display:flex;gap:10px;align-items:flex-start;height:48px;font-size:12px;color:var(--ink2);line-height:1.4}
+.row>div{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{display:block;margin-top:3px;font-size:10.5px;color:var(--faint)}
 .ic{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--acc) 12%,var(--bg));color:var(--acc)}
 .empty{margin:4px 0;font-size:12px}
 .summary{width:272px}

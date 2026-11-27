@@ -9,5 +9,10 @@
   // No placement hint: this Worker must run at the visitor's edge (A1).
   "kv_namespaces": [{ "binding": "EDGE_CONFIG", "id": "44b6fc10c80f4a95a7ea842d5d20cf62" }],
   "queues": { "producers": [{ "binding": "EVENTS", "queue": "tallyo-events" }] },
+  // 分享與嵌入: only widget reads the edge cache missed count (widgets.ts); a page's own refreshes are hits.
+  "ratelimits": [
+    { "name": "WIDGET_VISITOR_LIMIT", "namespace_id": "4201", "simple": { "limit": 60, "period": 60 } },
+    { "name": "WIDGET_TOTAL_LIMIT", "namespace_id": "4202", "simple": { "limit": 3000, "period": 60 } },
+  ],
   "observability": { "enabled": true }
 }
