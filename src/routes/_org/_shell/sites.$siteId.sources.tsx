@@ -228,7 +228,8 @@ function Sources() {
   const siteRowReport = { kind: "trend", interval: "month", metrics: rankingReport.metrics } as const satisfies QueryInput["report"];
   const siteRow = useSiteReport(siteId, search, siteRowReport, { enabled: grouping && baseline });
   const sitePrevious = usePreviousReport(siteId, search, siteRowReport, grouping && baseline ? siteRow.data : undefined);
-  const summaryMetrics = [...new Set<MetricKey>(["visitors", metric === "visitors" || metric === "revenue_rate" ? "revenue" : metric, "revenue_rate"])];
+  // The totals line: pageviews, visitors (with their share of the site), revenue, and the ranked metric when it is none of those.
+  const summaryMetrics = [...new Set<MetricKey>(["pageviews", "visitors", "revenue", ...(metric === "revenue_rate" ? [] : [metric])])];
   const totals = useSiteReport(siteId, search, { kind: "trend", interval: "month", metrics: [...new Set([...summaryMetrics, metric])].map(metricRefOf) });
   const siteTotals = useSiteReport(siteId, search, { kind: "trend", interval: "month", metrics: ["visitors"] }, { filters: [], enabled: search.filters.length > 0 });
   const totalsData = totals.data as TrendResult | undefined;
@@ -350,10 +351,12 @@ function Sources() {
 
   const summary = totalsData ? (
     <>
+      <b>{formatMetric("pageviews", totalsData.totals.pageviews, currency)}</b> {metricLabel("pageviews", labels)}
+      {" · "}
       {m.rich("visitors", { count: <b>{formatNumber(totalsData.totals.visitors)}</b> })}
       {siteVisitors ? m("share", { percent: formatPercent((totalsData.totals.visitors ?? 0) / siteVisitors) }) : ""}
       {summaryMetrics
-        .filter((key) => key !== "visitors")
+        .filter((key) => key !== "visitors" && key !== "pageviews")
         .map((key, index) => (
           <span key={key}>
             {index === 0 && siteVisitors ? "· " : " · "}

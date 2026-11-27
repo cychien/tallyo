@@ -5,6 +5,7 @@ import { metricLabel } from "../report/metrics.js";
 
 const m = messages({
   "zh-TW": {
+    pageviews: "瀏覽次數",
     visitors: "不重複訪客",
     revenue: "營收",
     paying: "付費數",
@@ -16,8 +17,10 @@ const m = messages({
     bounceHint: "進站後沒有再觸發任何事件就離開的工作階段 ÷ 工作階段",
     deletedGoal: "已刪除的目標",
     visitorsShort: "訪客",
+    pageviewsHint: "真人瀏覽的頁面數，機房與機器人流量不計",
   },
   en: {
+    pageviews: "Pageviews",
     visitors: "Unique visitors",
     revenue: "Revenue",
     paying: "Purchases",
@@ -29,13 +32,15 @@ const m = messages({
     bounceHint: "Sessions that ended with no event after the first ÷ sessions",
     deletedGoal: "Deleted goal",
     visitorsShort: "Visitors",
+    pageviewsHint: "Pages viewed by people; datacenter and bot traffic is left out",
   },
 });
 
-export const KPI_METRICS = ["visitors", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor", "bounce_rate"] as const satisfies readonly MetricKey[];
+export const KPI_METRICS = ["pageviews", "visitors", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor", "bounce_rate"] as const satisfies readonly MetricKey[];
 type KpiMetric = (typeof KPI_METRICS)[number];
 
 const KPI_LABELS: Readonly<Record<KpiMetric, string>> = {
+  pageviews: m("pageviews"),
   visitors: m("visitors"),
   revenue: m("revenue"),
   paying_visitors: m("paying"),
@@ -45,6 +50,7 @@ const KPI_LABELS: Readonly<Record<KpiMetric, string>> = {
 };
 
 export const KPI_HINTS: Readonly<Partial<Record<KpiMetric, string>>> = {
+  pageviews: m("pageviewsHint"),
   paying_visitors: m("payingHint"),
   revenue_rate: m("rateHint"),
   bounce_rate: m("bounceHint"),
@@ -63,6 +69,7 @@ export function overviewLabel(key: MetricKey, goalNames: ReadonlyMap<string, str
 }
 
 export const SOURCE_METRICS: readonly MetricChoice[] = [
+  { key: "pageviews", label: m("pageviews") },
   { key: "visitors", label: m("visitorsShort") },
   { key: "revenue", label: m("revenue") },
   { key: "paying_visitors", label: m("paying") },

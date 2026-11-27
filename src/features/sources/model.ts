@@ -12,15 +12,15 @@ export const PAGE_SIZE = 10;
 export const RANKING_LIMIT = 500;
 
 /** Metrics every row carries, so switching columns never refetches. */
-export const COLUMN_METRICS = ["visitors", "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor", "bounce_rate"] as const satisfies readonly MetricName[];
+export const COLUMN_METRICS = ["pageviews", "visitors", "orders", "revenue", "paying_visitors", "revenue_rate", "revenue_per_visitor", "bounce_rate"] as const satisfies readonly MetricName[];
 export type ColumnMetric = (typeof COLUMN_METRICS)[number];
 /** A goal's completions as a column of its own, picked like any other and sortable. */
 export type GoalColumn = Extract<MetricKey, `goal:${string}:conversions`>;
 export type ColumnKey = ColumnMetric | "change" | "share" | GoalColumn;
-export const COLUMN_ORDER: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate", "bounce_rate", "orders", "revenue", "paying_visitors", "revenue_per_visitor"];
-export const DEFAULT_COLUMNS: readonly ColumnKey[] = ["visitors", "change", "share", "revenue_rate", "bounce_rate"];
+export const COLUMN_ORDER: readonly ColumnKey[] = ["pageviews", "visitors", "change", "share", "revenue_rate", "bounce_rate", "orders", "revenue", "paying_visitors", "revenue_per_visitor"];
+export const DEFAULT_COLUMNS: readonly ColumnKey[] = ["pageviews", "visitors", "change", "share", "revenue_rate", "bounce_rate"];
 
-export const BASE_METRICS = ["revenue", "visitors", "paying_visitors", "revenue_rate"] as const satisfies readonly MetricName[];
+export const BASE_METRICS = ["revenue", "pageviews", "visitors", "paying_visitors", "revenue_rate"] as const satisfies readonly MetricName[];
 
 export function metricOptions(pinnedGoals: readonly string[], labels: MetricLabelContext): readonly { readonly value: MetricKey; readonly label: string }[] {
   const keys: MetricKey[] = [...BASE_METRICS, ...pinnedGoals.flatMap((goal): MetricKey[] => [`goal:${goal}:conversions` as MetricKey, `goal:${goal}:rate` as MetricKey])];

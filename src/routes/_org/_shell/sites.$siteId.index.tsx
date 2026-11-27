@@ -72,8 +72,8 @@ function Overview() {
   const goalNames = new Map(goals.map((goal) => [goal.id as string, goal.name]));
   const pinned = site.pinnedGoals.map((id) => goalMetric(id));
   const tiles = new Set<MetricKey>([...KPI_METRICS, ...pinned]);
-  const [chosenMetric, setMetric] = useState<MetricKey>("visitors");
-  const metric = tiles.has(chosenMetric) ? chosenMetric : "visitors";
+  const [chosenMetric, setMetric] = useState<MetricKey>("pageviews");
+  const metric = tiles.has(chosenMetric) ? chosenMetric : "pageviews";
   const [sourceMetric, setSourceMetric] = useState<MetricKey>("visitors");
   const funnels = reports.filter(isFunnel);
   const [chosenFunnel, setFunnel] = useState<string | null>(null);
@@ -97,7 +97,7 @@ function Overview() {
   const sourceReport = {
     kind: "ranking",
     dimension: "source",
-    metrics: [...new Set<MetricKey>(["visitors", sourceMetric])].map(metricRefOf),
+    metrics: [...new Set<MetricKey>(["pageviews", "visitors", sourceMetric])].map(metricRefOf),
     sort: metricRefOf(sourceMetric),
     limit: 500,
   } as const;

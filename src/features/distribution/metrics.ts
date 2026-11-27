@@ -9,14 +9,14 @@ const m = messages({
 });
 
 /** What a bar card can rank by: counts, money, the paying and bounce rates, then each goal's conversions. */
-export const RANKING_METRICS = ["visitors", "pageviews", "revenue", "paying_visitors", "revenue_rate", "bounce_rate"] as const satisfies readonly MetricName[];
+export const RANKING_METRICS = ["pageviews", "visitors", "revenue", "paying_visitors", "revenue_rate", "bounce_rate"] as const satisfies readonly MetricName[];
 /** The heatmap averages hours, so it offers what adds up across hours: no rates. */
-export const HEATMAP_METRICS = ["visitors", "pageviews", "revenue", "paying_visitors"] as const satisfies readonly MetricName[];
+export const HEATMAP_METRICS = ["pageviews", "visitors", "revenue", "paying_visitors"] as const satisfies readonly MetricName[];
 export const EVENT_METRICS = ["visitors", "events"] as const satisfies readonly MetricName[];
 /** Every count the shares divide by, fetched once as the page's totals. */
 export const TOTAL_METRICS = ["visitors", "pageviews", "events", "revenue", "paying_visitors"] as const satisfies readonly MetricName[];
 /** What a row's tooltip adds beside the ranked metric on the acquisition and geo cards. */
-export const REVENUE_DETAIL = ["visitors", "revenue", "revenue_per_visitor", "revenue_rate"] as const satisfies readonly MetricName[];
+export const REVENUE_DETAIL = ["pageviews", "visitors", "revenue", "revenue_per_visitor", "revenue_rate"] as const satisfies readonly MetricName[];
 
 const GOAL_KEY = /^goal:([^:]+):(conversions|rate)$/;
 

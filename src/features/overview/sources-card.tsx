@@ -23,6 +23,7 @@ const m = messages({
     empty: "這段期間沒有來源資料",
     details: "詳細成效",
     source: "來源",
+    pageviews: "瀏覽次數",
     visitors: "訪客",
     change: "較前期",
     share: "佔比",
@@ -37,6 +38,7 @@ const m = messages({
     empty: "No source data for this period",
     details: "Details",
     source: "Source",
+    pageviews: "Pageviews",
     visitors: "Visitors",
     change: "vs previous",
     share: "Share",
@@ -152,12 +154,14 @@ function SourceTable({
   const rows = sources.rows.slice(0, TOP_SOURCES);
   const showShare = !isRate(metric);
   const before = new Map(previous?.rows.map((row) => [row.value, row.values[metric]]));
+  const showPageviews = metric !== "pageviews";
   const showVisitors = metric !== "visitors";
   return (
     <Table>
       <thead>
         <tr>
           <Th align="left">{m("source")}</Th>
+          {showPageviews ? <Th>{m("pageviews")}</Th> : null}
           {showVisitors ? <Th>{m("visitors")}</Th> : null}
           <Th aria-sort="descending" className="font-medium text-ink">
             <span className="inline-flex items-center gap-0.5">
@@ -181,6 +185,7 @@ function SourceTable({
                   <SourceLabel value={row.value} />
                 </span>
               </Td>
+              {showPageviews ? <Td>{formatMetric("pageviews", row.values.pageviews, currency)}</Td> : null}
               {showVisitors ? <Td>{formatMetric("visitors", row.values.visitors, currency)}</Td> : null}
               <Td className="font-medium">{formatMetric(metric, value, currency)}</Td>
               {comparing ? (

@@ -25,7 +25,7 @@ export const zhTW = {
   "nav.billing": "帳單",
   "metric.visitors": "訪客",
   "metric.sessions": "工作階段",
-  "metric.pageviews": "瀏覽量",
+  "metric.pageviews": "瀏覽次數",
   "metric.orders": "訂單",
   "metric.revenue": "營收",
   "metric.paying_visitors": "付費訪客",

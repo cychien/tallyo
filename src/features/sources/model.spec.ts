@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 
-import { leadingText } from "./model.js";
+import { columnsFor, DEFAULT_COLUMNS, leadingText } from "./model.js";
 
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
@@ -17,5 +17,12 @@ describe("leadingText", () => {
 
   it("needs two values to compare", () => {
     expect(leadingText([0.5, null], percent, false)).toBeNull();
+  });
+});
+
+describe("columns with pageviews", () => {
+  test("pageviews lead the default columns, before visitors, and drop out when they are the ranked metric", () => {
+    expect(columnsFor("revenue", DEFAULT_COLUMNS, true)).toEqual(["pageviews", "visitors", "change", "share", "revenue_rate", "bounce_rate"]);
+    expect(columnsFor("pageviews", DEFAULT_COLUMNS, false)).toEqual(["visitors", "share", "revenue_rate", "bounce_rate"]);
   });
 });

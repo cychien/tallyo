@@ -45,7 +45,7 @@ const m = messages({
 });
 
 /** The numbers every group is read by, the compared metric among them. */
-const TABLE_METRICS: readonly MetricKey[] = ["visitors", "revenue", "revenue_rate", "revenue_per_visitor", "bounce_rate"];
+const TABLE_METRICS: readonly MetricKey[] = ["pageviews", "visitors", "revenue", "revenue_rate", "revenue_per_visitor", "bounce_rate"];
 
 /**
  * Groups of any dimension or combined conditions, side by side: their lines over the range, then

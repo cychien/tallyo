@@ -30,8 +30,8 @@ import { errorMessage } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
 const m = messages({
-  "zh-TW": { title: "數據分佈", totals: "{visitors} 位不重複訪客 · {revenue} 營收" },
-  en: { title: "Breakdown", totals: "{visitors} unique visitors · {revenue} revenue" },
+  "zh-TW": { title: "數據分佈", totals: "{pageviews} 瀏覽次數 · {visitors} 位不重複訪客 · {revenue} 營收" },
+  en: { title: "Breakdown", totals: "{pageviews} pageviews · {visitors} unique visitors · {revenue} revenue" },
 });
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/distribution")({
@@ -171,7 +171,7 @@ function TotalsLine({ totals, stale }: { readonly totals: DistributionPage["tota
   const currency = totals.meta.currency;
   return (
     <span aria-busy={stale || undefined} className={cx("text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", settling(stale))}>
-      {m.rich("totals", { visitors: <b>{formatMetric("visitors", totals.totals.visitors, currency)}</b>, revenue: <b>{formatMetric("revenue", totals.totals.revenue, currency)}</b> })}
+      {m.rich("totals", { pageviews: <b>{formatMetric("pageviews", totals.totals.pageviews, currency)}</b>, visitors: <b>{formatMetric("visitors", totals.totals.visitors, currency)}</b>, revenue: <b>{formatMetric("revenue", totals.totals.revenue, currency)}</b> })}
     </span>
   );
 }

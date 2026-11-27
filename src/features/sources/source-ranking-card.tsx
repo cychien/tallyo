@@ -163,7 +163,10 @@ export function SourceRankingCard({
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const full = compared.size >= MAX_COMPARED;
-  const after = columns.filter((column) => column !== "visitors");
+  // Pageviews and visitors lead, before the ranked metric; every other column follows it.
+  const leads = (column: ColumnKey) => column === "pageviews" || column === "visitors";
+  const lead = columns.filter(leads);
+  const after = columns.filter((column) => !leads(column));
   const sortHeader = (key: SortKey, label: string) => (
     <SortTh key={key} active={sort === key} order={order} onSort={() => onSort(key)}>
       {label}
@@ -279,7 +282,7 @@ export function SourceRankingCard({
                 <Th align="left" className="!pl-0">
                   {noun}
                 </Th>
-                {columns.includes("visitors") ? sortHeader("visitors", columnLabel("visitors")) : null}
+                {lead.map((column) => sortHeader(column, columnLabel(column)))}
                 {sortHeader(metric, metricName)}
                 {after.map((column) => (column === "share" ? <Th key={column}>{columnLabel(column)}</Th> : sortHeader(column, columnLabel(column, labels))))}
               </tr>
@@ -296,7 +299,7 @@ export function SourceRankingCard({
                       <span className="text-13.5 font-medium text-ink">{m("site")}</span>
                     </span>
                   </Td>
-                  {columns.includes("visitors") ? <Td>{formatNumber(baseline.values.visitors ?? 0)}</Td> : null}
+                  {lead.map((column) => cell({ source: "", visitors: baseline.values.visitors ?? 0, few: false, share: baseline.value ? 1 : null, ...baseline }, column, true))}
                   <Td>
                     <b className="font-medium text-ink">{formatMetric(metric, baseline.value, currency)}</b>
                   </Td>
@@ -326,7 +329,7 @@ export function SourceRankingCard({
                         )}
                       </span>
                     </Td>
-                    {columns.includes("visitors") ? <Td>{formatNumber(row.visitors)}</Td> : null}
+                    {lead.map((column) => cell(row, column))}
                     <Td>
                       <b className="font-medium text-ink">{isRate(metric) ? <RateValue text={formatMetric(metric, row.value, currency)} few={row.few} /> : formatMetric(metric, row.value, currency)}</b>
                     </Td>

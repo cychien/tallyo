@@ -40,7 +40,7 @@ export interface CardRanking {
  */
 function rankingQuery(search: ReportSearch, dimension: DimensionName, metric: MetricKey, { detail = "plain", extra = [], limit = 50 }: RankingOptions) {
   const attribution = search.attribution === "first_touch" && !supportsFirstTouch(DIMENSIONS[dimension]) ? "last_non_direct" : search.attribution;
-  const metrics = uniqueMetrics([metric, ...(detail === "revenue" ? REVENUE_DETAIL : ["visitors" as const]), ...extra]);
+  const metrics = uniqueMetrics([metric, ...(detail === "revenue" ? REVENUE_DETAIL : (["pageviews", "visitors"] as const)), ...extra]);
   return { attribution, report: { kind: "ranking", dimension, metrics: metrics.map(metricRef), sort: metricRef(metric), limit } } as const;
 }
 
@@ -77,6 +77,7 @@ export function rankingRows(page: DistributionPage, dimension: DimensionName, me
     const share = base !== null && value !== null ? value / base : null;
     const tip: TipRow[] = [{ color: VALUE_COLOR, label: labelOf(metric, page.goals), value: formatMetric(metric, value, currency) }];
     if (share !== null) tip.push({ muted: true, label: shareOfAllHeader(metric, page.goals), value: formatPercent(share) });
+    if (metric !== "pageviews" && row.values.pageviews !== undefined) tip.push({ color: VALUE_COLOR, label: metricLabel("pageviews"), value: formatMetric("pageviews", row.values.pageviews, currency) });
     if (options.detail === "revenue") {
       if (metric !== "visitors") tip.push({ color: VALUE_COLOR, label: metricLabel("visitors"), value: formatMetric("visitors", row.values.visitors, currency) });
       if (metric !== "revenue") tip.push({ color: REVENUE_COLOR, label: metricLabel("revenue"), value: formatMetric("revenue", row.values.revenue, currency) });
