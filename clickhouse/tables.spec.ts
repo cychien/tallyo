@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { Seed } from "../test/analytics-seed.js";
 import { createRoleUser, migrationFiles, type TestClickHouse, testClickHouse } from "../test/clickhouse.js";
 import { migrate, splitStatements } from "./migrate.js";
-import { EVENTS, EVENTS_V2, FX_RATES, LINK_CLICKS, PERSON_OVERRIDES, SITE_CALENDARS, SITE_POLICIES } from "./tables.js";
+import { EVENTS, EVENTS_V2, FX_RATES, LINK_CLICKS, PAGE_TITLES, PERSON_OVERRIDES, SITE_CALENDARS, SITE_POLICIES } from "./tables.js";
 
 let ch: TestClickHouse;
 let era: TestClickHouse;
@@ -30,7 +30,7 @@ const WRITE_OF_KIND: Record<string, string> = { "": "input", EPHEMERAL: "ephemer
 describe("ClickHouse schema", () => {
   test("tables.ts matches system.columns after applying every migration", async () => {
     const rows = await ch.owner.select<ColumnRow>(
-      "SELECT table, name, type, default_kind FROM system.columns WHERE database = currentDatabase() AND table IN ('events', 'events_v2', 'person_overrides', 'site_policies', 'site_calendars', 'fx_rates', 'link_clicks') ORDER BY table, position",
+      "SELECT table, name, type, default_kind FROM system.columns WHERE database = currentDatabase() AND table IN ('events', 'events_v2', 'person_overrides', 'site_policies', 'site_calendars', 'fx_rates', 'link_clicks', 'page_titles') ORDER BY table, position",
       new Map(),
     );
     const actual = (table: string) =>
@@ -56,6 +56,7 @@ describe("ClickHouse schema", () => {
     expect(actual("site_policies")).toEqual(expected(SITE_POLICIES));
     expect(actual("fx_rates")).toEqual(expected(FX_RATES));
     expect(actual("link_clicks")).toEqual(expected(LINK_CLICKS));
+    expect(actual("page_titles")).toEqual(expected(PAGE_TITLES));
   });
 
   test("migrations are recorded once: a second run applies nothing", async () => {

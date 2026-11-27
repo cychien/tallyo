@@ -47,6 +47,7 @@ const TEXT = {
     feedTotal: "過去 24 小時有 {n} 人買了這個",
     feedGoal: "{city}的訪客完成了「{goal}」",
     feedPageview: "{city}的訪客正在看 {path}",
+    feedPageviewTitle: "{city}的訪客正在看「{title}」",
     someone: "有顧客",
     someoneVisitor: "有訪客",
     justNow: "剛剛",
@@ -101,6 +102,7 @@ const TEXT = {
     feedTotal: "{n} people bought this in the last 24 hours",
     feedGoal: "Someone in {city} completed {goal}",
     feedPageview: "Someone in {city} is viewing {path}",
+    feedPageviewTitle: "Someone in {city} is viewing “{title}”",
     someone: "A customer",
     someoneVisitor: "A visitor",
     justNow: "just now",
@@ -250,7 +252,7 @@ function renderBody(payload: WidgetPayload, options: RenderOptions): string {
     case "feed": {
       const items = payload.data.items.slice(0, 6);
       if (items.length === 0) return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div><p class="muted empty">${t(locale, "feedEmpty")}</p><div class="foot">${mark(options)}</div></div>`;
-      return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div>${feedTicker(items, payload.options.city, options)}<div class="foot">${mark(options)}</div></div>`;
+      return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div>${feedTicker(items, payload.options.city, payload.site, options)}<div class="foot">${mark(options)}</div></div>`;
     }
     case "summary": {
       const { data } = payload;
@@ -258,7 +260,7 @@ function renderBody(payload: WidgetPayload, options: RenderOptions): string {
       const highlights = payload.options.highlights
         .map((key) => {
           const value =
-            key === "city" ? (data.city ? cityLabel(locale, data.city) : null) : key === "source" ? data.source : key === "hour" ? (data.hour === null ? null : t(locale, "hourValue", { h: data.hour })) : data.page;
+            key === "city" ? (data.city ? cityLabel(locale, data.city) : null) : key === "source" ? data.source : key === "hour" ? (data.hour === null ? null : t(locale, "hourValue", { h: data.hour })) : data.page === null ? null : pageName(data.pageTitle, data.page, payload.site);
           const caption: Record<string, TextKey> = { city: "topCity", source: "topSource", hour: "topHour", page: "topPage" };
           return value ? `<div><b>${escapeHtml(value)}</b><small>${t(locale, caption[key]!)}</small></div>` : "";
         })
@@ -274,21 +276,65 @@ function rangeKey(range: string): TextKey {
   return range === "7d" ? "range7d" : range === "90d" ? "range90d" : "range30d";
 }
 
-/** A feed item as plain text: its icon character, its sentence and the line under it. */
-export function feedParts(item: FeedItem, showCity: boolean, locale: WidgetLocale, now: Date): { readonly icon: string; readonly text: string; readonly sub: string } {
+/** Pipes, long dashes and dots part a title wherever they stand; a hyphen or colon only between spaces. */
+const TITLE_SEPARATOR = /\s*[|｜–—·•]\s*|\s+[-:：]\s+/g;
+
+/**
+ * How a widget names a page: its title without the site's own name, which titles usually carry
+ * ("冬季香氛禮盒 | 小島香氛"), nor a leading unread count ("(3) "); the path when it sent no title.
+ */
+export function pageName(title: string | null | undefined, path: string, site: WidgetPayload["site"]): string {
+  const clean = title?.replace(/^\(\d+\)\s*/, "").trim();
+  if (!clean) return path;
+  const own = (part: string) => {
+    const value = part.trim().toLowerCase();
+    const domain = site.domain.toLowerCase().replace(/^www\./, "");
+    return value === site.name.trim().toLowerCase() || value === domain || value === domain.split(".")[0];
+  };
+  const separators = [...clean.matchAll(TITLE_SEPARATOR)];
+  const last = separators[separators.length - 1];
+  if (last && own(clean.slice(last.index + last[0].length))) return clean.slice(0, last.index);
+  const first = separators[0];
+  if (first && own(clean.slice(0, first.index))) return clean.slice(first.index + first[0].length);
+  return clean;
+}
+
+/** A feed row's icon: a character, or line art on a 24-unit grid (Hugeicons' ShoppingBag03 and Fire). */
+export type FeedIcon = { readonly char: string } | { readonly paths: readonly string[] };
+
+const BAG_ICON: FeedIcon = {
+  paths: [
+    "M7 6C7 7.66 8.34 9 10 9C11.66 9 13 7.66 13 6",
+    "M11.11 3H8.89C6.22 3 4.88 3 4.02 3.82C3.16 4.64 3.08 5.98 2.94 8.67L2.6 14.67C2.44 17.64 2.36 19.12 3.24 20.06C4.12 21 5.6 21 8.56 21H11.44C14.4 21 15.88 21 16.76 20.06C17.64 19.12 17.56 17.64 17.4 14.67L17.06 8.67C16.92 5.98 16.84 4.64 15.98 3.82C15.12 3 13.78 3 11.11 3Z",
+    "M12.89 3H15.11C17.78 3 19.12 3 19.98 3.82C20.84 4.64 20.92 5.98 21.06 8.67L21.4 14.67C21.56 17.64 21.64 19.12 20.76 20.06C19.88 21 18.4 21 15.44 21H12.56",
+  ],
+};
+const FIRE_ICON: FeedIcon = {
+  paths: ["M13.86 22C26.08 19 19.23 7 10.92 2C9.95 5.5 8.48 6.5 5.54 10C1.66 14.63 3.59 20 8.97 22C8.15 21 6.05 18.9 7.5 16C8 15 9 14 8.5 12C9.48 12.5 11.5 13 12 15.5C12.81 14.5 13.66 12.4 12.88 10C19 14.5 16.5 19 13.86 22Z"],
+};
+
+/** An icon's line art as an `<svg>`, in the current text color. */
+export function feedIconSvg(icon: { readonly paths: readonly string[] }, attributes: string): string {
+  return `<svg viewBox="0 0 24 24" ${attributes} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icon.paths.map((d) => `<path d="${d}"/>`).join("")}</svg>`;
+}
+
+/** A feed item as plain text: its icon, its sentence and the line under it. */
+export function feedParts(item: FeedItem, showCity: boolean, locale: WidgetLocale, now: Date, site: WidgetPayload["site"]): { readonly icon: FeedIcon; readonly text: string; readonly sub: string } {
   const who = (value: string | null, fallback: TextKey) => (showCity && value ? cityLabel(locale, value) : t(locale, fallback));
   const has = (value: string | null) => showCity && value !== null;
   switch (item.type) {
     case "purchase": {
       const sentence = item.product ? t(locale, "feedPurchase", { city: "\u0000", product: item.product }) : t(locale, "feedPurchaseNoProduct", { city: "\u0000" });
-      return { icon: "✓", text: withWho(sentence, who(item.city, "someone"), has(item.city), locale), sub: ago(locale, item.at, now) };
+      return { icon: BAG_ICON, text: withWho(sentence, who(item.city, "someone"), has(item.city), locale), sub: ago(locale, item.at, now) };
     }
     case "total":
-      return { icon: String(item.count), text: t(locale, "feedTotal", { n: item.count }), sub: item.product ?? "" };
+      return { icon: FIRE_ICON, text: t(locale, "feedTotal", { n: item.count }), sub: item.product ?? "" };
     case "goal":
-      return { icon: "★", text: withWho(t(locale, "feedGoal", { city: "\u0000", goal: item.goal }), who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
-    case "pageview":
-      return { icon: "●", text: withWho(t(locale, "feedPageview", { city: "\u0000", path: item.path }), who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
+      return { icon: { char: "★" }, text: withWho(t(locale, "feedGoal", { city: "\u0000", goal: item.goal }), who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
+    case "pageview": {
+      const sentence = item.title ? t(locale, "feedPageviewTitle", { city: "\u0000", title: pageName(item.title, item.path, site) }) : t(locale, "feedPageview", { city: "\u0000", path: item.path });
+      return { icon: { char: "●" }, text: withWho(sentence, who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
+    }
   }
 }
 
@@ -302,8 +348,8 @@ const FEED_HOLD_SECONDS = 3;
  * one row, the next item rising in from below and the top one fading out under the mask, looping
  * through the items. Three or fewer items stand still.
  */
-function feedTicker(items: readonly FeedItem[], showCity: boolean, options: RenderOptions): string {
-  const rows = items.map((item) => feedRow(item, showCity, options));
+function feedTicker(items: readonly FeedItem[], showCity: boolean, site: WidgetPayload["site"], options: RenderOptions): string {
+  const rows = items.map((item) => feedRow(item, showCity, site, options));
   if (items.length <= FEED_VISIBLE) return `<div class="ticker still"><div class="track">${rows.join("")}</div></div>`;
   const n = items.length;
   const name = `tly-feed-${n}`;
@@ -317,9 +363,9 @@ function feedTicker(items: readonly FeedItem[], showCity: boolean, options: Rend
   return `<style>${keyframes}</style><div class="ticker"><div class="track" style="animation:${name} ${n * FEED_HOLD_SECONDS}s cubic-bezier(.6,0,.2,1) infinite">${track}</div></div>`;
 }
 
-function feedRow(item: FeedItem, showCity: boolean, options: RenderOptions): string {
-  const parts = feedParts(item, showCity, options.locale, options.now);
-  return `<div class="row"><span class="ic">${escapeHtml(parts.icon)}</span><div>${escapeHtml(parts.text)}<small>${escapeHtml(parts.sub)}</small></div></div>`;
+function feedRow(item: FeedItem, showCity: boolean, site: WidgetPayload["site"], options: RenderOptions): string {
+  const parts = feedParts(item, showCity, options.locale, options.now, site);
+  return `<div class="row"><span class="ic">${"char" in parts.icon ? escapeHtml(parts.icon.char) : feedIconSvg(parts.icon, `width="13" height="13"`)}</span><div>${escapeHtml(parts.text)}<small>${escapeHtml(parts.sub)}</small></div></div>`;
 }
 
 /**

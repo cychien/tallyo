@@ -222,6 +222,7 @@ const BASE_TABLES = new Set([
   "fx_rates",
   "site_usage_hourly",
   "link_clicks",
+  "page_titles",
 ]);
 
 /** A parameter as the HTTP interface takes it (`param_<name>`): arrays in ClickHouse literal syntax. */

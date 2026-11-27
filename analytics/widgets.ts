@@ -2,7 +2,7 @@ import { PAGEVIEW_EVENT } from "../ingest/index.js";
 import type { GoalId, SiteHandle } from "../tenancy/index.js";
 import { matcherPredicate } from "./compile/predicates.js";
 import { eventsSource } from "./compile/source.js";
-import { join, p, raw, type Sql, sql, tenantQuery } from "./compile/sql.js";
+import { join, p, raw, SITE_PARAM, type Sql, sql, tenantQuery } from "./compile/sql.js";
 import { isoInstant } from "./discover.js";
 import type { AnalyticsDeps } from "./engine.js";
 import { liveWindow } from "./live.js";
@@ -133,4 +133,20 @@ export async function busiestHour(deps: Deps, site: SiteHandle, window: { readon
     { cacheSeconds: 300 },
   );
   return rows[0] && Number(rows[0].views) > 0 ? Number(rows[0].hour) : null;
+}
+
+/** The newest title seen on each of `paths` (pages that never sent one are left out). */
+export async function pageTitles(deps: Deps, site: SiteHandle, paths: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  const wanted = [...new Set(paths)];
+  if (wanted.length === 0) return new Map();
+  const rows = await deps.clickhouse.run<{ path: string; title: string }>(
+    tenantQuery(
+      site,
+      sql`SELECT t.url_path AS path, t.title AS title
+FROM site_page_titles(site_id = ${SITE_PARAM}) AS t
+WHERE t.url_path IN ${p.strings(wanted)}`,
+    ),
+    { cacheSeconds: 300 },
+  );
+  return new Map(rows.filter((row) => row.title !== "").map((row) => [row.path, row.title]));
 }

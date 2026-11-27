@@ -11,7 +11,8 @@ import { type ClientStamp, clientOf } from "./user-agent.js";
 import type { EdgeSiteConfig } from "./edge-config.js";
 import { emailKey, hashEmail } from "./email.js";
 import type { Geo, IngestEnvelope, IngestEvent, SessionStamp, TrackedEvent } from "./envelope.js";
-import { CLICK_ID_PARAMS, EMAIL_PROPERTY, IDENTIFY_EVENT } from "./vocabulary.js";
+import { pageTitleOf } from "./page-title.js";
+import { CLICK_ID_PARAMS, EMAIL_PROPERTY, IDENTIFY_EVENT, PAGEVIEW_EVENT } from "./vocabulary.js";
 import type { BrowserEvent, BrowserPayload, Revenue, ServerEvent, ServerPayload } from "./wire.js";
 
 /**
@@ -62,6 +63,7 @@ export async function fromBrowser(
       session: sessionStampOf(event, url.hostname.toLowerCase(), config, inAppBrowser, client),
       hostname: url.hostname.toLowerCase(),
       path: url.pathname,
+      title: event.name === PAGEVIEW_EVENT ? pageTitleOf(event.title) : undefined,
       properties,
       emailKey: key,
       anonId: event.anon_id,

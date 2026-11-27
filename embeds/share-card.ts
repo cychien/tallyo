@@ -1,5 +1,5 @@
 import { COUNTRY_CENTROIDS, GRID, landCells, TAIWAN_CITIES, TAIWAN_PATH, toGrid, toTaiwanBox } from "./geo.js";
-import { cityLabel, compactMoney, countryLabel, escapeHtml, feedParts, formatDay, heatLevels, number, percent, t, type WidgetLocale, type WidgetTextKey } from "./render.js";
+import { cityLabel, compactMoney, countryLabel, escapeHtml, feedIconSvg, feedParts, pageName, formatDay, heatLevels, number, percent, t, type WidgetLocale, type WidgetTextKey } from "./render.js";
 import type { WidgetPayload } from "./types.js";
 
 /**
@@ -112,9 +112,9 @@ function body(payload: WidgetPayload, locale: WidgetLocale, now: Date, accent: s
       if (payload.data.items.length === 0) return `${label(PAD, 262, t(locale, "feedTitle"))}${sub(PAD, 360, t(locale, "feedEmpty"))}`;
       let y = 320;
       const rows = payload.data.items.slice(0, 3).map((item) => {
-        const parts = feedParts(item, payload.options.city, locale, now);
+        const parts = feedParts(item, payload.options.city, locale, now, payload.site);
         const lines = wrap(parts.text, 48, width - 136, 2);
-        const row = `<rect x="${PAD}" y="${y}" width="104" height="104" rx="26" fill="${mix(accent, 0.12)}"/>${text(PAD + 52, y + 66, parts.icon, `fill="${accent}" font-size="44" font-weight="600" text-anchor="middle"`)}${lines.map((line, index) => text(PAD + 136, y + 46 + index * 60, line, `fill="${INK}" font-size="48" font-weight="500"`)).join("")}${sub(PAD + 136, y + 46 + lines.length * 60 - 8, parts.sub)}`;
+        const row = `<rect x="${PAD}" y="${y}" width="104" height="104" rx="26" fill="${mix(accent, 0.12)}"/>${"char" in parts.icon ? text(PAD + 52, y + 66, parts.icon.char, `fill="${accent}" font-size="44" font-weight="600" text-anchor="middle"`) : feedIconSvg(parts.icon, `x="${PAD + 24}" y="${y + 24}" width="56" height="56" color="${accent}"`)}${lines.map((line, index) => text(PAD + 136, y + 46 + index * 60, line, `fill="${INK}" font-size="48" font-weight="500"`)).join("")}${sub(PAD + 136, y + 46 + lines.length * 60 - 8, parts.sub)}`;
         y += Math.max(104, lines.length * 60 + 52) + 48;
         return row;
       });
@@ -125,7 +125,7 @@ function body(payload: WidgetPayload, locale: WidgetLocale, now: Date, accent: s
       const units: Record<string, WidgetTextKey> = { visitors: "summaryVisitors", pageviews: "summaryPageviews", orders: "summaryOrders" };
       const captions: Record<string, WidgetTextKey> = { city: "topCity", source: "topSource", hour: "topHour", page: "topPage" };
       const highlights = payload.options.highlights
-        .map((key) => ({ key, value: key === "city" ? (data.city ? cityLabel(locale, data.city) : null) : key === "source" ? data.source : key === "hour" ? (data.hour === null ? null : t(locale, "hourValue", { h: data.hour })) : data.page }))
+        .map((key) => ({ key, value: key === "city" ? (data.city ? cityLabel(locale, data.city) : null) : key === "source" ? data.source : key === "hour" ? (data.hour === null ? null : t(locale, "hourValue", { h: data.hour })) : data.page === null ? null : pageName(data.pageTitle, data.page, payload.site) }))
         .filter((entry): entry is { key: (typeof entry)["key"]; value: string } => entry.value !== null)
         .slice(0, 4);
       const top = highlights.length > 2 ? 666 : 730;

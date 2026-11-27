@@ -2,6 +2,7 @@ import {
   type AnalyticsDeps,
   busiestHour,
   type FeedGoal,
+  pageTitles,
   productOrders,
   type Range,
   recentBuckets,
@@ -93,6 +94,11 @@ async function dashboard(options: WidgetOptionsByKind["dashboard"], context: Wid
   return { currency: context.site.currency, values, series: result.series.map((point) => Number(point.values["visitors" as never] ?? 0)) };
 }
 
+/** Titles only dress a page up, so a failed lookup shows paths instead of failing the widget. */
+async function titlesOf(context: WidgetDataContext, paths: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  return pageTitles(context.deps, context.site, paths).catch(() => new Map());
+}
+
 async function feed(options: WidgetOptionsByKind["feed"], context: WidgetDataContext): Promise<WidgetDataByKind["feed"]> {
   const wantsGoals = options.types.includes("goal");
   const goals = wantsGoals ? await context.goals() : [];
@@ -114,6 +120,13 @@ async function feed(options: WidgetOptionsByKind["feed"], context: WidgetDataCon
     else if (event.kind === "goal" && event.goal) items.push({ type: "goal", at: event.at, city: city(event.city), goal: event.goal });
     else if (event.kind === "pageview") items.push({ type: "pageview", at: event.at, city: city(event.city), path: event.path });
     if (items.length >= FEED_LIMIT) break;
+  }
+  const pageviews = items.filter((item) => item.type === "pageview");
+  if (pageviews.length > 0) {
+    const titles = await titlesOf(context, pageviews.map((item) => item.path));
+    items.forEach((item, index) => {
+      if (item.type === "pageview") items[index] = { ...item, title: titles.get(item.path) ?? null };
+    });
   }
   if (options.types.includes("total")) {
     const product = events.find((event) => event.kind === "order" && event.product)?.product;
@@ -140,7 +153,9 @@ async function summary(options: WidgetOptionsByKind["summary"], context: WidgetD
     wants.has("page") ? ranking(context, current, "page", "pageviews", 1) : Promise.resolve([]),
   ]);
   const total = totalResult.kind === "trend" ? Number(totalResult.totals[metric as never] ?? 0) : 0;
-  return { total, city: cities[0]?.value ?? null, source: fastestGrowing(sources, previousSources), hour, page: pages[0]?.value ?? null };
+  const page = pages[0]?.value ?? null;
+  const pageTitle = page === null ? null : ((await titlesOf(context, [page])).get(page) ?? null);
+  return { total, city: cities[0]?.value ?? null, source: fastestGrowing(sources, previousSources), hour, page, pageTitle };
 }
 
 /** The source that gained the most visitors over the previous period of the same length. */

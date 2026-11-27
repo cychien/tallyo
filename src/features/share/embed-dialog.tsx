@@ -43,6 +43,16 @@ const m = messages({
   },
 });
 
+/**
+ * The widget as the dialog previews it: an online widget even while nobody is there, so the owner
+ * sees what they place, and a feed standing still on its latest three items.
+ */
+function stillPreview(payload: WidgetPayload): WidgetPayload {
+  if (payload.kind === "online") return { ...payload, options: { ...payload.options, hideWhenEmpty: false } };
+  if (payload.kind === "feed") return { ...payload, data: { items: payload.data.items.slice(0, 3) } };
+  return payload;
+}
+
 /** The snippet for an embed: its div, then the script, which a site includes once. */
 export function embedSnippet(id: string, scriptUrl: string): string {
   return `<div data-tallyo="${id}"></div>\n<!-- ${m("once")} -->\n<script async src="${scriptUrl}"></script>`;
@@ -93,8 +103,7 @@ export function EmbedDialog({
   }, [key, canAdmin, id]);
   const shownId = id ?? "emb_";
   const payload = data.data as WidgetPayload | undefined;
-  // The preview shows an online widget even while nobody is there, so the owner sees what they place.
-  const preview = payload?.kind === "online" ? { ...payload, options: { ...payload.options, hideWhenEmpty: false } } : payload;
+  const preview = payload ? stillPreview(payload) : undefined;
   return (
     <Dialog open onOpenChange={(open) => (open ? null : onClose())} title={m("title", { name: widgetName(spec.kind) })} width={600}>
       <div className="-mx-5 -mt-3">

@@ -201,6 +201,14 @@ export const LINK_CLICKS = {
   inserted_at: { type: "DateTime", write: "derived" },
 } as const satisfies Record<string, Column>;
 
+/** Written by the pipeline only: the newest title seen on each page of a site. */
+export const PAGE_TITLES = {
+  site_id: { type: "UInt32", write: "input" },
+  url_path: { type: "String", write: "input" },
+  title: { type: "String", write: "input" },
+  seen_at: { type: "DateTime64(3, 'UTC')", write: "input" },
+} as const satisfies Record<string, Column>;
+
 export const FX_RATES = {
   day: { type: "Date", write: "input" },
   currency: { type: "LowCardinality(String)", write: "input" },
@@ -214,6 +222,7 @@ export type PersonOverrideInsertRow = Writable<typeof PERSON_OVERRIDES>;
 export type SitePolicyInsertRow = Writable<typeof SITE_POLICIES>;
 export type FxRateInsertRow = Writable<typeof FX_RATES>;
 export type LinkClickInsertRow = Writable<typeof LINK_CLICKS>;
+export type PageTitleInsertRow = Writable<typeof PAGE_TITLES>;
 
 /** A column a report query may read. Ephemeral inputs are not stored, so they are not here. */
 export type EventColumn = keyof Stored<typeof EVENTS>;

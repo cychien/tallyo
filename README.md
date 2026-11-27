@@ -65,6 +65,8 @@ demo's rule: no request from a page reaches the app directly.
 - The app publishes each embed to the edge KV (`emb:<id>`, its accent) when it is created and when the site's
   accent changes. The collect Worker answers an id missing there with a 404 without asking the app, and draws
   every answer in the KV's accent, so a new color shows within about a minute whatever the data's cache time.
+- Widgets name a page by its title: `t.js` sends `document.title` with each pageview, the pipeline keeps each
+  page's newest one in ClickHouse (`page_titles`), and a page without one shows its path.
 - A share link (`share_links`) keeps the 1:1 card the browser drew (`embeds/share-card.ts`, an SVG turned into a
   PNG) as a data URL; `gettallyo.com/s/<id>` is the website Worker's page for it, whose Open Graph image is that
   card, cached at the edge and read from the app's `/_parlor/tallyo/shares/<id>` with the same token.

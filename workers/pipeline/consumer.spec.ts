@@ -28,6 +28,8 @@ interface PageOptions {
   readonly anonId?: string;
   readonly revenue?: TrackedEvent["revenue"];
   readonly id?: string;
+  readonly path?: string;
+  readonly title?: string;
 }
 
 function track(o: PageOptions): TrackedEvent {
@@ -48,7 +50,8 @@ function track(o: PageOptions): TrackedEvent {
       client: { browser: "Safari", os: "iOS", device: "Mobile" },
     },
     hostname: "shop.example.com",
-    path: "/pricing",
+    path: o.path ?? "/pricing",
+    title: o.title,
     properties: { plan: "pro" },
     emailKey: o.emailKey,
     anonId: o.anonId,
@@ -328,6 +331,20 @@ describe.each([
         { site_id: base + 108, channel: "Unassigned", n: "380" },
       ]);
     });
+  });
+});
+
+describe("page titles", () => {
+  test("each page keeps the newest title it sent, so a renamed page shows its new name", async () => {
+    const deps: ConsumerDeps = { get ch() { return pipeline; }, now: () => new Date(), log: () => {}, target: "events_v2" };
+    const site = 951;
+    const page = (minutes: number, path: string, title?: string) => track({ site, distinctId: "T", session: uuid(), at: T(minutes), path, ...(title ? { title } : {}) });
+    await consume(batchOf([envelope(site, [page(0, "/box", "冬季禮盒 | 小島"), page(4, "/candle", "木質蠟燭"), page(2, "/plain")])]), deps, LIVE_RETRY);
+    await consume(batchOf([envelope(site, [page(5, "/box", "冬季香氛禮盒 | 小島"), page(3, "/candle", "舊名稱")])]), deps, LIVE_RETRY);
+    expect(await rows<{ url_path: string; title: string }>(`SELECT url_path, title FROM site_page_titles(site_id = ${site}) ORDER BY url_path`)).toEqual([
+      { url_path: "/box", title: "冬季香氛禮盒 | 小島" },
+      { url_path: "/candle", title: "木質蠟燭" },
+    ]);
   });
 });
 

@@ -71,3 +71,6 @@ export const CURRENCIES = [
   "TWD", "USD", "JPY", "HKD", "CNY", "SGD", "MYR", "KRW", "EUR", "GBP", "AUD", "CAD", "THB",
 ] as const;
 export type Currency = (typeof CURRENCIES)[number];
+
+/** How much of a page's title is kept: enough for any real title, bounded for storage. */
+export const PAGE_TITLE_MAX = 200;

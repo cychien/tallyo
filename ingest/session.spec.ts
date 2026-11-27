@@ -168,3 +168,21 @@ describe("A22 payment gateways and login providers never become the source", () 
     expect(await stampOf("https://shop.example.com/cart", "/checkout")).toMatchObject({ channel: "Direct", referrerDomain: "" });
   });
 });
+
+describe("page titles", () => {
+  test("a pageview keeps its page's title, cleaned; other events carry none", async () => {
+    const event = (name: string, title: string) => ({
+      id: `0190f1c2-0000-7000-8000-00000000${name === "$pageview" ? "0101" : "0102"}`,
+      ts: T0,
+      name,
+      url: "https://shop.example.com/box",
+      distinct_id: "anon-1",
+      session_id: "0190f1c2-0000-7000-8000-0000000000aa",
+      session_entry: false,
+      entry: entry("", "/box"),
+      title,
+    });
+    const envelope = await fromBrowser({ v: 1, site: "pk_abcdef", now: T0, events: [event("$pageview", "  冬季香氛禮盒\n| 小島 "), event("signup", "冬季香氛禮盒")] }, CONFIG, new Date(T0), null, "Mozilla/5.0");
+    expect(envelope.events.map((tracked) => (tracked as TrackedEvent).title)).toEqual(["冬季香氛禮盒 | 小島", undefined]);
+  });
+});

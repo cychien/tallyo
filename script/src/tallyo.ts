@@ -1,6 +1,6 @@
 import { hashEmail } from "../../ingest/email.js";
 import { nextSession } from "../../ingest/session.js";
-import { CURRENCIES, EMAIL_PROPERTY, IDENTIFY_EVENT, PAGEVIEW_EVENT } from "../../ingest/vocabulary.js";
+import { CURRENCIES, EMAIL_PROPERTY, IDENTIFY_EVENT, PAGE_TITLE_MAX, PAGEVIEW_EVENT } from "../../ingest/vocabulary.js";
 import type { BrowserEvent } from "../../ingest/wire.js";
 import type { Properties, Tallyo } from "./api.js";
 import { tagCheckout } from "./checkout.js";
@@ -83,6 +83,7 @@ function createEmitter(config: Config, store: StateStore) {
       ...(extra.revenue ? { revenue: extra.revenue } : {}),
       ...(hashed ? { email_hash: hashed, anon_id: state.anonId } : {}),
       ...(extra.anon_id ? { anon_id: extra.anon_id } : {}),
+      ...(name === PAGEVIEW_EVENT && document.title.trim() ? { title: document.title.trim().slice(0, PAGE_TITLE_MAX) } : {}),
     };
   }
 

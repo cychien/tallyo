@@ -57,7 +57,7 @@ export type FeedItem =
   | { readonly type: "purchase"; readonly at: string; readonly city: string | null; readonly product: string | null }
   | { readonly type: "total"; readonly count: number; readonly product: string | null }
   | { readonly type: "goal"; readonly at: string; readonly city: string | null; readonly goal: string }
-  | { readonly type: "pageview"; readonly at: string; readonly city: string | null; readonly path: string };
+  | { readonly type: "pageview"; readonly at: string; readonly city: string | null; readonly path: string; readonly title?: string | null };
 
 export interface WidgetDataByKind {
   readonly online: { readonly visitors: number };
@@ -74,6 +74,8 @@ export interface WidgetDataByKind {
     /** Hour of day, 0 to 23, in the site's timezone. */
     readonly hour: number | null;
     readonly page: string | null;
+    /** The page's newest title, when it sent one; widgets show it instead of the path. */
+    readonly pageTitle?: string | null;
   };
   /** One value per day, oldest first, ending today in the site's timezone. */
   readonly heatmap: { readonly total: number; readonly end: string; readonly days: readonly number[]; readonly peakWeekStart: string | null };

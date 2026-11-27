@@ -35,10 +35,10 @@ function newTab() {
   });
 }
 
-function page(href: string, referrer = "", cookie = "") {
+function page(href: string, referrer = "", cookie = "", title = "") {
   const url = new URL(href);
   vi.stubGlobal("location", url);
-  vi.stubGlobal("document", { referrer, cookie, currentScript: null, addEventListener: () => {} });
+  vi.stubGlobal("document", { referrer, cookie, title, currentScript: null, addEventListener: () => {} });
 }
 
 beforeEach(() => {
@@ -90,7 +90,7 @@ describe("A4 the anonymous id never expires from inactivity", () => {
 
 describe("events on the wire", () => {
   test("every payload passes the collector's schema, carries the session entry and time, and no raw email", async () => {
-    page("https://shop.example.com/pricing?utm_source=newsletter&utm_medium=email", "https://mail.google.com/");
+    page("https://shop.example.com/pricing?utm_source=newsletter&utm_medium=email", "https://mail.google.com/", "", " 方案與價格 | 小島 ");
     const tallyo = install(script({ site: "pk_abcdef" }))!;
     tallyo.track("begin_checkout", { email: " Buyer@Example.com ", plan: "pro" });
     tallyo.revenue({ orderId: "A-1001", amount: 1990, currency: "twd" });
@@ -100,7 +100,8 @@ describe("events on the wire", () => {
       expect(browserPayloadSchema.safeParse(body).success).toBe(true);
     }
     const [pageview, checkout, purchase] = sent.map((s) => (s.body.events as Record<string, unknown>[])[0]!);
-    expect(pageview).toMatchObject({ name: "$pageview", session_entry: true, entry: { referrer: "https://mail.google.com/", landing: "/pricing?utm_source=newsletter&utm_medium=email" } });
+    expect(pageview).toMatchObject({ name: "$pageview", title: "方案與價格 | 小島", session_entry: true, entry: { referrer: "https://mail.google.com/", landing: "/pricing?utm_source=newsletter&utm_medium=email" } });
+    expect(checkout).not.toHaveProperty("title");
     expect(checkout).toMatchObject({
       name: "begin_checkout",
       session_entry: false,

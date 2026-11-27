@@ -41,6 +41,8 @@ export interface TrackedEvent {
   readonly session: SessionStamp | { readonly inherit: true; readonly sessionId?: string | undefined };
   readonly hostname: string;
   readonly path: string;
+  /** The page's title, on browser pageviews that had one. */
+  readonly title?: string | undefined;
   /** Never holds an `email` property: the collector hashed and removed it (D53). */
   readonly properties: Readonly<Record<string, string | number | boolean>>;
   /** D53: the email key (`em_<sha256>`) when the event carried an address; an identity signal. */

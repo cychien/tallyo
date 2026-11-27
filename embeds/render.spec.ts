@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { heatLevels, renderWidget, type RenderOptions } from "./render.js";
+import { heatLevels, pageName, renderWidget, type RenderOptions } from "./render.js";
 import type { WidgetPayload } from "./types.js";
 
 const options: RenderOptions = { locale: "zh-TW", theme: "light", markUrl: "https://t.test/mark.png", homeUrl: "https://gettallyo.com/", now: new Date("2026-11-27T10:00:00Z") };
@@ -30,10 +30,54 @@ describe("renderWidget", () => {
     expect(renderWidget(feed(true), { ...options, locale: "en" })).toContain("Someone in Taichung bought 冬季香氛禮盒");
   });
 
+  test("a purchase shows a shopping bag, a product's momentum a flame instead of its count, and a goal a star", () => {
+    const html = renderWidget(
+      {
+        kind: "feed",
+        options: { types: ["purchase", "total", "goal"], city: true },
+        data: { items: [{ type: "purchase", at: "2026-11-27T09:58:00Z", city: null, product: null }, { type: "total", count: 38, product: "冬季香氛禮盒" }, { type: "goal", at: "2026-11-27T09:00:00Z", city: null, goal: "訂閱電子報" }] },
+        site,
+        accent: "#2F6B55",
+      },
+      options,
+    );
+    const icons = [...html.matchAll(/<span class="ic">(.*?)<\/span>/g)].map(([, icon]) => (icon!.startsWith("<svg") ? `svg:${icon!.match(/<path/g)!.length}` : icon));
+    expect(icons).toEqual(["svg:3", "svg:1", "★"]);
+  });
+
   test("the accent and the page's theme reach the markup", () => {
     const html = renderWidget({ kind: "pulse", options: { range: "30m", metric: "views" }, data: { total: 184, buckets: [1, 2, 4] }, site, accent: "#8A5A3B" }, { ...options, theme: "dark" });
     expect(html).toMatch(/^<div class="tly dark" style="--accent:#8A5A3B">/);
     expect(html).toContain("<b>184</b><span>次瀏覽</span>");
+  });
+});
+
+describe("pageName", () => {
+  const shop = { name: "小島香氛", domain: "www.island.tw" };
+  test("a page is named by its title without the site's own name or an unread count, and by its path without a title", () => {
+    expect(pageName("冬季香氛禮盒 | 小島香氛", "/box", shop)).toBe("冬季香氛禮盒");
+    expect(pageName("冬季香氛禮盒｜小島香氛", "/box", shop)).toBe("冬季香氛禮盒");
+    expect(pageName("Island - 冬季香氛禮盒", "/box", shop)).toBe("冬季香氛禮盒");
+    expect(pageName("(3) T-shirt - 限量款 | island.tw", "/tee", shop)).toBe("T-shirt - 限量款");
+    expect(pageName("小島香氛", "/", shop)).toBe("小島香氛");
+    expect(pageName(null, "/products/box", shop)).toBe("/products/box");
+  });
+
+  test("the feed and the summary show a page's title, and its path when it sent none", () => {
+    const feed = renderWidget(
+      {
+        kind: "feed",
+        options: { types: ["pageview"], city: true },
+        data: { items: [{ type: "pageview", at: "2026-11-27T09:58:00Z", city: "Taipei", path: "/box", title: "冬季香氛禮盒 | 小島香氛" }, { type: "pageview", at: "2026-11-27T09:57:00Z", city: null, path: "/about" }] },
+        site: shop,
+        accent: "#2F6B55",
+      },
+      options,
+    );
+    expect(feed).toContain("台北的訪客正在看「冬季香氛禮盒」");
+    expect(feed).toContain("有訪客正在看 /about");
+    const summary = renderWidget({ kind: "summary", options: { range: "30d", metric: "visitors", highlights: ["page"] }, data: { total: 10, city: null, source: null, hour: null, page: "/box", pageTitle: "冬季香氛禮盒 | 小島香氛" }, site: shop, accent: "#2F6B55" }, options);
+    expect(summary).toContain("<b>冬季香氛禮盒</b>");
   });
 });
 

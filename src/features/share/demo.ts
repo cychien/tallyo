@@ -44,7 +44,7 @@ function sample(kind: WidgetKind, now: Date): WidgetData {
         ],
       };
     case "summary":
-      return { total: 9842, city: "Taichung", source: "threads.net", hour: 22, page: "/products/winter-box" };
+      return { total: 9842, city: "Taichung", source: "threads.net", hour: 22, page: "/products/winter-box", pageTitle: "冬季香氛禮盒" };
     case "heatmap": {
       let seed = 11;
       const random = () => ((seed = (seed * 9301 + 49297) % 233280), seed / 233280);

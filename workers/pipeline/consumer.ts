@@ -1,5 +1,5 @@
 import { type ClickHouseHttp, ClickHouseUnavailable, type ExternalTable } from "../../clickhouse/http.js";
-import type { EventInsertRow, EventV2InsertRow, LinkClickInsertRow, PersonOverrideInsertRow } from "../../clickhouse/tables.js";
+import type { EventInsertRow, EventV2InsertRow, LinkClickInsertRow, PageTitleInsertRow, PersonOverrideInsertRow } from "../../clickhouse/tables.js";
 import {
   type Geo,
   type IdentityLink,
@@ -240,7 +240,22 @@ export async function writeEnvelopes(
   } else {
     await writeStampedRows(ch, rows, maps, overrides, options.writer);
   }
+  const titles = pageTitleRows(fresh);
+  if (titles.length > 0) await ch.insert("page_titles", titles, { settings: { async_insert: 1, date_time_input_format: "best_effort" } });
   return { events: rows.length, duplicates: tracks.length - rows.length, overrides: overrides.length, sites: [...new Set(fresh.map(({ envelope }) => envelope.site.chId))] };
+}
+
+/** Each page's newest title in the batch; the table keeps the newest across batches. */
+export function pageTitleRows(tracks: readonly { readonly envelope: IngestEnvelope; readonly event: TrackedEvent }[]): PageTitleInsertRow[] {
+  const newest = new Map<string, PageTitleInsertRow>();
+  for (const { envelope, event } of tracks) {
+    if (!event.title || !event.path) continue;
+    const key = `${envelope.site.chId}\u0000${event.path}`;
+    const seen = newest.get(key);
+    if (seen && seen.seen_at >= event.timestamp) continue;
+    newest.set(key, { site_id: envelope.site.chId, url_path: event.path, title: event.title, seen_at: event.timestamp });
+  }
+  return [...newest.values()];
 }
 
 async function writeStampedRows(

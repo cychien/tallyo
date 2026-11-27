@@ -83,6 +83,8 @@ export const browserEventSchema = z.object({
   entry: entrySchema,
   properties: propertiesSchema.optional(),
   revenue: revenueSchema.optional(),
+  /** `document.title`, on pageviews: widgets name a page by it (the collector keeps PAGE_TITLE_MAX characters). */
+  title: z.string().max(1000).optional(),
 }).refine((event) => event.email_hash === undefined || event.anon_id !== undefined, {
   message: "email_hash needs anon_id",
   path: ["anon_id"],
