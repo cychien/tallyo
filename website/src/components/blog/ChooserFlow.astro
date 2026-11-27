@@ -1,0 +1,91 @@
+---
+import { defineMessages, localeOf } from "../../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    title: "一分鐘選工具",
+    yes: "是",
+    no: "否",
+    q1: "想看訪客怎麼點、怎麼捲動頁面（熱點圖、錄影）？",
+    a1: "Microsoft Clarity",
+    n1: "免費，可以和下面任何一個一起用",
+    q2: "有工程團隊，要分析產品功能的使用和留存？",
+    a2: "PostHog",
+    q3: "資料一定要放在自己的伺服器上？",
+    a3: "Matomo 或 Umami 自架版",
+    q4: "只想知道多少人來、從哪裡來，免費就好？",
+    a4: "Cloudflare Web Analytics 或 Umami 免費方案",
+    q5: "想看懂哪個管道帶來營收、流程卡在哪一步，不用學 GA，直接問 AI 也行？",
+    a5: "Tallyo",
+    end: "想要簡單、重視隱私，英文介面也可以：",
+    endTools: "Plausible 或 Fathom",
+  },
+  en: {
+    title: "Pick a tool in a minute",
+    yes: "Yes",
+    no: "No",
+    q1: "Do you want to see how visitors click and scroll (heatmaps, recordings)?",
+    a1: "Microsoft Clarity",
+    n1: "Free, and works alongside any of the others",
+    q2: "Do you have engineers and need to analyze product usage and retention?",
+    a2: "PostHog",
+    q3: "Must the data stay on your own servers?",
+    a3: "Matomo or self-hosted Umami",
+    q4: "Do you only need how many came and from where, for free?",
+    a4: "Cloudflare Web Analytics or Umami's free plan",
+    q5: "Do you want to see which channel brings revenue and where your flow stalls, without learning GA, or just ask AI?",
+    a5: "Tallyo",
+    end: "You want simple and private:",
+    endTools: "Plausible or Fathom",
+  },
+}).in(localeOf(Astro));
+
+const STEPS = [
+  { question: t("q1"), answer: t("a1"), note: t("n1") },
+  { question: t("q2"), answer: t("a2") },
+  { question: t("q3"), answer: t("a3") },
+  { question: t("q4"), answer: t("a4") },
+  { question: t("q5"), answer: t("a5"), ours: true },
+];
+---
+
+<figure class="flow">
+  <figcaption>{t("title")}</figcaption>
+  <ol>
+    {STEPS.map((step) => (
+      <li>
+        <div class="q">{step.question}</div>
+        <div class="yes"><span class="arrow">{t("yes")}</span><div class:list={["a", { ours: step.ours }]}><b>{step.answer}</b>{step.note && <small>{step.note}</small>}</div></div>
+        <div class="no" aria-hidden="true">{t("no")}</div>
+      </li>
+    ))}
+  </ol>
+  <p class="end">{t("end")} <b>{t("endTools")}</b></p>
+</figure>
+
+<style>
+.flow { margin: 32px 0 0; padding: 22px 24px 24px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; }
+figcaption { font-size: 13px; font-weight: 600; color: var(--green); }
+ol { margin: 14px 0 0; padding: 0; list-style: none; }
+li { display: grid; grid-template-columns: 1fr minmax(0, .9fr); gap: 0 16px; margin: 0; padding: 0; }
+.q { padding: 12px 16px; border-radius: 12px; background: var(--well); font-size: 14.5px; line-height: 1.6; color: var(--ink); }
+.yes { display: flex; align-items: center; gap: 10px; }
+.arrow { display: flex; align-items: center; gap: 4px; flex: none; font-size: 12px; font-weight: 600; color: var(--green); }
+.arrow::after { content: ""; width: 22px; height: 1.5px; background: var(--green); }
+.a { display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); font-size: 14.5px; line-height: 1.5; }
+.a b { font-weight: 650; color: var(--ink); }
+.a small { font-size: 12.5px; color: var(--mute2); }
+.a.ours { background: var(--green); box-shadow: none; }
+.a.ours b { color: #fff; }
+.no { grid-column: 1; display: flex; align-items: center; gap: 6px; height: 34px; padding-left: 22px; font-size: 12px; font-weight: 600; color: var(--mute2); border-left: 1.5px dashed var(--faint); margin-left: 22px; }
+.end { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--well); font-size: 14.5px; line-height: 1.6; color: var(--ink2); }
+.end b { color: var(--ink); }
+
+@media (max-width:900px) {
+  .flow { padding: 18px 16px 18px; }
+  li { grid-template-columns: 1fr; }
+  .yes { margin-top: 8px; padding-left: 14px; }
+  .no { height: 30px; }
+  .q, .a, .end { font-size: 14px; }
+}
+</style>

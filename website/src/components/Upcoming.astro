@@ -11,7 +11,7 @@ interface Props {
 }
 
 const locale = localeOf(Astro);
-const { title } = linksFor(locale).upcoming[Astro.props.page];
+const { title } = linksFor(locale).pages[Astro.props.page];
 const t = defineMessages({
   "zh-TW": {
     pageTitle: "{title} · Tallyo",

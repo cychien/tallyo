@@ -1,0 +1,19 @@
+---
+interface Props {
+  /** Shown above the note in small type. */
+  label?: string;
+}
+
+const { label } = Astro.props;
+---
+
+<aside class="note">{label && <div class="nl">{label}</div>}<slot /></aside>
+
+<style>
+.note { margin-top: 28px; padding: 20px 24px; border-radius: 14px; background: var(--mist); color: var(--ink2); font-size: 15px; line-height: 1.8; }
+.note :global(p:first-child), .note :global(ul:first-child) { margin-top: 0; }
+.note :global(p) { margin-top: 10px; }
+.note :global(ul), .note :global(ol) { padding-left: 1.3em; }
+.note :global(li::marker) { color: #8FAD9C; }
+.nl { margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--green); }
+</style>

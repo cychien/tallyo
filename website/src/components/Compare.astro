@@ -5,7 +5,7 @@ import { defineMessages, localeOf } from "../lib/i18n";
 import { BILLING_CURRENCIES, PLAN_CARDS, priceLabel } from "../lib/plans";
 
 const locale = localeOf(Astro);
-const { upcoming: UPCOMING } = linksFor(locale);
+const { pages } = linksFor(locale);
 const SMALLEST = PLAN_CARDS[0]!;
 const t = defineMessages({
   "zh-TW": {
@@ -117,7 +117,7 @@ const t = defineMessages({
 <tr><th>{t("language")}</th><td class="y">{t("langGa")}</td><td>{t("english")}</td><td>{t("english")}</td><td>{t("english")}</td><td class="ty y">{t("langTy")}</td></tr>
 <tr><th>{t("price")}</th><td>{t("free")}</td><td>{t("pricePh")}</td><td>{t("pricePlausible")}</td><td>{t("priceFathom")}</td><td class="ty">{BILLING_CURRENCIES.map((currency) => <b data-ccy={currency}>{t("priceTy", { price: priceLabel(SMALLEST.monthlyPrice[currency], currency) })}</b>)}</td></tr>
 </tbody></table>
-<div class="cmpn">{t("note")}<a href={UPCOMING.compare.href}>{t("full")}</a></div></div>
+<div class="cmpn">{t("note")}<a href={pages.compare.href}>{t("full")}</a></div></div>
 </section>
 
 <style>

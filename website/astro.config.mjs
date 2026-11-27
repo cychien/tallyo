@@ -1,5 +1,6 @@
 import { rename, rm } from "node:fs/promises";
 
+import mdx from "@astrojs/mdx";
 import { defineConfig } from "astro/config";
 import { loadEnv } from "vite";
 
@@ -60,7 +61,7 @@ export default defineConfig({
   site: "https://gettallyo.com",
   // English at the root, Traditional Chinese under /zh-tw (src/lib/i18n.ts).
   i18n: { locales: ["en", { path: "zh-tw", codes: ["zh-TW"] }], defaultLocale: "en", routing: { prefixDefaultLocale: false } },
-  integrations: [chineseNotFound],
+  integrations: [mdx(), chineseNotFound],
   devToolbar: { enabled: false },
   build: { inlineStylesheets: "auto" },
   // Zero-specificity scoping keeps the design's cascade: a component rule weighs what it did unscoped.

@@ -31,3 +31,39 @@ export function homeStructuredData({ site, url, description, locale }: { readonl
   // `<` escaped so no value can close the script element it is written into.
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
+
+/** BlogPosting and its breadcrumb trail for an article page. */
+export function articleStructuredData({ site, url, locale, headline, description, publishedAt, updatedAt, author, crumbs }: {
+  readonly site: URL;
+  readonly url: URL;
+  readonly locale: Locale;
+  readonly headline: string;
+  readonly description: string;
+  readonly publishedAt: Date;
+  readonly updatedAt: Date;
+  readonly author: { readonly name: string; readonly url: string };
+  readonly crumbs: readonly { readonly name: string; readonly url: URL }[];
+}): string {
+  const organization = new URL("/#organization", site).href;
+  const graph = [
+    { "@type": "Organization", "@id": organization, name: "Tallyo", url: new URL("/", site).href, logo: new URL("/apple-touch-icon.png", site).href },
+    {
+      "@type": "BlogPosting",
+      "@id": `${url.href}#article`,
+      headline,
+      description,
+      inLanguage: HTML_LANG[locale],
+      datePublished: publishedAt.toISOString(),
+      dateModified: updatedAt.toISOString(),
+      mainEntityOfPage: url.href,
+      image: new URL(shareImagePath(locale), site).href,
+      author: { "@type": "Person", name: author.name, url: author.url },
+      publisher: { "@id": organization },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: crumbs.map((crumb, index) => ({ "@type": "ListItem", position: index + 1, name: crumb.name, item: crumb.url.href })),
+    },
+  ];
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
+}

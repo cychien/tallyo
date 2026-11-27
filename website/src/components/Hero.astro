@@ -7,7 +7,7 @@ const lookout = await art(lookoutSrc, 160);
 import { defineMessages, localeOf } from "../lib/i18n";
 
 const locale = localeOf(Astro);
-const { demo, signUp } = linksFor(locale);
+const { demo: { href: demo }, signUp } = linksFor(locale);
 const t = defineMessages({
   "zh-TW": {
     headlineMark: "簡單直覺",

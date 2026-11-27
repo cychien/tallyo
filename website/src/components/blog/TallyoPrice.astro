@@ -1,0 +1,7 @@
+---
+import { BILLING_CURRENCIES, PLAN_CARDS, priceLabel } from "../../lib/plans";
+
+const SMALLEST = PLAN_CARDS[0]!;
+---
+
+{BILLING_CURRENCIES.map((currency) => <span data-ccy={currency}>{priceLabel(SMALLEST.monthlyPrice[currency], currency)}</span>)}

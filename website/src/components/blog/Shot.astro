@@ -1,0 +1,39 @@
+---
+import type { ImageMetadata } from "astro";
+import { getImage } from "astro:assets";
+
+import { localeOf } from "../../lib/i18n";
+
+interface Props {
+  /** `<article>/<name>`: the screenshot at `src/assets/blog/<article>/<name>-<locale>.png`. */
+  of: string;
+  alt: string;
+}
+
+const SCREENSHOTS = import.meta.glob<{ default: ImageMetadata }>("../../assets/blog/**/*.png", { eager: true });
+const WIDTH = 880;
+
+const { of, alt } = Astro.props;
+const path = `../../assets/blog/${of}-${localeOf(Astro)}.png`;
+const source = SCREENSHOTS[path]?.default;
+if (!source) throw new Error(`No screenshot at ${path}`);
+const image = await getImage({ src: source, width: WIDTH, densities: [1, 2], format: "webp", quality: 86 });
+---
+
+<figure class="shot">
+  <div class="frame"><img src={image.src} srcset={image.srcSet.attribute} width={WIDTH} height={Math.round((WIDTH * source.height) / source.width)} alt={alt} loading="lazy" decoding="async" /></div>
+  {Astro.slots.has("default") && <figcaption><slot /></figcaption>}
+</figure>
+
+<style>
+.shot { margin: 32px -56px 0; }
+.frame { overflow: hidden; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; }
+img { display: block; width: 100%; height: auto; }
+figcaption { margin-top: 12px; padding: 0 56px; font-size: 13.5px; line-height: 1.7; color: var(--mute2); text-align: center; text-wrap: pretty; }
+
+@media (max-width:900px) {
+  .shot { margin: 28px 0 0; }
+  .frame { border-radius: 10px; }
+  figcaption { padding: 0; }
+}
+</style>

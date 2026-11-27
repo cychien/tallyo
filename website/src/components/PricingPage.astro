@@ -1,0 +1,39 @@
+---
+import Base from "../layouts/Base.astro";
+import Cta from "./Cta.astro";
+import Faq from "./Faq.astro";
+import Footer from "./Footer.astro";
+import Nav from "./Nav.astro";
+import Pricing from "./Pricing.astro";
+import { defineMessages, localeOf } from "../lib/i18n";
+import { TRIAL_DAYS } from "../lib/plans";
+
+const t = defineMessages({
+  "zh-TW": {
+    title: "價格與方案 · Tallyo",
+    description: "Tallyo 依每月事件數計價，所有方案都有全部功能，先免費試用 {days} 天，不用信用卡。",
+  },
+  en: {
+    title: "Pricing and plans · Tallyo",
+    description: "Tallyo is priced by monthly events, every plan has every feature, and you can try it free for {days} days with no credit card.",
+  },
+}).in(localeOf(Astro));
+---
+
+<Base title={t("title")} description={t("description", { days: TRIAL_DAYS })}>
+  <Nav />
+  <main class="pg">
+    <Pricing heading="h1" />
+    <Faq />
+  </main>
+  <Cta />
+  <Footer />
+</Base>
+
+<style>
+.pg > :global(.blk:first-child) { margin-top: 72px; }
+
+@media (max-width:900px) {
+  .pg > :global(.blk:first-child) { margin-top: 40px; }
+}
+</style>

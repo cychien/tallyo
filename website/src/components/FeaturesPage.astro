@@ -1,0 +1,53 @@
+---
+import Base from "../layouts/Base.astro";
+import Cta from "./Cta.astro";
+import Features from "./Features.astro";
+import Footer from "./Footer.astro";
+import Nav from "./Nav.astro";
+import Pillars from "./Pillars.astro";
+import Speed from "./Speed.astro";
+import Tools from "./Tools.astro";
+import { defineMessages, localeOf } from "../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    title: "功能：報表、行銷工具、推播與 AI · Tallyo",
+    description: "Tallyo 的所有功能：趨勢、來源、漏斗與訪客歷程報表，短連結、UTM 產生器與增長實驗，以及手機推播和 AI 助理。",
+    kicker: "功能",
+    heading: "找出最好的管道需要的一切",
+    body: "打開就是整理好的報表，再加上行銷工具、推播通知和 AI 助理，不用先學 GA。",
+  },
+  en: {
+    title: "Features: reports, marketing tools, alerts and AI · Tallyo",
+    description: "Everything Tallyo does: trend, source, funnel and visitor journey reports, short links, a UTM builder and growth experiments, plus push alerts and an AI assistant.",
+    kicker: "Features",
+    heading: "Everything you need to find your best channel",
+    body: "Reports that are ready when you open them, plus marketing tools, push alerts and an AI assistant, with no GA to learn first.",
+  },
+}).in(localeOf(Astro));
+---
+
+<Base title={t("title")} description={t("description")}>
+  <Nav />
+  <main>
+    <header class="intro sh c"><div class="kick">{t("kicker")}</div><h1>{t("heading")}</h1><p>{t("body")}</p></header>
+    <Pillars />
+    <Tools />
+    <Features />
+    <Speed />
+  </main>
+  <Cta />
+  <Footer />
+</Base>
+
+<style>
+.intro { padding: 72px 40px 0; }
+.intro h1 { font-size: 44px; }
+.intro + :global(.blk) { margin-top: 88px; }
+
+@media (max-width:900px) {
+  .intro { padding: 40px 20px 0; }
+  .intro h1 { font-size: 29px; }
+  .intro + :global(.blk) { margin-top: 52px; }
+}
+</style>

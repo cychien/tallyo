@@ -1,0 +1,6 @@
+---
+import { localeOf } from "../../lib/i18n";
+import { eventsLabel, PLAN_CARDS } from "../../lib/plans";
+---
+
+{eventsLabel(PLAN_CARDS[0]!.monthlyEvents, localeOf(Astro))}

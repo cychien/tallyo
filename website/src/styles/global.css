@@ -21,14 +21,14 @@ svg.i { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor;
 .sh { max-width: 760px; }
 .sh.c { margin: 0 auto; text-align: center; }
 .kick { font-size: 14px; font-weight: 600; color: var(--green); }
-.sh h2 { margin-top: 10px; font-size: 36px; font-weight: 600; letter-spacing: -.03em; line-height: 1.25; }
+.sh :is(h1, h2) { margin-top: 10px; font-size: 36px; font-weight: 600; letter-spacing: -.03em; line-height: 1.25; }
 .sh p { margin-top: 14px; font-size: 16px; line-height: 1.75; color: var(--mute); }
 .n { color: var(--faint); }
 .blk .sh p { text-wrap: pretty; }
 
 @media (max-width:900px) {
   .blk { padding: 0 20px; margin-top: 52px; }
-  .sh h2 { font-size: 24px; }
+  .sh :is(h1, h2) { font-size: 24px; }
   .sh p { font-size: 15px; margin-top: 10px; }
 }
 

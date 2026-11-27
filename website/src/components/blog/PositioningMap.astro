@@ -1,0 +1,83 @@
+---
+import { defineMessages, localeOf } from "../../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    label: "GA4 替代工具定位圖：橫軸是上手難度，縱軸是能回答的問題有多深",
+    easy: "簡單",
+    hard: "困難",
+    xAxis: "上手難度",
+    shallow: "多少人來、從哪來",
+    deep: "營收、漏斗、訪客歷程",
+    caption: "位置是本文依上手難度和報表深度做的相對評估，不是精確測量。Microsoft Clarity 主打熱點圖和錄影，和這兩個軸衡量的是不同的事，所以不放進圖裡。",
+  },
+  en: {
+    label: "Map of GA4 alternatives: learning curve across, depth of the questions answered up",
+    easy: "Easy",
+    hard: "Hard",
+    xAxis: "Learning curve",
+    shallow: "How many came, from where",
+    deep: "Revenue, funnels, each visitor's journey",
+    caption: "Positions are this article's relative judgment of learning curve and report depth, not a measurement. Microsoft Clarity is about heatmaps and recordings, which these two axes don't measure, so it isn't on the map.",
+  },
+}).in(localeOf(Astro));
+
+/** x: 0 easy to 1 hard; y: 0 shallow to 1 deep. `left` puts the name before the dot. */
+const TOOLS = [
+  { name: "Tallyo", x: 0.2, y: 0.8, ours: true },
+  { name: "Cloudflare", x: 0.08, y: 0.1 },
+  { name: "Fathom", x: 0.15, y: 0.27 },
+  { name: "Plausible", x: 0.27, y: 0.46 },
+  { name: "Umami", x: 0.44, y: 0.58 },
+  { name: "Matomo", x: 0.74, y: 0.5 },
+  { name: "GA4", x: 0.86, y: 0.75, left: true },
+  { name: "PostHog", x: 0.66, y: 0.9 },
+] as const;
+
+/** Axis labels wrap only between their listed parts. */
+const parts = (label: string) => label.split(/(?<=[、,])\s*/);
+---
+
+<figure class="pmap">
+  <div class="box">
+    <div class="ylab"><span>{parts(t("deep")).map((part) => <span class="part">{part}</span>)}</span><span>{parts(t("shallow")).map((part) => <span class="part">{part}</span>)}</span></div>
+    <div class="plane" role="img" aria-label={t("label")}>
+      <div class="cross" aria-hidden="true"></div>
+      {TOOLS.map((tool) => (
+        <div class:list={["tool", { ours: "ours" in tool, left: "left" in tool }]} style={`--x:${tool.x};--y:${tool.y}`} aria-hidden="true">
+          <i></i><span>{tool.name}</span>
+        </div>
+      ))}
+    </div>
+    <div class="xlab"><span>{t("easy")}</span><b>{t("xAxis")} →</b><span>{t("hard")}</span></div>
+  </div>
+  <figcaption>{t("caption")}</figcaption>
+</figure>
+
+<style>
+.pmap { margin: 32px 0 0; }
+.box { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; padding: 24px 24px 18px 16px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; }
+.ylab { display: flex; flex-direction: column; justify-content: space-between; width: 104px; font-size: 12px; line-height: 1.45; color: var(--mute); text-align: right; }
+.plane { position: relative; aspect-ratio: 4 / 3; border-left: 1.5px solid var(--ink2); border-bottom: 1.5px solid var(--ink2); background: linear-gradient(135deg, var(--mist) 0%, rgb(227 239 232 / 0) 42%); }
+.part { display: inline-block; }
+.cross { position: absolute; inset: 0; background: linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+.tool { position: absolute; left: calc(var(--x) * 100%); bottom: calc(var(--y) * 100%); display: flex; align-items: center; gap: 7px; transform: translate(-6px, 50%); font-size: 13.5px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.tool i { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--mute2); box-shadow: 0 0 0 3px #fff; }
+.tool.left { flex-direction: row-reverse; transform: translate(calc(-100% + 6px), 50%); }
+.tool.ours { gap: 11px; font-size: 15px; color: var(--green); }
+.tool.ours i { width: 16px; height: 16px; background: var(--green); box-shadow: 0 0 0 4px #fff, 0 0 0 6px var(--green2); }
+.xlab { grid-column: 2; display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--mute); }
+.xlab b { font-weight: 600; color: var(--ink2); }
+figcaption { margin-top: 12px; font-size: 13.5px; line-height: 1.7; color: var(--mute2); text-align: center; text-wrap: pretty; }
+
+@media (max-width:900px) {
+  .box { padding: 18px 16px 14px 10px; gap: 8px; }
+  .ylab { width: 68px; font-size: 11px; }
+  .xlab { font-size: 11px; }
+  .tool { font-size: 12px; gap: 5px; }
+  .tool i { width: 9px; height: 9px; }
+  .tool.ours { font-size: 13px; }
+  .tool.ours i { width: 12px; height: 12px; }
+  figcaption { text-align: left; }
+}
+</style>

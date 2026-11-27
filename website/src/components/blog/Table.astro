@@ -1,0 +1,29 @@
+---
+/** A Markdown table, scrolling sideways on its own when it is wider than the column. */
+---
+
+<div class="tbl"><table><slot /></table></div>
+
+<style>
+.tbl { margin: 32px -160px 0; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.6; }
+table :global(th), table :global(td) { padding: 12px 14px; border-bottom: 1px solid #E9E5DD; text-align: left; vertical-align: top; }
+table :global(thead th) { background: #FCFBF9; font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+table :global(tbody tr:last-child td) { border-bottom: 0; }
+table :global(tbody td:first-child) { min-width: 8em; font-weight: 600; color: var(--ink); }
+table :global(tbody td:nth-child(2)) { min-width: 11em; }
+table :global(td:nth-child(3)), table :global(td:nth-child(6)), table :global(td:nth-child(7)) { white-space: nowrap; }
+table :global(td:nth-last-child(2)) { white-space: nowrap; }
+table :global(td:last-child) { min-width: 10em; }
+
+@media (max-width:1180px) {
+  .tbl { margin: 32px 0 0; }
+  table { min-width: 900px; }
+  table :global(tbody td:first-child) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #E9E5DD; }
+}
+
+@media (max-width:900px) {
+  .tbl { margin: 28px -20px 0; border-radius: 0; }
+  table { font-size: 13px; }
+}
+</style>

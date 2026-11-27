@@ -1,3 +1,4 @@
+import { BLOG_PATH } from "./blog";
 import { appLink, defineMessages, type Locale, localePath } from "./i18n";
 
 /** `PUBLIC_APP_ORIGIN` points the site at a local app in development. */
@@ -8,38 +9,92 @@ export const CONTACT_EMAIL = "xyz030206@gmail.com";
 export const THREADS = "https://www.threads.net/@justin.build";
 export const BOOK_DEMO = "https://cal.com/justin-8y9cfg/demo";
 
+/** Every page of the site, at the trailing-slash address the static host serves it at, so no link redirects. */
+const PAGE_PATHS = {
+  features: "/features/",
+  pricing: "/pricing/",
+  blog: BLOG_PATH,
+  trends: "/features/trends/",
+  sources: "/features/sources/",
+  funnels: "/features/funnels/",
+  notifications: "/features/notifications/",
+  links: "/features/links/",
+  ask: "/features/ask/",
+  ecommerce: "/use-cases/ecommerce/",
+  influencers: "/use-cases/influencers/",
+  agencies: "/use-cases/agencies/",
+  content: "/use-cases/content/",
+  compare: "/compare/",
+  compareGa: "/compare/google-analytics/",
+  comparePlausible: "/compare/plausible/",
+  install: "/docs/install/",
+  docs: "/docs/",
+  changelog: "/changelog/",
+  contact: "/contact/",
+} as const;
+
+export type PageKey = keyof typeof PAGE_PATHS;
+
+/**
+ * Pages not written yet. Each renders a noindex placeholder at its address and stays out of the
+ * header, the footer and every other link until it is taken off this list.
+ */
+export const UPCOMING_KEYS = [
+  "trends",
+  "sources",
+  "funnels",
+  "notifications",
+  "links",
+  "ask",
+  "ecommerce",
+  "influencers",
+  "agencies",
+  "content",
+  "compare",
+  "compareGa",
+  "comparePlausible",
+  "install",
+  "docs",
+  "changelog",
+  "contact",
+] as const satisfies readonly PageKey[];
+
+export type UpcomingKey = (typeof UPCOMING_KEYS)[number];
+
+const UPCOMING = new Set<PageKey>(UPCOMING_KEYS);
+
+/** The written pages' paths, in the site's default language: what the sitemap lists besides the home page and articles. */
+export const LIVE_PAGE_PATHS: readonly string[] = (Object.keys(PAGE_PATHS) as PageKey[]).filter((key) => !UPCOMING.has(key)).map((key) => PAGE_PATHS[key]);
+
+/** Where a placeholder page is built: its path without the slashes around it. */
+export function upcomingSlug(key: UpcomingKey): string {
+  return PAGE_PATHS[key].slice(1, -1);
+}
+
 export interface PageLink {
   readonly title: string;
   readonly href: string;
   readonly blurb?: string;
+  /** False for a placeholder: nothing links to it until it is written. */
+  readonly live: boolean;
 }
 
-/** Pages the site links to before they are written; each renders a coming-soon page. */
-const UPCOMING_PATHS = {
-  trends: "/features/trends",
-  sources: "/features/sources",
-  funnels: "/features/funnels",
-  notifications: "/features/notifications",
-  links: "/features/links",
-  ask: "/features/ask",
-  ecommerce: "/use-cases/ecommerce",
-  influencers: "/use-cases/influencers",
-  agencies: "/use-cases/agencies",
-  content: "/use-cases/content",
-  compareGa: "/compare/google-analytics",
-  comparePlausible: "/compare/plausible",
-  compare: "/compare",
-  install: "/docs/install",
-  docs: "/docs",
-  changelog: "/changelog",
-  contact: "/contact",
-} as const;
-
-export type UpcomingKey = keyof typeof UPCOMING_PATHS;
-export const UPCOMING_KEYS = Object.keys(UPCOMING_PATHS) as UpcomingKey[];
+/** A header menu: one live page shows as a plain link, more as a dropdown, none hides it. */
+export interface MenuGroup {
+  readonly label: string;
+  readonly links: readonly PageLink[];
+}
 
 const m = defineMessages({
   "zh-TW": {
+    "features.title": "功能總覽",
+    "features.blurb": "報表、行銷工具、推播與 AI",
+    "pricing.title": "價格",
+    "pricing.blurb": "依每月事件數計價，14 天免費試用",
+    "blog.title": "文章",
+    "blog.blurb": "網站分析、行銷成效與最新消息",
+    "demo.title": "公開 Demo",
+    "demo.blurb": "不用註冊，體驗真實介面",
     "trends.title": "趨勢總覽",
     "trends.blurb": "最近表現，和前一期比",
     "sources.title": "來源分析",
@@ -65,7 +120,7 @@ const m = defineMessages({
     "comparePlausible.title": "和 Plausible 比較",
     "comparePlausible.blurb": "一樣簡單，回答更多問題",
     "compare.title": "完整比較",
-    "compare.blurb": "",
+    "compare.blurb": "和 GA、Plausible 等工具逐項比較",
     "install.title": "安裝教學",
     "install.blurb": "各網站與開店平台的裝法",
     "docs.title": "文件",
@@ -74,14 +129,20 @@ const m = defineMessages({
     "changelog.blurb": "最近推出的功能",
     "contact.title": "聯絡我們",
     "contact.blurb": "",
-    features: "分析",
-    tools: "行銷工具",
-    more: "推播與 AI",
-    compareSection: "比較",
+    product: "功能",
+    useCases: "使用情境",
+    resources: "資源",
     pricing: "價格",
-    faq: "常見問題",
   },
   en: {
+    "features.title": "Features overview",
+    "features.blurb": "Reports, marketing tools, alerts and AI",
+    "pricing.title": "Pricing",
+    "pricing.blurb": "By monthly events, with a 14-day free trial",
+    "blog.title": "Blog",
+    "blog.blurb": "Web analytics, marketing and what's new",
+    "demo.title": "Live demo",
+    "demo.blurb": "Try the real interface, no sign-up",
     "trends.title": "Trends",
     "trends.blurb": "Recent performance against the previous period",
     "sources.title": "Sources",
@@ -107,7 +168,7 @@ const m = defineMessages({
     "comparePlausible.title": "Tallyo vs Plausible",
     "comparePlausible.blurb": "Just as simple, answers more questions",
     "compare.title": "Full comparison",
-    "compare.blurb": "",
+    "compare.blurb": "Side by side with GA, Plausible and others",
     "install.title": "Installation guide",
     "install.blurb": "How to install on each site builder and store platform",
     "docs.title": "Docs",
@@ -116,45 +177,40 @@ const m = defineMessages({
     "changelog.blurb": "Recently shipped features",
     "contact.title": "Contact us",
     "contact.blurb": "",
-    features: "Analytics",
-    tools: "Marketing tools",
-    more: "Alerts & AI",
-    compareSection: "Compare",
+    product: "Product",
+    useCases: "Use cases",
+    resources: "Resources",
     pricing: "Pricing",
-    faq: "FAQ",
   },
 });
 
 /** Every link the site's pages use, in the page's language: its own pages under its prefix, the app's naming the language. */
 export function linksFor(locale: Locale) {
   const t = m.in(locale);
-  const upcoming = Object.fromEntries(
-    UPCOMING_KEYS.map((key) => {
-      const blurb = t(`${key}.blurb`);
-      return [key, { title: t(`${key}.title`), href: localePath(UPCOMING_PATHS[key], locale), ...(blurb ? { blurb } : {}) } satisfies PageLink];
-    }),
-  ) as Record<UpcomingKey, PageLink>;
-  const pricing = localePath("/#pricing", locale);
+  const link = (key: PageKey | "demo", href: string, live: boolean): PageLink => {
+    const blurb = t(`${key}.blurb`);
+    return { title: t(`${key}.title`), href, live, ...(blurb ? { blurb } : {}) };
+  };
+  const pages = Object.fromEntries(
+    (Object.keys(PAGE_PATHS) as PageKey[]).map((key) => [key, link(key, localePath(PAGE_PATHS[key], locale), !UPCOMING.has(key))]),
+  ) as Record<PageKey, PageLink>;
+  /** The public demo, read-only, on its own page; the landing page also frames it. */
+  const demo = link("demo", appLink(`${APP}/demo`, locale), true);
+  const group = (label: string, links: readonly PageLink[]): MenuGroup => ({ label, links: links.filter((page) => page.live) });
   return {
     home: localePath("/", locale),
     signUp: appLink(`${APP}/sign-up`, locale),
     signIn: appLink(`${APP}/sign-in`, locale),
     privacy: appLink(`${APP}/privacy`, locale),
     terms: appLink(`${APP}/terms`, locale),
-    /** The public demo, read-only, on its own page; the landing page also frames it. */
-    demo: appLink(`${APP}/demo`, locale),
-    pricing,
-    upcoming,
-    /** The landing page is one page for now: the header jumps to its sections. */
-    sections: [
-      { label: t("features"), href: localePath("/#features", locale) },
-      { label: t("tools"), href: localePath("/#tools", locale) },
-      { label: t("more"), href: localePath("/#more", locale) },
-      { label: t("compareSection"), href: localePath("/#compare", locale) },
-      { label: t("pricing"), href: pricing },
-      { label: t("faq"), href: localePath("/#faq", locale) },
-    ],
+    demo,
+    pages,
+    /** The header's menus, in order; each lists only live pages. */
+    menu: [
+      group(t("product"), [pages.features, pages.trends, pages.sources, pages.funnels, pages.notifications, pages.links, pages.ask]),
+      group(t("useCases"), [pages.ecommerce, pages.influencers, pages.agencies, pages.content]),
+      group(t("resources"), [pages.blog, demo, pages.compare, pages.compareGa, pages.comparePlausible, pages.install, pages.docs, pages.changelog]),
+      group(t("pricing"), [pages.pricing]),
+    ].filter((menu) => menu.links.length > 0),
   } as const;
 }
-
-export { UPCOMING_PATHS };

@@ -1,7 +1,7 @@
 ---
 import mark from "../../../src/assets/brand/mark.webp";
 import wordmark from "../../../src/assets/brand/wordmark.svg";
-import { linksFor } from "../lib/links";
+import { linksFor, type PageLink } from "../lib/links";
 import { HTML_LANG, LOCALES } from "../../../i18n/index.js";
 import { defineMessages, localeOf, translatedPath } from "../lib/i18n";
 
@@ -9,18 +9,40 @@ const locale = localeOf(Astro);
 const links = linksFor(locale);
 const LOCALE_NAMES = { "zh-TW": "繁體中文", en: "English" } as const;
 const t = defineMessages({
-  "zh-TW": { home: "Tallyo 首頁", main: "主要", signIn: "登入", trial: "免費試用 14 天", language: "語言 · Language" },
-  en: { home: "Tallyo home", main: "Main", signIn: "Sign in", trial: "Try free for 14 days", language: "Language · 語言" },
+  "zh-TW": { home: "Tallyo 首頁", main: "主要", signIn: "登入", trial: "免費試用 14 天", language: "語言 · Language", menu: "選單" },
+  en: { home: "Tallyo home", main: "Main", signIn: "Sign in", trial: "Try free for 14 days", language: "Language · 語言", menu: "Menu" },
 }).in(locale);
+const here = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;
+const current = (link: PageLink) => (link.href === here ? "page" : undefined);
 ---
 
 <header class="nav">
   <a class="logo" href={links.home} aria-label={t("home")}><img src={mark.src} alt="" /><img src={wordmark.src} alt="Tallyo" /></a>
   <nav class="links" aria-label={t("main")}>
-    {links.sections.map((section) => <a class="plain" href={section.href}>{section.label}</a>)}
+    <ul>
+      {links.menu.map((group, index) => group.links.length === 1 ? (
+        <li><a class="plain" href={group.links[0]!.href} aria-current={current(group.links[0]!)}>{group.label}</a></li>
+      ) : (
+        <li class="dd" data-dropdown>
+          <button class="plain" type="button" aria-expanded="false" aria-controls={`nav-menu-${index}`}>{group.label}<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+          <div class="panel" id={`nav-menu-${index}`} hidden>
+            <ul>{group.links.map((link) => <li><a href={link.href} aria-current={current(link)}><b>{link.title}</b>{link.blurb && <span>{link.blurb}</span>}</a></li>)}</ul>
+          </div>
+        </li>
+      ))}
+    </ul>
   </nav>
-  <div class="end"><div class="langmenu" data-langmenu><button class="lbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" aria-label={t("language")} title={t("language")}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.38h4.5M17 8.38h-2.5m-3 0h3m-3 0V7m3 1.38c-.53 1.89-1.63 3.67-2.89 5.24M8.39 17c1.02-.94 2.17-2.09 3.22-3.38m0 0c-.65-.76-1.55-1.97-1.8-2.53m1.8 2.53 1.93 2.01"/><path d="M2.5 12c0-4.48 0-6.72 1.39-8.11S7.52 2.5 12 2.5s6.72 0 8.11 1.39S21.5 7.52 21.5 12s0 6.72-1.39 8.11S16.48 21.5 12 21.5s-6.72 0-8.11-1.39S2.5 16.48 2.5 12z"/></svg></button><div class="lpop" id="lang-menu" role="menu" aria-label={t("language")} hidden>{LOCALES.map((option) => <a role="menuitemradio" aria-checked={option === locale ? "true" : "false"} tabindex="-1" href={translatedPath(Astro.url.pathname, option)} hreflang={HTML_LANG[option]} lang={HTML_LANG[option]} data-locale={option}>{LOCALE_NAMES[option]}{option === locale ? <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> : null}</a>)}</div></div><a class="btn ghost" href={links.signIn}>{t("signIn")}</a><a class="btn pri" href={links.signUp} data-track="trial_click" data-track-location="nav">{t("trial")}</a></div>
+  <div class="end"><div class="langmenu" data-langmenu><button class="lbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" aria-label={t("language")} title={t("language")}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.38h4.5M17 8.38h-2.5m-3 0h3m-3 0V7m3 1.38c-.53 1.89-1.63 3.67-2.89 5.24M8.39 17c1.02-.94 2.17-2.09 3.22-3.38m0 0c-.65-.76-1.55-1.97-1.8-2.53m1.8 2.53 1.93 2.01"/><path d="M2.5 12c0-4.48 0-6.72 1.39-8.11S7.52 2.5 12 2.5s6.72 0 8.11 1.39S21.5 7.52 21.5 12s0 6.72-1.39 8.11S16.48 21.5 12 21.5s-6.72 0-8.11-1.39S2.5 16.48 2.5 12z"/></svg></button><div class="lpop" id="lang-menu" role="menu" aria-label={t("language")} hidden>{LOCALES.map((option) => <a role="menuitemradio" aria-checked={option === locale ? "true" : "false"} tabindex="-1" href={translatedPath(Astro.url.pathname, option)} hreflang={HTML_LANG[option]} lang={HTML_LANG[option]} data-locale={option}>{LOCALE_NAMES[option]}{option === locale ? <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> : null}</a>)}</div></div><a class="btn ghost" href={links.signIn}>{t("signIn")}</a><a class="btn pri" href={links.signUp} data-track="trial_click" data-track-location="nav">{t("trial")}</a><button class="burger" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label={t("menu")} data-burger><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 </header>
+<nav class="mobile" id="mobile-menu" aria-label={t("main")} hidden>
+  {links.menu.map((group) => (
+    <section>
+      {group.links.length > 1 && <h2>{group.label}</h2>}
+      <ul>{group.links.map((link) => <li><a href={link.href} aria-current={current(link)}><b>{link.title}</b>{link.blurb && <span>{link.blurb}</span>}</a></li>)}</ul>
+    </section>
+  ))}
+  <a class="btn sec lg" href={links.signIn}>{t("signIn")}</a>
+</nav>
 
 <script>
   for (const menu of document.querySelectorAll<HTMLElement>("[data-langmenu]")) {
@@ -57,6 +79,61 @@ const t = defineMessages({
       if (!popup.hidden && !menu.contains(event.target as Node)) setOpen(false);
     });
   }
+
+  // Header dropdowns: a click toggles one, hovering opens it where there is a mouse, Escape or a click elsewhere closes it.
+  const dropdowns = [...document.querySelectorAll<HTMLElement>("[data-dropdown]")].map((item) => ({
+    item,
+    button: item.querySelector<HTMLButtonElement>("button")!,
+    panel: item.querySelector<HTMLElement>(".panel")!,
+  }));
+  const hoverable = window.matchMedia("(hover: hover) and (pointer: fine)");
+  let closing: ReturnType<typeof setTimeout> | undefined;
+  const show = (target: (typeof dropdowns)[number] | null) => {
+    clearTimeout(closing);
+    for (const dropdown of dropdowns) {
+      const open = dropdown === target;
+      dropdown.panel.hidden = !open;
+      dropdown.button.setAttribute("aria-expanded", String(open));
+    }
+  };
+  for (const dropdown of dropdowns) {
+    // With a mouse, hovering already opened it: the click that follows must not close it again.
+    dropdown.button.addEventListener("click", () => show(dropdown.panel.hidden || hoverable.matches ? dropdown : null));
+    dropdown.item.addEventListener("pointerenter", () => hoverable.matches && show(dropdown));
+    dropdown.item.addEventListener("pointerleave", () => {
+      if (hoverable.matches) closing = setTimeout(() => show(null), 160);
+    });
+    dropdown.item.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || dropdown.panel.hidden) return;
+      show(null);
+      dropdown.button.focus();
+    });
+    dropdown.item.addEventListener("focusout", (event) => {
+      if (!dropdown.item.contains(event.relatedTarget as Node | null)) show(null);
+    });
+  }
+  document.addEventListener("pointerdown", (event) => {
+    if (!dropdowns.some((dropdown) => dropdown.item.contains(event.target as Node))) show(null);
+  });
+
+  // The phone menu covers the page below the header; the page stays still behind it.
+  const burger = document.querySelector<HTMLButtonElement>("[data-burger]");
+  const mobile = document.querySelector<HTMLElement>("#mobile-menu");
+  if (burger && mobile) {
+    const setMenu = (open: boolean) => {
+      mobile.hidden = !open;
+      burger.setAttribute("aria-expanded", String(open));
+      document.documentElement.classList.toggle("menu-open", open);
+    };
+    burger.addEventListener("click", () => setMenu(mobile.hidden));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !mobile.hidden) {
+        setMenu(false);
+        burger.focus();
+      }
+    });
+    window.matchMedia("(min-width: 901px)").addEventListener("change", (query) => query.matches && setMenu(false));
+  }
 </script>
 
 <style>
@@ -65,9 +142,39 @@ const t = defineMessages({
 .logo { display: flex; align-items: center; gap: 8px; }
 .logo img:first-child { width: 30px; height: 30px; }
 .logo img:last-child { height: 24px; }
-.nav .links { display: flex; gap: 4px; margin-left: -8px; }
+.nav .links > ul { display: flex; gap: 4px; margin-left: -8px; list-style: none; }
 .plain { display: flex; align-items: center; gap: 3px; padding: 6px 10px; border-radius: 8px; font-size: 13.5px; color: var(--mute); }
-.plain:hover, .plain:focus-visible { color: var(--ink); background: var(--well); outline: none; }
+.plain:hover, .plain:focus-visible, .plain[aria-expanded="true"] { color: var(--ink); background: var(--well); outline: none; }
+.plain[aria-current="page"] { color: var(--ink); font-weight: 500; }
+.chev { width: 14px; height: 14px; margin-right: -3px; transition: transform 160ms; }
+.plain[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.dd { position: relative; }
+/* A bridge over the gap below the button, so the pointer can reach the panel without it closing. */
+.dd::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 10px; }
+.panel { position: absolute; top: calc(100% + 8px); left: -6px; z-index: 30; width: 320px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #ECE9E3; transform-origin: top left; animation: lpop-in 120ms cubic-bezier(.23,1,.32,1); }
+.panel[hidden] { display: none; }
+.panel ul { display: grid; gap: 2px; list-style: none; }
+.panel a { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; outline: none; }
+.panel a:hover, .panel a:focus-visible { background: var(--well); }
+.panel b { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.panel span { font-size: 12.5px; line-height: 1.5; color: var(--mute2); }
+.panel a[aria-current="page"] b { color: var(--green); }
+.burger { display: none; place-items: center; width: 36px; height: 36px; margin-right: -6px; border-radius: 9px; color: var(--ink2); }
+.burger svg { width: 20px; height: 20px; }
+.burger .close, .burger[aria-expanded="true"] .open { display: none; }
+.burger[aria-expanded="true"] .close { display: block; }
+.burger:hover, .burger:focus-visible { background: var(--well); outline: none; }
+.mobile { position: fixed; inset: 56px 0 0; z-index: 19; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 32px; background: var(--paper); }
+.mobile[hidden] { display: none; }
+.mobile section { padding: 18px 0 6px; border-bottom: 1px solid var(--line); }
+.mobile h2 { font-size: 12.5px; font-weight: 600; color: var(--mute2); }
+.mobile ul { list-style: none; }
+.mobile a:not(.btn) { display: grid; gap: 2px; padding: 11px 0; }
+.mobile b { font-size: 16px; font-weight: 600; color: var(--ink); }
+.mobile span { font-size: 13px; line-height: 1.5; color: var(--mute2); }
+.mobile a[aria-current="page"] b { color: var(--green); }
+.mobile .btn { width: 100%; margin-top: 24px; }
+:global(html.menu-open) { overflow: hidden; }
 .nav .end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .langmenu { position: relative; margin-right: -7px; }
 .lbtn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: #BAB7AF; transition: background-color 150ms, color 150ms; }
@@ -80,11 +187,12 @@ const t = defineMessages({
 .lpop a[aria-checked="true"] { font-weight: 500; color: var(--ink); }
 .lpop a svg { color: var(--green); stroke-width: 2.2; }
 @keyframes lpop-in { from { opacity: 0; transform: scale(.97); } }
-@media (prefers-reduced-motion: reduce) { .lpop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .lpop, .panel { animation: none; } .chev { transition: none; } }
 
 @media (max-width:900px) {
   .nav { gap: 12px; height: 56px; padding: 0 16px; }
   .nav .links, .nav .end .ghost { display: none; }
+  .burger { display: grid; }
   .logo img:first-child { width: 28px; height: 28px; }
   .logo img:last-child { height: 22px; }
 }

@@ -1,0 +1,78 @@
+---
+import Base from "../../layouts/Base.astro";
+import Cta from "../Cta.astro";
+import Footer from "../Footer.astro";
+import Nav from "../Nav.astro";
+import { INTL_LOCALE } from "../../../../i18n/index.js";
+import { articlesIn } from "../../lib/articles";
+import { articlePath } from "../../lib/blog";
+import { defineMessages, localeOf } from "../../lib/i18n";
+
+const locale = localeOf(Astro);
+const articles = await articlesIn(locale);
+const t = defineMessages({
+  "zh-TW": {
+    title: "文章 · Tallyo",
+    description: "Tallyo 的文章：網站分析工具比較、追蹤各行銷管道成效的實際做法，以及 Tallyo 的新功能與更新。",
+    kicker: "Tallyo 文章",
+    heading: "了解你的網站，讓它持續成長",
+    body: "網站分析、行銷成效，以及 Tallyo 的最新消息。",
+    read: "閱讀文章",
+  },
+  en: {
+    title: "Blog · Tallyo",
+    description: "The Tallyo blog: analytics tool comparisons, how to track what each marketing channel brings, and Tallyo's new features and updates.",
+    kicker: "Tallyo blog",
+    heading: "Understand your website, and help it grow",
+    body: "Web analytics, marketing results, and what's new in Tallyo.",
+    read: "Read the article",
+  },
+}).in(locale);
+const dateOf = new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "long" });
+---
+
+<Base title={t("title")} description={t("description")}>
+  <Nav />
+  <main class="bi">
+    <header class="sh">
+      <div class="kick">{t("kicker")}</div>
+      <h1>{t("heading")}</h1>
+      <p>{t("body")}</p>
+    </header>
+    <ul class="list">
+      {articles.map((article) => (
+        <li>
+          <a href={articlePath(article.slug, locale)}>
+            <time datetime={article.data.updatedAt.toISOString()}>{dateOf.format(article.data.updatedAt)}</time>
+            <h2>{article.data.headline}</h2>
+            <p>{article.data.description}</p>
+            <span class="more">{t("read")}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </main>
+  <Cta />
+  <Footer />
+</Base>
+
+<style>
+.bi { max-width: 768px; margin: 0 auto; padding: 72px 24px 0; }
+h1 { margin-top: 10px; font-size: 40px; font-weight: 650; letter-spacing: -.03em; line-height: 1.25; text-wrap: balance; }
+.sh p { margin-top: 14px; font-size: 16.5px; line-height: 1.75; color: var(--mute); text-wrap: pretty; }
+.list { display: grid; gap: 16px; margin-top: 40px; list-style: none; }
+.list a { display: block; padding: 24px 26px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; transition: box-shadow 160ms ease; }
+.list a:hover { box-shadow: var(--shadow-card),0 0 0 1px var(--green2); }
+time { font-size: 12.5px; color: var(--mute2); }
+h2 { margin-top: 6px; font-size: 21px; font-weight: 650; letter-spacing: -.02em; line-height: 1.45; text-wrap: pretty; }
+.list p { margin-top: 8px; font-size: 15px; line-height: 1.75; color: var(--mute); text-wrap: pretty; }
+.more { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 13.5px; font-weight: 600; color: var(--green); }
+
+@media (max-width:900px) {
+  .bi { padding: 40px 20px 0; }
+  h1 { font-size: 29px; }
+  .list { margin-top: 28px; }
+  .list a { padding: 20px; }
+  h2 { font-size: 19px; }
+}
+</style>

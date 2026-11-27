@@ -1,0 +1,13 @@
+---
+/** A tool's key facts, written as a Markdown list of `**label** value` items. */
+---
+
+<div class="facts"><slot /></div>
+
+<style>
+.facts { margin-top: 20px; padding: 6px 20px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 14.5px; line-height: 1.7; }
+.facts :global(ul) { margin: 0; padding: 0; list-style: none; }
+.facts :global(li) { position: relative; margin: 0; padding: 10px 0 10px 6.5em; border-bottom: 1px solid var(--line2); }
+.facts :global(li:last-child) { border-bottom: 0; }
+.facts :global(li > strong:first-child) { position: absolute; left: 0; top: 10px; font-size: 13px; line-height: 1.85; color: var(--mute); font-weight: 600; }
+</style>

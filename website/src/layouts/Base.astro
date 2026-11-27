@@ -13,9 +13,10 @@ interface Props {
   description: string;
   /** Placeholder pages stay out of search results until they have content. */
   noindex?: boolean;
+  ogType?: "website" | "article";
 }
 
-const { title, description, noindex = false } = Astro.props;
+const { title, description, noindex = false, ogType = "website" } = Astro.props;
 const locale = localeOf(Astro);
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const alternates = LOCALES.map((other) => ({ lang: HTML_LANG[other], href: new URL(translatedPath(Astro.url.pathname, other), Astro.site) }));
@@ -45,7 +46,7 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
     <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#FAFAF8" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="Tallyo" />
     <meta property="og:locale" content={OG_LOCALES[locale]} />
     {LOCALES.filter((other) => other !== locale).map((other) => <meta property="og:locale:alternate" content={OG_LOCALES[other]} />)}
