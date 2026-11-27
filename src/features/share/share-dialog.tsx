@@ -13,7 +13,7 @@ import { Dialog } from "../../components/ui/overlay.js";
 import { toast } from "../../components/ui/toast.js";
 import { locale, messages } from "../../i18n/index.js";
 import { errorMessage } from "../../lib/format.js";
-import { dataUrlToFile, download, markDataUrl, svgToPng } from "./image.js";
+import { dataUrlToFile, download, imageDataUrl, markDataUrl, svgToPng } from "./image.js";
 import { widgetName } from "./labels.js";
 import { WidgetOptions } from "./options.js";
 import { PreviewLoading } from "./preview-loading.js";
@@ -83,13 +83,22 @@ export function ShareDialog({
   const key = JSON.stringify(spec);
   const [shares, setShares] = useState<Readonly<Record<string, string>>>({});
   const [mark, setMark] = useState<string | undefined>(undefined);
+  const [avatar, setAvatar] = useState<string | undefined>(undefined);
   const [copied, setCopied] = useState(false);
   const data = useActionQuery("getWidgetData", { siteId, spec } as never, { placeholderData: keepPreviousData });
   const create = useActionMutation("createShareLink");
   useEffect(() => void markDataUrl().then(setMark), []);
+  useEffect(() => {
+    let current = true;
+    setAvatar(undefined);
+    if (settings.avatar) void imageDataUrl(settings.avatar).then((image) => current && setAvatar(image));
+    return () => {
+      current = false;
+    };
+  }, [settings.avatar]);
 
   const payload = data.data as WidgetPayload | undefined;
-  const svg = useMemo(() => (payload ? shareCardSvg(payload, { locale: locale as WidgetLocale, now: new Date(), markDataUrl: mark }) : null), [payload, mark]);
+  const svg = useMemo(() => (payload ? shareCardSvg(payload, { locale: locale as WidgetLocale, now: new Date(), markDataUrl: mark, siteImageDataUrl: avatar }) : null), [payload, mark, avatar]);
   const preview = useMemo(() => (svg ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` : null), [svg]);
   const shareId = shares[key];
   const link = shareId ? `${settings.shareOrigin}/s/${shareId}` : null;

@@ -1,18 +1,26 @@
 import { SHARE_SIZE } from "../../../embeds/share-card.js";
 
-/** The Tallyo mark as a data URL, for the share card: a canvas taints itself on another origin's image. */
-let markLoading: Promise<string | undefined> | undefined;
+/** A same-origin image as a data URL, for the share card: a canvas taints itself on another origin's image. */
+const loaded = new Map<string, Promise<string | undefined>>();
+export function imageDataUrl(url: string): Promise<string | undefined> {
+  let loading = loaded.get(url);
+  if (!loading) {
+    loading = fetch(url)
+      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(url))))
+      .then((blob) => new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      }))
+      .catch(() => undefined);
+    loaded.set(url, loading);
+  }
+  return loading;
+}
+
 export function markDataUrl(): Promise<string | undefined> {
-  markLoading ??= fetch("/brand/mark-192.png")
-    .then((response) => (response.ok ? response.blob() : Promise.reject(new Error("mark"))))
-    .then((blob) => new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    }))
-    .catch(() => undefined);
-  return markLoading;
+  return imageDataUrl("/brand/mark-192.png");
 }
 
 /** Draws the card's SVG into a 1080x1080 PNG, as a data URL. */

@@ -33,7 +33,14 @@ const get = (path: string, token: string | null = TOKEN) =>
 describe("embeds", () => {
   test("a site starts in Tallyo's green, with the embed script on the collector and share pages on the website", async () => {
     const settings = await app.as("vera", orgId).call("getEmbedSettings", { siteId });
-    expect(settings).toEqual({ accent: "#2F6B55", site: { name: "森森選物", domain: "senlife.tw" }, scriptUrl: "https://t.gettallyo.com/w.js", shareOrigin: "https://gettallyo.com" });
+    expect(settings).toEqual({ accent: "#2F6B55", site: { name: "森森選物", domain: "senlife.tw" }, avatar: null, scriptUrl: "https://t.gettallyo.com/w.js", shareOrigin: "https://gettallyo.com" });
+  });
+
+  test("the settings carry the site's avatar, for the share card", async () => {
+    const { avatar } = await app.as("olivia", orgId).call("updateSite", { siteId, avatar: PNG });
+    expect(avatar).toMatch(/^\/_parlor\/tallyo\/avatars\/site\//);
+    expect((await app.as("vera", orgId).call("getEmbedSettings", { siteId })).avatar).toBe(avatar);
+    await app.as("olivia", orgId).call("updateSite", { siteId, avatar: null });
   });
 
   test("an admin sets the accent, stored in capitals; a viewer cannot", async () => {

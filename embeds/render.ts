@@ -42,12 +42,12 @@ const TEXT = {
     metricConversion: "轉換率",
     metricPageviews: "瀏覽次數",
     feedTitle: "剛剛這裡發生",
-    feedPurchase: "{city}的顧客買了《{product}》",
+    feedPurchase: "{city}的顧客買了 {product}",
     feedPurchaseNoProduct: "{city}的顧客完成了一筆訂單",
     feedTotal: "過去 24 小時有 {n} 人買了這個",
-    feedGoal: "{city}的訪客完成了「{goal}」",
+    feedGoal: "{city}的訪客完成了 {goal}",
     feedPageview: "{city}的訪客正在看 {path}",
-    feedPageviewTitle: "{city}的訪客正在看「{title}」",
+    feedPageviewTitle: "{city}的訪客正在看 {title}",
     someone: "有顧客",
     someoneVisitor: "有訪客",
     justNow: "剛剛",
@@ -102,7 +102,7 @@ const TEXT = {
     feedTotal: "{n} people bought this in the last 24 hours",
     feedGoal: "Someone in {city} completed {goal}",
     feedPageview: "Someone in {city} is viewing {path}",
-    feedPageviewTitle: "Someone in {city} is viewing “{title}”",
+    feedPageviewTitle: "Someone in {city} is viewing {title}",
     someone: "A customer",
     someoneVisitor: "A visitor",
     justNow: "just now",
@@ -318,24 +318,44 @@ export function feedIconSvg(icon: { readonly paths: readonly string[] }, attribu
   return `<svg viewBox="0 0 24 24" ${attributes} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icon.paths.map((d) => `<path d="${d}"/>`).join("")}</svg>`;
 }
 
-/** A feed item as plain text: its icon, its sentence and the line under it. */
-export function feedParts(item: FeedItem, showCity: boolean, locale: WidgetLocale, now: Date, site: WidgetPayload["site"]): { readonly icon: FeedIcon; readonly text: string; readonly sub: string } {
+/** A run of a feed sentence; `strong` is the thing acted on (a product, goal or page), set in bold. */
+export interface FeedRun {
+  readonly text: string;
+  readonly strong?: boolean;
+}
+
+/** A feed item as runs of text: its icon, its sentence and the line under it. */
+export function feedParts(item: FeedItem, showCity: boolean, locale: WidgetLocale, now: Date, site: WidgetPayload["site"]): { readonly icon: FeedIcon; readonly text: readonly FeedRun[]; readonly sub: string } {
   const who = (value: string | null, fallback: TextKey) => (showCity && value ? cityLabel(locale, value) : t(locale, fallback));
   const has = (value: string | null) => showCity && value !== null;
   switch (item.type) {
     case "purchase": {
-      const sentence = item.product ? t(locale, "feedPurchase", { city: "\u0000", product: item.product }) : t(locale, "feedPurchaseNoProduct", { city: "\u0000" });
-      return { icon: BAG_ICON, text: withWho(sentence, who(item.city, "someone"), has(item.city), locale), sub: ago(locale, item.at, now) };
+      const sentence = item.product ? t(locale, "feedPurchase", { city: "\u0000", product: NAME }) : t(locale, "feedPurchaseNoProduct", { city: "\u0000" });
+      return { icon: BAG_ICON, text: runs(withWho(sentence, who(item.city, "someone"), has(item.city), locale), item.product), sub: ago(locale, item.at, now) };
     }
     case "total":
-      return { icon: FIRE_ICON, text: t(locale, "feedTotal", { n: item.count }), sub: item.product ?? "" };
+      return { icon: FIRE_ICON, text: [{ text: t(locale, "feedTotal", { n: item.count }) }], sub: item.product ?? "" };
     case "goal":
-      return { icon: { char: "★" }, text: withWho(t(locale, "feedGoal", { city: "\u0000", goal: item.goal }), who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
+      return { icon: { char: "★" }, text: runs(withWho(t(locale, "feedGoal", { city: "\u0000", goal: NAME }), who(item.city, "someoneVisitor"), has(item.city), locale), item.goal), sub: ago(locale, item.at, now) };
     case "pageview": {
-      const sentence = item.title ? t(locale, "feedPageviewTitle", { city: "\u0000", title: pageName(item.title, item.path, site) }) : t(locale, "feedPageview", { city: "\u0000", path: item.path });
-      return { icon: { char: "●" }, text: withWho(sentence, who(item.city, "someoneVisitor"), has(item.city), locale), sub: ago(locale, item.at, now) };
+      const sentence = item.title ? t(locale, "feedPageviewTitle", { city: "\u0000", title: NAME }) : t(locale, "feedPageview", { city: "\u0000", path: item.path });
+      return { icon: { char: "●" }, text: runs(withWho(sentence, who(item.city, "someoneVisitor"), has(item.city), locale), item.title ? pageName(item.title, item.path, site) : null), sub: ago(locale, item.at, now) };
     }
   }
+}
+
+/** Where a feed sentence's bold name goes, filled in by `runs`. */
+const NAME = "\u0001";
+
+function runs(sentence: string, name: string | null): FeedRun[] {
+  if (name === null || !sentence.includes(NAME)) return [{ text: sentence }];
+  const [before = "", after = ""] = sentence.split(NAME);
+  return [{ text: before }, { text: name, strong: true }, { text: after }].filter((run) => run.text !== "");
+}
+
+/** A feed sentence as HTML, its name in `<b>`. */
+function runsHtml(text: readonly FeedRun[]): string {
+  return text.map((run) => (run.strong ? `<b>${escapeHtml(run.text)}</b>` : escapeHtml(run.text))).join("");
 }
 
 const FEED_ROW_PX = 48;
@@ -365,7 +385,7 @@ function feedTicker(items: readonly FeedItem[], showCity: boolean, site: WidgetP
 
 function feedRow(item: FeedItem, showCity: boolean, site: WidgetPayload["site"], options: RenderOptions): string {
   const parts = feedParts(item, showCity, options.locale, options.now, site);
-  return `<div class="row"><span class="ic">${"char" in parts.icon ? escapeHtml(parts.icon.char) : feedIconSvg(parts.icon, `width="13" height="13"`)}</span><div>${escapeHtml(parts.text)}<small>${escapeHtml(parts.sub)}</small></div></div>`;
+  return `<div class="row"><span class="ic">${"char" in parts.icon ? escapeHtml(parts.icon.char) : feedIconSvg(parts.icon, `width="13" height="13"`)}</span><div>${runsHtml(parts.text)}<small>${escapeHtml(parts.sub)}</small></div></div>`;
 }
 
 /**
@@ -518,6 +538,7 @@ export const WIDGET_CSS = `
 @media (prefers-reduced-motion:reduce){.track{animation:none!important}}
 .row{display:flex;gap:10px;align-items:flex-start;height:48px;font-size:12px;color:var(--ink2);line-height:1.4}
 .row>div{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row b{font-weight:600;color:var(--ink)}
 .row small{display:block;margin-top:3px;font-size:10.5px;color:var(--faint)}
 .ic{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:10.5px;font-weight:600;background:color-mix(in srgb,var(--acc) 12%,var(--bg));color:var(--acc)}
 .empty{margin:4px 0;font-size:12px}

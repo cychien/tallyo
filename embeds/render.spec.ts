@@ -23,11 +23,11 @@ describe("renderWidget", () => {
       accent: "#2F6B55",
     });
     const withCity = renderWidget(feed(true), options);
-    expect(withCity).toContain("台中的顧客買了《冬季香氛禮盒》<small>2 分鐘前</small>");
+    expect(withCity).toContain("台中的顧客買了 <b>冬季香氛禮盒</b><small>2 分鐘前</small>");
     expect(withCity).toContain('class="ticker still"');
-    expect(withCity).toContain("有訪客完成了「訂閱電子報」<small>1 小時前</small>");
-    expect(renderWidget(feed(false), options)).toContain("有顧客買了《冬季香氛禮盒》");
-    expect(renderWidget(feed(true), { ...options, locale: "en" })).toContain("Someone in Taichung bought 冬季香氛禮盒");
+    expect(withCity).toContain("有訪客完成了 <b>訂閱電子報</b><small>1 小時前</small>");
+    expect(renderWidget(feed(false), options)).toContain("有顧客買了 <b>冬季香氛禮盒</b>");
+    expect(renderWidget(feed(true), { ...options, locale: "en" })).toContain("Someone in Taichung bought <b>冬季香氛禮盒</b>");
   });
 
   test("a purchase shows a shopping bag, a product's momentum a flame instead of its count, and a goal a star", () => {
@@ -74,7 +74,7 @@ describe("pageName", () => {
       },
       options,
     );
-    expect(feed).toContain("台北的訪客正在看「冬季香氛禮盒」");
+    expect(feed).toContain("台北的訪客正在看 <b>冬季香氛禮盒</b>");
     expect(feed).toContain("有訪客正在看 /about");
     const summary = renderWidget({ kind: "summary", options: { range: "30d", metric: "visitors", highlights: ["page"] }, data: { total: 10, city: null, source: null, hour: null, page: "/box", pageTitle: "冬季香氛禮盒 | 小島香氛" }, site: shop, accent: "#2F6B55" }, options);
     expect(summary).toContain("<b>冬季香氛禮盒</b>");

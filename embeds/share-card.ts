@@ -1,5 +1,5 @@
 import { COUNTRY_CENTROIDS, GRID, landCells, TAIWAN_CITIES, TAIWAN_PATH, toGrid, toTaiwanBox } from "./geo.js";
-import { cityLabel, compactMoney, countryLabel, escapeHtml, feedIconSvg, feedParts, pageName, formatDay, heatLevels, number, percent, t, type WidgetLocale, type WidgetTextKey } from "./render.js";
+import { cityLabel, compactMoney, countryLabel, escapeHtml, feedIconSvg, feedParts, pageName, formatDay, heatLevels, number, percent, t, type FeedRun, type WidgetLocale, type WidgetTextKey } from "./render.js";
 import type { WidgetPayload } from "./types.js";
 
 /**
@@ -15,6 +15,8 @@ export interface ShareCardOptions {
   readonly now: Date;
   /** The Tallyo mark as a data URL: an image drawn into a canvas must not come from another origin. */
   readonly markDataUrl?: string | undefined;
+  /** The site's avatar as a data URL, for the same reason; without one the card shows its initial. */
+  readonly siteImageDataUrl?: string | undefined;
 }
 
 const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif`;
@@ -23,7 +25,7 @@ const MUTE = "#6B6860";
 const FAINT = "#A3A098";
 const PAD = 76;
 /** The type scale, in px on the 1080 card: big numbers stay big, everything around them reads on a phone. */
-const SIZE = { site: 40, label: 46, sub: 38, foot: 32, hero: 168 } as const;
+const SIZE = { site: 44, label: 46, sub: 38, foot: 32, hero: 168 } as const;
 const BASELINE_FOOT = SHARE_SIZE - PAD;
 
 function text(x: number, y: number, value: string, attrs: string): string {
@@ -51,7 +53,11 @@ export function shareCardSvg(payload: WidgetPayload, options: ShareCardOptions):
   const chip = 64;
   const nameWidth = [...payload.site.name].reduce((sum, char) => sum + (char.charCodeAt(0) > 255 ? SIZE.site : SIZE.site * 0.58), 0);
   const chipX = centered ? Math.round((SHARE_SIZE - (chip + 20 + nameWidth)) / 2) : PAD;
-  const site = `<g><rect x="${chipX}" y="${PAD}" width="${chip}" height="${chip}" rx="16" fill="${INK}"/>${text(chipX + chip / 2, PAD + 44, initial, `fill="#F4EDE2" font-size="32" font-weight="700" text-anchor="middle"`)}${text(chipX + chip + 20, PAD + 45, payload.site.name, `fill="${INK}" font-size="${SIZE.site}" font-weight="600"`)}</g>`;
+  const chipShape = `x="${chipX}" y="${PAD}" width="${chip}" height="${chip}" rx="16"`;
+  const avatar = options.siteImageDataUrl
+    ? `<clipPath id="site-avatar"><rect ${chipShape}/></clipPath><image href="${options.siteImageDataUrl}" x="${chipX}" y="${PAD}" width="${chip}" height="${chip}" preserveAspectRatio="xMidYMid slice" clip-path="url(#site-avatar)"/><rect ${chipShape} fill="none" stroke="${INK}" stroke-opacity="0.06" stroke-width="2"/>`
+    : `<rect ${chipShape} fill="${INK}"/>${text(chipX + chip / 2, PAD + 44, initial, `fill="#F4EDE2" font-size="32" font-weight="700" text-anchor="middle"`)}`;
+  const site = `<g>${avatar}${text(chipX + chip + 20, PAD + 47, payload.site.name, `fill="${INK}" font-size="${SIZE.site}" font-weight="500"`)}</g>`;
   const mark = options.markDataUrl ? `<image href="${options.markDataUrl}" x="${SHARE_SIZE - PAD - 150}" y="${BASELINE_FOOT - 30}" width="38" height="38"/>` : "";
   const footer = `${text(PAD, BASELINE_FOOT, payload.site.domain, `fill="${FAINT}" font-size="${SIZE.foot}"`)}${mark}${text(SHARE_SIZE - PAD, BASELINE_FOOT, "Tallyo", `fill="${FAINT}" font-size="${SIZE.foot}" font-weight="500" text-anchor="end"`)}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHARE_SIZE}" height="${SHARE_SIZE}" viewBox="0 0 ${SHARE_SIZE} ${SHARE_SIZE}" font-family="${FONT}">
@@ -113,8 +119,8 @@ function body(payload: WidgetPayload, locale: WidgetLocale, now: Date, accent: s
       let y = 320;
       const rows = payload.data.items.slice(0, 3).map((item) => {
         const parts = feedParts(item, payload.options.city, locale, now, payload.site);
-        const lines = wrap(parts.text, 48, width - 136, 2);
-        const row = `<rect x="${PAD}" y="${y}" width="104" height="104" rx="26" fill="${mix(accent, 0.12)}"/>${"char" in parts.icon ? text(PAD + 52, y + 66, parts.icon.char, `fill="${accent}" font-size="44" font-weight="600" text-anchor="middle"`) : feedIconSvg(parts.icon, `x="${PAD + 24}" y="${y + 24}" width="56" height="56" color="${accent}"`)}${lines.map((line, index) => text(PAD + 136, y + 46 + index * 60, line, `fill="${INK}" font-size="48" font-weight="500"`)).join("")}${sub(PAD + 136, y + 46 + lines.length * 60 - 8, parts.sub)}`;
+        const lines = wrapRuns(parts.text, 48, width - 136, 2);
+        const row = `<rect x="${PAD}" y="${y}" width="104" height="104" rx="26" fill="${mix(accent, 0.12)}"/>${"char" in parts.icon ? text(PAD + 52, y + 66, parts.icon.char, `fill="${accent}" font-size="44" font-weight="600" text-anchor="middle"`) : feedIconSvg(parts.icon, `x="${PAD + 24}" y="${y + 24}" width="56" height="56" color="${accent}"`)}${lines.map((line, index) => `<text x="${PAD + 136}" y="${y + 46 + index * 60}" fill="${INK}" font-size="48" font-weight="500">${line.map((run) => (run.strong ? `<tspan font-weight="700">${escapeHtml(run.text)}</tspan>` : escapeHtml(run.text))).join("")}</text>`).join("")}${sub(PAD + 136, y + 46 + lines.length * 60 - 8, parts.sub)}`;
         y += Math.max(104, lines.length * 60 + 52) + 48;
         return row;
       });
@@ -169,27 +175,42 @@ function glyphWidth(char: string): number {
 
 /** Breaks text into lines that fit `width` at `size`, at most `max` lines, the last one ending in … when cut. */
 export function wrap(value: string, size: number, width: number, max: number): string[] {
-  const lines: string[] = [];
-  let line = "";
+  return wrapRuns([{ text: value }], size, width, max).map((line) => line.map((run) => run.text).join(""));
+}
+
+/** `wrap` for runs of text, each line keeping which of its characters are bold. */
+function wrapRuns(value: readonly FeedRun[], size: number, width: number, max: number): FeedRun[][] {
+  type Glyph = { readonly char: string; readonly strong: boolean };
+  const lines: Glyph[][] = [];
+  let line: Glyph[] = [];
   let used = 0;
-  for (const char of value) {
-    const advance = glyphWidth(char) * size;
-    if (used + advance > width && line) {
+  for (const glyph of value.flatMap((run) => [...run.text].map((char) => ({ char, strong: run.strong === true })))) {
+    if (line.length === 0 && glyph.char === " ") continue;
+    const advance = glyphWidth(glyph.char) * size;
+    if (used + advance > width && line.length > 0) {
       lines.push(line);
-      line = "";
+      line = [];
       used = 0;
       if (lines.length === max) break;
+      if (glyph.char === " ") continue;
     }
-    line += char;
+    line.push(glyph);
     used += advance;
   }
   if (lines.length < max) {
-    if (line) lines.push(line);
-    return lines;
+    if (line.length > 0) lines.push(line);
+  } else {
+    const last = lines[max - 1]!;
+    lines[max - 1] = [...last.slice(0, -1), { char: "…", strong: last.at(-1)!.strong }];
   }
-  const last = [...lines[max - 1]!];
-  lines[max - 1] = `${last.slice(0, -1).join("")}…`;
-  return lines;
+  return lines.map((glyphs) =>
+    glyphs.reduce<FeedRun[]>((merged, { char, strong }) => {
+      const previous = merged.at(-1);
+      if (previous && (previous.strong === true) === strong) merged[merged.length - 1] = { ...previous, text: previous.text + char };
+      else merged.push({ text: char, strong });
+      return merged;
+    }, []),
+  );
 }
 
 function spark(series: readonly number[], accent: string, x: number, y: number, width: number, height: number): string {

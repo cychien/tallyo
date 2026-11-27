@@ -6,7 +6,8 @@ import type { FeedGoal } from "../analytics/index.js";
 import { widgetData } from "../embeds/data.js";
 import { accentSchema, specKey, widgetSpecSchema } from "../embeds/options.js";
 import { DEFAULT_ACCENT, embedConfigKey, type EmbedEdgeConfig, type WidgetPayload, type WidgetSpec } from "../embeds/types.js";
-import { embeds, goals, shareLinks, sites } from "../schema/index.js";
+import { avatarUrl } from "../avatars/index.js";
+import { embeds, goals, shareLinks, siteAvatars, sites } from "../schema/index.js";
 import { type EmbedId, embedIdSchema, formatScope, type GoalId, newId, type OrgScope, parseScope, resolveSite, type ShareId, type SiteHandle, siteIdSchema } from "../tenancy/index.js";
 import { type SiteContext, siteAction } from "./define.js";
 import { platform } from "../platform/index.js";
@@ -25,16 +26,25 @@ const IMAGE_DATA_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}
 export interface EmbedSettings {
   readonly accent: string;
   readonly site: { readonly name: string; readonly domain: string };
+  /** The site's avatar URL (avatars/), which the share card shows beside its name. */
+  readonly avatar: string | null;
   /** The embed script, `<collector>/w.js`. */
   readonly scriptUrl: string;
   /** Where share links live: `<website>/s/<id>`. */
   readonly shareOrigin: string;
 }
 
-function settingsOf(site: SiteHandle, accent: string): EmbedSettings {
+async function settingsOf(db: Database, site: SiteHandle): Promise<EmbedSettings> {
+  const [row] = await db
+    .select({ accent: sites.embedAccent, avatarHash: siteAvatars.hash })
+    .from(sites)
+    .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
+    .where(eq(sites.id, site.id))
+    .limit(1);
   return {
-    accent,
+    accent: row?.accent ?? DEFAULT_ACCENT,
     site: { name: site.name, domain: site.domain },
+    avatar: avatarUrl("site", site.id, row?.avatarHash ?? null),
     scriptUrl: `${platform().collectOrigin}/w.js`,
     shareOrigin: (process.env.WEBSITE_ORIGIN ?? "https://gettallyo.com").replace(/\/+$/, ""),
   };
@@ -116,11 +126,11 @@ export async function publicShare(db: Database, id: string): Promise<PublicShare
 
 export const embedActions = {
   getEmbedSettings: siteAction({
-    description: "分享與嵌入: the site's accent color, which every embedded widget and share image is drawn in, and its name and domain.",
+    description: "分享與嵌入: the site's accent color, which every embedded widget and share image is drawn in, and its name, domain and avatar.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
-    reads: [sites],
-    run: async (_, { db, site }): Promise<EmbedSettings> => settingsOf(site, await accentOf(db, site)),
+    reads: [sites, siteAvatars],
+    run: async (_, { db, site }): Promise<EmbedSettings> => settingsOf(db, site),
   }),
 
   setEmbedAccent: siteAction({
@@ -135,7 +145,7 @@ export const embedActions = {
         .from(embeds)
         .where(and(eq(embeds.scope, formatScope({ kind: "org", orgId: site.orgId })), eq(embeds.siteId, site.id), isNull(embeds.revokedAt)));
       await publishEmbeds(placed.map((row) => row.id), accent);
-      return settingsOf(site, accent);
+      return settingsOf(db, site);
     },
   }),
 
