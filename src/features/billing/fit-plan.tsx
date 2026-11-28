@@ -1,5 +1,5 @@
 import { useActionMutation } from "@parlor/client/react";
-import { ArchiveIcon, CheckmarkCircle02Icon, Mail01Icon, UserRemove01Icon } from "@hugeicons/core-free-icons";
+import { ArchiveIcon, Mail01Icon, UserRemove01Icon } from "@hugeicons/core-free-icons";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
@@ -176,26 +176,21 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
         </span>
       </header>
       <main className="mx-auto grid max-w-[860px] gap-[18px] px-7 pt-9 pb-[120px]">
-        <div className="flex items-start gap-3.5">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-tint text-brand">
-            <Icon icon={CheckmarkCircle02Icon} size={22} />
-          </span>
-          <div>
-            <h1 className="text-24 font-semibold tracking-[-0.02em] text-ink">{m(plan.id === "free" ? "movedToFree" : "subscribed", { plan: plan.label })}</h1>
-            <p className="mt-1.5 max-w-[640px] text-14 leading-[23px] text-mute">
-              {plan.maxSites !== null || plan.maxMembers !== null || goalRoom !== null
-                ? m("capsLine", {
-                    plan: plan.label,
-                    caps: listAnd(
-                      [plan.maxSites !== null ? sitesCount(plan.maxSites) : null, plan.maxMembers !== null ? membersCount(plan.maxMembers) : null, goalRoom !== null ? m("goalsCap", { n: goalRoom }) : null].filter(
-                        (cap): cap is string => cap !== null,
-                      ),
+        <div>
+          <h1 className="text-24 font-semibold tracking-[-0.02em] text-ink">{m(plan.id === "free" ? "movedToFree" : "subscribed", { plan: plan.label })}</h1>
+          <p className="mt-1.5 max-w-[640px] text-14 leading-[23px] text-mute">
+            {plan.maxSites !== null || plan.maxMembers !== null || goalRoom !== null
+              ? m("capsLine", {
+                  plan: plan.label,
+                  caps: listAnd(
+                    [plan.maxSites !== null ? sitesCount(plan.maxSites) : null, plan.maxMembers !== null ? membersCount(plan.maxMembers) : null, goalRoom !== null ? m("goalsCap", { n: goalRoom }) : null].filter(
+                      (cap): cap is string => cap !== null,
                     ),
-                    rest,
-                  })
-                : m("capsLineUnlimited", { rest })}
-            </p>
-          </div>
+                  ),
+                  rest,
+                })
+              : m("capsLineUnlimited", { rest })}
+          </p>
         </div>
 
         {sitesOver ? (
