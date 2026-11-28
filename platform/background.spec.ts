@@ -4,7 +4,7 @@ import { platform, settleBackground } from "./index.js";
 
 describe("work handed to background", () => {
   test("is waited for by settle, including the work it starts and work that fails", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const ended: string[] = [];
     let finish!: () => void;
     platform().background(
@@ -21,5 +21,7 @@ describe("work handed to background", () => {
     finish();
     await settling;
     expect(ended).toEqual(["first", "started by first"]);
+    // Outside Workers each hand-off logs that `waitUntil` is missing, from a failed import that can outlast the test.
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledTimes(3));
   });
 });
