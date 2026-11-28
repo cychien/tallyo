@@ -7,7 +7,7 @@ const links = await art(linksSrc, 220);
 const t = defineMessages({
   "zh-TW": {
     kicker: "行銷工具",
-    title: "短連結產生器、UTM 產生器與增長實驗",
+    title: "短連結產生器與 UTM 產生器",
     body: "每條發給網紅、廣告、LINE 和電子報的連結，帶回的訪客和營收都自動算進來源分析。",
     links: "短連結產生器",
     linksTitle: "每位網紅、每個團購各一條短連結",
@@ -25,18 +25,10 @@ const t = defineMessages({
     medium: "媒介",
     campaign: "活動",
     copyAndSave: "複製並儲存",
-    experiments: "增長實驗",
-    experimentsTitle: "比較哪個做法帶來更多轉換",
-    experimentsBody: "寫下想推高的目標，比較不同渠道或活動帶來的人，看哪一組轉換更好。",
-    goal: "讓更多人加入購物車",
-    running: "進行中",
-    arm1: "IG 限動",
-    arm2: "電子報",
-    baseline: "全站平均",
   },
   en: {
     kicker: "Marketing tools",
-    title: "Short links, a UTM builder and growth experiments",
+    title: "Short links and a UTM builder",
     body: "Every link you hand to influencers, ads, LINE and your newsletter is built the same way, and the visitors and revenue it brings back land in your sources.",
     links: "Short links",
     linksTitle: "One short link per influencer or group buy",
@@ -54,22 +46,8 @@ const t = defineMessages({
     medium: "Medium",
     campaign: "Campaign",
     copyAndSave: "Copy and save",
-    experiments: "Growth experiments",
-    experimentsTitle: "See which approach converts better",
-    experimentsBody: "Write down the goal you want to raise and compare the people different channels or campaigns bring, to see which converts better.",
-    goal: "Get more people to add to cart",
-    running: "Running",
-    arm1: "IG stories",
-    arm2: "Newsletter",
-    baseline: "Site average",
   },
 }).in(localeOf(Astro));
-const arms = [
-  { name: t("arm1"), rate: 6.8, lead: true },
-  { name: t("arm2"), rate: 4.1 },
-  { name: t("baseline"), rate: 5.3, baseline: true },
-];
-const TOP_RATE = 8;
 ---
 
 <section class="blk" id="tools" data-section="tools">
@@ -80,34 +58,26 @@ const TOP_RATE = 8;
 <div class="minil"><div><span>{t("owner")}</span><span class="r">{t("orders")}</span><span class="r">{t("revenue")}</span></div><div><span>{t("owner1")}<small>tallyo.link/rui-fall</small></span><span class="r">96</span><span class="r m">NT$218,400</span></div><div><span>{t("owner2")}<small>tallyo.link/deer-group</small></span><span class="r">74</span><span class="r m">NT$126,300</span></div></div></div>
 <div class="art"><img loading="lazy" decoding="async" src={links.src} srcset={links.srcset} alt=""></div></div>
 
-<div class="bx utm"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M4 10.5v3a1 1 0 0 0 1 1h2l5 4V5.5l-5 4H5a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></i>{t("utm")}</span>
-<h3>{t("utmTitle")}</h3><p>{t("utmBody")}</p>
+<div class="bx utm"><div><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M4 10.5v3a1 1 0 0 0 1 1h2l5 4V5.5l-5 4H5a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></i>{t("utm")}</span>
+<h3>{t("utmTitle")}</h3><p>{t("utmBody")}</p></div>
 <div class="form" aria-hidden="true">
 <label><span>{t("destination")}</span><b>/products/linen-apron</b></label>
 <div class="row"><label><span>{t("source")}</span><b>instagram</b></label><label><span>{t("medium")}</span><b>social</b></label><label><span>{t("campaign")}</span><b>winter_sale</b></label></div>
 <div class="out"><code>yourshop.com/products/linen-apron?<wbr><em>utm_source</em>=instagram&amp;<wbr><em>utm_medium</em>=social&amp;<wbr><em>utm_campaign</em>=winter_sale</code><span class="cta">{t("copyAndSave")}</span></div>
 </div></div>
-
-<div class="bx exp"><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.3 18a1.7 1.7 0 0 0 1.5 2.5h10.4a1.7 1.7 0 0 0 1.5-2.5l-5.2-9.3V3.5"/><path d="M7.5 14.5h9"/></svg></i>{t("experiments")}</span>
-<h3>{t("experimentsTitle")}</h3><p>{t("experimentsBody")}</p>
-<div class="trial" aria-hidden="true">
-<div class="head"><b>{t("goal")}</b><span class="chip">{t("running")}</span></div>
-{arms.map((arm) => (
-  <div class:list={["arm", { lead: arm.lead, base: arm.baseline }]}><span>{arm.name}</span><i><s style={`width:${(arm.rate / TOP_RATE) * 100}%`}></s></i><b>{arm.rate}%</b></div>
-))}
-</div></div>
 </div>
 </section>
 
 <style>
-.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 40px; }
+.tools { display: grid; gap: 16px; margin-top: 40px; }
 .bx { position: relative; display: flex; flex-direction: column; padding: 26px; border-radius: 22px; background: #fff; box-shadow: var(--shadow-card); overflow: hidden; }
 .bx .k { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--green); }
 .bx .k i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: #EEF5F1; }
 .bx .k svg { width: 14px; height: 14px; }
 .bx h3 { margin-top: 10px; font-size: 20px; font-weight: 600; letter-spacing: -.02em; line-height: 1.35; }
 .bx p { margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--mute); }
-.bx.links { grid-column: span 2; display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+.bx.links { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; }
+.bx.utm { display: grid; grid-template-columns: 1fr 1.25fr; gap: 32px; align-items: center; }
 .bx.links .art { display: flex; justify-content: center; align-items: center; }
 .bx.links .art img { max-height: 220px; max-width: 100%; }
 .minil { margin-top: 16px; border-radius: 12px; background: #fff; box-shadow: var(--shadow-card); overflow: hidden; }
@@ -117,7 +87,7 @@ const TOP_RATE = 8;
 .minil .m { font-weight: 600; }
 .minil small { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--mute2); }
 /* The builder's fields as the app lays them out (src/features/utm/builder.tsx), filled in. */
-.form { display: grid; gap: 10px; margin-top: auto; padding-top: 18px; }
+.form { display: grid; gap: 10px; }
 .form label { display: grid; gap: 4px; min-width: 0; }
 .form label span { font-size: 11.5px; color: var(--mute2); }
 .form label b { height: 32px; padding: 0 10px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); font-family: var(--mono); font-size: 12px; font-weight: 400; line-height: 32px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -126,23 +96,12 @@ const TOP_RATE = 8;
 .out code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
 .out em { font-style: normal; color: var(--green); }
 .out .cta { flex: none; height: 30px; padding: 0 12px; border-radius: 8px; background: var(--green); font-size: 12px; font-weight: 500; line-height: 30px; color: #fff; }
-.trial { display: grid; gap: 12px; margin-top: auto; padding: 16px; border-radius: 14px; background: #fff; box-shadow: var(--shadow-card); }
-.trial .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
-.trial .head b { font-size: 13.5px; font-weight: 600; }
-.trial .chip { flex: none; padding: 2px 9px; border-radius: 999px; background: #E6F0E9; font-size: 11.5px; font-weight: 500; color: var(--green); }
-.arm { display: grid; grid-template-columns: 84px 1fr 44px; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink2); }
-.arm i { height: 8px; border-radius: 999px; background: #F1EEE8; overflow: hidden; }
-.arm s { display: block; height: 100%; border-radius: 999px; background: #A9C7B6; }
-.arm.lead s { background: var(--green); }
-.arm.base s { background: #D5D1C8; }
-.arm b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.arm.base { color: var(--mute2); }
-.arm.base b { font-weight: 500; }
 
 @media (max-width:900px) {
-  .tools { grid-template-columns: 1fr; gap: 12px; margin-top: 28px; }
+  .tools { gap: 12px; margin-top: 28px; }
   .bx { padding: 22px 20px; }
-  .bx.links { grid-column: auto; grid-template-columns: 1fr; }
+  .bx.links { grid-template-columns: 1fr; }
+  .bx.utm { grid-template-columns: 1fr; gap: 18px; }
   .bx.links .art img { max-height: 140px; }
   .bx h3 { font-size: 19px; }
   .minil div { grid-template-columns: 1fr 44px 86px; }

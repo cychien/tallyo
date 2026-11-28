@@ -9,8 +9,8 @@ const locale = localeOf(Astro);
 const links = linksFor(locale);
 const LOCALE_NAMES = { "zh-TW": "繁體中文", en: "English" } as const;
 const t = defineMessages({
-  "zh-TW": { home: "Tallyo 首頁", main: "主要", signIn: "登入", trial: "免費試用 14 天", language: "語言 · Language", menu: "選單" },
-  en: { home: "Tallyo home", main: "Main", signIn: "Sign in", trial: "Try free for 14 days", language: "Language · 語言", menu: "Menu" },
+  "zh-TW": { home: "Tallyo 首頁", main: "主要", signIn: "登入", trial: "免費開始使用", language: "語言 · Language", menu: "選單" },
+  en: { home: "Tallyo home", main: "Main", signIn: "Sign in", trial: "Start for free", language: "Language · 語言", menu: "Menu" },
 }).in(locale);
 const here = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const current = (link: PageLink) => (link.href === here ? "page" : undefined);

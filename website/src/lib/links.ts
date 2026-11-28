@@ -7,7 +7,7 @@ export const APP: string = import.meta.env.PUBLIC_APP_ORIGIN ?? "https://app.get
 export const AUTHOR = "https://github.com/cychien";
 export const CONTACT_EMAIL = "xyz030206@gmail.com";
 export const THREADS = "https://www.threads.net/@justin.build";
-export const BOOK_DEMO = "https://cal.com/justin-8y9cfg/demo";
+export const LINE_CONSULT = "https://line.me/ti/p/uqjdYGSpIJ";
 
 /** Every page of the site, at the trailing-slash address the static host serves it at, so no link redirects. */
 const PAGE_PATHS = {
@@ -90,7 +90,7 @@ const m = defineMessages({
     "features.title": "功能總覽",
     "features.blurb": "報表、行銷工具、推播與 AI",
     "pricing.title": "價格",
-    "pricing.blurb": "依每月事件數計價，14 天免費試用",
+    "pricing.blurb": "永久免費的 Free 方案，付費依每月事件數計價",
     "blog.title": "文章",
     "blog.blurb": "網站分析、行銷成效與最新消息",
     "demo.title": "公開 Demo",
@@ -138,7 +138,7 @@ const m = defineMessages({
     "features.title": "Features overview",
     "features.blurb": "Reports, marketing tools, alerts and AI",
     "pricing.title": "Pricing",
-    "pricing.blurb": "By monthly events, with a 14-day free trial",
+    "pricing.blurb": "A Free plan that stays free, paid plans by monthly events",
     "blog.title": "Blog",
     "blog.blurb": "Web analytics, marketing and what's new",
     "demo.title": "Live demo",

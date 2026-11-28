@@ -1,9 +1,10 @@
 ---
 import { art } from "../lib/art";
-import { BOOK_DEMO, linksFor } from "../lib/links";
+import { LINE_CONSULT, linksFor } from "../lib/links";
 import lookoutSrc from "../assets/illustrations/lookout.webp";
 
 const lookout = await art(lookoutSrc, 160);
+const SHOW_TRIAL_BONUS = false;
 import { defineMessages, localeOf } from "../lib/i18n";
 
 const locale = localeOf(Astro);
@@ -19,13 +20,13 @@ const t = defineMessages({
     q1: "最近的趨勢，跟過去比起來如何？",
     q2: "哪個渠道最值得發力？不同目標下各渠道表現如何？",
     q3: "有哪些訪客？他們的使用歷程又是如何？",
-    trial: "免費試用 14 天",
-    bookDemo: "預約 15 分鐘 Demo",
+    trial: "免費開始使用",
+    consult: "預約諮詢",
     trialBonus: "試用延長至",
     trialBonusRest: "30 天",
-    noCard: "不用信用卡",
+    freePlan: "有免費方案",
     oneLine: "貼一行程式碼就能裝",
-    setupGuide: "手把手串接教學",
+    anySite: "電商、課程網站、SaaS 都能用",
     closeDemo: "關閉放大的 Demo",
     expand: "放大",
     collapse: "收合",
@@ -44,13 +45,13 @@ const t = defineMessages({
     q1: "How do recent trends compare with the past?",
     q2: "Which channel deserves more effort, and which wins for each goal?",
     q3: "Who are your visitors, and what path did each of them take?",
-    trial: "Try free for 14 days",
-    bookDemo: "Book a 15-min demo",
+    trial: "Start for free",
+    consult: "Book a consultation",
     trialBonus: "Trial extended",
     trialBonusRest: "to 30 days",
-    noCard: "No credit card",
+    freePlan: "A free plan",
     oneLine: "One line of code to install",
-    setupGuide: "Step-by-step setup guide",
+    anySite: "For stores, course sites and SaaS",
     closeDemo: "Close the expanded demo",
     expand: "Expand",
     collapse: "Collapse",
@@ -70,8 +71,8 @@ const t = defineMessages({
 <h1><mark class="hl">{t("headlineMark")}</mark>{t("headlineRest")}<br>{t("headlineLine2")}</h1>
 <p class="sub"><span class="ln">{t("sub1")}</span><span class="ln">{t("sub2")}</span><span class="ln">{t("sub3")}</span></p>
 <ul class="qs"><li><b>1</b>{t("q1")}</li><li><b>2</b>{t("q2")}</li><li><b>3</b>{t("q3")}</li></ul>
-<div class="ctas"><a class="btn pri lg" href={signUp} data-track="trial_click" data-track-location="hero">{t("trial")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg book" href={BOOK_DEMO} target="_blank" rel="noopener" data-track="demo_book_click" data-track-location="hero">{t("bookDemo")}</a><span class="perk"><svg class="side" viewBox="0 0 28 16" aria-hidden="true"><path d="M26 12C19 13 11 10 5.5 4.5M5 9.5 5.5 4.5 10.5 4"/></svg><svg class="up" viewBox="0 0 18 22" aria-hidden="true"><path d="M16 19C9.5 19 6 14.5 6 3.5M2.5 7 6 3.5 9.5 7"/></svg><span class="lines"><span>{t("trialBonus")}</span><span>{t("trialBonusRest")}</span></span></span></div>
-<div class="fine"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("noCard")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("oneLine")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("setupGuide")}</span></div>
+<div class="ctas"><a class="btn pri lg" href={signUp} data-track="trial_click" data-track-location="hero">{t("trial")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg" href={LINE_CONSULT} target="_blank" rel="noopener" data-track="line_consult_click" data-track-location="hero"><svg class="i line" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10.5C2 15.1944 6.47715 19 12 19C12.6849 19 13.3538 18.9415 14 18.83V22C15.6708 20.365 18.5 17.5 20.2561 15.2974C21.3564 13.9321 22 12.2799 22 10.5C22 5.80558 17.5228 2 12 2C6.47715 2 2 5.80558 2 10.5Z"/><path d="M6 8.5V12.5H7M9 8.5V12.5M11.1 12.5V8.5L13.5 12.5V8.5M17.5 8.5H15.6V10.5M17.5 12.5H15.6V10.5M15.6 10.5H17.04"/></svg>{t("consult")}</a>{SHOW_TRIAL_BONUS && <span class="perk"><svg class="side" viewBox="0 0 28 16" aria-hidden="true"><path d="M26 12C19 13 11 10 5.5 4.5M5 9.5 5.5 4.5 10.5 4"/></svg><svg class="up" viewBox="0 0 18 22" aria-hidden="true"><path d="M16 19C9.5 19 6 14.5 6 3.5M2.5 7 6 3.5 9.5 7"/></svg><span class="lines"><span>{t("trialBonus")}</span><span>{t("trialBonusRest")}</span></span></span>}</div>
+<div class="fine"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("freePlan")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("oneLine")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("anySite")}</span></div>
 </div>
 </div>
 <div class="shot" data-demo data-expand={t("expand")} data-collapse={t("collapse")} data-expand-label={t("expandDemo")} data-collapse-label={t("collapseDemo")}>
@@ -184,6 +185,7 @@ const t = defineMessages({
 .perk .side { width: 28px; height: 16px; }
 .perk .lines { display: grid; }
 .perk .up { display: none; width: 18px; height: 22px; }
+.btn .line { color: var(--faint); transform: translateY(.5px); }
 .fine { display: flex; gap: 18px; margin-top: 14px; font-size: 12.5px; color: var(--mute2); }
 .fine span { display: inline-flex; align-items: center; gap: 6px; }
 .fine svg { width: 14px; height: 14px; color: var(--green); }

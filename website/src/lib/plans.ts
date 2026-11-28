@@ -1,19 +1,26 @@
-import { BILLING_CURRENCIES, type BillingCurrency, currencyOf, PAID_PLAN_IDS, type PaidPlanId, PLANS, priceLabel, priceParts, TRIAL_DAYS } from "../../../billing/plans.ts";
+import { BILLING_CURRENCIES, type BillingCurrency, currencyOf, PAID_PLAN_IDS, type PlanId, PLANS, priceLabel, priceParts, TRIAL_DAYS } from "../../../billing/plans.ts";
 import type { Locale } from "./i18n";
 
 export { BILLING_CURRENCIES, type BillingCurrency, currencyOf, priceLabel, priceParts, TRIAL_DAYS };
 
 export interface PlanCard {
-  readonly id: PaidPlanId;
+  readonly id: Exclude<PlanId, "trial">;
   readonly name: string;
   readonly monthlyPrice: Readonly<Record<BillingCurrency, number>>;
   readonly monthlyEvents: number;
   readonly maxSites: number | null;
   readonly maxMembers: number | null;
+  readonly maxLinks: number | null;
+  readonly embedMark: boolean;
+  readonly maxGoals: number | null;
+  readonly funnels: boolean;
+  /** How many months back reports reach; null is the whole retention. */
+  readonly historyMonths: number | null;
   readonly retentionMonths: number;
 }
 
-export const PLAN_CARDS: readonly PlanCard[] = PAID_PLAN_IDS.map((id) => {
+/** Free first, then the paid plans from the smallest. */
+export const PLAN_CARDS: readonly PlanCard[] = (["free", ...PAID_PLAN_IDS] as const).map((id) => {
   const plan = PLANS[id];
   return {
     id,
@@ -22,6 +29,11 @@ export const PLAN_CARDS: readonly PlanCard[] = PAID_PLAN_IDS.map((id) => {
     monthlyEvents: plan.monthlyEvents,
     maxSites: plan.maxSites,
     maxMembers: plan.maxMembers,
+    maxLinks: plan.maxLinks,
+    embedMark: plan.embedMark,
+    maxGoals: plan.maxGoals,
+    funnels: plan.funnels,
+    historyMonths: plan.historyDays === null ? null : Math.round(plan.historyDays / 30.4),
     retentionMonths: Math.floor(plan.retentionDays / 30.4),
   };
 });

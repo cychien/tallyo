@@ -13,61 +13,83 @@ interface Props {
 const { heading: Heading = "h2" } = Astro.props;
 const t = defineMessages({
   "zh-TW": {
+    free: "個人網站或剛起步的專案。",
     starter: "流量小的品牌官網或 SaaS。",
     growth: "流量稍大的網站，有下廣告。",
     scale: "大流量的商店、媒體或代理商。",
     unlimited: "網站與成員不限數量",
     seats: "{sites} 個網站、{members} 位成員",
+    seatsSolo: "{sites} 個網站、1 位成員",
     kicker: "價格",
-    title: "依事件數計價，按需升級",
-    body: "先免費試用 {days} 天，不用信用卡。之後依每月事件數選擇適合自己的方案。",
+    title: "免費開始，按需升級",
+    body: "註冊後先試用 Growth 方案 {days} 天，不用信用卡。到期後可以繼續用 Free 方案，或依每月事件數升級。",
     question: "每月大約幾個事件？",
     tick1: "1 萬",
     tick2: "10 萬",
     tick3: "100 萬",
     tick4: "1,000 萬",
     fits: "適合 <b>{plan}</b>，{price} / 月",
+    fitsFree: "適合 <b>{plan}</b>，永久免費",
     over: "超過 {plan} 的額度，<b>聯絡我們報價</b>",
     valueText: "每月 {events} 個事件",
     recommended: "推薦",
     perMonth: "/ 月",
     events: "每月 {events}個事件",
     choose: "選擇 {plan}",
+    startFree: "免費開始使用",
     retention: "資料保留 {n} 個月",
-    allFeatures: "全部功能",
+    history: "只能查看最近 {n} 個月的資料",
+    goals: "每個網站最多 {n} 個目標",
+    funnels: "漏斗分析，目標數量不限",
+    links: "最多 {n} 條短連結",
+    linksUnlimited: "短連結數量不限",
+    marked: "嵌入與分享卡帶 Tallyo 標記",
+    unmarked: "嵌入與分享卡不帶 Tallyo 標記",
+    reports: "流量與訪客分析、AI 助理",
     enterprise: "每月超過 {events}個事件？",
     quote: "可以依你的流量和資料保留需求報價。",
     contact: "聯絡我們",
   },
   en: {
+    free: "Personal sites and projects just starting out.",
     starter: "Brand sites or SaaS with light traffic.",
     growth: "Busier sites running ads.",
     scale: "High-traffic stores, media or agencies.",
     unlimited: "Unlimited sites and members",
     seats: "{sites} sites, {members} members",
+    seatsSolo: "{sites} sites, 1 member",
     kicker: "Pricing",
-    title: "Priced by events, upgrade as you grow",
-    body: "Try it free for {days} days, no credit card. Then choose the plan that fits your monthly events.",
+    title: "Start free, upgrade as you grow",
+    body: "Signing up starts a {days}-day trial of the Growth plan, no credit card. After that, stay on the Free plan or upgrade by your monthly events.",
     question: "About how many events a month?",
     tick1: "10K",
     tick2: "100K",
     tick3: "1M",
     tick4: "10M",
     fits: "<b>{plan}</b> fits: {price} / month",
+    fitsFree: "<b>{plan}</b> fits: free for good",
     over: "More than {plan} covers: <b>contact us for a quote</b>",
     valueText: "{events} events a month",
     recommended: "Recommended",
     perMonth: "/ month",
     events: "{events} events a month",
     choose: "Choose {plan}",
+    startFree: "Start for free",
     retention: "{n} months of data retention",
-    allFeatures: "Every feature",
+    history: "Reports reach only the last {n} months",
+    goals: "Up to {n} goals per site",
+    funnels: "Funnels and unlimited goals",
+    links: "Up to {n} short links",
+    linksUnlimited: "Unlimited short links",
+    marked: "Embeds and share cards carry the Tallyo mark",
+    unmarked: "Embeds and share cards without the Tallyo mark",
+    reports: "Traffic and visitor reports, AI assistant",
     enterprise: "More than {events} events a month?",
     quote: "We can quote based on your traffic and data retention needs.",
     contact: "Contact us",
   },
 }).in(locale);
-const TAGLINE: Record<string, string> = { starter: t("starter"), growth: t("growth"), scale: t("scale") };
+const TAGLINE: Record<PlanCard["id"], string> = { free: t("free"), starter: t("starter"), growth: t("growth"), scale: t("scale") };
 const RECOMMENDED = "growth";
 const DEFAULT_EVENTS = 250_000;
 const MIN_EXP = 4;
@@ -77,19 +99,38 @@ const largest = PLAN_CARDS[PLAN_CARDS.length - 1]!;
 const fitting = PLAN_CARDS.find((plan) => plan.monthlyEvents >= DEFAULT_EVENTS) ?? largest;
 const priceLabels = (plan: PlanCard) => Object.fromEntries(BILLING_CURRENCIES.map((currency) => [currency, priceLabel(plan.monthlyPrice[currency], currency)]));
 const seats = (plan: PlanCard) =>
-  plan.maxSites === null || plan.maxMembers === null ? t("unlimited") : t("seats", { sites: plan.maxSites, members: plan.maxMembers });
-const plansJson = JSON.stringify(PLAN_CARDS.map((plan) => ({ name: plan.name, monthlyEvents: plan.monthlyEvents, price: priceLabels(plan) })));
+  plan.maxSites === null || plan.maxMembers === null
+    ? t("unlimited")
+    : plan.maxMembers === 1
+      ? t("seatsSolo", { sites: plan.maxSites })
+      : t("seats", { sites: plan.maxSites, members: plan.maxMembers });
+const isFree = (plan: PlanCard) => plan.id === "free";
+interface Feature {
+  readonly text: string;
+  readonly limited?: boolean;
+}
+const included = (text: string): Feature => ({ text });
+const limit = (text: string): Feature => ({ text, limited: true });
+const features = (plan: PlanCard): Feature[] => [
+  included(seats(plan)),
+  included(t("reports")),
+  plan.historyMonths === null ? included(t("retention", { n: plan.retentionMonths })) : limit(t("history", { n: plan.historyMonths })),
+  plan.funnels ? included(t("funnels")) : limit(t("goals", { n: plan.maxGoals ?? 0 })),
+  plan.maxLinks === null ? included(t("linksUnlimited")) : limit(t("links", { n: plan.maxLinks.toLocaleString("en-US") })),
+  plan.embedMark ? limit(t("marked")) : included(t("unmarked")),
+];
+const plansJson = JSON.stringify(PLAN_CARDS.map((plan) => ({ name: plan.name, monthlyEvents: plan.monthlyEvents, free: isFree(plan), price: priceLabels(plan) })));
 import { defineMessages, localeOf } from "../lib/i18n";
 ---
 
 <section class="blk" id="pricing" data-section="pricing">
 <div class="sh c"><div class="kick">{t("kicker")}</div><Heading>{t("title")}</Heading><p>{t("body", { days: TRIAL_DAYS })}</p></div>
-<div class="pz-calc" data-plans={plansJson} data-min={MIN_EXP} data-max={MAX_EXP} data-fits={t("fits")} data-over={t("over")} data-value-text={t("valueText")}><div class="q">{t("question")}<b data-events>{DEFAULT_EVENTS.toLocaleString("en-US")}</b></div>
+<div class="pz-calc" data-plans={plansJson} data-min={MIN_EXP} data-max={MAX_EXP} data-fits={t("fits")} data-fits-free={t("fitsFree")} data-over={t("over")} data-value-text={t("valueText")}><div class="q">{t("question")}<b data-events>{DEFAULT_EVENTS.toLocaleString("en-US")}</b></div>
 <div class="rng"><div class="tr"></div><div class="fl" style={`width:${position(DEFAULT_EVENTS)}%`}></div><div class="th" style={`left:${position(DEFAULT_EVENTS)}%`}></div><span class="tk" style="left:0%">{t("tick1")}</span><span class="tk" style="left:33.3%">{t("tick2")}</span><span class="tk" style="left:66.7%">{t("tick3")}</span><span class="tk" style="left:100%">{t("tick4")}</span><input type="range" min="0" max="1000" step="1" value={Math.round(position(DEFAULT_EVENTS) * 10)} aria-label={t("question")} /></div>
 <div class="ans">{BILLING_CURRENCIES.map((currency) => <span data-answer data-ccy={currency} set:html={t("fits", { plan: fitting.name, price: priceLabels(fitting)[currency]! })} />)}</div></div>
 <div class="pz-plans">{
 PLAN_CARDS.map((plan) => (
-<div class:list={["pz-pl", { hl: plan.id === RECOMMENDED }]}>{plan.id === RECOMMENDED && <span class="tag">{t("recommended")}</span>}<h3>{plan.name}</h3><p class="for">{TAGLINE[plan.id]}</p>{BILLING_CURRENCIES.map((currency) => { const price = priceParts(plan.monthlyPrice[currency], currency); return <div class="pr" data-ccy={currency}><small>{price.symbol}</small><b>{price.amount}</b><span>{t("perMonth")}</span></div>; })}<div class="ev">{t("events", { events: eventsLabel(plan.monthlyEvents, locale) })}</div><a class:list={["btn", plan.id === RECOMMENDED ? "pri" : "sec"]} href={signUp} data-track="plan_click" data-track-location="pricing" data-track-plan={plan.id}>{t("choose", { plan: plan.name })}</a><ul><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{seats(plan)}</li><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("retention", { n: plan.retentionMonths })}</li><li><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("allFeatures")}</li></ul></div>
+<div class:list={["pz-pl", { hl: plan.id === RECOMMENDED }]}>{plan.id === RECOMMENDED && <span class="tag">{t("recommended")}</span>}<h3>{plan.name}</h3><p class="for">{TAGLINE[plan.id]}</p>{BILLING_CURRENCIES.map((currency) => { const price = priceParts(plan.monthlyPrice[currency], currency); return <div class="pr" data-ccy={currency}><small>{price.symbol}</small><b>{price.amount}</b><span>{t("perMonth")}</span></div>; })}<div class="ev">{t("events", { events: eventsLabel(plan.monthlyEvents, locale) })}</div><a class:list={["btn", plan.id === RECOMMENDED ? "pri" : "sec"]} href={signUp} data-track="plan_click" data-track-location="pricing" data-track-plan={plan.id}>{isFree(plan) ? t("startFree") : t("choose", { plan: plan.name })}</a><ul>{features(plan).map((feature) => <li class:list={{ limited: feature.limited }}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d={feature.limited ? "M7 12h10" : "m5 12.5 4.5 4.5L19 7.5"}/></svg>{feature.text}</li>)}</ul></div>
 ))
 }</div>
 <div class="pz-ent"><b>{t("enterprise", { events: eventsLabel(largest.monthlyEvents, locale) })}</b><span>{t("quote")}</span><a href={pages.contact.href}>{t("contact")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
@@ -97,7 +138,7 @@ PLAN_CARDS.map((plan) => (
 
 <script>
   for (const calc of document.querySelectorAll<HTMLElement>(".pz-calc")) {
-    const plans: { name: string; monthlyEvents: number; price: Record<string, string> }[] = JSON.parse(calc.dataset.plans!);
+    const plans: { name: string; monthlyEvents: number; free: boolean; price: Record<string, string> }[] = JSON.parse(calc.dataset.plans!);
     const min = Number(calc.dataset.min);
     const max = Number(calc.dataset.max);
     const input = calc.querySelector<HTMLInputElement>("input")!;
@@ -121,9 +162,11 @@ PLAN_CARDS.map((plan) => (
       const format = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (placeholder, name: string) => values[name] ?? placeholder);
       input.setAttribute("aria-valuetext", format(calc.dataset.valueText!, { events: shown.textContent }));
       for (const answer of answers) {
-        answer.innerHTML = plan
-          ? format(calc.dataset.fits!, { plan: plan.name, price: plan.price[answer.dataset.ccy!]! })
-          : format(calc.dataset.over!, { plan: largest.name });
+        answer.innerHTML = !plan
+          ? format(calc.dataset.over!, { plan: largest.name })
+          : plan.free
+            ? format(calc.dataset.fitsFree!, { plan: plan.name })
+            : format(calc.dataset.fits!, { plan: plan.name, price: plan.price[answer.dataset.ccy!]! });
       }
     };
     input.addEventListener("input", update);
@@ -143,7 +186,7 @@ PLAN_CARDS.map((plan) => (
 .pz-calc .ans { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); }
 .pz-calc .ans :global(b) { color: var(--ink); font-weight: 600; }
 .pz-calc .ans span { padding: 0 3px; background: linear-gradient(transparent 55%,#CFE7D9 55%,#CFE7D9 92%,transparent 92%); color: var(--ink2); }
-.pz-plans { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-top: 28px; }
+.pz-plans { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-top: 28px; }
 .pz-pl { position: relative; display: flex; flex-direction: column; padding: 24px 22px 22px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card); }
 .pz-pl.hl { box-shadow: 0 0 0 1.5px var(--green),0 18px 40px -22px rgba(31,77,60,.45); }
 .pz-pl .tag { position: absolute; top: -11px; left: 22px; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--green); color: #fff; font-size: 11.5px; font-weight: 600; }
@@ -157,6 +200,8 @@ PLAN_CARDS.map((plan) => (
 .pz-pl ul { display: grid; gap: 9px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line2); list-style: none; font-size: 13px; color: var(--ink2); }
 .pz-pl li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
 .pz-pl li svg { width: 15px; height: 15px; margin-top: 1px; color: var(--green); stroke-width: 2.4; }
+.pz-pl li.limited { color: var(--mute2); }
+.pz-pl li.limited svg { color: var(--faint); }
 .pz-ent { display: flex; align-items: center; gap: 16px; margin-top: 20px; padding: 14px 20px; border-radius: 14px; background: #F3F1EC; font-size: 13.5px; color: var(--mute); }
 .pz-ent b { color: var(--ink); font-weight: 600; }
 .pz-ent a { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-weight: 600; }

@@ -1,8 +1,10 @@
 ---
 import { CONTACT_EMAIL, THREADS } from "../lib/links";
-import { PLAN_CARDS } from "../lib/plans";
+import { eventsLabel, PLAN_CARDS } from "../lib/plans";
 
 const RETENTION_MONTHS = Math.min(...PLAN_CARDS.map((plan) => plan.retentionMonths));
+const FREE = PLAN_CARDS.find((plan) => plan.id === "free")!;
+const FREE_EVENTS = FREE.monthlyEvents;
 import { defineMessages, localeOf } from "../lib/i18n";
 
 const t = defineMessages({
@@ -13,9 +15,9 @@ const t = defineMessages({
     q2: "會拖慢我的網站嗎？",
     a2: "不會。追蹤碼有特別設計過，不會影響你的網站效能。",
     q3: "資料會保存多久？",
-    a3: "每個方案都保存 {months} 個月，可以拿今年和去年同期比較。",
+    a3: "每個方案都保存 {months} 個月。付費方案可以查看全部，拿今年和去年同期比較；Free 方案可以查看最近 {free} 個月，升級後就能看到完整歷史。",
     q4: "試用結束後會怎樣？",
-    a4: "試用不用綁卡，不會自動扣款。結束時資料收集會暫停，選好方案後一分鐘內恢復，試用期間的資料都會保留。",
+    a4: "試用不用綁卡，不會自動扣款。結束後會自動轉為永久免費的 Free 方案，每月可收 {events}個事件，試用期間的資料都會保留。需要更多額度時再升級。",
     q5: "多個網站要分開付費嗎？",
     a5: "不用。方案以組織計算，所有網站共用每月的事件額度；可以有幾個網站、幾位成員，依方案而定。",
     q6: "遇到問題可以聯絡誰？",
@@ -28,9 +30,9 @@ const t = defineMessages({
     q2: "Will it slow down my site?",
     a2: "No. The snippet is designed not to affect your site's performance.",
     q3: "How long is data kept?",
-    a3: "Every plan keeps {months} months, so you can compare this year with the same time last year.",
+    a3: "Every plan keeps {months} months. Paid plans show all of it, so you can compare this year with the same time last year; the Free plan shows the last {free} months, and upgrading brings the full history back.",
     q4: "What happens when the trial ends?",
-    a4: "The trial needs no card and never charges automatically. When it ends, data collection pauses; it resumes within a minute of choosing a plan, and everything from the trial is kept.",
+    a4: "The trial needs no card and never charges automatically. When it ends you move to the Free plan, which stays free and collects {events} events a month, and everything from the trial is kept. Upgrade whenever you need more.",
     q5: "Do multiple sites cost extra?",
     a5: "No. Plans are per organization and all its sites share the monthly event allowance; how many sites and members you can have depends on the plan.",
     q6: "Who can I contact if I run into problems?",
@@ -45,8 +47,8 @@ const [beforeEmail, betweenLinks, afterThreads] = t("a6").split(/\{email\}|\{thr
 <div class="faq">
 <div class="qa"><b>{t("q1")}</b><p>{t("a1")}</p></div>
 <div class="qa"><b>{t("q2")}</b><p>{t("a2")}</p></div>
-<div class="qa"><b>{t("q3")}</b><p>{t("a3", { months: RETENTION_MONTHS })}</p></div>
-<div class="qa"><b>{t("q4")}</b><p>{t("a4")}</p></div>
+<div class="qa"><b>{t("q3")}</b><p>{t("a3", { months: RETENTION_MONTHS, free: FREE.historyMonths ?? RETENTION_MONTHS })}</p></div>
+<div class="qa"><b>{t("q4")}</b><p>{t("a4", { events: eventsLabel(FREE_EVENTS, localeOf(Astro)) })}</p></div>
 <div class="qa"><b>{t("q5")}</b><p>{t("a5")}</p></div>
 <div class="qa"><b>{t("q6")}</b><p>{beforeEmail}<a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>{betweenLinks}<a href={THREADS} target="_blank" rel="noreferrer">@justin.build</a>{afterThreads}</p></div>
 </div>

@@ -14,16 +14,14 @@ const t = defineMessages({
   "zh-TW": {
     title: "文章 · Tallyo",
     description: "Tallyo 的文章：網站分析工具比較、追蹤各行銷管道成效的實際做法，以及 Tallyo 的新功能與更新。",
-    kicker: "Tallyo 文章",
-    heading: "了解你的網站，讓它持續成長",
+    heading: "Tallyo 文章",
     body: "網站分析、行銷成效，以及 Tallyo 的最新消息。",
     read: "閱讀文章",
   },
   en: {
     title: "Blog · Tallyo",
     description: "The Tallyo blog: analytics tool comparisons, how to track what each marketing channel brings, and Tallyo's new features and updates.",
-    kicker: "Tallyo blog",
-    heading: "Understand your website, and help it grow",
+    heading: "Tallyo blog",
     body: "Web analytics, marketing results, and what's new in Tallyo.",
     read: "Read the article",
   },
@@ -35,7 +33,6 @@ const dateOf = new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "long" 
   <Nav />
   <main class="bi">
     <header class="sh">
-      <div class="kick">{t("kicker")}</div>
       <h1>{t("heading")}</h1>
       <p>{t("body")}</p>
     </header>
