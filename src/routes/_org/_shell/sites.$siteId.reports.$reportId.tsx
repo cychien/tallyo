@@ -20,6 +20,7 @@ import type { MetricLabelContext } from "../../../features/report/metrics.js";
 import type { Computed } from "../../../features/report/queries.js";
 import { CATEGORIES, reportCategory, reportConditions, type SavedReport, searchPatchOf, sinceText } from "../../../features/reports/describe.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
+import { FunnelsLocked, useFunnelsLockedOn } from "../../../features/billing/plan-locked.js";
 import { PinToggle, ReportMenu } from "../../../features/reports/report-actions.js";
 import { FunnelResultView, RankingResultView, TrendResultView } from "../../../features/reports/report-result.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
@@ -32,6 +33,8 @@ const m = messages({
     back: "回到已存報表",
     missingBody: "它可能已被刪除，或屬於另一個網站。",
     deletedGoal: "{name} (已刪除)",
+    archivedGoal: "{name} (已封存)",
+    goalArchived: "這份報表用到的目標「{name}」已封存，還原後才會計算。",
     openIn: "在{page}開啟",
     attribution: "歸因 {model}",
     apiKey: "API 金鑰",
@@ -48,6 +51,8 @@ const m = messages({
     back: "Back to saved reports",
     missingBody: "It may have been deleted, or it belongs to another site.",
     deletedGoal: "{name} (deleted)",
+    archivedGoal: "{name} (archived)",
+    goalArchived: "The goal “{name}” this report uses is archived; its metrics are computed again once it is restored.",
     openIn: "Open in {page}",
     attribution: "Attribution: {model}",
     apiKey: "API key",
@@ -108,10 +113,14 @@ function SavedReportPage() {
 function ReportDetail({ siteId, report }: { readonly siteId: string; readonly report: SavedReport }) {
   const navigate = useNavigate();
   const canEdit = useCanAdmin();
-  const run = useActionQuery("runReport", { siteId, reportId: report.id });
+  const funnelsLockedOn = useFunnelsLockedOn();
+  const run = useActionQuery("runReport", { siteId, reportId: report.id }, { enabled: !(funnelsLockedOn !== undefined && report.definition.report.kind === "funnel") });
   const { data: goals } = useActionSuspenseQuery("listGoals", { siteId });
   const goalNames = new Map(goals.map((goal) => [goal.id as string, goal.name]));
-  for (const issue of run.data?.issues ?? []) if (issue.kind === "goal_deleted") goalNames.set(issue.goalId, m("deletedGoal", { name: issue.goalName }));
+  for (const issue of run.data?.issues ?? []) {
+    if (issue.kind === "goal_deleted") goalNames.set(issue.goalId, m("deletedGoal", { name: issue.goalName }));
+    if (issue.kind === "goal_archived") goalNames.set(issue.goalId, m("archivedGoal", { name: issue.goalName }));
+  }
   const labels = { goalNames };
   const category = CATEGORIES[reportCategory(report.definition, report.charts)];
   const cards = report.charts.map(savedCardOf);
@@ -202,12 +211,15 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
 
 /** One chart of a report run and drawn, with its goal issues; the first shares the list's query. */
 function ChartResult({ siteId, reportId, chart, definition, labels }: { readonly siteId: string; readonly reportId: string; readonly chart: number; readonly definition: ReportDefinitionInput; readonly labels: MetricLabelContext }) {
-  const run = useActionQuery("runReport", { siteId, reportId, ...(chart > 0 ? { chart } : {}) });
+  const funnelsLockedOn = useFunnelsLockedOn();
+  const locked = funnelsLockedOn !== undefined && definition.report.kind === "funnel" ? funnelsLockedOn : undefined;
+  const run = useActionQuery("runReport", { siteId, reportId, ...(chart > 0 ? { chart } : {}) }, { enabled: locked === undefined });
+  if (locked !== undefined) return <FunnelsLocked plan={locked} />;
   return (
     <div className="grid gap-4">
       {(run.data?.issues ?? []).map((issue) => (
         <Notice key={issue.goalId} tone="warn">
-          {issue.kind === "goal_deleted" ? m("goalDeleted", { name: issue.goalName }) : m("goalMissing")}
+          {issue.kind === "goal_deleted" ? m("goalDeleted", { name: issue.goalName }) : issue.kind === "goal_archived" ? m("goalArchived", { name: issue.goalName }) : m("goalMissing")}
         </Notice>
       ))}
       {run.error ? (

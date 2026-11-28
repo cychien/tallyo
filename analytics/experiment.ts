@@ -10,7 +10,7 @@ import { bucketsOf, isSubDay, subDayBucket } from "./intervals.js";
 import { EMPTY_LINK_CATALOG } from "./links.js";
 import type { Matcher } from "./matcher.js";
 import { type Filter, filterSchema, funnelStepSchema, type Range, type ResolvedRange, type ResultIssue } from "./model.js";
-import { resolveFilterGroups, resolveRange } from "./resolve.js";
+import { goalIssue, resolveFilterGroups, resolveRange } from "./resolve.js";
 
 /**
  * An experiment compares two or more ways of bringing people in (its arms) on one metric. A person
@@ -154,9 +154,8 @@ async function metricMatcher(
   if (!("goal" in metric)) return { matcher: metric.match };
   const goalId = metric.goal;
   const [goal] = await deps.goals(site, [goalId]);
-  if (!goal) return { issue: { kind: "goal_not_found", goalId } };
-  if (goal.deletedAt) return { issue: { kind: "goal_deleted", goalId, goalName: goal.name } };
-  return { matcher: goal.matcher };
+  const issue = goalIssue(goalId, goal);
+  return issue ? { issue } : { matcher: goal!.matcher };
 }
 
 function shapeArm(label: string, measure: ExperimentMeasure, buckets: readonly string[], rows: readonly ExperimentRow[]): ExperimentArmResult {

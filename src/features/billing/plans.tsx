@@ -33,6 +33,9 @@ const m = messages({
     perMonth: "/ 月",
     monthlyEvents: "每月 {n} 個事件",
     retention: "資料保留 {n} 個月",
+    funnels: "漏斗分析，目標數量不限",
+    linksUnlimited: "短連結數量不限",
+    noMark: "嵌入與分享卡不帶 Tallyo 標記",
     runsOut: "照目前用量，每月約第 {n} 天會暫停收集",
     choose: "選擇 {plan}",
     currentSites: "(目前 {n} 個)",
@@ -70,6 +73,9 @@ const m = messages({
     perMonth: "/ month",
     monthlyEvents: "{n} events a month",
     retention: { one: "{n} month of data retention", other: "{n} months of data retention" },
+    funnels: "Funnels and unlimited goals",
+    linksUnlimited: "Unlimited short links",
+    noMark: "Embeds and share cards without the Tallyo mark",
     runsOut: "At the current pace, collection pauses around day {n} of each month",
     choose: "Choose {plan}",
     currentSites: "(you have {n})",
@@ -114,7 +120,7 @@ function Recommendation({ plans, pace, recommended }: { readonly plans: readonly
   );
 }
 
-/** Subscribing from the trial or after a subscription ended: one card per plan, the pace's pick marked. */
+/** Subscribing from the trial or the Free plan: one card per paid plan, the pace's pick marked. */
 export function PlanPicker({
   plans,
   limits,
@@ -167,12 +173,13 @@ export function PlanPicker({
                 <LimitFeature max={plan.maxSites} used={limits.sites.used} allowed={sitesAllowed} current={(n) => m("currentSites", { n })} />
                 <LimitFeature max={plan.maxMembers} used={limits.members.used} allowed={membersAllowed} current={(n) => m("currentMembers", { n })} />
                 <Feature>{m("retention", { n: retentionMonths(plan.retentionDays) })}</Feature>
+                <Feature>{m("funnels")}</Feature>
+                {plan.maxLinks === null ? <Feature>{m("linksUnlimited")}</Feature> : null}
+                <Feature>{m("noMark")}</Feature>
                 {runsOut !== null ? <Feature warn>{m("runsOut", { n: runsOut })}</Feature> : null}
               </ul>
               {isOwner ? (
-                <Button className="mt-auto w-full" variant={pick ? "primary" : "secondary"} disabled={checkout.pending} loading={checkout.startingPlan === plan.id} onClick={() => {
-                    if (plan.id !== "trial") checkout.start(plan.id);
-                  }}>
+                <Button className="mt-auto w-full" variant={pick ? "primary" : "secondary"} disabled={checkout.pending} loading={checkout.startingPlan === plan.id} onClick={() => checkout.start(plan.id)}>
                   {m("choose", { plan: plan.label })}
                 </Button>
               ) : null}

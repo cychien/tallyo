@@ -15,14 +15,13 @@ const RECHECK_MS = 15_000;
 export const Route = createFileRoute("/_org/_shell/locked")({
   staticData: {
     description:
-      "Shown in place of a site's pages once the organization stopped paying and its grace period is over: why its reports are locked, " +
-      "and what unlocks them. Owners choose a plan (or update the payment method after a failed renewal); other members see who the owners are. " +
+      "Shown in place of a site's pages once the organization's renewal failed and its grace period is over: why its reports are locked, " +
+      "and what unlocks them. Owners update the payment method; other members see who the owners are. " +
       "Settings and members stay open.",
   },
   loader: ({ context }) =>
     Promise.all([
       ensureActionQueryData(context, "getBilling", {}),
-      ensureActionQueryData(context, "listPlans", {}),
       ensureActionQueryData(context, "listMembers", {}),
       ensureActionQueryData(context, "listSites", {}),
     ]),
@@ -32,14 +31,13 @@ export const Route = createFileRoute("/_org/_shell/locked")({
 function Locked() {
   const org = useCurrentOrg();
   const { data: billing } = useActionSuspenseQuery("getBilling", {}, { refetchInterval: RECHECK_MS });
-  const { data: plans } = useActionSuspenseQuery("listPlans", {});
   const { data: members } = useActionSuspenseQuery("listMembers", {});
   const { data: sites } = useActionSuspenseQuery("listSites", {});
   if (!lockedNow(billing, Date.now())) return <Navigate to="/" replace />;
   return (
     <Page>
       <PageHeader title={m("title")} />
-      <LockedPage org={org} billing={billing} plans={plans} members={members} siteCount={sites.length} isOwner={org.role === "owner"} />
+      <LockedPage org={org} billing={billing} members={members} siteCount={sites.length} isOwner={org.role === "owner"} />
     </Page>
   );
 }

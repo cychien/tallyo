@@ -31,7 +31,7 @@ import {
   type ResultIssue,
   type TrendResult,
 } from "./model.js";
-import { type GoalRecord, localDate, resolveRange } from "./resolve.js";
+import { type GoalRecord, goalIssue, localDate, resolveRange } from "./resolve.js";
 
 /**
  * The oracle for A5, A7-A10, A16, A21 and A23: the query model evaluated by plain TypeScript over
@@ -209,11 +209,10 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
   for (const ref of metricRefs) {
     if (typeof ref === "string") continue;
     const goal = data.goals.get(ref.goal);
-    if (!goal || goal.deletedAt) {
+    const issue = goalIssue(ref.goal, goal);
+    if (issue || !goal) {
       dropped.add(metricKey(ref));
-      if (!issues.some((issue) => issue.goalId === ref.goal)) {
-        issues.push(goal ? { kind: "goal_deleted", goalId: ref.goal, goalName: goal.name } : { kind: "goal_not_found", goalId: ref.goal });
-      }
+      if (issue && !issues.some((existing) => existing.goalId === ref.goal)) issues.push(issue);
       continue;
     }
     goalMatchers.set(metricKey(ref), { goalId: ref.goal, matcher: goal.matcher });
@@ -387,10 +386,8 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
   });
   for (const step of report.steps) {
     if ("goal" in step) {
-      const goal = data.goals.get(step.goal);
-      if ((!goal || goal.deletedAt) && !issues.some((issue) => issue.goalId === step.goal)) {
-        issues.push(goal ? { kind: "goal_deleted", goalId: step.goal, goalName: goal.name } : { kind: "goal_not_found", goalId: step.goal });
-      }
+      const issue = goalIssue(step.goal, data.goals.get(step.goal));
+      if (issue && !issues.some((existing) => existing.goalId === step.goal)) issues.push(issue);
     }
   }
   if (steps.some((step) => step === undefined)) {

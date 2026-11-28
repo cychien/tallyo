@@ -35,7 +35,7 @@ async function siteGoals({ db, org, site }: Pick<SiteContext, "db" | "org" | "si
   const rows = await db
     .select({ id: goals.id, name: goals.name, matcher: goals.matcher })
     .from(goals)
-    .where(and(eq(goals.scope, formatScope(org)), eq(goals.siteId, site.id), isNull(goals.deletedAt)))
+    .where(and(eq(goals.scope, formatScope(org)), eq(goals.siteId, site.id), isNull(goals.deletedAt), isNull(goals.archivedAt)))
     .orderBy(goals.createdAt);
   return rows;
 }

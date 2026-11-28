@@ -17,6 +17,7 @@ export {
   requireSiteAccess,
   type SiteUsage,
 } from "./account.js";
+export { requireFunnels, requireGoalRoom } from "./features.js";
 export { BILLING_CURRENCIES, type BillingCurrency, currencyOf, type PaidPlanId, PAID_PLAN_IDS, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
 export { type PolarApi, polarApi, polarUnconfigured } from "./polar.js";
 export {

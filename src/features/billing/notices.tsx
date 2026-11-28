@@ -22,20 +22,16 @@ const m = messages({
   "zh-TW": {
     checkoutDone: "付款完成，正在等 Polar 確認",
     overQuotaTrial: "試用的 {n} 個事件已用完，資料收集已暫停",
-    overQuotaPeriod: "本期的 {n} 個事件已用完，資料收集已暫停",
+    overQuotaPeriod: "本期的 {n} 個事件已用完，資料收集暫停到 {date}",
     upgrade: "升級方案",
     choosePlan: "選擇方案",
     atLimit: "已達方案上限",
     canceling: "訂閱會在 {date} 結束",
     resume: "恢復訂閱",
-    trialEnding: "試用還剩 {n} 天，{date} {time} 結束",
-    trialEnded: "試用已結束",
+    trialEnding: "試用還剩 {n} 天，{date} {time} 後轉為 Free 方案",
     paymentFailed: "上次扣款失敗",
-    ended: "訂閱已結束",
     retrying: "Polar 正在重試",
-    stopped: "資料收集已暫停",
     updatePayment: "更新付款方式",
-    resubscribe: "重新訂閱",
     locked: "{what}，報表已暫停使用",
     lockedDeletes: "{what}，報表已暫停使用，資料將在 {date} 刪除",
     countdown: "{what}，{meanwhile}，{deadline}將無法查看報表",
@@ -44,20 +40,16 @@ const m = messages({
   en: {
     checkoutDone: "Payment complete. Waiting for Polar to confirm",
     overQuotaTrial: "The trial's {n} events are used up, so data collection is paused",
-    overQuotaPeriod: "This period's {n} events are used up, so data collection is paused",
+    overQuotaPeriod: "This period's {n} events are used up, so data collection is paused until {date}",
     upgrade: "Upgrade plan",
     choosePlan: "Choose a plan",
     atLimit: "Plan limit reached",
     canceling: "Your subscription ends on {date}",
     resume: "Resume subscription",
-    trialEnding: { one: "{n} day left in your trial; it ends {date} {time}", other: "{n} days left in your trial; it ends {date} {time}" },
-    trialEnded: "Trial ended",
+    trialEnding: { one: "{n} day left in your trial; you move to the Free plan {date} {time}", other: "{n} days left in your trial; you move to the Free plan {date} {time}" },
     paymentFailed: "Last payment failed",
-    ended: "Subscription ended",
     retrying: "Polar is retrying",
-    stopped: "data collection is paused",
     updatePayment: "Update payment method",
-    resubscribe: "Resubscribe",
     locked: "{what}, so reports are paused",
     lockedDeletes: "{what}, so reports are paused. Data will be deleted on {date}",
     countdown: "{what}: {meanwhile}, and reports become unavailable {deadline}",
@@ -90,13 +82,15 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
   }
   if (billing.graceEndsAt) return unpaidBanner(billing, billing.graceEndsAt, isOwner, now);
   if (!billing.collecting && billing.stopReason === "over_quota") {
-    const subscribed = isSubscribed(billing) && billing.canManageInPortal;
+    const trial = billing.status === "trialing";
     return {
       key: `over_quota:${billing.period.start}`,
       tone: "error",
       icon: PauseCircleIcon,
-      title: m(billing.status === "trialing" ? "overQuotaTrial" : "overQuotaPeriod", { n: formatNumber(billing.plan.monthlyEvents) }),
-      action: owner({ label: subscribed ? m("upgrade") : m("choosePlan"), kind: "plans", look: "primary" } as const),
+      title: trial
+        ? m("overQuotaTrial", { n: formatNumber(billing.plan.monthlyEvents) })
+        : m("overQuotaPeriod", { n: formatNumber(billing.plan.monthlyEvents), date: monthDay(billing.period.end) }),
+      action: owner({ label: trial ? m("choosePlan") : m("upgrade"), kind: "plans", look: "primary" } as const),
       pinned: false,
       reminder: m("atLimit"),
     };
@@ -127,29 +121,20 @@ export function bannerOf(billing: BillingSummary, isOwner: boolean, now: number,
   return null;
 }
 
-/**
- * The org stopped paying (its trial ended, a renewal failed, its subscription ended): the countdown to
- * the lock while the grace period runs, then the lock. It cannot be closed.
- */
+/** A renewal failed: the countdown to the lock while the grace period runs, then the lock. It cannot be closed. */
 function unpaidBanner(billing: BillingSummary, graceEndsAt: string, isOwner: boolean, now: number): BannerState {
-  const pastDue = billing.status === "past_due";
-  const what = billing.status === "trialing" ? m("trialEnded") : pastDue ? m("paymentFailed") : m("ended");
-  const meanwhile = pastDue ? m("retrying") : m("stopped");
+  const what = m("paymentFailed");
   const locked = lockedNow(billing, now);
-  const fix: BannerState["action"] = pastDue
-    ? billing.canManageInPortal
-      ? { label: m("updatePayment"), kind: "portal", look: "primary" }
-      : undefined
-    : { label: billing.status === "canceled" ? m("resubscribe") : m("choosePlan"), kind: "plans", look: "primary" };
+  const fix: BannerState["action"] = billing.canManageInPortal ? { label: m("updatePayment"), kind: "portal", look: "primary" } : undefined;
   return {
     key: `unpaid:${graceEndsAt}`,
     tone: "error",
-    icon: locked ? SquareLock02Icon : pastDue ? CreditCardIcon : PauseCircleIcon,
+    icon: locked ? SquareLock02Icon : CreditCardIcon,
     title: locked
       ? billing.deletesAt
         ? m("lockedDeletes", { what, date: monthDay(billing.deletesAt) })
         : m("locked", { what })
-      : m("countdown", { what, meanwhile, deadline: lockDeadline(graceEndsAt, now) }),
+      : m("countdown", { what, meanwhile: m("retrying"), deadline: lockDeadline(graceEndsAt, now) }),
     action: isOwner ? fix : undefined,
     pinned: true,
   };

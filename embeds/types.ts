@@ -92,6 +92,8 @@ export type WidgetPayload = {
     readonly site: { readonly name: string; readonly domain: string };
     /** `#rrggbb`. */
     readonly accent: string;
+    /** Whether the org's plan carries the Tallyo mark; an answer cached before this field existed has none and is drawn with it. */
+    readonly mark?: boolean;
   };
 }[WidgetKind];
 
@@ -100,11 +102,14 @@ export const DEFAULT_ACCENT = "#2F6B55";
 /**
  * What the app publishes to the edge KV for each embed (`emb:<id>`): the collect Worker answers
  * an id without it at the edge, without asking the app, and draws every answer in its accent, so a
- * color change shows within the KV's minute instead of when the cached data expires.
+ * color change shows within the KV's minute instead of when the cached data expires. `mark` says
+ * whether the org's plan carries the Tallyo mark: the edge keeps answers with and without it apart,
+ * so moving to a paid plan drops the mark within that minute too.
  */
 export interface EmbedEdgeConfig {
   readonly v: 1;
   readonly accent: string;
+  readonly mark?: boolean;
 }
 
 export function embedConfigKey(id: string): string {

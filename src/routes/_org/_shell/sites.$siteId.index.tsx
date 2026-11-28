@@ -9,6 +9,7 @@ import { ATTRIBUTION_MODELS, type FunnelResult, type MetricKey, type QueryInput,
 import { Button } from "../../../components/ui/button.js";
 import { Notice } from "../../../components/ui/feedback.js";
 import { GoalDialog } from "../../../features/goals/goal-dialog.js";
+import { useFunnelsLockedOn } from "../../../features/billing/plan-locked.js";
 import { FunnelCard } from "../../../features/overview/funnel-card.js";
 import { useLiveVisitors } from "../../../features/overview/live.js";
 import { goalMetric, KPI_METRICS, shareBasis } from "../../../features/overview/metrics.js";
@@ -76,6 +77,7 @@ function Overview() {
   const metric = tiles.has(chosenMetric) ? chosenMetric : "pageviews";
   const [sourceMetric, setSourceMetric] = useState<MetricKey>("visitors");
   const funnels = reports.filter(isFunnel);
+  const funnelsLockedOn = useFunnelsLockedOn();
   const [chosenFunnel, setFunnel] = useState<string | null>(null);
   const [creatingGoal, setCreatingGoal] = useState(false);
   const canAdmin = useCanAdmin();
@@ -111,7 +113,7 @@ function Overview() {
 
   const { breakdown: _breakdown, breakdownLimit: _limit, ...funnelReport } = (funnel?.definition.report ?? { kind: "funnel", steps: [] }) as FunnelReport;
   const funnelResult = useSiteReport(siteId, search, funnelReport, {
-    enabled: funnel !== undefined,
+    enabled: funnel !== undefined && funnelsLockedOn === undefined,
     filters: [...((funnel?.definition.filters ?? []) as ReportSearch["filters"]), ...search.filters],
   });
   const funnelData = funnel ? (funnelResult.data as FunnelResult | undefined) : undefined;
@@ -174,6 +176,7 @@ function Overview() {
               result={funnelData}
               error={funnel ? funnelResult.error : null}
               stale={funnel !== undefined && isSettling(funnelResult)}
+              lockedOn={funnelsLockedOn}
             />
           </div>
         </div>

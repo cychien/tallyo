@@ -143,6 +143,16 @@ export interface GoalRecord {
   readonly matcher: Matcher;
   /** Goals are never edited (D9); a deleted goal stays as a tombstone so reports can name it. */
   readonly deletedAt: Date | null;
+  /** Set while the goal is archived: reports name it and leave it out until it is restored. */
+  readonly archivedAt?: Date | null | undefined;
+}
+
+/** Why a report cannot compute a goal it names, or undefined when it can. */
+export function goalIssue(goalId: GoalId, goal: GoalRecord | undefined): ResultIssue | undefined {
+  if (!goal) return { kind: "goal_not_found", goalId };
+  if (goal.deletedAt) return { kind: "goal_deleted", goalId, goalName: goal.name };
+  if (goal.archivedAt) return { kind: "goal_archived", goalId, goalName: goal.name };
+  return undefined;
 }
 
 export function resolveQuery(
@@ -156,11 +166,7 @@ export function resolveQuery(
   const issues: ResultIssue[] = [];
   const noteIssue = (goalId: GoalId): GoalRecord | undefined => {
     const goal = goals.get(goalId);
-    const issue: ResultIssue | undefined = !goal
-      ? { kind: "goal_not_found", goalId }
-      : goal.deletedAt
-        ? { kind: "goal_deleted", goalId, goalName: goal.name }
-        : undefined;
+    const issue = goalIssue(goalId, goal);
     if (issue && !issues.some((existing) => existing.goalId === goalId)) issues.push(issue);
     return issue ? undefined : goal;
   };
@@ -296,13 +302,22 @@ export function groupFilters(filters: readonly Filter[]): readonly FilterGroup[]
 export function allTimeFrom(timezone: string, now: Date, history: SiteHistory | undefined): string | undefined {
   if (!history?.firstEventAt) return undefined;
   const first = localDate(history.firstEventAt, timezone);
-  const cut = localDate(new Date(now.getTime() - history.retentionDays * DAY_MS), timezone);
+  const kept = localDate(new Date(now.getTime() - history.retentionDays * DAY_MS), timezone);
+  const shown = visibleFrom(timezone, now, history);
+  const cut = shown !== undefined && shown > kept ? shown : kept;
   return first > cut ? first : cut;
+}
+
+/** The first local day the org's plan shows: `visibleDays` days ending today. Undefined when the plan shows everything. */
+export function visibleFrom(timezone: string, now: Date, history: SiteHistory | undefined): string | undefined {
+  return history?.visibleDays === undefined ? undefined : addDays(localDate(now, timezone), -(history.visibleDays - 1));
 }
 
 /**
  * D13: dates are site-local. `last: 30d` is the 30 local days ending today; `this_month` runs to
  * today. Both ends are inclusive local dates; the UTC window is [start of from, start of to+1).
+ * A range that reaches back past what the plan shows (`visibleFrom`) starts there instead, and one
+ * that ends before it is empty: it starts there and ends the day before, so nothing older is read.
  */
 export function resolveRange(range: Range, timezone: string, now: Date, history?: SiteHistory): UtcWindow {
   const today = localDate(now, timezone);
@@ -344,6 +359,11 @@ export function resolveRange(range: Range, timezone: string, now: Date, history?
   } else {
     from = range.from;
     to = range.to;
+  }
+  const shown = visibleFrom(timezone, now, history);
+  if (shown !== undefined && from < shown) {
+    from = shown;
+    if (to < shown) to = addDays(shown, -1);
   }
   return {
     start: localMidnight(from, timezone),

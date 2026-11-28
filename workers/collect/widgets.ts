@@ -10,7 +10,8 @@ import { embedConfigKey, type EmbedEdgeConfig } from "../../embeds/types.js";
  * - Only a miss reaches the app (with EMBED_TOKEN, so nobody goes around the cache), and misses are
  *   rate limited per visitor and in total, so no crafted request can load the app or ClickHouse.
  * - The accent is drawn from the KV on every answer, so a color change shows within the KV's minute
- *   instead of when the cached data expires.
+ *   instead of when the cached data expires. Answers with and without the Tallyo mark are cached
+ *   apart, by the KV's `mark`, so a plan change shows as fast.
  */
 export interface WidgetEnv {
   readonly APP_ORIGIN?: string;
@@ -43,8 +44,8 @@ export function isWidgetRequest(request: Request, pathname: string): boolean {
   return request.method === "GET" && pathname.startsWith("/w/");
 }
 
-function cacheKey(id: string, path: string | null): Request {
-  return new Request(`https://widget-cache.internal/${id}${path === null ? "" : `?path=${encodeURIComponent(path)}`}`);
+function cacheKey(id: string, config: EmbedEdgeConfig, path: string | null): Request {
+  return new Request(`https://widget-cache.internal/${id}${config.mark === false ? "/unmarked" : ""}${path === null ? "" : `?path=${encodeURIComponent(path)}`}`);
 }
 
 function answer(body: BodyInit | null, status: number, headers: Record<string, string> = {}): Response {
@@ -67,10 +68,10 @@ export async function serveWidget(request: Request, env: WidgetEnv, cache: EdgeC
   const rawPath = url.searchParams.get("path");
   const path = rawPath && rawPath.startsWith("/") && rawPath.length <= MAX_PATH_LENGTH ? rawPath : "/";
 
-  const shared = await cache?.match(cacheKey(id, null));
+  const shared = await cache?.match(cacheKey(id, config, null));
   if (shared && shared.headers.get(VARY_PATH_HEADER) !== "1") return drawn(shared, config);
   if (shared) {
-    const perPage = await cache?.match(cacheKey(id, path));
+    const perPage = await cache?.match(cacheKey(id, config, path));
     if (perPage) return drawn(perPage, config);
   }
 
@@ -88,9 +89,9 @@ export async function serveWidget(request: Request, env: WidgetEnv, cache: EdgeC
   if (cache) {
     if (varies) {
       const marker = new Response(null, { headers: { "cache-control": "public, max-age=86400", [VARY_PATH_HEADER]: "1" } });
-      waitUntil(Promise.all([cache.put(cacheKey(id, path), stored.clone()), cache.put(cacheKey(id, null), marker)]));
+      waitUntil(Promise.all([cache.put(cacheKey(id, config, path), stored.clone()), cache.put(cacheKey(id, config, null), marker)]));
     } else {
-      waitUntil(cache.put(cacheKey(id, null), stored.clone()));
+      waitUntil(cache.put(cacheKey(id, config, null), stored.clone()));
     }
   }
   return drawn(stored, config);

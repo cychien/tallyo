@@ -15,6 +15,7 @@ import { Select } from "../../../components/ui/select.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import type { Computed } from "../../../features/report/queries.js";
 import { CATEGORIES, compareReports, type ReportCategory, reportCategory, type ReportSort } from "../../../features/reports/describe.js";
+import { useFunnelsLockedOn } from "../../../features/billing/plan-locked.js";
 import { isFunnel } from "../../../features/funnels/steps.js";
 import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
@@ -127,7 +128,13 @@ function SavedReports() {
 
   const client = useActionClient();
   const queryClient = useQueryClient();
-  const results = useQueries({ queries: reports.map((report) => actionQueryOptions({ client, queryClient }, "runReport", { siteId, reportId: report.id })) });
+  const funnelsLockedOn = useFunnelsLockedOn();
+  const results = useQueries({
+    queries: reports.map((report) => ({
+      ...actionQueryOptions({ client, queryClient }, "runReport", { siteId, reportId: report.id }),
+      enabled: !(funnelsLockedOn !== undefined && report.definition.report.kind === "funnel"),
+    })),
+  });
 
   const needle = query.trim().toLowerCase();
   const shown = reports

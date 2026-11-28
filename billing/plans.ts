@@ -5,6 +5,7 @@ export type BillingCurrency = (typeof BILLING_CURRENCIES)[number];
 /**
  * D2, D4, D23: plans live in config; each monthly price matches its Polar product's price in that currency. A plan's Polar
  * product id differs between sandbox and production, so the config names the environment variable that holds it.
+ * Every org starts on the trial, which is Growth without a card, and moves to Free when it ends or its subscription does.
  */
 export const PLANS = {
   trial: {
@@ -12,6 +13,25 @@ export const PLANS = {
     monthlyEvents: 300_000,
     maxSites: 20,
     maxMembers: 10,
+    maxLinks: null,
+    embedMark: false,
+    maxGoals: null,
+    funnels: true,
+    historyDays: null,
+    retentionDays: 760,
+    monthlyPrice: { TWD: 0, USD: 0 },
+    polarProductEnv: undefined,
+  },
+  free: {
+    label: "Free",
+    monthlyEvents: 10_000,
+    maxSites: 2,
+    maxMembers: 1,
+    maxLinks: 500,
+    embedMark: true,
+    maxGoals: 3,
+    funnels: false,
+    historyDays: 183,
     retentionDays: 760,
     monthlyPrice: { TWD: 0, USD: 0 },
     polarProductEnv: undefined,
@@ -21,6 +41,11 @@ export const PLANS = {
     monthlyEvents: 50_000,
     maxSites: 5,
     maxMembers: 2,
+    maxLinks: null,
+    embedMark: false,
+    maxGoals: null,
+    funnels: true,
+    historyDays: null,
     retentionDays: 760,
     monthlyPrice: { TWD: 290, USD: 9 },
     polarProductEnv: "POLAR_PRODUCT_STARTER",
@@ -30,6 +55,11 @@ export const PLANS = {
     monthlyEvents: 300_000,
     maxSites: 20,
     maxMembers: 10,
+    maxLinks: null,
+    embedMark: false,
+    maxGoals: null,
+    funnels: true,
+    historyDays: null,
     retentionDays: 760,
     monthlyPrice: { TWD: 890, USD: 29 },
     polarProductEnv: "POLAR_PRODUCT_GROWTH",
@@ -39,6 +69,11 @@ export const PLANS = {
     monthlyEvents: 2_000_000,
     maxSites: null,
     maxMembers: null,
+    maxLinks: null,
+    embedMark: false,
+    maxGoals: null,
+    funnels: true,
+    historyDays: null,
     retentionDays: 760,
     monthlyPrice: { TWD: 2490, USD: 79 },
     polarProductEnv: "POLAR_PRODUCT_SCALE",
@@ -52,15 +87,25 @@ export const PLANS = {
     readonly maxSites: number | null;
     /** Members plus pending invitations; null is no limit. */
     readonly maxMembers: number | null;
+    /** Short links, archived ones included since they keep redirecting; null is no limit. */
+    readonly maxLinks: number | null;
+    /** Embedded widgets and share cards carry the Tallyo mark. */
+    readonly embedMark: boolean;
+    /** Goals per site; null is no limit. */
+    readonly maxGoals: number | null;
+    /** Funnels can be saved and run. */
+    readonly funnels: boolean;
+    /** How far back reports reach, in days; null is everything retained. Older data is kept, not shown. */
+    readonly historyDays: number | null;
     readonly retentionDays: number;
-    /** A month in each billing currency; the trial is free. */
+    /** A month in each billing currency; the trial and Free cost nothing. */
     readonly monthlyPrice: Readonly<Record<BillingCurrency, number>>;
     readonly polarProductEnv: string | undefined;
   }
 >;
 
 export type PlanId = keyof typeof PLANS;
-export type PaidPlanId = Exclude<PlanId, "trial">;
+export type PaidPlanId = Exclude<PlanId, "trial" | "free">;
 export const PAID_PLAN_IDS = ["starter", "growth", "scale"] as const satisfies readonly PaidPlanId[];
 
 /** Fails to compile when a paid plan is added to PLANS but not to PAID_PLAN_IDS. */

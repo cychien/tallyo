@@ -9,6 +9,7 @@ import * as z from "zod/mini";
 import { SERIES_COLORS } from "../../../components/charts/series-chips.js";
 import { Button } from "../../../components/ui/button.js";
 import { Notice } from "../../../components/ui/feedback.js";
+import { ArchivedGoalsCard } from "../../../features/goals/archived-goals.js";
 import { GoalDialog, type GoalPrefill } from "../../../features/goals/goal-dialog.js";
 import { EventsTable } from "../../../features/goals/events-table.js";
 import { GoalTrendCard } from "../../../features/goals/goal-trend.js";
@@ -136,6 +137,7 @@ function GoalsPage() {
             onEdit={(goal) => setDialog({ open: true, editing: goal })}
             onCreate={() => openCreate()}
           />
+          <ArchivedGoalsCard siteId={siteId} liveGoals={goals.length} canAdmin={canAdmin} />
           <EventsTable
             rows={events.rows}
             goals={goals}

@@ -76,6 +76,8 @@ export const goals = pgTable(
     matcher: jsonb("matcher").$type<Matcher>().notNull(),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Set while the goal is put away: it is not counted, offered or computed, and restoring brings it back as it was. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [

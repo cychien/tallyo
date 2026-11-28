@@ -11,6 +11,7 @@ import { Select } from "../../components/ui/select.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage, formatPercent } from "../../lib/format.js";
+import { FunnelsLocked } from "../billing/plan-locked.js";
 import { settling } from "../report/settling.js";
 
 const m = messages({
@@ -49,6 +50,7 @@ export function FunnelCard({
   result,
   error,
   stale,
+  lockedOn,
 }: {
   readonly siteId: string;
   readonly funnels: readonly SavedFunnel[];
@@ -58,7 +60,12 @@ export function FunnelCard({
   readonly error: unknown;
   /** An earlier funnel shown while the one asked for loads. */
   readonly stale: boolean;
+  /** The plan's name when it has no funnels: the card leads to the plans instead. */
+  readonly lockedOn?: string | undefined;
 }) {
+  if (lockedOn !== undefined) {
+    return <FunnelsLocked plan={lockedOn} className="flex flex-col" />;
+  }
   if (funnels.length === 0) {
     return (
       <Card className="flex flex-col">

@@ -1,21 +1,31 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq, inArray, lt } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, lt } from "drizzle-orm";
 
 import { avatarUrl } from "../avatars/index.js";
-import { billingAccounts, siteAvatars, sites } from "../schema/index.js";
+import { billingAccounts, links, siteAvatars, sites } from "../schema/index.js";
 import { formatScope, type OrgId, type OrgScope, type Role, type SiteId } from "../tenancy/index.js";
 import type { PolarApi } from "./polar.js";
 import { type BillingCurrency, type PaidPlanId, type PlanId, PLANS, TRIAL_DAYS } from "./plans.js";
 import { FIT_DAYS, overPlan, seatColumns, seatsFrom, seatsOf } from "./seats.js";
-import { type BillingAccount, type BillingStatus, decide, DELETE_AFTER_DAYS, deletesAt, GRACE_DAYS, graceEndsAt, isLocked, type StopReason, type SubscriptionSnapshot } from "./state.js";
+import { type BillingAccount, type BillingStatus, decide, DELETE_AFTER_DAYS, deletesAt, freeTerms, GRACE_DAYS, graceEndsAt, isLocked, type StopReason, type SubscriptionSnapshot } from "./state.js";
 
 /** What the billing page and the `getBilling` tool show. */
 export interface BillingSummary {
   readonly status: BillingStatus;
-  readonly plan: { readonly id: PlanId; readonly label: string; readonly monthlyEvents: number };
-  /** Live sites, and members plus pending invitations, against the plan's limits (null max is no limit). */
-  readonly limits: { readonly sites: Limit; readonly members: Limit };
+  /** `maxGoals` is per site and `historyDays` how far back reports reach; null on either is no limit. */
+  readonly plan: {
+    readonly id: PlanId;
+    readonly label: string;
+    readonly monthlyEvents: number;
+    readonly retentionDays: number;
+    readonly embedMark: boolean;
+    readonly maxGoals: number | null;
+    readonly funnels: boolean;
+    readonly historyDays: number | null;
+  };
+  /** Live sites, members plus pending invitations, and short links, against the plan's limits (null max is no limit). */
+  readonly limits: { readonly sites: Limit; readonly members: Limit; readonly links: Limit };
   readonly trialEndsAt: string | null;
   readonly period: { readonly start: string; readonly end: string };
   readonly usage: {
@@ -29,15 +39,15 @@ export interface BillingSummary {
   readonly stopReason: StopReason | null;
   readonly cancelAtPeriodEnd: boolean;
   readonly canManageInPortal: boolean;
-  /** When the org stopped paying (a trial's end, a failed renewal, an ended subscription); null while it pays. */
+  /** When the subscription's renewal failed; null on the trial, on Free and while it pays. */
   readonly unpaidSince: string | null;
   /** When the reports lock, GRACE_DAYS after `unpaidSince`; null while it pays. */
   readonly graceEndsAt: string | null;
   /** Reports, the agent's site tools and API key reads are refused until someone pays. */
   readonly locked: boolean;
-  /** When the org, its sites and all their data are deleted unless someone pays; null while it pays. */
+  /** When the org, its sites and all their data are deleted unless the failed renewal is paid; null otherwise. */
   readonly deletesAt: string | null;
-  /** Once an org stops paying: days its reports stay readable, and days until it and its data are deleted. */
+  /** Once a renewal fails: days the reports stay readable, and days until the org and its data are deleted. */
   readonly unpaidPolicy: { readonly graceDays: number; readonly deleteAfterDays: number };
   /**
    * More sites or members than the plan allows, as after moving to a smaller plan: until an owner
@@ -62,7 +72,7 @@ export interface SiteUsage {
   readonly archived: boolean;
 }
 
-/** Called in `createOrg`'s transaction: every org starts on the 14-day trial (D4), quoted in `currency` from then on. */
+/** Called in `createOrg`'s transaction: every org starts on the 14-day trial (D4), quoted in `currency` from then on, and moves to Free when it ends. */
 export async function openTrial(tx: Database, org: OrgScope, now: Date, currency: BillingCurrency): Promise<void> {
   const trialEndsAt = new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
   await tx.insert(billingAccounts).values({
@@ -89,7 +99,7 @@ const DEMO_PERIOD_END = new Date("2100-01-01T00:00:00Z");
 
 export async function billingSummary(db: Database, org: OrgScope, now: Date): Promise<BillingSummary> {
   const scope = formatScope(org);
-  const [[account], siteRows, seats] = await Promise.all([
+  const [[account], siteRows, seats, shortLinks] = await Promise.all([
     db.select().from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1),
     db
       .select({ id: sites.id, name: sites.name, domain: sites.domain, avatarHash: siteAvatars.hash, deletedAt: sites.deletedAt, archivedAt: sites.archivedAt })
@@ -97,11 +107,12 @@ export async function billingSummary(db: Database, org: OrgScope, now: Date): Pr
       .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
       .where(eq(sites.scope, scope)),
     seatsOf(db, scope, now),
+    shortLinksOf(db, scope),
   ]);
   if (!account) throw new ActionError("not_found", "This organization has no billing account.");
   const plan = PLANS[account.planId];
   const terms = accountOf(account);
-  const graceEnd = graceEndsAt(terms, now);
+  const graceEnd = graceEndsAt(terms);
   const bySite = siteRows
     .map((site) => ({
       siteId: site.id as SiteId,
@@ -116,10 +127,20 @@ export async function billingSummary(db: Database, org: OrgScope, now: Date): Pr
     .sort((a, b) => b.events - a.events || a.name.localeCompare(b.name));
   return {
     status: account.status,
-    plan: { id: account.planId, label: plan.label, monthlyEvents: plan.monthlyEvents },
+    plan: {
+      id: account.planId,
+      label: plan.label,
+      monthlyEvents: plan.monthlyEvents,
+      retentionDays: plan.retentionDays,
+      embedMark: plan.embedMark,
+      maxGoals: plan.maxGoals,
+      funnels: plan.funnels,
+      historyDays: plan.historyDays,
+    },
     limits: {
       sites: { used: seats.sites, max: plan.maxSites },
       members: { used: seats.members, max: plan.maxMembers },
+      links: { used: shortLinks, max: plan.maxLinks },
     },
     trialEndsAt: account.trialEndsAt?.toISOString() ?? null,
     period: { start: account.periodStart.toISOString(), end: account.periodEnd.toISOString() },
@@ -145,6 +166,12 @@ export async function billingSummary(db: Database, org: OrgScope, now: Date): Pr
   };
 }
 
+/** The org's short links, archived ones included: they keep redirecting, so they keep counting. */
+export async function shortLinksOf(db: Database, scope: string): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(links).where(and(eq(links.scope, scope), isNotNull(links.code)));
+  return row?.n ?? 0;
+}
+
 /**
  * The orgs among `scopes` whose reports are locked (unpaid past the grace period): what
  * `requireSiteAccess` refuses, for work that runs outside an action, such as notifications.
@@ -155,7 +182,6 @@ export async function lockedOrgs(db: Database, scopes: readonly string[], now: D
     .select({
       scope: billingAccounts.scope,
       status: billingAccounts.status,
-      trialEndsAt: billingAccounts.trialEndsAt,
       unpaidSince: billingAccounts.unpaidSince,
       periodEnd: billingAccounts.periodEnd,
     })
@@ -165,8 +191,8 @@ export async function lockedOrgs(db: Database, scopes: readonly string[], now: D
 }
 
 /**
- * The gate every site action passes (actions/define.ts): an org past its grace period cannot read
- * reports or change sites until someone pays, and while it has more sites or members than its plan
+ * The gate every site action passes (actions/define.ts): an org whose renewal failed cannot read
+ * reports or change sites past the grace period until someone pays, and while it has more sites or members than its plan
  * allows, its owners cannot until they choose what to keep. Worded for an agent, which gets it as
  * the tool's error.
  */
@@ -176,7 +202,6 @@ export async function requireSiteAccess(db: Database, org: OrgScope, role: Role,
     .select({
       status: billingAccounts.status,
       planId: billingAccounts.planId,
-      trialEndsAt: billingAccounts.trialEndsAt,
       unpaidSince: billingAccounts.unpaidSince,
       periodEnd: billingAccounts.periodEnd,
       ...seatColumns(scope, now),
@@ -186,17 +211,16 @@ export async function requireSiteAccess(db: Database, org: OrgScope, role: Role,
     .limit(1);
   if (!row) return;
   if (isLocked(row, now)) {
-    const reason = row.status === "trialing" ? "its trial ended" : row.status === "past_due" ? "its last payment failed" : "its subscription ended";
     throw new ActionError(
       "forbidden",
-      `This organization's reports are locked: ${reason} and the ${GRACE_DAYS}-day grace period is over. ` +
-        "An owner can choose a plan (startCheckout) or update the payment method (openBillingPortal); see getBilling.",
+      `This organization's reports are locked: its last payment failed and the ${GRACE_DAYS}-day grace period is over. ` +
+        "An owner can update the payment method (openBillingPortal); see getBilling.",
     );
   }
   if (role === "owner" && overPlan(row.planId, seatsFrom(row))) {
     throw new ActionError(
       "forbidden",
-      `This organization has more sites or members than its ${PLANS[row.planId].label} plan allows. ` +
+      `This organization has more sites or members, or a site with more goals, than its ${PLANS[row.planId].label} plan allows. ` +
         "Choose which to keep first (getPlanFit, then applyPlanFit); until then an owner's site tools are refused.",
     );
   }
@@ -241,9 +265,10 @@ export async function endSubscriptions(polar: PolarApi, org: OrgId): Promise<voi
 
 /**
  * Applies a subscription snapshot from a webhook, idempotently and in version order: a snapshot
- * not newer than `subscriptionVersion` changes nothing. A new period resets the usage baseline, so
- * an org stopped for overage starts collecting again at renewal. Returns whether the account
- * changed, so the caller republishes the org's edge config.
+ * not newer than `subscriptionVersion` changes nothing. A subscription that ended moves the org to
+ * Free, in a month that starts then. A new period resets the usage baseline, so an org stopped for
+ * overage starts collecting again at renewal. Returns whether the account changed, so the caller
+ * republishes the org's edge config.
  */
 export async function applySubscription(
   tx: Database,
@@ -252,37 +277,58 @@ export async function applySubscription(
   const scope = formatScope({ kind: "org", orgId: snapshot.orgId });
   const [account] = await tx.select().from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1);
   if (!account || snapshot.version <= account.subscriptionVersion) return { changed: false };
-  const newPeriod = account.periodStart.getTime() !== snapshot.periodStart.getTime();
-  const usage = newPeriod ? 0 : account.usageEvents;
+  if (snapshot.status === "canceled" && account.status === "free") {
+    await tx.update(billingAccounts).set({ subscriptionVersion: snapshot.version }).where(and(eq(billingAccounts.scope, scope), lt(billingAccounts.subscriptionVersion, snapshot.version)));
+    return { changed: false };
+  }
   // Polar's past_due covers its whole retry schedule; the grace period counts from the first failure.
-  const stillUnpaid = (account.status === "past_due" || account.status === "canceled") && account.unpaidSince !== null;
-  const unpaidSince = snapshot.status === "active" ? null : stillUnpaid ? account.unpaidSince : new Date(snapshot.version);
+  const stillUnpaid = account.status === "past_due" && account.unpaidSince !== null;
+  const terms =
+    snapshot.status === "canceled"
+      ? freeTerms(new Date(snapshot.version))
+      : {
+          status: snapshot.status,
+          planId: snapshot.planId,
+          trialEndsAt: null,
+          periodStart: snapshot.periodStart,
+          periodEnd: snapshot.periodEnd,
+          cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
+          unpaidSince: snapshot.status === "active" ? null : stillUnpaid ? account.unpaidSince : new Date(snapshot.version),
+        };
+  const newPeriod = account.periodStart.getTime() !== terms.periodStart.getTime();
+  const usage = newPeriod ? 0 : account.usageEvents;
   if (snapshot.currency === null) console.error(JSON.stringify({ event: "polar_subscription_currency_unpriced", org: snapshot.orgId, subscription: snapshot.subscriptionId }));
   const next = {
-    status: snapshot.status,
-    planId: snapshot.planId,
+    ...terms,
     currency: snapshot.currency ?? account.currency,
-    trialEndsAt: null,
     polarCustomerId: snapshot.customerId || account.polarCustomerId,
     polarSubscriptionId: snapshot.subscriptionId,
-    periodStart: snapshot.periodStart,
-    periodEnd: snapshot.periodEnd,
-    cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
     subscriptionVersion: snapshot.version,
-    unpaidSince,
     usageEvents: usage,
-    ...(newPeriod ? { usageBySite: {}, usageHeadEvents: null, usageHeadHourEvents: null, usageHeadBySite: null } : {}),
+    ...(newPeriod ? NEW_PERIOD_USAGE : {}),
   };
-  const verdict = decide(
-    { ...accountOf(account), ...next, orgId: snapshot.orgId, trialEndsAt: null },
-    usage,
-    new Date(),
-  );
+  const verdict = decide(next, usage);
   await tx
     .update(billingAccounts)
     .set({ ...next, collecting: verdict.collecting, stopReason: verdict.stopReason, updatedAt: new Date() })
     .where(and(eq(billingAccounts.scope, scope), lt(billingAccounts.subscriptionVersion, snapshot.version)));
   return { changed: true };
+}
+
+/** What a period's first instant resets: the usage counted so far and its head. */
+const NEW_PERIOD_USAGE = { usageEvents: 0, usageBySite: {}, usageHeadEvents: null, usageHeadHourEvents: null, usageHeadBySite: null } as const;
+
+/**
+ * Moves an org to the free month that starts at `start` (state.ts `freeMonthDue`): from a trial
+ * that ran out, or into the next free month. It collects again from zero. Returns the row as stored.
+ */
+export async function startFreeMonth(db: Database, scope: string, start: Date, now: Date): Promise<typeof billingAccounts.$inferSelect | undefined> {
+  const [row] = await db
+    .update(billingAccounts)
+    .set({ ...freeTerms(start), ...NEW_PERIOD_USAGE, collecting: true, stopReason: null, updatedAt: now })
+    .where(eq(billingAccounts.scope, scope))
+    .returning();
+  return row;
 }
 
 /** A billing_accounts row in the terms `decide` reads. */

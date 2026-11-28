@@ -23,7 +23,12 @@ const m = messages({
     close: "關閉",
     upgrade: "升級方案",
     title: "解鎖更多網站與成員",
+    titleLinks: "解鎖更多短連結",
+    titleGoals: "解鎖更多目標",
+    goalsUnlimited: "每個網站的目標數量不限",
+    funnels: "漏斗分析",
     body: "現在的方案已經用滿了，升級以繼續新增。",
+    linksUnlimited: "短連結數量不限",
     events: "每月 {n}個事件",
     retention: "資料保留 {n} 個月",
     perMonth: "/ 月",
@@ -37,7 +42,12 @@ const m = messages({
     close: "Close",
     upgrade: "Upgrade",
     title: "Unlock more sites and members",
+    titleLinks: "Unlock more short links",
+    titleGoals: "Unlock more goals",
+    goalsUnlimited: "Unlimited goals on every site",
+    funnels: "Funnels",
     body: "Your current plan is full. Upgrade to keep adding.",
+    linksUnlimited: "Unlimited short links",
     events: "{n} events a month",
     retention: { one: "{n} month of data retention", other: "{n} months of data retention" },
     perMonth: "/ month",
@@ -59,11 +69,11 @@ function seatsOf(plan: PlanSummary): string {
 }
 
 /**
- * The paywall for a full plan, when adding a site or inviting a member: the next plan's gains and
- * price, and the way to it. An owner on a subscription changes plans in Polar's portal; on the trial
- * or after it ended, checks out the next plan. Anyone else is told only an owner can.
+ * The paywall for a full plan, when adding a site, inviting a member or creating a short link or a goal: the
+ * next plan's gains and price, and the way to it. An owner on a subscription changes plans in Polar's
+ * portal; on the trial or the Free plan, checks out the next plan. Anyone else is told only an owner can.
  */
-export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
+export function UpgradeDialog({ open, onOpenChange, full = "seats" }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly full?: "seats" | "links" | "goals" }) {
   const billing = useActionQuery("getBilling", {});
   const plans = useActionQuery("listPlans", {});
   const org = useActiveOrg();
@@ -74,7 +84,7 @@ export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; 
   const subscribed = billing.data?.status === "active" || billing.data?.status === "past_due";
   const pending = checkout.pending || portal.pending;
   const upgrade = () => {
-    if (!next || next.id === "trial") return;
+    if (!next) return;
     if (subscribed && billing.data?.canManageInPortal) portal.open("upgrade");
     else checkout.start(next.id);
   };
@@ -96,7 +106,7 @@ export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; 
                     <Icon icon={SquareLock02Icon} size={13} />
                     {m("upgrade")}
                   </span>
-                  <BaseDialog.Title className="mt-2.5 text-20 font-semibold tracking-[-0.02em] text-ink">{m("title")}</BaseDialog.Title>
+                  <BaseDialog.Title className="mt-2.5 text-20 font-semibold tracking-[-0.02em] text-ink">{m(full === "links" ? "titleLinks" : full === "goals" ? "titleGoals" : "title")}</BaseDialog.Title>
                   <BaseDialog.Description className="mt-1.5 text-13.5 leading-[22px] text-mute">{m("body")}</BaseDialog.Description>
                 </div>
                 {/* The art's transparent margin below the feet is pulled under, so the mascot stands on the divider. */}
@@ -107,6 +117,13 @@ export function UpgradeDialog({ open, onOpenChange }: { readonly open: boolean; 
               {next ? (
                 <>
                   <ul className="grid gap-[7px] text-13 text-ink-2">
+                    {full === "links" && next.maxLinks === null ? <Gain>{m("linksUnlimited")}</Gain> : null}
+                    {full === "goals" ? (
+                      <>
+                        <Gain>{m("goalsUnlimited")}</Gain>
+                        <Gain>{m("funnels")}</Gain>
+                      </>
+                    ) : null}
                     <Gain>{seatsOf(next)}</Gain>
                     <Gain>{m("events", { n: formatCompact(next.monthlyEvents) })}</Gain>
                     <Gain>{m("retention", { n: retentionMonths(next.retentionDays) })}</Gain>

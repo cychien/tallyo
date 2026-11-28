@@ -38,10 +38,10 @@ function TermsZhTW() {
 
       <LegalSection title="二、試用、方案與付款">
         <LegalList>
-          <li>新組織可以免費試用 14 天，不需要信用卡。試用結束後，需要訂閱付費方案才能繼續收集資料。</li>
+          <li>新組織可以免費試用 Growth 方案 14 天，不需要信用卡。試用結束後會轉為免費的 Free 方案，事件量、網站數、成員數與可使用的功能依方案頁面所示；超出上限的網站與成員，由擁有者選擇要保留的。</li>
           <li>付費方案按月計費，費用與每月事件量依方案頁面所示，付款由 Polar 處理。</li>
           <li>當月事件量達到方案上限時，本服務會暫停收集新資料，已收集的資料仍可查看；升級方案或進入下個計費週期後會恢復收集。</li>
-          <li>試用結束或訂閱結束時，本服務會暫停收集新資料。停止付費 (含扣款失敗) 後，報表在 7 天內仍可查看，之後暫停使用；資料保留 90 天，期滿前沒有恢復付費，組織與所有資料會刪除。</li>
+          <li>訂閱結束時，組織會轉為 Free 方案，已收集的資料會保留。扣款失敗後，報表在 7 天內仍可查看，之後暫停使用，直到扣款成功或訂閱結束。</li>
           <li>你可以隨時取消訂閱，取消後於當期結束時生效。除法律另有規定外，已支付的費用不予退還。</li>
           <li>我們調整價格時，會在生效前至少 30 天通知你，新價格從下個計費週期開始適用。</li>
         </LegalList>
@@ -138,15 +138,15 @@ function TermsEn() {
 
       <LegalSection title="2. Trial, plans and payment">
         <LegalList>
-          <li>New organizations get a free 14-day trial, no credit card required. After the trial, a paid plan is needed to keep collecting data.</li>
+          <li>New organizations get a free 14-day trial of the Growth plan, no credit card required. After the trial, the organization moves to the Free plan, whose event, site and member limits and included features are shown on the plans page; owners choose which sites and members to keep when there are more than it allows.</li>
           <li>Paid plans are billed monthly, with prices and monthly event allowances as shown on the plans page. Payments are processed by Polar.</li>
           <li>
             When a month&rsquo;s events reach the plan&rsquo;s limit, the Service pauses collecting new data while existing data stays readable; collection resumes when you upgrade or
             the next billing period begins.
           </li>
           <li>
-            When a trial or subscription ends, the Service pauses collecting new data. After payment stops (including failed charges), reports stay readable for 7 days and are then
-            paused; data is kept for 90 days, and if payment doesn&rsquo;t resume by then, the organization and all its data are deleted.
+            When a subscription ends, the organization moves to the Free plan and the data already collected is kept. After a failed charge, reports stay readable for 7 days and
+            are then paused until the charge succeeds or the subscription ends.
           </li>
           <li>You can cancel anytime; cancellation takes effect at the end of the current period. Except as required by law, fees paid are non-refundable.</li>
           <li>If we change prices, we&rsquo;ll notify you at least 30 days in advance, and new prices apply from the next billing period.</li>

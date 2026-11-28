@@ -5,9 +5,10 @@ import { billingAccounts, orgs, sites } from "../schema/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
 
 /**
- * An org that stops paying keeps its reports for the grace period, then every site action is
- * refused (UI, agent and API key alike) while billing, members and settings stay open, so an owner
- * can pay. Through the real server, with Polar's webhooks signed locally.
+ * A trial or a subscription that ends moves the org to Free. An org whose renewal failed keeps its
+ * reports for the grace period, then every site action is refused (UI, agent and API key alike)
+ * while billing, members and settings stay open, so an owner can pay. Through the real server, with
+ * Polar's webhooks signed locally.
  */
 const SECRET_BYTES = new TextEncoder().encode("webhook-secret-for-lock-tests");
 const DAY = 86_400_000;
@@ -61,19 +62,37 @@ const subscription = (status: string, modified: Date) => ({
 });
 
 describe("locking an unpaid org", () => {
-  test("a trial that ended keeps its reports through the grace period", async () => {
+  test("a trial that ended is not unpaid: it moves to Free within the minute, with its reports open", async () => {
     const ended = ago(1);
     await setAccount({ trialEndsAt: ended });
+    expect(await owner().call("getBilling", {})).toMatchObject({ unpaidSince: null, graceEndsAt: null, locked: false });
+    await minute();
     expect(await owner().call("getBilling", {})).toMatchObject({
-      unpaidSince: ended.toISOString(),
-      graceEndsAt: new Date(ended.getTime() + 7 * DAY).toISOString(),
+      status: "free",
+      plan: { id: "free", monthlyEvents: 10_000 },
+      trialEndsAt: null,
+      period: { start: ended.toISOString() },
+      collecting: true,
+      unpaidSince: null,
+      locked: false,
+    });
+    expect(await owner().call("getSite", { siteId })).toMatchObject({ id: siteId });
+  });
+
+  test("a renewal that failed keeps its reports through the grace period", async () => {
+    const failed = ago(2);
+    await webhook(subscription("past_due", failed));
+    expect(await owner().call("getBilling", {})).toMatchObject({
+      status: "past_due",
+      unpaidSince: failed.toISOString(),
+      graceEndsAt: new Date(failed.getTime() + 7 * DAY).toISOString(),
       locked: false,
     });
     expect(await owner().call("getSite", { siteId })).toMatchObject({ id: siteId });
   });
 
   test("past it, every site action is refused for members, agents and keys; billing, members and settings stay open", async () => {
-    await setAccount({ trialEndsAt: ago(8) });
+    await setAccount({ unpaidSince: ago(8) });
     const { secret } = await owner().call("createApiKey", { name: "Reports", role: "viewer" });
     const refused = { code: "forbidden", message: expect.stringContaining("reports are locked") };
     await expect(owner().call("getSite", { siteId })).rejects.toMatchObject(refused);
@@ -87,30 +106,31 @@ describe("locking an unpaid org", () => {
   });
 
   test("owners are warned two days before the lock and told when it locks, once each", async () => {
-    await setAccount({ trialEndsAt: ago(6), lockNoticeFor: null, lockNotice: null });
+    await setAccount({ unpaidSince: ago(6), lockNoticeFor: null, lockNotice: null });
     await minute();
     await minute();
     expect(mailed("將在").map((mail) => mail.to)).toEqual([["owner@shop.test"]]);
-    await setAccount({ trialEndsAt: ago(7.5) });
+    await setAccount({ unpaidSince: ago(7.5) });
     await minute();
     await minute();
     expect(mailed("的報表已暫停使用").map((mail) => mail.to)).toEqual([["owner@shop.test"]]);
-    expect(mailed("的報表已暫停使用")[0]!.text).toContain("選擇方案後立刻恢復");
+    expect(mailed("的報表已暫停使用")[0]!.text).toContain("更新付款方式後立刻恢復");
   });
 
   test("subscribing unlocks at once", async () => {
-    await webhook(subscription("active", ago(10)));
-    expect(await owner().call("getBilling", {})).toMatchObject({ status: "active", unpaidSince: null, graceEndsAt: null, locked: false });
+    await webhook(subscription("active", ago(1.5)));
+    expect(await owner().call("getBilling", {})).toMatchObject({ status: "active", plan: { id: "starter" }, unpaidSince: null, graceEndsAt: null, locked: false });
     expect(await owner().call("getSite", { siteId })).toMatchObject({ id: siteId });
   });
 
-  test("a failed renewal counts from the first failure through Polar's retries and the final cancel; a recovered payment clears it", async () => {
-    const failed = ago(3);
+  test("a failed renewal counts from the first failure through Polar's retries; when Polar gives up the org moves to Free, and subscribing again is active at once", async () => {
+    const failed = ago(1);
     await webhook(subscription("past_due", failed));
-    await webhook(subscription("past_due", ago(1)));
+    await webhook(subscription("past_due", ago(0.5)));
     expect(await owner().call("getBilling", {})).toMatchObject({ status: "past_due", unpaidSince: failed.toISOString(), locked: false });
-    await webhook(subscription("canceled", new Date()));
-    expect(await owner().call("getBilling", {})).toMatchObject({ status: "canceled", unpaidSince: failed.toISOString() });
+    const gaveUp = new Date();
+    await webhook(subscription("canceled", gaveUp));
+    expect(await owner().call("getBilling", {})).toMatchObject({ status: "free", plan: { id: "free" }, period: { start: gaveUp.toISOString() }, unpaidSince: null, locked: false, collecting: true });
     await webhook(subscription("active", new Date(Date.now() + 1000)));
     expect(await owner().call("getBilling", {})).toMatchObject({ status: "active", unpaidSince: null, locked: false });
   });
@@ -124,7 +144,7 @@ describe("locking an unpaid org", () => {
   });
 
   test("an org whose owners were never told it would be deleted gets a week's notice first, however long it has been unpaid", async () => {
-    await setAccount({ status: "canceled", unpaidSince: ago(200), lockNoticeFor: null, lockNotice: null, lockNoticeAt: null });
+    await setAccount({ status: "past_due", unpaidSince: ago(200), lockNoticeFor: null, lockNotice: null, lockNoticeAt: null });
     await minute();
     await minute();
     expect(mailed("刪除").map((mail) => mail.subject)).toEqual([expect.stringMatching(/^Tallyo：Shop Co 將在 .+ 刪除$/)]);
@@ -134,7 +154,7 @@ describe("locking an unpaid org", () => {
   });
 
   test("90 days unpaid and a week after the notice, the org is deleted (softly: its sites and data are kept) and the owners told", async () => {
-    await setAccount({ status: "canceled", unpaidSince: ago(91), lockNoticeFor: ago(84), lockNotice: "deleting", lockNoticeAt: ago(8) });
+    await setAccount({ status: "past_due", unpaidSince: ago(91), lockNoticeFor: ago(84), lockNotice: "deleting", lockNoticeAt: ago(8) });
     const response = await minute();
     expect(await response.json()).toMatchObject({ deletedOrgs: 1 });
     expect((await app.db.select().from(orgs).where(eq(orgs.id, orgId)))[0]?.deletedAt).toBeInstanceOf(Date);

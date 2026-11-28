@@ -2,6 +2,8 @@ import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
 import { and, eq, isNull } from "drizzle-orm";
 
+import { type PlanId, PLANS } from "../billing/plans.js";
+import { billingAccounts } from "../schema/billing.js";
 import { edgePublications } from "../schema/edge.js";
 import { sites } from "../schema/sites.js";
 import type { Currency } from "../ingest/index.js";
@@ -35,6 +37,8 @@ export interface SiteHandle {
 export interface SiteHistory {
   readonly firstEventAt: Date | undefined;
   readonly retentionDays: number;
+  /** How far back the org's plan lets reports reach, in days; absent when it shows everything retained. */
+  readonly visibleDays?: number | undefined;
 }
 
 export type RollupReadiness =
@@ -53,20 +57,21 @@ export async function resolveSite(
   options: { readonly archived?: boolean } = {},
 ): Promise<SiteHandle> {
   const [found] = await db
-    .select({ site: sites, publication: edgePublications })
+    .select({ site: sites, publication: edgePublications, planId: billingAccounts.planId })
     .from(sites)
     .leftJoin(edgePublications, eq(edgePublications.siteId, sites.id))
+    .leftJoin(billingAccounts, eq(billingAccounts.scope, sites.scope))
     .where(and(eq(sites.id, siteId), eq(sites.scope, formatScope(scope)), isNull(sites.deletedAt)))
     .limit(1);
   if (!found) throw new ActionError("not_found", `No site ${siteId} in this organization.`);
   if (found.site.archivedAt !== null && !options.archived) {
     throw new ActionError("not_found", `Site ${siteId} is archived: its reports are hidden until an admin restores it (restoreSite).`);
   }
-  return siteHandleOf(found.site, found.publication);
+  return siteHandleOf(found.site, found.publication, found.planId);
 }
 
 /** Internal to tenancy: the handle of a row `resolveSite` just loaded for the caller's org. */
-function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePublications.$inferSelect | null): SiteHandle {
+function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePublications.$inferSelect | null, planId: PlanId | null): SiteHandle {
   const ready = publication?.rollupGen != null && publication.rollupBuild != null && publication.rollupGen === row.calendarGen;
   return {
     id: row.id as SiteId,
@@ -77,7 +82,11 @@ function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePu
     timezone: row.timezone,
     currency: row.currency,
     pinnedGoals: row.pinnedGoalIds as GoalId[],
-    history: { firstEventAt: publication?.firstEventAt ?? undefined, retentionDays: publication?.retentionDays ?? 395 },
+    history: {
+      firstEventAt: publication?.firstEventAt ?? undefined,
+      retentionDays: publication?.retentionDays ?? 395,
+      visibleDays: (planId ? PLANS[planId].historyDays : null) ?? undefined,
+    },
     rollups: ready ? { ready: true, gen: publication.rollupGen!, build: publication.rollupBuild!, timezone: row.timezone } : { ready: false },
   } as unknown as SiteHandle;
 }

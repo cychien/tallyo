@@ -280,9 +280,10 @@ export interface DirectShare {
   readonly fromEarlierSource: number | null;
 }
 
-/** A11: a saved report that names a deleted goal says so, and the rest of it still runs. */
+/** A11: a saved report that names a deleted or archived goal says so, and the rest of it still runs. */
 export type ResultIssue =
   | { readonly kind: "goal_deleted"; readonly goalId: GoalId; readonly goalName: string }
+  | { readonly kind: "goal_archived"; readonly goalId: GoalId; readonly goalName: string }
   | { readonly kind: "goal_not_found"; readonly goalId: GoalId };
 
 /** `null` for a rate whose denominator is zero, and for a metric of a deleted goal. */

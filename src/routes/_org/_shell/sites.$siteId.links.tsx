@@ -14,6 +14,8 @@ import { Notice } from "../../../components/ui/feedback.js";
 import { MenuItem } from "../../../components/ui/overlay.js";
 import { SearchInput } from "../../../components/ui/search-input.js";
 import { toast } from "../../../components/ui/toast.js";
+import { isFull } from "../../../features/billing/limits.js";
+import { UpgradeDialog } from "../../../features/billing/upgrade-dialog.js";
 import { LinkDialog } from "../../../features/links/link-dialog.js";
 import { LinksCard, NoLinks, RowMenuTrigger } from "../../../features/links/links-card.js";
 import { downloadQr } from "../../../features/links/qr.js";
@@ -107,6 +109,8 @@ function LinksPage() {
   const [text, setText] = useState("");
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<{ readonly open: boolean; readonly editing?: LinkSummary | undefined }>({ open: false });
+  const billing = useActionQuery("getBilling", {});
+  const outOfLinks = !dialog.editing && billing.data !== undefined && isFull(billing.data.limits.links);
   const archive = useActionMutation("archiveLink");
   const restore = useActionMutation("restoreLink");
 
@@ -213,7 +217,11 @@ function LinksPage() {
           }
         />
       </div>
-      <LinkDialog siteId={siteId} siteDomain={site.domain} list={live} open={dialog.open} onOpenChange={(open) => setDialog((current) => ({ ...current, open }))} editing={dialog.editing} />
+      {outOfLinks ? (
+        <UpgradeDialog full="links" open={dialog.open} onOpenChange={(open) => setDialog((current) => ({ ...current, open }))} />
+      ) : (
+        <LinkDialog siteId={siteId} siteDomain={site.domain} list={live} open={dialog.open} onOpenChange={(open) => setDialog((current) => ({ ...current, open }))} editing={dialog.editing} />
+      )}
     </Page>
   );
 }

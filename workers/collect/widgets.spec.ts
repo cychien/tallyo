@@ -50,6 +50,19 @@ describe("serveWidget", () => {
     expect(cache.keys).toEqual([`https://widget-cache.internal/${ID}`]);
   });
 
+  test("answers with and without the Tallyo mark are cached apart, so a plan change is not answered from the other plan's cache", async () => {
+    const upstream = vi.fn(async () => new Response('{"kind":"heatmap","mark":true}', { headers: { "x-tallyo-ttl": "3600" } }));
+    vi.stubGlobal("fetch", upstream);
+    const cache = memoryCache();
+    await call(`https://t.test/w/${ID}`, cache, env({ EDGE_CONFIG: kv({ [`emb:${ID}`]: { v: 1, accent: "#2F6B55", mark: true } }) }));
+    upstream.mockImplementation(async () => new Response('{"kind":"heatmap","mark":false}', { headers: { "x-tallyo-ttl": "3600" } }));
+    const paid = env({ EDGE_CONFIG: kv({ [`emb:${ID}`]: { v: 1, accent: "#2F6B55", mark: false } }) });
+    expect(await (await call(`https://t.test/w/${ID}`, cache, paid)).json()).toMatchObject({ mark: false });
+    expect(await (await call(`https://t.test/w/${ID}`, cache, paid)).json()).toMatchObject({ mark: false });
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(cache.keys).toEqual([`https://widget-cache.internal/${ID}`, `https://widget-cache.internal/${ID}/unmarked`]);
+  });
+
   test("a cached answer is drawn in the accent the KV holds now, not the one it was cached with", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('{"kind":"pulse","accent":"#2F6B55"}', { headers: { "x-tallyo-ttl": "60" } })));
     const cache = memoryCache();

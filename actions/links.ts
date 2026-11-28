@@ -4,6 +4,7 @@ import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { type LinkClicks, linkClicks, rangeSchema, suggestValues } from "../analytics/index.js";
+import { requireRoom } from "../billing/index.js";
 import {
   allowedHost,
   cleanTags,
@@ -336,6 +337,7 @@ export const linkActions = {
     input: z.object({ siteId: siteIdSchema, ...linkFields }),
     writes: [links, siteLinkCodes],
     run: async (input, ctx): Promise<LinkSummary> => {
+      await requireRoom(ctx.db, scopeOf(ctx), "link", platform().now());
       const destination = await safeDestination(ctx, input.destination);
       await ensureSiteCode(ctx);
       const code = await freeLinkCode(ctx, input.code);

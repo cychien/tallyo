@@ -17,62 +17,70 @@ import { usePortal } from "./redirects.js";
 
 const m = messages({
   "zh-TW": {
-    trialEnded: "試用已結束",
     trialing: "試用中",
     daysLeft: "還剩 {n} 天",
     trialUntil: "試用到 {date}",
-    endedBody: "資料都還在，報表仍可查看。選好方案後一分鐘內恢復收集。",
-    trialBody: "試用期間可以收 {events} 個事件，{allowance}，所有功能都能用。到期前選好方案，資料收集就不會中斷；不用先綁卡。",
+    trialBody: "試用期間可以收 {events} 個事件，{allowance}，不用先綁卡。到期後會轉為永久免費的 Free 方案，資料都會保留；想保留試用的額度，到期前選好方案即可。",
     dayOf: "第 {today} 天 / 共 {total} 天",
-    canceled: "已結束",
+    free: "免費",
+    freeForGood: "永久免費 · ",
+    renews: "用量在 {date} 重新計算",
     pastDue: "付款失敗",
     canceling: "本期結束後取消",
     active: "訂閱中",
     openInPolar: "在 Polar 開啟",
-    ends: "{date} 結束",
-    endsNoCharge: "{date} 結束，不再扣款",
+    endsNoCharge: "{date} 結束，不再扣款，之後轉為 Free 方案",
     nextCharge: "下次扣款 {date}",
     monthlyEvents: "每月事件",
     retention: "資料保留",
+    history: "可查看",
+    recentMonths: "最近 {n} 個月",
+    goals: "目標",
+    perSite: "每站 {n} 個",
     months: "{n} 個月",
     sites: "網站",
     members: "成員",
+    links: "短連結",
     currentPlan: "目前方案",
     perMonth: "{price} / 月 · ",
     manage: "管理訂閱",
     paymentMethod: "付款方式",
     invoices: "發票與收據",
     cancel: "取消訂閱",
-    cancelNote: "本期結束後報表保留 {grace} 天，資料保留 {delete} 天後刪除",
+    cancelNote: "本期結束後轉為 Free 方案，資料都會保留",
   },
   en: {
-    trialEnded: "Trial ended",
     trialing: "On trial",
     daysLeft: { one: "{n} day left", other: "{n} days left" },
     trialUntil: "Trial ends {date}",
-    endedBody: "Your data is all still here and reports stay readable. Collection resumes within a minute of choosing a plan.",
-    trialBody: "The trial includes {events} events, {allowance}, and every feature. Choose a plan before it ends and data collection won't be interrupted. No card needed up front.",
+    trialBody: "The trial includes {events} events and {allowance}, with no card needed. When it ends you move to the Free plan, which is free for good, and all your data is kept. To keep the trial's limits, choose a plan before then.",
     dayOf: "Day {today} of {total}",
-    canceled: "Ended",
+    free: "Free",
+    freeForGood: "Free for good · ",
+    renews: "Usage starts over on {date}",
     pastDue: "Payment failed",
     canceling: "Cancels at period end",
     active: "Active",
     openInPolar: "Open in Polar",
-    ends: "Ends {date}",
-    endsNoCharge: "Ends {date}, no further charges",
+    endsNoCharge: "Ends {date} with no further charges, then moves to the Free plan",
     nextCharge: "Next charge {date}",
     monthlyEvents: "Monthly events",
     retention: "Data retention",
+    history: "Reports reach",
+    recentMonths: { one: "Last {n} month", other: "Last {n} months" },
+    goals: "Goals",
+    perSite: "{n} per site",
     months: { one: "{n} month", other: "{n} months" },
     sites: "Sites",
     members: "Members",
+    links: "Short links",
     currentPlan: "Current plan",
     perMonth: "{price} / month · ",
     manage: "Manage subscription",
     paymentMethod: "Payment method",
     invoices: "Invoices and receipts",
     cancel: "Cancel subscription",
-    cancelNote: "After the period ends, reports stay for {grace} days and data is deleted after {delete} days",
+    cancelNote: "After the period ends you move to the Free plan and all data is kept",
   },
 });
 
@@ -100,21 +108,18 @@ export function TrialHero({ billing }: { readonly billing: BillingSummary }) {
   const total = Math.max(1, Math.round((Date.parse(end) - start) / DAY));
   const today = Math.min(total, Math.max(1, Math.floor((now - start) / DAY) + 1));
   const left = daysUntil(end, now);
-  const ended = left === 0 || billing.stopReason === "trial_ended";
   return (
     <Card className="grid items-center gap-6 py-[22px] pr-[22px] pl-6 @2xl/main:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
-        <Badge tone={ended ? "red" : "amber"} dot>
-          {ended ? m("trialEnded") : m("trialing")}
+        <Badge tone="amber" dot>
+          {m("trialing")}
         </Badge>
         <h3 className="mt-2.5 flex flex-wrap items-baseline gap-x-2 text-26 font-semibold tracking-[-0.02em] text-ink">
-          {ended ? m("trialEnded") : m("daysLeft", { n: left })}
+          {m("daysLeft", { n: left })}
           <small className="text-14 font-medium tracking-normal text-mute-2">{m("trialUntil", { date: formatDate(end) })}</small>
         </h3>
         <p className="mt-1.5 max-w-[440px] text-13 leading-[21px] text-mute">
-          {ended
-            ? m("endedBody")
-            : m("trialBody", { events: formatNumber(billing.plan.monthlyEvents), allowance: inSentence(allowance(billing.limits)) })}
+          {m("trialBody", { events: formatNumber(billing.plan.monthlyEvents), allowance: inSentence(allowance(billing.limits)) })}
         </p>
       </div>
       <div className="grid justify-items-start gap-2 @2xl/main:justify-items-end" aria-label={m("dayOf", { today, total })}>
@@ -132,7 +137,7 @@ export function TrialHero({ billing }: { readonly billing: BillingSummary }) {
 }
 
 function statusBadge(billing: BillingSummary) {
-  if (billing.status === "canceled") return <Badge>{m("canceled")}</Badge>;
+  if (billing.status === "free") return <Badge>{m("free")}</Badge>;
   if (billing.status === "past_due") return <Badge tone="red" dot>{m("pastDue")}</Badge>;
   if (billing.cancelAtPeriodEnd) return <Badge tone="amber" dot>{m("canceling")}</Badge>;
   return <Badge tone="green" dot>{m("active")}</Badge>;
@@ -154,19 +159,23 @@ function PortalRow({ icon, label, note, onOpen, disabled, loading }: { readonly 
   );
 }
 
-/** A subscription (or one that ended): the plan, its price and next charge, and the way into Polar. */
+/** The Free plan or a subscription: the plan, its price and next charge, its limits, and the way into Polar. */
 export function CurrentPlanCard({ billing, plans, isOwner }: { readonly billing: BillingSummary; readonly plans: readonly PlanSummary[]; readonly isOwner: boolean }) {
   const portal = usePortal();
   const plan = plans.find((candidate) => candidate.id === billing.plan.id);
   const manage = isOwner && billing.canManageInPortal;
   const end = formatDate(billing.period.end);
-  const when =
-    billing.status === "canceled" ? m("ends", { date: end }) : billing.cancelAtPeriodEnd ? m("endsNoCharge", { date: end }) : m("nextCharge", { date: end });
+  const free = billing.status === "free";
+  const when = free ? m("renews", { date: end }) : billing.cancelAtPeriodEnd ? m("endsNoCharge", { date: end }) : m("nextCharge", { date: end });
   const facts = [
     { label: m("monthlyEvents"), value: formatNumber(billing.plan.monthlyEvents) },
-    ...(plan ? [{ label: m("retention"), value: m("months", { n: retentionMonths(plan.retentionDays) }) }] : []),
+    billing.plan.historyDays === null
+      ? { label: m("retention"), value: m("months", { n: retentionMonths(billing.plan.retentionDays) }) }
+      : { label: m("history"), value: m("recentMonths", { n: retentionMonths(billing.plan.historyDays) }) },
     { label: m("sites"), value: usedOf(billing.limits.sites) },
     { label: m("members"), value: usedOf(billing.limits.members) },
+    ...(billing.plan.maxGoals === null ? [] : [{ label: m("goals"), value: m("perSite", { n: billing.plan.maxGoals }) }]),
+    ...(billing.limits.links.max === null ? [] : [{ label: m("links"), value: usedOf(billing.limits.links) }]),
   ];
   return (
     <Card>
@@ -178,9 +187,7 @@ export function CurrentPlanCard({ billing, plans, isOwner }: { readonly billing:
             {statusBadge(billing)}
           </h3>
           <div className="mt-1.5 text-13 text-mute">
-            {plan ? (
-              <>{m.rich("perMonth", { price: <b className="font-medium text-ink-2">{priceOf(plan)}</b> })}</>
-            ) : null}
+            {plan ? <>{m.rich("perMonth", { price: <b className="font-medium text-ink-2">{priceOf(plan)}</b> })}</> : free ? m("freeForGood") : null}
             {when}
           </div>
           <dl className="mt-4 flex flex-wrap gap-x-7 gap-y-3">
@@ -207,8 +214,8 @@ export function CurrentPlanCard({ billing, plans, isOwner }: { readonly billing:
         <ul className="border-t border-line-2">
           <PortalRow icon={CreditCardIcon} label={m("paymentMethod")} onOpen={() => portal.open("payment")} disabled={portal.pending} loading={portal.opening("payment")} />
           <PortalRow icon={Invoice01Icon} label={m("invoices")} onOpen={() => portal.open("invoices")} disabled={portal.pending} loading={portal.opening("invoices")} />
-          {billing.status !== "canceled" && !billing.cancelAtPeriodEnd ? (
-            <PortalRow icon={Cancel01Icon} label={m("cancel")} note={m("cancelNote", { grace: billing.unpaidPolicy.graceDays, delete: billing.unpaidPolicy.deleteAfterDays })} onOpen={() => portal.open("cancel")} disabled={portal.pending} loading={portal.opening("cancel")} />
+          {!free && !billing.cancelAtPeriodEnd ? (
+            <PortalRow icon={Cancel01Icon} label={m("cancel")} note={m("cancelNote")} onOpen={() => portal.open("cancel")} disabled={portal.pending} loading={portal.opening("cancel")} />
           ) : null}
         </ul>
       ) : null}

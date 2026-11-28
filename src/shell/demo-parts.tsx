@@ -9,8 +9,8 @@ import { messages } from "../i18n/index.js";
 import { cx } from "../lib/cx.js";
 
 const m = messages({
-  "zh-TW": { ask: "問 Tallyo", title: "這是 Demo 資料", body: "數字是模擬的，會持續更新。可以隨意瀏覽，但不能修改。", trial: "免費試用 14 天" },
-  en: { ask: "Ask Tallyo", title: "This is demo data", body: "The numbers are simulated and keep updating. Look around freely; nothing can be changed.", trial: "Try free for 14 days" },
+  "zh-TW": { ask: "問 Tallyo", title: "這是 Demo 資料", body: "數字是模擬的，會持續更新。可以隨意瀏覽，但不能修改。", trial: "免費開始使用" },
+  en: { ask: "Ask Tallyo", title: "This is demo data", body: "The numbers are simulated and keep updating. Look around freely; nothing can be changed.", trial: "Start for free" },
 });
 
 /** A sidebar page the demo does not open: shown, so a visitor sees it exists, but not a link. */

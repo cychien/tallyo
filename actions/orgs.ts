@@ -80,7 +80,7 @@ export const orgActions = {
   }),
 
   createOrg: userAction({
-    description: "Create an organization. You become its owner, and it starts a 14-day trial.",
+    description: "Create an organization. You become its owner, and it starts a 14-day trial of the Growth plan, then moves to the Free plan unless an owner subscribes.",
     input: z.object({ name: orgName }),
     writes: [orgs, memberships, billingAccounts],
     run: async ({ name }, ctx): Promise<OrgSummary> => {

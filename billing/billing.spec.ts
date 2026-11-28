@@ -104,16 +104,34 @@ describe("billing end to end", () => {
     await minute();
     expect(reminders().map((mail) => mail.to)).toEqual([["owner@shop.test"]]);
     expect(reminders()[0]!.text).toContain(`14 天試用將在 ${taipei(ends)} 結束`);
+    expect(reminders()[0]!.text).toContain("Free 方案每月可收 10,000 個事件，最多 2 個網站、1 位成員，報表只能查看最近 6 個月的資料。");
     expect(taipei(new Date("2099-01-01T04:30:00Z"))).toBe("2099/1/1 12:30");
   });
 
-  test("D44 a trial that ended without a plan stops at the next minute and tells the owners once", async () => {
-    await app.db.update(billingAccounts).set({ trialEndsAt: new Date(Date.now() - 1000) }).where(eq(billingAccounts.scope, `org:${orgId}`));
+  test("a trial that ended without a plan moves to Free at the next minute and keeps collecting, in a month from the trial's end", async () => {
+    const ended = new Date(Date.now() - 1000);
+    await app.db.update(billingAccounts).set({ trialEndsAt: ended }).where(eq(billingAccounts.scope, `org:${orgId}`));
     expect((await minute()).status).toBe(200);
-    expect(collecting()).toBe(false);
-    expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ collecting: false, stopReason: "trial_ended" });
+    expect(collecting()).toBe(true);
+    const billing = await app.as("owner", orgId).call("getBilling", {});
+    expect(billing).toMatchObject({ status: "free", plan: { id: "free", monthlyEvents: 10_000 }, trialEndsAt: null, collecting: true, stopReason: null, period: { start: ended.toISOString() } });
+    expect(billing.limits).toMatchObject({ sites: { max: 2 }, members: { max: 1 }, links: { max: 500 } });
+    expect(Math.round((Date.parse(billing.period.end) - ended.getTime()) / 86_400_000)).toBeGreaterThanOrEqual(28);
     await minute();
-    expect(app.mail.filter((mail) => mail.subject.includes("已暫停收集")).map((mail) => mail.to)).toEqual([["owner@shop.test"]]);
+    expect(app.mail.filter((mail) => mail.subject.includes("已暫停收集"))).toEqual([]);
+  });
+
+  test("a free month that ended is followed by the next, and usage starts over", async () => {
+    const started = new Date(Date.now() - 40 * 86_400_000);
+    const ended = new Date(started);
+    ended.setUTCMonth(ended.getUTCMonth() + 1);
+    await app.db
+      .update(billingAccounts)
+      .set({ periodStart: started, periodEnd: ended, usageEvents: 10_000, collecting: false, stopReason: "over_quota" })
+      .where(eq(billingAccounts.scope, `org:${orgId}`));
+    await minute();
+    expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ status: "free", collecting: true, stopReason: null, period: { start: ended.toISOString() }, usage: { events: 0 } });
+    expect(collecting()).toBe(true);
   });
 
   test("a subscription webhook resumes collection; a redelivery and an older snapshot change nothing; a bad signature is refused", async () => {
@@ -222,10 +240,11 @@ describe("billing end to end", () => {
     expect(await app.as("owner", orgId).call("getBilling", {})).toEqual(before);
   });
 
-  test("a revoked subscription stops collection; reports stay readable", async () => {
-    await webhook("subscription.revoked", subscription({ status: "canceled", ended_at: new Date().toISOString(), modified_at: new Date(Date.now() + 1000).toISOString(), current_period_start: new Date(Date.now() + 60_000).toISOString() }));
-    expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ status: "canceled", collecting: false, stopReason: "no_plan" });
-    expect(collecting()).toBe(false);
+  test("a revoked subscription moves the org to Free from that moment, and it keeps collecting", async () => {
+    const revoked = new Date(Date.now() + 1000);
+    await webhook("subscription.revoked", subscription({ status: "canceled", ended_at: new Date().toISOString(), modified_at: revoked.toISOString(), current_period_start: new Date(Date.now() + 60_000).toISOString() }));
+    expect(await app.as("owner", orgId).call("getBilling", {})).toMatchObject({ status: "free", plan: { id: "free" }, collecting: true, stopReason: null, period: { start: revoked.toISOString() }, usage: { events: 0 } });
+    expect(collecting()).toBe(true);
     expect(await app.as("owner", orgId).call("listSites", {})).toHaveLength(1);
   });
 });

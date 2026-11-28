@@ -1,5 +1,6 @@
 import { useActionQuery } from "@parlor/client/react";
 import { PlusIcon, ArrowDown01Icon, Calendar03Icon, Cancel01Icon, CheckIcon } from "@hugeicons/core-free-icons";
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { DIMENSIONS, type DimensionName, type Operator, OPERATORS } from "../../../analytics/index.js";
@@ -23,6 +24,8 @@ const m = messages({
     range: "期間",
     custom: "自訂",
     pickDates: "選擇開始和結束日期",
+    limited: "{plan} 方案可查看最近 {months} 個月的資料。",
+    seeAll: "升級看完整歷史",
     apply: "套用",
     property: "屬性 {name}",
     removeFilter: "移除篩選 {filter}",
@@ -41,6 +44,8 @@ const m = messages({
     range: "Period",
     custom: "Custom",
     pickDates: "Pick a start and an end date",
+    limited: { one: "The {plan} plan shows the last {months} month of data.", other: "The {plan} plan shows the last {months} months of data." },
+    seeAll: "Upgrade for full history",
     apply: "Apply",
     property: "Property {name}",
     removeFilter: "Remove filter {filter}",
@@ -57,6 +62,9 @@ const m = messages({
   },
 });
 
+/** The days a preset reaches back at most; the ones without a number follow whatever the plan shows. */
+const RANGE_DAYS: Partial<Record<(typeof RANGE_KEYS)[number], number>> = { "7d": 7, "30d": 30, "90d": 90, last_month: 62, "12mo": 366 };
+
 const TOOLBAR_BUTTON =
   "flex h-8 items-center gap-[7px] rounded-md bg-white pr-[9px] pl-2.5 text-13 whitespace-nowrap text-ink shadow-[inset_0_0_0_1px_var(--color-line-3),0_1px_1px_rgb(28_27_25/0.03)] outline-none hover:bg-sunk focus-visible:shadow-focus data-[popup-open]:shadow-focus [&>svg]:pixel-center";
 
@@ -65,6 +73,9 @@ export function RangePicker({ value, onChange, resolved }: { readonly value: Ran
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const picked = customDates(value);
+  const plan = useActionQuery("getBilling", {}).data?.plan;
+  const shownDays = plan?.historyDays ?? null;
+  const keys = shownDays === null ? RANGE_KEYS : RANGE_KEYS.filter((key) => key === value || (RANGE_DAYS[key] ?? 0) <= shownDays);
   const choose = (range: RangeValue) => {
     onChange(range);
     setOpen(false);
@@ -94,7 +105,7 @@ export function RangePicker({ value, onChange, resolved }: { readonly value: Ran
     >
       <div className="flex">
         <div role="listbox" aria-label={m("range")} className={cx("grid w-full shrink-0 content-start p-1.5 sm:w-[200px]", picking && "max-sm:hidden")}>
-          {RANGE_KEYS.map((key) => (
+          {keys.map((key) => (
             <RangeOption key={key} selected={key === value && !picking} onSelect={() => choose(key)}>
               {RANGE_LABELS[key]}
             </RangeOption>
@@ -103,8 +114,16 @@ export function RangePicker({ value, onChange, resolved }: { readonly value: Ran
           <RangeOption selected={picking} onSelect={() => setPicking(true)}>
             {m("custom")}
           </RangeOption>
+          {plan && shownDays !== null ? (
+            <p className="mx-0.5 mt-[5px] border-t border-line-2 px-2 pt-2.5 pb-1.5 text-12 leading-[18px] text-mute-2">
+              {m("limited", { plan: plan.label, months: Math.round(shownDays / 30.4), count: Math.round(shownDays / 30.4) })}{" "}
+              <Link to="/settings/billing" hash="plans" className="font-medium whitespace-nowrap text-brand underline-offset-2 hover:underline">
+                {m("seeAll")}
+              </Link>
+            </p>
+          ) : null}
         </div>
-        {picking ? <CustomRangePane initial={picked} onApply={choose} onCancel={() => setPicking(false)} /> : null}
+        {picking ? <CustomRangePane initial={picked} shownDays={shownDays} onApply={choose} onCancel={() => setPicking(false)} /> : null}
       </div>
     </Popover>
   );
@@ -140,10 +159,13 @@ function toDateString(date: Date): string {
 /** Two months to drag or click a range across, applied as picked dates. */
 function CustomRangePane({
   initial,
+  shownDays,
   onApply,
   onCancel,
 }: {
   readonly initial: { readonly from: string; readonly to: string } | null;
+  /** How far back the plan shows, in days ending today; null is everything. */
+  readonly shownDays: number | null;
   readonly onApply: (range: RangeValue) => void;
   readonly onCancel: () => void;
 }) {
@@ -151,6 +173,7 @@ function CustomRangePane({
   const today = new Date();
   const end = draft?.to ?? draft?.from;
   const lastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const earliest = shownDays === null ? undefined : new Date(today.getFullYear(), today.getMonth(), today.getDate() - (shownDays - 1));
   return (
     <div className="grid min-w-0 flex-1 gap-3 p-3 max-sm:px-0 sm:border-l sm:border-line-2">
       <Calendar
@@ -164,8 +187,9 @@ function CustomRangePane({
         pagedNavigation
         showOutsideDays={false}
         defaultMonth={draft?.from ? new Date(Math.min(draft.from.getTime(), lastMonth.getTime())) : lastMonth}
+        startMonth={earliest}
         endMonth={today}
-        disabled={{ after: today }}
+        disabled={earliest ? [{ after: today }, { before: earliest }] : { after: today }}
         selected={draft}
         onSelect={setDraft}
       />

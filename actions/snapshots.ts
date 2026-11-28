@@ -3,7 +3,7 @@ import type { Database } from "@parlor/data";
 import { and, eq, exists, getTableName, isNotNull, isNull, lt, or, type SQL } from "drizzle-orm";
 
 import { type AnalyticsDeps, type PreparedQuery, prepareQuery, type QueryResult, type ReportDefinition } from "../analytics/index.js";
-import { PLANS, type PlanId } from "../billing/index.js";
+import { PLANS, type PlanId, requireFunnels } from "../billing/index.js";
 import { platform } from "../platform/index.js";
 import { billingAccounts, reportSnapshots, sites } from "../schema/index.js";
 import { formatScope, type SiteHandle, type SiteId } from "../tenancy/index.js";
@@ -63,8 +63,10 @@ interface Computed {
 const computing = new Map<string, Promise<Computed>>();
 
 export async function snapshotQuery(db: Database, site: SiteHandle, definition: ReportDefinition): Promise<SnapshotResult> {
+  const scope = formatScope({ kind: "org", orgId: site.orgId });
+  if (definition.report.kind === "funnel") await requireFunnels(db, scope);
   const prepared = await prepareQuery(analyticsDeps(db), site, definition);
-  const target = { scope: formatScope({ kind: "org", orgId: site.orgId }), siteId: site.id, prepared };
+  const target = { scope, siteId: site.id, prepared };
   const [stored] = await db.select().from(reportSnapshots).where(snapshotIs(target)).limit(1);
   if (!stored) return answer(await compute(db, target), false);
   const now = platform().now();

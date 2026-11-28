@@ -1,6 +1,6 @@
 import { actionQueryOptions, callAndRefresh, useActionClient, useActionMutation } from "@parlor/client/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PlusIcon, Target02Icon } from "@hugeicons/core-free-icons";
+import { ArchiveIcon, Delete02Icon, MoreHorizontalIcon, PencilEdit02Icon, PlusIcon, Target02Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
 
 import { Icon } from "../../components/icon.js";
@@ -40,6 +40,7 @@ const m = messages({
     showInTrend: "在趨勢圖顯示 {name}",
     moreFor: "{name} 的更多動作",
     edit: "修改",
+    archive: "封存",
     delete: "刪除目標",
     summary: "第 {first}–{last} 個，共 {total} 個目標",
     pinned: "已釘選到總覽",
@@ -66,6 +67,7 @@ const m = messages({
     showInTrend: "Show {name} in the trend chart",
     moreFor: "More actions for {name}",
     edit: "Edit",
+    archive: "Archive",
     delete: "Delete goal",
     summary: "{first}–{last} of {total} goals",
     pinned: "Pinned to overview",
@@ -148,6 +150,7 @@ export function GoalsTable({
     setSort((current) => ({ key, order: current.key === key && current.order === "desc" ? "asc" : "desc" }));
     setPage(1);
   };
+  const archive = useActionMutation("archiveGoal");
   const togglePin = (goalId: string) => {
     setPinError(null);
     const { queryKey } = actionQueryOptions({ client, queryClient }, "getSite", { siteId });
@@ -256,6 +259,9 @@ export function GoalsTable({
                   >
                     <MenuItem icon={PencilEdit02Icon} disabled={!canAdmin} onSelect={() => onEdit(goal)}>
                       {m("edit")}
+                    </MenuItem>
+                    <MenuItem icon={ArchiveIcon} disabled={!canAdmin || archive.isPending} onSelect={() => archive.mutate({ siteId, goalId: goal.id })}>
+                      {m("archive")}
                     </MenuItem>
                     <MenuSeparator />
                     <MenuItem icon={Delete02Icon} tone="danger" disabled={!canAdmin} onSelect={() => setDeleting(goal)}>

@@ -36,7 +36,7 @@ function SharePage() {
   return (
     <Page>
       <PageHeader title={m("title")} actions={<AccentPicker siteId={siteId} accent={settings.accent} onPreview={setPreview} canAdmin={canAdmin} />} />
-      <Gallery site={settings.site} accent={accent} onEmbed={(kind) => setOpen({ mode: "embed", kind })} onShare={(kind) => setOpen({ mode: "share", kind })} />
+      <Gallery site={settings.site} accent={accent} mark={settings.mark} onEmbed={(kind) => setOpen({ mode: "embed", kind })} onShare={(kind) => setOpen({ mode: "share", kind })} />
       {open?.mode === "embed" ? <EmbedDialog key={open.kind} siteId={siteId} settings={shown} initial={defaultSpec(open.kind)} canAdmin={canAdmin} onClose={() => setOpen(null)} /> : null}
       {open?.mode === "share" ? <ShareDialog key={open.kind} siteId={siteId} settings={shown} initial={defaultSpec(open.kind)} canAdmin={canAdmin} onClose={() => setOpen(null)} /> : null}
     </Page>

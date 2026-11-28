@@ -52,6 +52,17 @@ describe("renderWidget", () => {
     expect(WIDGET_CSS).toContain(".tly.bare .card{background:none;border-radius:0;box-shadow:none;padding:0}");
   });
 
+  test("a widget carries the Tallyo mark unless its payload says the plan has none, and then leaves no empty footer", () => {
+    const pulse = (mark?: boolean): WidgetPayload => ({ kind: "pulse", options: { range: "30m", metric: "views" }, data: { total: 184, buckets: [1, 2, 4] }, site, accent: "#2F6B55", ...(mark === undefined ? {} : { mark }) });
+    const marked = '<div class="foot"><a class="by" href="https://gettallyo.com/"';
+    expect(renderWidget(pulse(true), options)).toContain(marked);
+    expect(renderWidget(pulse(), options)).toContain(marked);
+    expect(renderWidget(pulse(false), options)).not.toMatch(/class="by"|class="foot/);
+    const heatmap = (mark: boolean): WidgetPayload => ({ kind: "heatmap", options: { range: "26w", metric: "visits" }, data: { total: 9, end: "2026-11-27", days: [0, 4, 5], peakWeekStart: "2026-11-23" }, site, accent: "#2F6B55", mark });
+    expect(renderWidget(heatmap(false), options)).toMatch(/<div class="foot spread"><span class="muted">[^<]+<\/span><\/div>/);
+    expect(renderWidget(heatmap(true), options)).toMatch(/<div class="foot spread"><a class="by"/);
+  });
+
   test("the accent and the page's theme reach the markup", () => {
     const html = renderWidget({ kind: "pulse", options: { range: "30m", metric: "views" }, data: { total: 184, buckets: [1, 2, 4] }, site, accent: "#8A5A3B" }, { ...options, theme: "dark" });
     expect(html).toMatch(/^<div class="tly dark" style="--accent:#8A5A3B">/);

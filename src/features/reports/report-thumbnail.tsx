@@ -19,9 +19,12 @@ function unitOf(key: MetricKey): "money" | "rate" | "count" {
   return isMoney(key) ? "money" : isRate(key) ? "rate" : "count";
 }
 
-/** A saved report's result drawn small: its trend lines (an hourly one as a heatmap), its top five rows, or its funnel steps. */
-export function ReportThumbnail({ definition, result, error }: { readonly definition: ReportDefinitionInput; readonly result: QueryResult | undefined; readonly error: unknown }) {
-  return <ChartThumbnail>{error ? <ThumbnailNote>{m("failed")}</ThumbnailNote> : result ? <ResultThumbnail definition={definition} result={result} /> : <div className="h-full animate-pulse bg-well/40" />}</ChartThumbnail>;
+/**
+ * A saved report's result drawn small: its trend lines (an hourly one as a heatmap), its top five rows, or its funnel steps.
+ * `note` stands in for a result that is not asked for, such as a funnel on a plan without funnels.
+ */
+export function ReportThumbnail({ definition, result, error, note }: { readonly definition: ReportDefinitionInput; readonly result: QueryResult | undefined; readonly error: unknown; readonly note?: string | undefined }) {
+  return <ChartThumbnail>{note !== undefined ? <ThumbnailNote>{note}</ThumbnailNote> : error ? <ThumbnailNote>{m("failed")}</ThumbnailNote> : result ? <ResultThumbnail definition={definition} result={result} /> : <div className="h-full animate-pulse bg-well/40" />}</ChartThumbnail>;
 }
 
 function ResultThumbnail({ definition, result }: { readonly definition: ReportDefinitionInput; readonly result: QueryResult }) {

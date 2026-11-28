@@ -11,6 +11,7 @@ import { CheckboxField, RadioGroup } from "../../components/ui/choice.js";
 import { Field, FormError, Input } from "../../components/ui/field.js";
 import { Dialog } from "../../components/ui/overlay.js";
 import { messages } from "../../i18n/index.js";
+import { UpgradeDialog } from "../billing/upgrade-dialog.js";
 import { errorMessage, formatNumber } from "../../lib/format.js";
 
 const m = messages({
@@ -93,10 +94,20 @@ interface GoalDialogProps {
 export function GoalDialog(props: GoalDialogProps) {
   const [session, setSession] = useState(0);
   const [wasOpen, setWasOpen] = useState(props.open);
+  const billing = useActionQuery("getBilling", {});
+  const goals = useActionQuery("listGoals", { siteId: props.siteId });
+  const max = billing.data?.plan.maxGoals ?? null;
+  const full = !props.editing && max !== null && (goals.data?.length ?? 0) >= max;
+  // Decided as it opens: the goal that fills the plan must not swap its own dialog for the paywall.
+  const [paywall, setPaywall] = useState(false);
   if (props.open !== wasOpen) {
     setWasOpen(props.open);
-    if (props.open) setSession((n) => n + 1);
+    if (props.open) {
+      setSession((n) => n + 1);
+      setPaywall(full);
+    }
   }
+  if (paywall) return <UpgradeDialog full="goals" open={props.open} onOpenChange={props.onOpenChange} />;
   return <GoalForm key={session} {...props} />;
 }
 

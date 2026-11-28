@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
+import { eq } from "drizzle-orm";
+
+import { billingAccounts } from "../schema/index.js";
+import type { OrgId } from "../tenancy/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
+import { publishOrgEmbeds } from "./embeds.js";
 
 /**
  * 分享與嵌入 through the real server: the site's accent color, embeds behind ids (one id per kind
@@ -33,7 +38,7 @@ const get = (path: string, token: string | null = TOKEN) =>
 describe("embeds", () => {
   test("a site starts in Tallyo's green, with the embed script on the collector and share pages on the website", async () => {
     const settings = await app.as("vera", orgId).call("getEmbedSettings", { siteId });
-    expect(settings).toEqual({ accent: "#2F6B55", site: { name: "森森選物", domain: "senlife.tw" }, avatar: null, scriptUrl: "https://t.gettallyo.com/w.js", shareOrigin: "https://gettallyo.com" });
+    expect(settings).toEqual({ accent: "#2F6B55", mark: false, site: { name: "森森選物", domain: "senlife.tw" }, avatar: null, scriptUrl: "https://t.gettallyo.com/w.js", shareOrigin: "https://gettallyo.com" });
   });
 
   test("the settings carry the site's avatar, for the share card", async () => {
@@ -57,7 +62,7 @@ describe("embeds", () => {
     const again = await owner.call("createEmbed", { siteId, spec: { kind: "dashboard", options: { metrics: ["visitors", "revenue"], range: "30d" } } });
     const other = await owner.call("createEmbed", { siteId, spec: { kind: "dashboard", options: { range: "7d", metrics: ["visitors", "revenue"] } } });
     expect(first.id).toMatch(/^emb_[A-Za-z0-9]{16}$/);
-    expect(JSON.parse(app.kv.get(`emb:${first.id}`)!)).toEqual({ v: 1, accent: "#8A5A3B" });
+    expect(JSON.parse(app.kv.get(`emb:${first.id}`)!)).toEqual({ v: 1, accent: "#8A5A3B", mark: false });
     expect(again.id).toBe(first.id);
     expect(other.id).not.toBe(first.id);
     await expect(app.as("vera", orgId).call("createEmbed", { siteId, spec: { kind: "pulse", options: { range: "30m", metric: "views" } } })).rejects.toMatchObject({ code: "not_found" });
@@ -67,7 +72,7 @@ describe("embeds", () => {
     const owner = app.as("olivia", orgId);
     const { id } = await owner.call("createEmbed", { siteId, spec: { kind: "heatmap", options: { range: "26w", metric: "visitors" } } });
     await owner.call("setEmbedAccent", { siteId, accent: "#3F6FB5" });
-    expect(JSON.parse(app.kv.get(`emb:${id}`)!)).toEqual({ v: 1, accent: "#3F6FB5" });
+    expect(JSON.parse(app.kv.get(`emb:${id}`)!)).toEqual({ v: 1, accent: "#3F6FB5", mark: false });
     await owner.call("setEmbedAccent", { siteId, accent: "#8A5A3B" });
   });
 
@@ -83,6 +88,7 @@ describe("embeds", () => {
       data: { visitors: 0 },
       site: { name: "森森選物", domain: "senlife.tw" },
       accent: "#8A5A3B",
+      mark: false,
     });
     expect((await get(`/embeds/${id}`, null)).status).toBe(401);
     expect((await get(`/embeds/${id}`, "wrong")).status).toBe(401);
@@ -100,5 +106,21 @@ describe("embeds", () => {
     expect(new Uint8Array(await image.arrayBuffer()).slice(0, 4)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
     expect((await get("/shares/shr_missing000001")).status).toBe(404);
     await expect(app.as("olivia", orgId).call("createShareLink", { siteId, spec: { kind: "heatmap", options: { range: "1y", metric: "visits" } }, image: "data:text/html;base64,PGI+" })).rejects.toMatchObject({ code: "invalid_input" });
+  });
+
+  test("on the Free plan widgets carry the Tallyo mark, in the payload and at the edge; a paid plan drops it for every placed embed", async () => {
+    const viewer = app.as("vera", orgId);
+    const onPlan = async (planId: "free" | "starter") => {
+      await app.db.update(billingAccounts).set({ planId }).where(eq(billingAccounts.scope, `org:${orgId}`));
+      await publishOrgEmbeds(app.db, orgId as OrgId);
+    };
+    const spec = { kind: "pulse", options: { range: "24h", metric: "visitors" } } as const;
+    const { id } = await app.as("olivia", orgId).call("createEmbed", { siteId, spec });
+    await onPlan("free");
+    expect(JSON.parse(app.kv.get(`emb:${id}`)!)).toEqual({ v: 1, accent: "#8A5A3B", mark: true });
+    expect(await viewer.call("getWidgetData", { siteId, spec })).toMatchObject({ mark: true });
+    await onPlan("starter");
+    expect(JSON.parse(app.kv.get(`emb:${id}`)!)).toEqual({ v: 1, accent: "#8A5A3B", mark: false });
+    expect(await viewer.call("getWidgetData", { siteId, spec })).toMatchObject({ mark: false });
   });
 });

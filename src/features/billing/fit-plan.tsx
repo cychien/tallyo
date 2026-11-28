@@ -11,7 +11,7 @@ import { Button } from "../../components/ui/button.js";
 import { Card } from "../../components/ui/card.js";
 import { Checkbox } from "../../components/ui/choice.js";
 import { Notice } from "../../components/ui/feedback.js";
-import { messages } from "../../i18n/index.js";
+import { locale, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage, formatNumber, formatRelative } from "../../lib/format.js";
 import { ROLE_LABELS } from "../../lib/roles.js";
@@ -21,10 +21,18 @@ import { usePortal } from "./redirects.js";
 const m = messages({
   "zh-TW": {
     subscribed: "你已訂閱 {plan} 方案",
+    movedToFree: "已轉為 {plan} 方案",
     capsLine: "{plan} 最多 {caps}。選出要保留的，其餘{rest}。",
     capsLineUnlimited: "選出要保留的，其餘{rest}。",
-    sitesArchived: "網站會封存",
+    archivedRest: "{what}會封存",
     membersRemoved: "成員會移除並收到通知",
+    goalsCap: "每個網站 {n} 個目標",
+    goalsTitle: "{site} 的目標",
+    goalsDescription: "{count} 個目標，保留 {room} 個。封存的目標不再計算，設定都保留，可隨時還原。",
+    goal: "目標",
+    pinned: "釘選在總覽",
+    archiveGoals: "封存目標",
+    archivedGoals: "封存 {n} 個目標",
     sites: "網站",
     sitesDescription: "{count} 個網站，保留 {room} 個。封存的網站不佔名額，可隨時還原。",
     events30d: "近 30 天事件",
@@ -59,10 +67,18 @@ const m = messages({
   },
   en: {
     subscribed: "You're on the {plan} plan",
+    movedToFree: "You've moved to the {plan} plan",
     capsLine: "{plan} allows {caps}. Choose what to keep; the rest: {rest}.",
     capsLineUnlimited: "Choose what to keep; the rest: {rest}.",
-    sitesArchived: "sites are archived",
+    archivedRest: "{what} are archived",
     membersRemoved: "members are removed and notified",
+    goalsCap: "{n} goals per site",
+    goalsTitle: "{site}'s goals",
+    goalsDescription: "{count} goals; keep {room}. Archived goals are no longer computed but keep their settings, and can be restored anytime.",
+    goal: "Goal",
+    pinned: "On the overview",
+    archiveGoals: "archive goals",
+    archivedGoals: { one: "Archive {n} goal", other: "Archive {n} goals" },
     sites: "Sites",
     sitesDescription: "{count} sites; keep {room}. Archived sites don't count toward the limit and can be restored anytime.",
     events30d: "Events, last 30 days",
@@ -99,10 +115,12 @@ const m = messages({
 
 const SITE_ROW = "grid grid-cols-[16px_minmax(0,1fr)_76px] items-center gap-3.5 px-5 @2xl/main:grid-cols-[16px_minmax(0,1fr)_120px_96px_84px]";
 const MEMBER_ROW = "grid grid-cols-[16px_minmax(0,1fr)_84px] items-center gap-3.5 px-5 @2xl/main:grid-cols-[16px_minmax(0,1fr)_96px_110px_84px]";
+const GOAL_ROW = "grid grid-cols-[16px_minmax(0,1fr)_84px] items-center gap-3.5 px-5";
 
 /**
- * After moving to a smaller plan: the owner picks the sites and members to keep, at most the plan's
- * limits (a full side disables the rest). The suggestion is preselected. The server checks it again.
+ * After moving to a smaller plan: the owner picks the sites and members to keep and, on each site
+ * kept, its goals, at most the plan's limits (a full side disables the rest). The suggestion is
+ * preselected. The server checks it again.
  */
 export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit: PlanFit; readonly org: { readonly name: string; readonly avatar: string | null }; readonly you: string; readonly canManageInPortal: boolean }) {
   const [keep, setKeep] = useState<Keep>(fit.suggested);
@@ -116,18 +134,35 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
   const keptMembers = keep.userIds.length + keep.invitationIds.length;
   const sitesOver = fit.sites.length > siteRoom;
   const membersOver = fit.members.length + fit.invitations.length > memberRoom;
-  const fits = keptSites <= siteRoom && keptMembers <= memberRoom && keep.userIds.includes(you);
+  const goalRoom = plan.maxGoals;
+  // Only the sites kept: an archived site's goals are left as they are.
+  const goalSites =
+    goalRoom === null
+      ? []
+      : fit.sites
+          .filter((site) => keep.siteIds.includes(site.id))
+          .map((site) => ({ site, goals: fit.goals.filter((goal) => goal.siteId === site.id) }))
+          .filter(({ goals }) => goals.length > goalRoom);
+  const keptGoalsOf = (goals: readonly { readonly id: string }[]) => goals.filter((goal) => keep.goalIds.includes(goal.id)).length;
+  const goalsOver = goalSites.length > 0;
+  const archivedGoals = goalSites.reduce((sum, { goals }) => sum + goals.length - keptGoalsOf(goals), 0);
+  const fits = keptSites <= siteRoom && keptMembers <= memberRoom && keep.userIds.includes(you) && goalSites.every(({ goals }) => goalRoom === null || keptGoalsOf(goals) <= goalRoom);
   const archived = fit.sites.length - keptSites;
   const removed = fit.members.length - keep.userIds.length;
   const revoked = fit.invitations.length - keep.invitationIds.length;
   const leaving = apply.isPending || apply.isSuccess;
-  const rest = listAnd([sitesOver ? m("sitesArchived") : null, membersOver ? m("membersRemoved") : null].filter((part): part is string => part !== null));
+  const archivedKinds = [sitesOver ? m("sites") : null, goalsOver ? m("goal") : null].filter((kind): kind is string => kind !== null);
+  const rest = listAnd(
+    [archivedKinds.length > 0 ? m("archivedRest", { what: locale === "zh-TW" ? archivedKinds.join("與") : listAnd(archivedKinds).toLowerCase() }) : null, membersOver ? m("membersRemoved") : null].filter(
+      (part): part is string => part !== null,
+    ),
+  );
 
   const toggle = (field: keyof Keep, id: string, on: boolean) =>
     setKeep((current) => ({ ...current, [field]: on ? [...current[field], id] : current[field].filter((kept) => kept !== id) }));
   const submit = () => {
     if (!fits) return;
-    apply.mutate({ siteIds: [...keep.siteIds], userIds: [...keep.userIds], invitationIds: [...keep.invitationIds] }, { onSuccess: () => void navigate({ to: "/", replace: true }) });
+    apply.mutate({ siteIds: [...keep.siteIds], userIds: [...keep.userIds], invitationIds: [...keep.invitationIds], goalIds: [...keep.goalIds] }, { onSuccess: () => void navigate({ to: "/", replace: true }) });
   };
 
   return (
@@ -146,9 +181,19 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
             <Icon icon={CheckmarkCircle02Icon} size={22} />
           </span>
           <div>
-            <h1 className="text-24 font-semibold tracking-[-0.02em] text-ink">{m("subscribed", { plan: plan.label })}</h1>
+            <h1 className="text-24 font-semibold tracking-[-0.02em] text-ink">{m(plan.id === "free" ? "movedToFree" : "subscribed", { plan: plan.label })}</h1>
             <p className="mt-1.5 max-w-[640px] text-14 leading-[23px] text-mute">
-              {plan.maxSites !== null || plan.maxMembers !== null ? m("capsLine", { plan: plan.label, caps: listAnd([plan.maxSites !== null ? sitesCount(plan.maxSites) : null, plan.maxMembers !== null ? membersCount(plan.maxMembers) : null].filter((cap): cap is string => cap !== null)), rest }) : m("capsLineUnlimited", { rest })}
+              {plan.maxSites !== null || plan.maxMembers !== null || goalRoom !== null
+                ? m("capsLine", {
+                    plan: plan.label,
+                    caps: listAnd(
+                      [plan.maxSites !== null ? sitesCount(plan.maxSites) : null, plan.maxMembers !== null ? membersCount(plan.maxMembers) : null, goalRoom !== null ? m("goalsCap", { n: goalRoom }) : null].filter(
+                        (cap): cap is string => cap !== null,
+                      ),
+                    ),
+                    rest,
+                  })
+                : m("capsLineUnlimited", { rest })}
             </p>
           </div>
         </div>
@@ -227,9 +272,35 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
           </Section>
         ) : null}
 
+        {goalSites.map(({ site, goals }) => {
+          const kept = keptGoalsOf(goals);
+          return (
+            <Section key={site.id} title={m("goalsTitle", { site: site.name })} description={m("goalsDescription", { count: goals.length, room: goalRoom! })} kept={kept} room={goalRoom!}>
+              <Head className={GOAL_ROW}>
+                <span />
+                <span>{m("goal")}</span>
+                <span />
+              </Head>
+              {goals.map((goal) => {
+                const on = keep.goalIds.includes(goal.id);
+                return (
+                  <Row key={goal.id} className={GOAL_ROW} on={on}>
+                    <Checkbox checked={on} label={m("keepItem", { name: goal.name })} disabled={!on && kept >= goalRoom!} onChange={(next) => toggle("goalIds", goal.id, next)} />
+                    <span className="grid min-w-0 gap-px">
+                      <b className="truncate text-13.5 font-medium text-ink">{goal.name}</b>
+                      {goal.pinned ? <small className="truncate text-12 text-mute-2">{m("pinned")}</small> : null}
+                    </span>
+                    <span className="flex justify-end">{on ? <Keeps /> : <Goes icon={ArchiveIcon}>{m("archive")}</Goes>}</span>
+                  </Row>
+                );
+              })}
+            </Section>
+          );
+        })}
+
         {canManageInPortal ? (
           <p className="text-center text-12.5 text-mute-2">
-            {m("dontWant", { what: listOr([sitesOver ? m("archiveSites") : null, membersOver ? m("removeMembers") : null].filter((part): part is string => part !== null)) })}
+            {m("dontWant", { what: listOr([sitesOver ? m("archiveSites") : null, membersOver ? m("removeMembers") : null, goalsOver ? m("archiveGoals") : null].filter((part): part is string => part !== null)) })}
             <Button variant="link" className="ml-1 text-12.5" disabled={portal.pending} loading={portal.opening("fit")} onClick={() => portal.open("fit")}>
               {m("upgrade")}
             </Button>
@@ -241,7 +312,7 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
       <div className="fixed inset-x-0 bottom-0 bg-white/95 shadow-[0_-1px_0_var(--color-line),0_-8px_24px_-12px_rgb(28_27_25/0.12)] backdrop-blur-sm">
         <div className="mx-auto flex min-h-[72px] max-w-[860px] flex-wrap items-center gap-x-4 gap-y-2 px-7 py-3">
           <div className="grid gap-0.5">
-            <span className="text-13 text-ink-2">{summary(archived, removed, revoked)}</span>
+            <span className="text-13 text-ink-2">{summary(archived, removed, revoked, archivedGoals)}</span>
             {apply.error ? (
               <small role="alert" className="text-12 text-danger">
                 {errorMessage(apply.error)}
@@ -259,10 +330,13 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
   );
 }
 
-function summary(archived: number, removed: number, revoked: number): ReactNode {
-  const parts = [archived > 0 ? (["archivedSites", archived] as const) : null, removed > 0 ? (["removedMembers", removed] as const) : null, revoked > 0 ? (["revokedInvites", revoked] as const) : null].filter(
-    (part) => part !== null,
-  );
+function summary(archived: number, removed: number, revoked: number, archivedGoals: number): ReactNode {
+  const parts = [
+    archived > 0 ? (["archivedSites", archived] as const) : null,
+    removed > 0 ? (["removedMembers", removed] as const) : null,
+    revoked > 0 ? (["revokedInvites", revoked] as const) : null,
+    archivedGoals > 0 ? (["archivedGoals", archivedGoals] as const) : null,
+  ].filter((part) => part !== null);
   if (parts.length === 0) return m("keepAll");
   return parts.map(([key, n], index) => (
     <span key={key}>

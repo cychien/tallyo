@@ -2,6 +2,7 @@ import type { Database } from "@parlor/data";
 import { pluginRoute, type ServerPlugin } from "@parlor/server";
 import { getTableName } from "drizzle-orm";
 
+import { publishOrgEmbeds } from "../actions/embeds.js";
 import { notificationDeps } from "../actions/notifications.js";
 import { removeOrg } from "../actions/orgs.js";
 import { pruneSnapshots } from "../actions/snapshots.js";
@@ -26,7 +27,7 @@ import { liveAnnouncer, sitesByChId } from "./live.js";
  *
  * - `GET /_parlor/tallyo/avatars/<owner>/<id>/<hash>` (public): avatars.serveAvatar.
  * - `POST /webhooks/polar` (absolute, public, signature-checked): billing.handlePolarWebhook, then
- *   edge.publishOrg for the org it changed.
+ *   edge.publishOrg and its embeds' configs for the org it changed.
  * - `POST /webhooks/revenue/polar?connection=<id>` (absolute, public, signature-checked): a site's
  *   Polar organization's paid orders; revenue.handlePolarWebhook sends each to the collector.
  * - `GET /integrations/google/callback` (absolute, signed-in people): where Google returns an admin
@@ -88,7 +89,10 @@ export function tallyoRoutes(): ServerPlugin {
                 const db = host.database.read() as Database;
                 const outside = platform();
                 const { changedOrgs, refreshedScopes, expiredOrgs, overdueOrgs } = await runUsageCycle({ db, control: outside.control, mailer: outside.mailer, origin: outside.origin, analytics: outside.analytics }, outside.now());
-                for (const orgId of changedOrgs) await publishOrg(db, outside, orgId);
+                for (const orgId of changedOrgs) {
+                  await publishOrg(db, outside, orgId);
+                  await publishOrgEmbeds(db, orgId);
+                }
                 await announceBilling(outside, refreshedScopes);
                 const deletedOrgs = await deleteExpired(db, outside, expiredOrgs);
                 const fittedOrgs = await fitOverdue(db, outside, overdueOrgs);
@@ -178,9 +182,10 @@ export function tallyoRoutes(): ServerPlugin {
               if (!secret || !host.database) return new Response(null, { status: 500 });
               const { response, changedOrg } = await handlePolarWebhook(host.database, request, secret);
               if (changedOrg) {
-                await publishOrg(host.database.read() as Database, platform(), changedOrg).catch((error: unknown) =>
-                  console.error(JSON.stringify({ event: "publish_failed", org: changedOrg, error: String(error) })),
-                );
+                const db = host.database.read() as Database;
+                await publishOrg(db, platform(), changedOrg)
+                  .then(() => publishOrgEmbeds(db, changedOrg))
+                  .catch((error: unknown) => console.error(JSON.stringify({ event: "publish_failed", org: changedOrg, error: String(error) })));
               }
               return response;
             },

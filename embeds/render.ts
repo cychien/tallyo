@@ -188,8 +188,18 @@ export function ago(locale: WidgetLocale, at: string, now: Date): string {
   return t(locale, "daysAgo", { n: Math.floor(hours / 24) });
 }
 
-function mark(options: RenderOptions, extra = ""): string {
-  return `<a class="by${extra}" href="${escapeHtml(options.homeUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(options.markUrl)}" alt="" width="12" height="12">Tallyo</a>`;
+/** The caller's options and whether this payload carries the Tallyo mark (the Free plan's do). */
+type Drawing = RenderOptions & { readonly marked: boolean };
+
+function mark(options: Drawing): string {
+  if (!options.marked) return "";
+  return `<a class="by" href="${escapeHtml(options.homeUrl)}" target="_blank" rel="noopener"><img src="${escapeHtml(options.markUrl)}" alt="" width="12" height="12">Tallyo</a>`;
+}
+
+/** A card's last row: the mark and whatever stands beside it, or nothing when there is neither. */
+function foot(options: Drawing, variant = "", beside = ""): string {
+  const content = `${mark(options)}${beside}`;
+  return content ? `<div class="foot${variant}">${content}</div>` : "";
 }
 
 /** Whether a payload has nothing to draw: its chart would be an empty frame, so a calm empty state takes its place. */
@@ -214,12 +224,12 @@ export function isEmptyPayload(payload: WidgetPayload): boolean {
 
 /** The widget's HTML; an online widget with nobody there and `hideWhenEmpty` renders nothing. */
 export function renderWidget(payload: WidgetPayload, options: RenderOptions): string {
-  const body = renderBody(payload, options);
+  const body = renderBody(payload, { ...options, marked: payload.mark !== false });
   if (body === "") return "";
   return `<div class="tly ${options.theme}${options.bare ? " bare" : ""}" style="--accent:${escapeHtml(payload.accent)}">${body}</div>`;
 }
 
-function renderBody(payload: WidgetPayload, options: RenderOptions): string {
+function renderBody(payload: WidgetPayload, options: Drawing): string {
   const locale = options.locale;
   switch (payload.kind) {
     case "online": {
@@ -235,7 +245,7 @@ function renderBody(payload: WidgetPayload, options: RenderOptions): string {
       const bars = buckets.map((value, index) => `<i class="${index === buckets.length - 1 ? "now" : ""}" style="height:${Math.max(4, Math.round((value / max) * 100))}%"></i>`).join("");
       const label = payload.options.range === "30m" ? t(locale, "last30m") : t(locale, "last24h");
       const unit = payload.options.metric === "views" ? t(locale, "views") : t(locale, "visitors");
-      return `<div class="card pulse"><div class="head"><span class="dot"></span>${label}</div><div class="big"><b>${number(locale, total)}</b><span>${unit}</span></div><div class="bars">${bars}</div><div class="foot">${mark(options)}</div></div>`;
+      return `<div class="card pulse"><div class="head"><span class="dot"></span>${label}</div><div class="big"><b>${number(locale, total)}</b><span>${unit}</span></div><div class="bars">${bars}</div>${foot(options)}</div>`;
     }
     case "map":
       return renderMap(payload, options);
@@ -249,12 +259,12 @@ function renderBody(payload: WidgetPayload, options: RenderOptions): string {
           return `<div><small>${t(locale, label[metric]!)}</small><b>${escapeHtml(shown)}</b></div>`;
         })
         .join("");
-      return `<div class="card dash"><div class="head spread"><span>${escapeHtml(payload.site.name)}</span><span class="muted">${t(locale, rangeKey(payload.options.range))}</span></div><div class="metrics" style="grid-template-columns:repeat(${Math.min(payload.options.metrics.length, 3)},1fr)">${cells}</div>${sparkline(series)}<div class="foot">${mark(options)}</div></div>`;
+      return `<div class="card dash"><div class="head spread"><span>${escapeHtml(payload.site.name)}</span><span class="muted">${t(locale, rangeKey(payload.options.range))}</span></div><div class="metrics" style="grid-template-columns:repeat(${Math.min(payload.options.metrics.length, 3)},1fr)">${cells}</div>${sparkline(series)}${foot(options)}</div>`;
     }
     case "feed": {
       const items = payload.data.items.slice(0, 6);
-      if (items.length === 0) return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div><p class="muted empty">${t(locale, "feedEmpty")}</p><div class="foot">${mark(options)}</div></div>`;
-      return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div>${feedTicker(items, payload.options.city, payload.site, options)}<div class="foot">${mark(options)}</div></div>`;
+      if (items.length === 0) return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div><p class="muted empty">${t(locale, "feedEmpty")}</p>${foot(options)}</div>`;
+      return `<div class="card feed"><div class="head"><span class="dot"></span>${t(locale, "feedTitle")}</div>${feedTicker(items, payload.options.city, payload.site, options)}${foot(options)}</div>`;
     }
     case "summary": {
       const { data } = payload;
@@ -267,7 +277,7 @@ function renderBody(payload: WidgetPayload, options: RenderOptions): string {
           return value ? `<div><b>${escapeHtml(value)}</b><small>${t(locale, caption[key]!)}</small></div>` : "";
         })
         .join("");
-      return `<div class="card summary"><div class="head spread"><span>${escapeHtml(payload.site.name)}</span><span class="muted">${t(locale, payload.options.range === "year" ? "rangeYear" : rangeKey(payload.options.range))}</span></div><div class="total">${number(locale, data.total)}</div><div class="muted unit">${t(locale, unit[payload.options.metric]!)}</div>${highlights ? `<div class="highlights">${highlights}</div>` : ""}<div class="foot">${mark(options)}</div></div>`;
+      return `<div class="card summary"><div class="head spread"><span>${escapeHtml(payload.site.name)}</span><span class="muted">${t(locale, payload.options.range === "year" ? "rangeYear" : rangeKey(payload.options.range))}</span></div><div class="total">${number(locale, data.total)}</div><div class="muted unit">${t(locale, unit[payload.options.metric]!)}</div>${highlights ? `<div class="highlights">${highlights}</div>` : ""}${foot(options)}</div>`;
     }
     case "heatmap":
       return renderHeatmap(payload, options);
@@ -410,7 +420,7 @@ function sparkline(series: readonly number[]): string {
 
 let landCache: readonly (readonly [number, number])[] | undefined;
 
-function renderMap(payload: Extract<WidgetPayload, { kind: "map" }>, options: RenderOptions): string {
+function renderMap(payload: Extract<WidgetPayload, { kind: "map" }>, options: Drawing): string {
   const locale = options.locale;
   const { data } = payload;
   const range = payload.options.range;
@@ -426,7 +436,7 @@ function renderMap(payload: Extract<WidgetPayload, { kind: "map" }>, options: Re
       })
       .join("");
     const list = payload.options.ranking ? data.cities.slice(0, 4).map((city) => `<div>${escapeHtml(cityLabel(locale, city.name))}<span>${percent(city.share)}</span></div>`).join("") : "";
-    return `<div class="card map tw"><svg viewBox="0 0 100 160"><path class="land" d="${TAIWAN_PATH}"/><g class="pts">${dots}</g></svg><div><div class="head">${t(locale, titleKey)}</div><div class="list">${list}</div></div><div class="foot wide">${mark(options)}</div></div>`;
+    return `<div class="card map tw"><svg viewBox="0 0 100 160"><path class="land" d="${TAIWAN_PATH}"/><g class="pts">${dots}</g></svg><div><div class="head">${t(locale, titleKey)}</div><div class="list">${list}</div></div>${foot(options, " wide")}</div>`;
   }
   landCache ??= landCells();
   const cell = 2;
@@ -449,10 +459,10 @@ function renderMap(payload: Extract<WidgetPayload, { kind: "map" }>, options: Re
   const list = payload.options.ranking && data.countries.length > 0 ? `<div class="rank">${data.countries.slice(0, 4).map((country) => `<span>${escapeHtml(countryLabel(locale, country.code))} <em>${percent(country.share)}</em></span>`).join("")}</div>` : "";
   // No visitors yet: the world map alone, without a "0 countries" title.
   const title = data.countries.length > 0 ? `<div class="head">${t(locale, titleKey, { n: data.countryCount })}</div>` : "";
-  return `<div class="card map world">${title}<svg viewBox="0 0 ${width} ${height}"><g class="land">${land}</g><g class="pts">${blips}</g></svg>${list}<div class="foot">${mark(options)}</div></div>`;
+  return `<div class="card map world">${title}<svg viewBox="0 0 ${width} ${height}"><g class="land">${land}</g><g class="pts">${blips}</g></svg>${list}${foot(options)}</div>`;
 }
 
-function renderHeatmap(payload: Extract<WidgetPayload, { kind: "heatmap" }>, options: RenderOptions): string {
+function renderHeatmap(payload: Extract<WidgetPayload, { kind: "heatmap" }>, options: Drawing): string {
   const locale = options.locale;
   const { data } = payload;
   const level = heatLevels(data.days);
@@ -463,7 +473,7 @@ function renderHeatmap(payload: Extract<WidgetPayload, { kind: "heatmap" }>, opt
   const titleKey: TextKey = payload.options.range === "year" ? "heatThisYear" : payload.options.range === "26w" ? "heat26w" : "heatYear";
   const title = escapeHtml(t(locale, titleKey, { site: payload.site.name, n: "\u0001", metric: t(locale, metric[payload.options.metric]!) })).replace("\u0001", `<b>${number(locale, data.total)}</b>`);
   const peak = data.peakWeekStart ? `<span class="muted">${t(locale, "peakWeek", { date: formatDay(locale, data.peakWeekStart) })}</span>` : "";
-  return `<div class="card heat"><div class="head spread"><span>${title}</span></div><div class="grid">${cells}</div><div class="foot spread">${mark(options)}${peak}</div></div>`;
+  return `<div class="card heat"><div class="head spread"><span>${title}</span></div><div class="grid">${cells}</div>${foot(options, " spread", peak)}</div>`;
 }
 
 /**
@@ -561,5 +571,5 @@ export const WIDGET_CSS = `
 .heat .grid .l2{background:color-mix(in srgb,var(--acc) 50%,var(--well))}
 .heat .grid .l3{background:color-mix(in srgb,var(--acc) 76%,var(--well))}
 .heat .grid .l4{background:var(--acc)}
-.heat .foot .muted{font-size:10.5px}
+.heat .foot .muted{font-size:10.5px;margin-left:auto}
 `;

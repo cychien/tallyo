@@ -61,6 +61,7 @@ const m = messages({
     quoted: "「{name}」",
     missingGoal: "一個不存在的目標",
     goalsDeleted: "這個漏斗用到已刪除的目標{names}，那一步不會有人數。換成別的步驟就能恢復。",
+    goalsArchived: "這個漏斗用到已封存的目標{names}，那一步不會有人數。還原目標或換成別的步驟就能恢復。",
   },
   en: {
     create: "New funnel",
@@ -83,6 +84,7 @@ const m = messages({
     quoted: "“{name}”",
     missingGoal: "a goal that no longer exists",
     goalsDeleted: "This funnel uses deleted goals ({names}), so that step has no one in it. Switch to another step to fix it.",
+    goalsArchived: "This funnel uses archived goals ({names}), so that step has no one in it. Restore the goal or switch to another step to fix it.",
   },
 });
 
@@ -355,12 +357,21 @@ function Summary({ result, comparison, stale }: { readonly result: FunnelResult;
 
 function Issues({ result, canAdmin, onEdit }: { readonly result: FunnelResult | undefined; readonly canAdmin: boolean; readonly onEdit: () => void }) {
   if (!result || result.issues.length === 0) return null;
-  const names = result.issues.map((issue) => (issue.kind === "goal_deleted" ? m("quoted", { name: issue.goalName }) : m("missingGoal")));
+  const archived = result.issues.flatMap((issue) => (issue.kind === "goal_archived" ? [m("quoted", { name: issue.goalName })] : []));
+  const gone = result.issues.flatMap((issue) => (issue.kind === "goal_archived" ? [] : [issue.kind === "goal_deleted" ? m("quoted", { name: issue.goalName }) : m("missingGoal")]));
+  const edit = canAdmin ? <Button size="xs" onClick={onEdit}>{m("edit")}</Button> : null;
   return (
-    <div className="px-[18px] pb-2">
-      <Notice tone="warn" action={canAdmin ? <Button size="xs" onClick={onEdit}>{m("edit")}</Button> : null}>
-        {m("goalsDeleted", { names: joinList(names) })}
-      </Notice>
+    <div className="grid gap-2 px-[18px] pb-2">
+      {gone.length > 0 ? (
+        <Notice tone="warn" action={edit}>
+          {m("goalsDeleted", { names: joinList(gone) })}
+        </Notice>
+      ) : null}
+      {archived.length > 0 ? (
+        <Notice tone="warn" action={edit}>
+          {m("goalsArchived", { names: joinList(archived) })}
+        </Notice>
+      ) : null}
     </div>
   );
 }

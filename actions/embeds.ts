@@ -7,8 +7,9 @@ import { widgetData } from "../embeds/data.js";
 import { accentSchema, specKey, widgetSpecSchema } from "../embeds/options.js";
 import { DEFAULT_ACCENT, embedConfigKey, type EmbedEdgeConfig, type WidgetPayload, type WidgetSpec } from "../embeds/types.js";
 import { avatarUrl } from "../avatars/index.js";
-import { embeds, goals, shareLinks, siteAvatars, sites } from "../schema/index.js";
-import { type EmbedId, embedIdSchema, formatScope, type GoalId, newId, type OrgScope, parseScope, resolveSite, type ShareId, type SiteHandle, siteIdSchema } from "../tenancy/index.js";
+import { PLANS } from "../billing/index.js";
+import { billingAccounts, embeds, goals, shareLinks, siteAvatars, sites } from "../schema/index.js";
+import { type EmbedId, embedIdSchema, formatScope, type GoalId, newId, type OrgId, type OrgScope, parseScope, resolveSite, type ShareId, type SiteHandle, siteIdSchema } from "../tenancy/index.js";
 import { type SiteContext, siteAction } from "./define.js";
 import { platform } from "../platform/index.js";
 import { analyticsDeps } from "./snapshots.js";
@@ -25,6 +26,8 @@ const IMAGE_DATA_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}
 
 export interface EmbedSettings {
   readonly accent: string;
+  /** Whether the org's plan puts the Tallyo mark on its widgets and share cards (the Free plan's does). */
+  readonly mark: boolean;
   readonly site: { readonly name: string; readonly domain: string };
   /** The site's avatar URL (avatars/), which the share card shows beside its name. */
   readonly avatar: string | null;
@@ -35,14 +38,18 @@ export interface EmbedSettings {
 }
 
 async function settingsOf(db: Database, site: SiteHandle): Promise<EmbedSettings> {
-  const [row] = await db
-    .select({ accent: sites.embedAccent, avatarHash: siteAvatars.hash })
-    .from(sites)
-    .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
-    .where(eq(sites.id, site.id))
-    .limit(1);
+  const [[row], mark] = await Promise.all([
+    db
+      .select({ accent: sites.embedAccent, avatarHash: siteAvatars.hash })
+      .from(sites)
+      .leftJoin(siteAvatars, eq(siteAvatars.siteId, sites.id))
+      .where(eq(sites.id, site.id))
+      .limit(1),
+    markOf(db, formatScope({ kind: "org", orgId: site.orgId })),
+  ]);
   return {
     accent: row?.accent ?? DEFAULT_ACCENT,
+    mark,
     site: { name: site.name, domain: site.domain },
     avatar: avatarUrl("site", site.id, row?.avatarHash ?? null),
     scriptUrl: `${platform().collectOrigin}/w.js`,
@@ -58,32 +65,60 @@ function callerOf(ctx: SiteContext): string {
   return ctx.access.caller.kind === "member" ? ctx.access.caller.userId : `key:${ctx.access.caller.keyId}`;
 }
 
-async function accentOf(db: Database, site: SiteHandle): Promise<string> {
-  const [row] = await db.select({ accent: sites.embedAccent }).from(sites).where(eq(sites.id, site.id)).limit(1);
-  return row?.accent ?? DEFAULT_ACCENT;
+/** How a site's widgets are drawn: its accent, and the Tallyo mark where its org's plan carries it. */
+interface Look {
+  readonly accent: string;
+  readonly mark: boolean;
+}
+
+async function markOf(db: Database, scope: string): Promise<boolean> {
+  const [account] = await db.select({ planId: billingAccounts.planId }).from(billingAccounts).where(eq(billingAccounts.scope, scope)).limit(1);
+  return account ? PLANS[account.planId].embedMark : true;
+}
+
+async function lookOf(db: Database, site: SiteHandle): Promise<Look> {
+  const [[row], mark] = await Promise.all([
+    db.select({ accent: sites.embedAccent }).from(sites).where(eq(sites.id, site.id)).limit(1),
+    markOf(db, formatScope({ kind: "org", orgId: site.orgId })),
+  ]);
+  return { accent: row?.accent ?? DEFAULT_ACCENT, mark };
 }
 
 /** Writes the embeds' edge configs (embedConfigKey); the collect Worker answers only ids it finds there. */
-async function publishEmbeds(ids: readonly string[], accent: string): Promise<void> {
-  const config = JSON.stringify({ v: 1, accent } satisfies EmbedEdgeConfig);
+async function publishEmbeds(ids: readonly string[], look: Look): Promise<void> {
+  const config = JSON.stringify({ v: 1, ...look } satisfies EmbedEdgeConfig);
   await Promise.all(ids.map((id) => platform().edge.put(embedConfigKey(id), config)));
+}
+
+/** Republishes every placed embed of the org after its plan changed, so the mark follows the plan within the KV's minute. */
+export async function publishOrgEmbeds(db: Database, orgId: OrgId): Promise<void> {
+  const scope = formatScope({ kind: "org", orgId });
+  const [placed, mark] = await Promise.all([
+    db
+      .select({ id: embeds.id, accent: sites.embedAccent })
+      .from(embeds)
+      .innerJoin(sites, eq(sites.id, embeds.siteId))
+      .where(and(eq(embeds.scope, scope), isNull(embeds.revokedAt))),
+    markOf(db, scope),
+  ]);
+  await Promise.all(placed.map((embed) => publishEmbeds([embed.id], { accent: embed.accent ?? DEFAULT_ACCENT, mark })));
 }
 
 async function liveGoals(db: Database, site: SiteHandle): Promise<readonly FeedGoal[]> {
   const rows = await db
     .select()
     .from(goals)
-    .where(and(eq(goals.scope, formatScope({ kind: "org", orgId: site.orgId })), eq(goals.siteId, site.id), isNull(goals.deletedAt)));
+    .where(and(eq(goals.scope, formatScope({ kind: "org", orgId: site.orgId })), eq(goals.siteId, site.id), isNull(goals.deletedAt), isNull(goals.archivedAt)));
   return rows.map((row) => ({ id: row.id as GoalId, name: row.name, matcher: row.matcher }));
 }
 
 /** One widget's payload for a site: what the embed script and the share card draw. */
 export async function widgetPayload(db: Database, site: SiteHandle, spec: WidgetSpec, path: string | null): Promise<WidgetPayload> {
-  const [data, accent] = await Promise.all([
+  const [data, look] = await Promise.all([
     widgetData(spec, { deps: analyticsDeps(db), site, goals: () => liveGoals(db, site), path }),
-    accentOf(db, site),
+    lookOf(db, site),
   ]);
-  return { kind: spec.kind, options: spec.options, data, site: { name: site.name, domain: site.domain }, accent } as WidgetPayload;
+  return { kind: spec.kind, options: spec.options, data, site: { name: site.name, domain: site.domain }, ...look } as WidgetPayload;
 }
 
 /** An embed's payload for anyone, or null when it does not exist, was revoked, or its site is gone. */
@@ -126,10 +161,11 @@ export async function publicShare(db: Database, id: string): Promise<PublicShare
 
 export const embedActions = {
   getEmbedSettings: siteAction({
-    description: "分享與嵌入: the site's accent color, which every embedded widget and share image is drawn in, and its name, domain and avatar.",
+    description:
+      "分享與嵌入: the site's accent color, which every embedded widget and share image is drawn in, whether they carry the Tallyo mark (on the Free plan), and its name, domain and avatar.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
-    reads: [sites, siteAvatars],
+    reads: [sites, siteAvatars, billingAccounts],
     run: async (_, { db, site }): Promise<EmbedSettings> => settingsOf(db, site),
   }),
 
@@ -144,7 +180,7 @@ export const embedActions = {
         .select({ id: embeds.id })
         .from(embeds)
         .where(and(eq(embeds.scope, formatScope({ kind: "org", orgId: site.orgId })), eq(embeds.siteId, site.id), isNull(embeds.revokedAt)));
-      await publishEmbeds(placed.map((row) => row.id), accent);
+      await publishEmbeds(placed.map((row) => row.id), await lookOf(db, site));
       return settingsOf(db, site);
     },
   }),
@@ -175,7 +211,7 @@ export const embedActions = {
         .limit(1);
       if (existing[0]) {
         await ctx.db.update(embeds).set({ revokedAt: null }).where(eq(embeds.id, existing[0].id));
-        await publishEmbeds([existing[0].id], await accentOf(ctx.db, ctx.site));
+        await publishEmbeds([existing[0].id], await lookOf(ctx.db, ctx.site));
         return { id: existing[0].id as EmbedId };
       }
       const id = newId("embed");
@@ -189,7 +225,7 @@ export const embedActions = {
         .where(and(eq(embeds.scope, scopeOf(ctx)), eq(embeds.siteId, ctx.site.id), eq(embeds.specKey, key)))
         .limit(1);
       const placed = (row?.id ?? id) as EmbedId;
-      await publishEmbeds([placed], await accentOf(ctx.db, ctx.site));
+      await publishEmbeds([placed], await lookOf(ctx.db, ctx.site));
       return { id: placed };
     },
   }),

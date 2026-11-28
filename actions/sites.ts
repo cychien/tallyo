@@ -32,7 +32,7 @@ export interface SiteSummary {
   readonly publicKey: string;
   /** The image's URL, a path on the app's origin that changes with the image; null for the default mark. */
   readonly avatar: string | null;
-  /** False when the org's plan stopped collection (over quota, trial ended, no plan). */
+  /** False when the org's plan stopped collection (over its monthly events). */
   readonly collecting: boolean;
 }
 
@@ -132,7 +132,7 @@ async function detailOf(db: Database, found: SiteWithAvatar): Promise<SiteDetail
     ? await db
         .select({ id: goals.id })
         .from(goals)
-        .where(and(eq(goals.scope, row.scope), eq(goals.siteId, row.id), inArray(goals.id, pinned), isNull(goals.deletedAt)))
+        .where(and(eq(goals.scope, row.scope), eq(goals.siteId, row.id), inArray(goals.id, pinned), isNull(goals.deletedAt), isNull(goals.archivedAt)))
     : [];
   const liveIds = new Set(live.map((goal) => goal.id));
   const origin = platform().collectOrigin;
@@ -274,7 +274,7 @@ export const siteActions = {
       const scope = formatScope(org);
       const unique = [...new Set(goalIds)];
       const live = unique.length
-        ? await db.select({ id: goals.id }).from(goals).where(and(eq(goals.scope, scope), eq(goals.siteId, siteId), inArray(goals.id, unique), isNull(goals.deletedAt)))
+        ? await db.select({ id: goals.id }).from(goals).where(and(eq(goals.scope, scope), eq(goals.siteId, siteId), inArray(goals.id, unique), isNull(goals.deletedAt), isNull(goals.archivedAt)))
         : [];
       const missing = unique.filter((id) => !live.some((goal) => goal.id === id));
       if (missing.length > 0) throw new ActionError("invalid_input", `No live goal ${missing.join(", ")} on this site; call listGoals.`);

@@ -12,11 +12,7 @@ export const en: Readonly<Record<keyof typeof zhTW, Message>> = {
   "overview.channels": "Top channels",
   "billing.stopped": "Over the plan's limit, so data collection is paused. Reports are still available.",
   "billing.stop.over_quota":
-    "This period's events reached the plan's limit, so data collection is paused. It resumes within a minute of upgrading; reports are still available.",
-  "billing.stop.trial_ended":
-    "The 14-day trial has ended, so data collection is paused. It resumes within a minute of choosing a plan; reports are still available.",
-  "billing.stop.no_plan":
-    "The subscription has ended, so data collection is paused. It resumes within a minute of resubscribing; reports are still available.",
+    "This period's events reached the plan's limit, so data collection is paused until the next period starts. It resumes within a minute of upgrading; reports are still available.",
   "nav.billing": "Billing",
   "metric.visitors": "Visitors",
   "metric.sessions": "Sessions",

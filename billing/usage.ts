@@ -9,8 +9,8 @@ import type { Mailer } from "../platform/mailer.js";
 import { type Notice, notifyOwners, ownersByLocale, taipei } from "./mail.js";
 import { billingAccounts, orgs, sites } from "../schema/index.js";
 import type { OrgId } from "../tenancy/index.js";
-import { accountOf } from "./account.js";
-import { TRIAL_DAYS } from "./plans.js";
+import { accountOf, startFreeMonth } from "./account.js";
+import { PLANS, TRIAL_DAYS } from "./plans.js";
 import { trackFit } from "./seats.js";
 import { summarizeValue, type ValueSummary, type ValueWindow, valueBlock } from "./value.js";
 import {
@@ -19,12 +19,11 @@ import {
   DELETE_AFTER_DAYS,
   deletesAt,
   deletionDue,
-  GRACE_DAYS,
+  freeMonthDue,
   graceEndsAt,
   type LockNotice,
   lockNoticeDue,
   noticeSent,
-  type StopReason,
   trialReminderDue,
   unpaidSince,
 } from "./state.js";
@@ -44,9 +43,10 @@ export interface UsageDeps {
 }
 
 /**
- * The quota loop (D3, D37), every minute from the pipeline's cron. Usage is exact from the
- * period's first instant (D2): a period rarely starts on an hour boundary, so it is the sum of
- * two parts, both over events by time of receipt.
+ * The quota loop (D3, D37), every minute from the pipeline's cron. First, an org whose trial ran
+ * out moves to Free and one whose free month ended starts the next (state.ts `freeMonthDue`). Then
+ * usage, exact from the period's first instant (D2): a period rarely starts on an hour boundary, so
+ * it is the sum of two parts, both over events by time of receipt.
  *
  * 1. Full hours, one ClickHouse query for every site: `site_usage_hourly` from ceilHour of its
  *    org's period start, the periods passed from Postgres (the source of truth, so a renewal that
@@ -64,7 +64,7 @@ export interface UsageDeps {
  * 4. A trial within TRIAL_REMINDER_DAYS of its end gets one reminder to its owners (`trialReminderFor`).
  *    An org that newly stopped and was not yet told for this period gets one email to its owners
  *    (and the billing page shows the banner from `getBilling`).
- * 5. An org that stopped paying is warned LOCK_WARNING_DAYS before its reports lock, told when
+ * 5. An org whose renewal failed is warned LOCK_WARNING_DAYS before its reports lock, told when
  *    they do, and told DELETION_WARNING_DAYS before it is deleted, once each per grace period
  *    (`lockNoticeFor`, `lockNotice`, `lockNoticeAt`).
  * 6. An org with more sites or members than its plan allows is tracked (seats.ts `trackFit`).
@@ -82,10 +82,18 @@ export async function runUsageCycle(
   readonly expiredOrgs: readonly OrgId[];
   readonly overdueOrgs: readonly OrgId[];
 }> {
-  const accounts = (
+  const stored = (
     await deps.db.select({ account: billingAccounts }).from(billingAccounts).innerJoin(orgs, eq(orgs.scope, billingAccounts.scope)).where(isNull(orgs.deletedAt))
   ).map((row) => row.account);
-  if (accounts.length === 0) return { changedOrgs: [], refreshedScopes: [], expiredOrgs: [], overdueOrgs: [] };
+  if (stored.length === 0) return { changedOrgs: [], refreshedScopes: [], expiredOrgs: [], overdueOrgs: [] };
+  const movedScopes = new Set<string>();
+  const accounts: typeof stored = [];
+  for (const row of stored) {
+    const start = freeMonthDue(row, now);
+    const moved = start ? await startFreeMonth(deps.db, row.scope, start, now) : undefined;
+    if (moved) movedScopes.add(row.scope);
+    accounts.push(moved ?? row);
+  }
   const siteRows = await deps.db.select({ scope: sites.scope, id: sites.id, chId: sites.chId }).from(sites);
   const sitesOf = new Map<string, { readonly id: string; readonly chId: number }[]>();
   for (const site of siteRows) sitesOf.set(site.scope, [...(sitesOf.get(site.scope) ?? []), site]);
@@ -123,7 +131,8 @@ export async function runUsageCycle(
     const usageBySite = nonZero(orgSites.map(({ id, chId }) => [id, (fullHours.get(chId) ?? 0) + (headBySite[id] ?? 0)]));
     const usage = total(usageBySite);
     const account = accountOf(row);
-    const verdict = decide(account, usage, now);
+    const verdict = decide(account, usage);
+    const moved = movedScopes.has(row.scope);
     const changed = verdict.collecting !== row.collecting || verdict.stopReason !== row.stopReason;
     const notify = !verdict.collecting && (row.stopNotifiedFor === null || row.stopNotifiedFor.getTime() !== row.periodStart.getTime());
     const trialEnd = trialReminderDue(account, now);
@@ -143,16 +152,16 @@ export async function runUsageCycle(
         ...(warn ? { lockNoticeFor: lock.graceEndsAt, lockNotice: lock.notice, lockNoticeAt: now } : {}),
       })
       .where(eq(billingAccounts.scope, row.scope));
-    if (changed) changedOrgs.push(account.orgId);
-    if (changed || usage !== row.usageEvents) refreshedScopes.push(row.scope);
+    if (changed || moved) changedOrgs.push(account.orgId);
+    if (changed || moved || usage !== row.usageEvents) refreshedScopes.push(row.scope);
     const told = warn ? { lockNoticeFor: lock.graceEndsAt, lockNotice: lock.notice, lockNoticeAt: now } : row;
     const deletion = deletesAt({ ...account, ...told }, now);
     const value = remind || notify || (warn && lock.notice !== "deleting") ? await valueOf(deps, row.scope, valueWindow(account, now), now) : null;
     if (remind) await notifyOwners(deps, row.scope, trialReminderText(remind, value));
-    if (notify) await notifyOwners(deps, row.scope, stopText(verdict.stopReason!, graceEndsAt(account, now), deletion, value));
+    if (notify) await notifyOwners(deps, row.scope, stopText(account, graceEndsAt(account), deletion, value));
     if (warn) {
       const siteNames = lock.notice === "deleting" ? await siteNamesOf(deps.db, row.scope) : [];
-      await notifyOwners(deps, row.scope, lockText(account, lock.notice, lock.graceEndsAt, deletion!, siteNames, value));
+      await notifyOwners(deps, row.scope, lockText(lock.notice, lock.graceEndsAt, deletion!, siteNames, value));
     }
     if (deletionDue({ ...account, ...told }, now)) expiredOrgs.push(account.orgId);
   }
@@ -207,7 +216,7 @@ function valueWindow(account: BillingAccount, now: Date): ValueWindow {
   if (account.trialEndsAt !== null && account.status === "trialing") {
     return { from: new Date(account.trialEndsAt.getTime() - TRIAL_DAYS * DAY), to: new Date(Math.min(now.getTime(), account.trialEndsAt.getTime() - 1)), span: { kind: "trial", days: TRIAL_DAYS } };
   }
-  const stopped = unpaidSince(account, now);
+  const stopped = unpaidSince(account);
   const to = stopped !== null && stopped < now ? stopped : now;
   return { from: new Date(to.getTime() - (VALUE_DAYS - 1) * DAY), to, span: { kind: to < now ? "before_stop" : "recent", days: VALUE_DAYS } };
 }
@@ -230,18 +239,17 @@ function withValue(blocks: readonly Block[], value: ValueSummary | null, org: st
 const mails = defineMessages({
   "zh-TW": {
     trialSubject: "Tallyo：{org} 的試用即將結束",
-    trialPreview: "{ends} 前選擇方案，資料收集就不會中斷。",
     trialHeading: "{org} 的試用即將結束",
-    trialBody: "{org} 的 14 天試用將在 {ends} 結束。在那之前選擇方案，資料收集和報表都不會中斷。",
-    trialAfter: "沒有選擇的話，Tallyo 會在試用結束時暫停收集新資料，報表可以再查看 {days} 天。",
+    trialPreview: "之後會轉為 Free 方案，想保留試用的額度請在 {ends} 前選擇方案。",
+    trialBody: "{org} 的 14 天試用將在 {ends} 結束，之後會轉為永久免費的 Free 方案，資料和報表都會保留。",
+    trialAfter: "Free 方案每月可收 {events} 個事件，最多 {sites} 個網站、{members} 位成員，報表只能查看最近 {months} 個月的資料。想保留試用期間的額度和完整歷史，請在到期前選擇方案。",
     choosePlan: "選擇方案",
     upgrade: "升級方案",
-    resubscribe: "重新訂閱",
     updatePayment: "更新付款方式",
-    whyOverQuota: "本期的事件數已達方案上限",
-    whyTrial: "14 天試用已結束",
-    whyEnded: "訂閱已結束",
+    whyOverQuota: "本期的事件數已達 {plan} 方案的上限",
+    whyOverQuotaTrial: "試用期間的事件數已達上限",
     whyPastDue: "上次扣款沒有成功",
+    resumes: "下一期從 {date} 開始，到時會自動恢復收集。",
     reportsUntil: "報表可以查看到 {grace}，之後要有方案才能查看；資料保留到 {deletion}，之後會連同組織一起刪除。",
     reportsStay: "既有報表仍可查看。",
     stopSubject: "Tallyo：{org} 已暫停收集資料",
@@ -275,18 +283,17 @@ const mails = defineMessages({
   },
   en: {
     trialSubject: "Tallyo: {org}'s trial is ending soon",
-    trialPreview: "Choose a plan before {ends} and data collection won't be interrupted.",
     trialHeading: "{org}'s trial is ending soon",
-    trialBody: "{org}'s 14-day trial ends on {ends}. Choose a plan before then and data collection and reports carry on without interruption.",
-    trialAfter: "If you don't choose one, Tallyo pauses collecting new data when the trial ends, and reports stay readable for {days} more days.",
+    trialPreview: "It then moves to the Free plan. To keep the trial's limits, choose a plan before {ends}.",
+    trialBody: "{org}'s 14-day trial ends on {ends}. It then moves to the Free plan, which is free for good, and all data and reports are kept.",
+    trialAfter: "The Free plan collects {events} events a month, for up to {sites} sites and a team of {members}, and its reports reach only the last {months} months. To keep the trial's limits and your full history, choose a plan before it ends.",
     choosePlan: "Choose a plan",
     upgrade: "Upgrade plan",
-    resubscribe: "Resubscribe",
     updatePayment: "Update payment method",
-    whyOverQuota: "This period's events reached the plan's limit",
-    whyTrial: "The 14-day trial has ended",
-    whyEnded: "The subscription has ended",
+    whyOverQuota: "This period's events reached the {plan} plan's limit",
+    whyOverQuotaTrial: "The trial's events reached its limit",
     whyPastDue: "The last payment didn't go through",
+    resumes: "The next period starts on {date}, and collection resumes by itself then.",
     reportsUntil: "Reports stay readable until {grace}, after which a plan is needed to view them; data is kept until {deletion} and then deleted along with the organization.",
     reportsStay: "Existing reports are still readable.",
     stopSubject: "Tallyo: data collection paused for {org}",
@@ -330,7 +337,11 @@ function trialReminderText(trialEnd: Date, value: ValueSummary | null): Notice {
       preview: t("trialPreview", { ends }),
       heading: t("trialHeading", { org }),
       blocks: withValue(
-        [paragraph(...t.parts("trialBody", { org: bold(org), ends: bold(ends) })), paragraph(t("trialAfter", { days: GRACE_DAYS })), button(t("choosePlan"), link)],
+        [
+          paragraph(...t.parts("trialBody", { org: bold(org), ends: bold(ends) })),
+          paragraph(t("trialAfter", { events: PLANS.free.monthlyEvents.toLocaleString("en-US"), sites: PLANS.free.maxSites, members: PLANS.free.maxMembers, months: Math.round(PLANS.free.historyDays / 30.4) })),
+          button(t("choosePlan"), link),
+        ],
         value,
         org,
         locale,
@@ -339,13 +350,16 @@ function trialReminderText(trialEnd: Date, value: ValueSummary | null): Notice {
   };
 }
 
-function stopText(reason: StopReason, graceEnd: Date | null, deletion: Date | null, value: ValueSummary | null): Notice {
-  const stopped = { over_quota: ["whyOverQuota", "upgrade"], trial_ended: ["whyTrial", "choosePlan"], no_plan: ["whyEnded", "resubscribe"] } as const satisfies Record<StopReason, readonly [string, string]>;
+/** Collection stopped at the plan's limit: why, when the next period brings it back, and the way to a larger plan. */
+function stopText(account: BillingAccount, graceEnd: Date | null, deletion: Date | null, value: ValueSummary | null): Notice {
   return (org, link, locale) => {
     const t = mails.in(locale);
-    const [why, fix] = [t(stopped[reason][0]), t(stopped[reason][1])];
+    const trial = account.status === "trialing";
+    const [why, fix] = [trial ? t("whyOverQuotaTrial") : t("whyOverQuota", { plan: PLANS[account.planId].label }), trial ? t("choosePlan") : t("upgrade")];
     const reports =
-      graceEnd && deletion ? paragraph(...t.parts("reportsUntil", { grace: bold(taipei(graceEnd)), deletion: bold(taipei(deletion)) })) : paragraph(t("reportsStay"));
+      graceEnd && deletion
+        ? paragraph(...t.parts("reportsUntil", { grace: bold(taipei(graceEnd)), deletion: bold(taipei(deletion)) }))
+        : paragraph(`${t("reportsStay")}${trial ? "" : t("resumes", { date: taipei(account.periodEnd) })}`);
     return {
       locale,
       subject: t("stopSubject", { org }),
@@ -356,13 +370,11 @@ function stopText(reason: StopReason, graceEnd: Date | null, deletion: Date | nu
   };
 }
 
-function lockText(account: BillingAccount, notice: LockNotice, graceEnd: Date, deletion: Date, siteNames: readonly string[], value: ValueSummary | null): Notice {
-  const fixKey = account.status === "past_due" ? "updatePayment" : account.status === "canceled" ? "resubscribe" : "choosePlan";
-  const whyKey = account.status === "past_due" ? "whyPastDue" : account.status === "canceled" ? "whyEnded" : "whyTrial";
+function lockText(notice: LockNotice, graceEnd: Date, deletion: Date, siteNames: readonly string[], value: ValueSummary | null): Notice {
   const [grace, deletes] = [taipei(graceEnd), taipei(deletion)];
   return (org, link, locale) => {
     const t = mails.in(locale);
-    const [fix, why] = [t(fixKey), t(whyKey)];
+    const [fix, why] = [t("updatePayment"), t("whyPastDue")];
     const kept = paragraph(...t.parts("kept", { deletes: bold(deletes) }));
     if (notice === "deleting") {
       return {

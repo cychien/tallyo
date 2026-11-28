@@ -11,6 +11,7 @@ import {
   reportDefinitionSchema,
 } from "../analytics/index.js";
 import { platform } from "../platform/index.js";
+import { requireFunnels } from "../billing/index.js";
 import { CHART_VIEWS, type ChartView, dashboards, goals, reports, sites, type StoredChart, user } from "../schema/index.js";
 import {
   type DashboardId,
@@ -223,6 +224,7 @@ export const reportActions = {
     writes: [reports],
     run: async ({ siteId, name: reportName, description: text, pinned, definition, charts, funnelId }, { db, org, access }): Promise<SavedReport> => {
       const scope = formatScope(org);
+      if (funnelId || [definition, ...(charts ?? []).map((chart) => chart.definition)].some((saved) => saved?.report.kind === "funnel")) await requireFunnels(db, scope);
       if (funnelId) {
         const funnel = await reportRow(db, scope, siteId, funnelId);
         if (funnel.definition.report.kind !== "funnel" || funnel.funnelId !== null) throw new ActionError("invalid_input", `${funnelId} is not a funnel; call listReports.`);
@@ -257,6 +259,7 @@ export const reportActions = {
     writes: [reports],
     run: async ({ siteId, reportId, name: reportName, description: text, pinned, definition }, { db, org }): Promise<SavedReport> => {
       const scope = formatScope(org);
+      if (definition?.report.kind === "funnel") await requireFunnels(db, scope);
       const row = await reportRow(db, scope, siteId, reportId);
       await db
         .update(reports)

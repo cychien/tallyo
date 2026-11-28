@@ -17,7 +17,7 @@ const m = messages({
 export const Route = createFileRoute("/_org/_shell/settings/billing")({
   staticData: {
     description:
-      "The organization's plan and usage: the trial or the subscription, events this period against the plan's limit with a projection to the period's end " +
+      "The organization's plan and usage: the trial, the Free plan or the subscription, events this period against the plan's limit with a projection to the period's end " +
       "and each site's share, sites and members against the plan's limits, whether collection is stopped and why, and the plans with one recommended from the usage pace. " +
       "Owners subscribe through a Polar checkout and manage the subscription (plan change from the next period, payment method, invoices, cancel) in Polar's portal.",
   },

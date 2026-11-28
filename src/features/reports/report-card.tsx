@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 
 import { Icon } from "../../components/icon.js";
 import { messages } from "../../i18n/index.js";
+import { noFunnelsText, useFunnelsLockedOn } from "../billing/plan-locked.js";
 import { CATEGORIES, reportCategory, reportConditions, type SavedReport, sinceText } from "./describe.js";
 import { PinToggle, ReportMenu } from "./report-actions.js";
 import { ReportThumbnail } from "./report-thumbnail.js";
@@ -15,11 +16,13 @@ const m = messages({
 
 /** A saved report in the list: its (first chart's) result drawn small, what it covers and who saved it. */
 export function ReportCard({ siteId, report, canEdit }: { readonly siteId: string; readonly report: SavedReport; readonly canEdit: boolean }) {
-  const run = useActionQuery("runReport", { siteId, reportId: report.id });
+  const funnelsLockedOn = useFunnelsLockedOn();
+  const locked = funnelsLockedOn !== undefined && report.definition.report.kind === "funnel" ? funnelsLockedOn : undefined;
+  const run = useActionQuery("runReport", { siteId, reportId: report.id }, { enabled: locked === undefined });
   const category = CATEGORIES[reportCategory(report.definition, report.charts)];
   return (
     <article className="relative flex min-w-0 flex-col overflow-hidden rounded-card bg-white shadow-card transition-shadow has-[a:hover]:shadow-card-hover">
-      <ReportThumbnail definition={report.definition} result={run.data} error={run.error} />
+      <ReportThumbnail definition={report.definition} result={run.data} error={run.error} note={locked === undefined ? undefined : noFunnelsText(locked)} />
       <div className="grid gap-2 px-3.5 pt-3 pb-3.5">
         <div className="flex min-w-0 items-center gap-1">
           <Link

@@ -58,8 +58,8 @@ function sample(kind: WidgetKind, now: Date): WidgetData {
   }
 }
 
-export function samplePayload(kind: WidgetKind, site: { readonly name: string; readonly domain: string }, accent: string, now: Date): WidgetPayload {
-  return { kind, options: DEFAULT_OPTIONS[kind], data: sample(kind, now), site, accent } as WidgetPayload;
+export function samplePayload(kind: WidgetKind, site: { readonly name: string; readonly domain: string }, look: Pick<WidgetPayload, "accent" | "mark">, now: Date): WidgetPayload {
+  return { kind, options: DEFAULT_OPTIONS[kind], data: sample(kind, now), site, accent: look.accent, mark: look.mark } as WidgetPayload;
 }
 
 
@@ -67,8 +67,8 @@ export function samplePayload(kind: WidgetKind, site: { readonly name: string; r
 const STEP_MS: Partial<Record<WidgetKind, number>> = { online: 1600 };
 
 /** The sample for a gallery card: the online count drifts like the real widget (the feed moves by itself). */
-export function useLiveSample(kind: WidgetKind, site: WidgetPayload["site"], accent: string): WidgetPayload {
-  const base = useMemo(() => samplePayload(kind, site, accent, new Date()), [kind, site, accent]);
+export function useLiveSample(kind: WidgetKind, site: WidgetPayload["site"], accent: string, mark: boolean): WidgetPayload {
+  const base = useMemo(() => samplePayload(kind, site, { accent, mark }, new Date()), [kind, site, accent, mark]);
   const [step, setStep] = useState(0);
   useEffect(() => {
     const every = STEP_MS[kind];

@@ -163,7 +163,7 @@ export async function siteEvents(deps: DetectDeps, site: SiteHandle): Promise<Si
   const siteGoals = await deps.db
     .select({ id: goals.id, name: goals.name, matcher: goals.matcher })
     .from(goals)
-    .where(and(eq(goals.scope, scope), eq(goals.siteId, site.id), isNull(goals.deletedAt)));
+    .where(and(eq(goals.scope, scope), eq(goals.siteId, site.id), isNull(goals.deletedAt), isNull(goals.archivedAt)));
   const events = await notableEvents(deps.analytics, site, since, siteGoals.map((goal) => ({ id: goal.id as GoalId, matcher: goal.matcher })));
   await moveCursor();
   if (events.length === 0) return [];

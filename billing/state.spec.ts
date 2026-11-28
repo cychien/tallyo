@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { OrgId } from "../tenancy/index.js";
 import { PLANS } from "./plans.js";
 import { parseSubscription, verifyWebhook } from "./polar.js";
-import { type BillingAccount, decide, deletesAt, deletionDue, graceEndsAt, isLocked, lockNoticeDue, noticeSent, trialReminderDue, unpaidSince } from "./state.js";
+import { type BillingAccount, decide, deletesAt, deletionDue, freeMonthDue, freeTerms, graceEndsAt, isLocked, lockNoticeDue, noticeSent, trialReminderDue, unpaidSince } from "./state.js";
 
 const NOW = new Date("2026-11-10T00:00:00Z");
 const account = (overrides: Partial<BillingAccount> = {}): BillingAccount => ({
@@ -21,24 +21,47 @@ const account = (overrides: Partial<BillingAccount> = {}): BillingAccount => ({
   ...overrides,
 });
 
-describe("decide (D3, D4, D44)", () => {
-  test("an active plan under its limit collects; at the limit it stops for over_quota", () => {
-    expect(decide(account(), PLANS.starter.monthlyEvents - 1, NOW)).toEqual({ collecting: true, stopReason: null });
-    expect(decide(account(), PLANS.starter.monthlyEvents, NOW)).toEqual({ collecting: false, stopReason: "over_quota" });
+describe("decide (D3, D44)", () => {
+  test("a plan under its limit collects; at the limit it stops for over_quota", () => {
+    expect(decide(account(), PLANS.starter.monthlyEvents - 1)).toEqual({ collecting: true, stopReason: null });
+    expect(decide(account(), PLANS.starter.monthlyEvents)).toEqual({ collecting: false, stopReason: "over_quota" });
   });
-  test("the trial stops the moment it ends, and over its own limit before that", () => {
-    const trial = account({ status: "trialing", planId: "trial", trialEndsAt: new Date("2026-11-10T00:00:00Z") });
-    expect(decide(trial, 10, new Date("2026-11-09T23:59:59Z"))).toEqual({ collecting: true, stopReason: null });
-    expect(decide(trial, 10, NOW)).toEqual({ collecting: false, stopReason: "trial_ended" });
-    expect(decide({ ...trial, trialEndsAt: new Date("2026-12-01T00:00:00Z") }, PLANS.trial.monthlyEvents, NOW)).toEqual({ collecting: false, stopReason: "over_quota" });
-  });
-  test("canceled stops; past_due keeps collecting while Polar retries", () => {
-    expect(decide(account({ status: "canceled" }), 0, NOW)).toEqual({ collecting: false, stopReason: "no_plan" });
-    expect(decide(account({ status: "past_due" }), 0, NOW)).toEqual({ collecting: true, stopReason: null });
+  test("the trial and Free stop at their own limits; past_due keeps collecting while Polar retries", () => {
+    expect(decide(account({ status: "trialing", planId: "trial" }), PLANS.trial.monthlyEvents)).toEqual({ collecting: false, stopReason: "over_quota" });
+    expect(decide(account({ status: "free", planId: "free" }), PLANS.free.monthlyEvents - 1)).toEqual({ collecting: true, stopReason: null });
+    expect(decide(account({ status: "free", planId: "free" }), PLANS.free.monthlyEvents)).toEqual({ collecting: false, stopReason: "over_quota" });
+    expect(decide(account({ status: "past_due" }), 0)).toEqual({ collecting: true, stopReason: null });
   });
 });
 
 const at = (iso: string) => new Date(iso);
+
+describe("the Free plan's months", () => {
+  test("a trial moves to Free at its end, not before", () => {
+    const trial = account({ status: "trialing", planId: "trial", trialEndsAt: at("2026-11-10T00:00:00Z") });
+    expect(freeMonthDue(trial, at("2026-11-09T23:59:59Z"))).toBeNull();
+    expect(freeMonthDue(trial, NOW)).toEqual(NOW);
+  });
+  test("a free month is followed by the next, and a long gap lands in the month that holds now", () => {
+    const free = account({ ...freeTerms(at("2026-10-10T00:00:00Z")) });
+    expect(free.periodEnd).toEqual(NOW);
+    expect(freeMonthDue(free, at("2026-11-09T23:59:59Z"))).toBeNull();
+    expect(freeMonthDue(free, NOW)).toEqual(NOW);
+    expect(freeMonthDue(free, at("2027-02-15T00:00:00Z"))).toEqual(at("2027-02-10T00:00:00Z"));
+  });
+  test("a month from a day the next month lacks ends on its last day", () => {
+    expect(freeTerms(at("2027-01-31T08:00:00Z")).periodEnd).toEqual(at("2027-02-28T08:00:00Z"));
+  });
+  test("a subscription never moves by itself: Polar says when it ends", () => {
+    expect(freeMonthDue(account(), at("2027-01-01T00:00:00Z"))).toBeNull();
+    expect(freeMonthDue(account({ status: "past_due" }), at("2027-01-01T00:00:00Z"))).toBeNull();
+  });
+  test("Free is paid for: it never locks", () => {
+    const free = account({ ...freeTerms(at("2026-10-10T00:00:00Z")) });
+    expect(graceEndsAt(free)).toBeNull();
+    expect(isLocked(free, at("2027-06-01T00:00:00Z"))).toBe(false);
+  });
+});
 
 describe("the trial reminder", () => {
   test("is due in the trial's last three days, and not before, after or once it is paid for", () => {
@@ -53,24 +76,18 @@ describe("the trial reminder", () => {
 
 describe("the unpaid grace period", () => {
   test("a paying org, also one over its plan's limit, never locks", () => {
-    expect(graceEndsAt(account(), NOW)).toBeNull();
+    expect(graceEndsAt(account())).toBeNull();
     expect(isLocked(account({ collecting: false, stopReason: "over_quota" }), NOW)).toBe(false);
   });
-  test("a trial counts from its end, and only once it has ended", () => {
+  test("a trial is never unpaid, even past its end: it moves to Free", () => {
     const trial = account({ status: "trialing", planId: "trial", trialEndsAt: at("2026-11-03T00:00:00Z") });
-    expect(unpaidSince({ ...trial, trialEndsAt: at("2026-11-12T00:00:00Z") }, NOW)).toBeNull();
-    expect(graceEndsAt(trial, NOW)).toEqual(at("2026-11-10T00:00:00Z"));
-    expect(isLocked(trial, at("2026-11-09T23:59:59Z"))).toBe(false);
-    expect(isLocked(trial, NOW)).toBe(true);
+    expect(unpaidSince(trial)).toBeNull();
+    expect(isLocked(trial, NOW)).toBe(false);
   });
-  test("a stored date wins over a trial's end, as the rollout gave ended trials a full grace period", () => {
-    const trial = account({ status: "trialing", planId: "trial", trialEndsAt: at("2026-10-01T00:00:00Z"), unpaidSince: at("2026-11-08T00:00:00Z") });
-    expect(graceEndsAt(trial, NOW)).toEqual(at("2026-11-15T00:00:00Z"));
-  });
-  test("a failed renewal and an ended subscription count from when they happened", () => {
-    expect(graceEndsAt(account({ status: "past_due", unpaidSince: at("2026-11-02T00:00:00Z") }), NOW)).toEqual(at("2026-11-09T00:00:00Z"));
+  test("a failed renewal counts from when it happened", () => {
+    expect(graceEndsAt(account({ status: "past_due", unpaidSince: at("2026-11-02T00:00:00Z") }))).toEqual(at("2026-11-09T00:00:00Z"));
     expect(isLocked(account({ status: "past_due", unpaidSince: at("2026-11-02T00:00:00Z") }), NOW)).toBe(true);
-    expect(graceEndsAt(account({ status: "canceled" }), NOW)).toEqual(at("2026-12-08T00:00:00Z"));
+    expect(graceEndsAt(account({ status: "past_due" }))).toEqual(at("2026-12-08T00:00:00Z"));
   });
   test("owners are warned in the last two days, then told it locked", () => {
     const pastDue = (since: string) => account({ status: "past_due", unpaidSince: at(since) });
@@ -82,7 +99,7 @@ describe("the unpaid grace period", () => {
 
 describe("deleting an org unpaid for 90 days", () => {
   const since = at("2026-08-12T00:00:00Z");
-  const canceled = account({ status: "canceled", unpaidSince: since });
+  const canceled = account({ status: "past_due", unpaidSince: since });
   const graceEnd = at("2026-08-19T00:00:00Z");
   const scheduled = at("2026-11-10T00:00:00Z");
   const untold = { lockNoticeFor: graceEnd, lockNotice: "locked" as const, lockNoticeAt: at("2026-08-19T00:01:00Z") };

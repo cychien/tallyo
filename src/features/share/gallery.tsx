@@ -60,7 +60,7 @@ export function defaultSpec(kind: WidgetKind): WidgetSpec {
   return { kind, options: DEFAULT_OPTIONS[kind] } as WidgetSpec;
 }
 
-export function Gallery({ site, accent, onEmbed, onShare }: { readonly site: { readonly name: string; readonly domain: string }; readonly accent: string; readonly onEmbed: (kind: WidgetKind) => void; readonly onShare: (kind: WidgetKind) => void }) {
+export function Gallery({ site, accent, mark, onEmbed, onShare }: { readonly site: { readonly name: string; readonly domain: string }; readonly accent: string; readonly mark: boolean; readonly onEmbed: (kind: WidgetKind) => void; readonly onShare: (kind: WidgetKind) => void }) {
   const [ref, columns] = useColumns();
   const spans = cardSpans(CARDS.map((card) => card.wide === true), columns);
   return (
@@ -80,7 +80,7 @@ export function Gallery({ site, accent, onEmbed, onShare }: { readonly site: { r
               <Icon icon={Share08Icon} size={16} />
             </button>
           </div>
-          <SampleWidget kind={kind} site={site} accent={accent} />
+          <SampleWidget kind={kind} site={site} accent={accent} mark={mark} />
         </section>
       ))}
     </div>
@@ -88,6 +88,6 @@ export function Gallery({ site, accent, onEmbed, onShare }: { readonly site: { r
 }
 
 /** A card's sample widget, live where its kind is (online, feed). */
-function SampleWidget({ kind, site, accent }: { readonly kind: WidgetKind; readonly site: WidgetPayload["site"]; readonly accent: string }) {
-  return <WidgetPreview payload={useLiveSample(kind, site, accent)} />;
+function SampleWidget({ kind, site, accent, mark }: { readonly kind: WidgetKind; readonly site: WidgetPayload["site"]; readonly accent: string; readonly mark: boolean }) {
+  return <WidgetPreview payload={useLiveSample(kind, site, accent, mark)} />;
 }

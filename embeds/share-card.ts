@@ -58,8 +58,9 @@ export function shareCardSvg(payload: WidgetPayload, options: ShareCardOptions):
     ? `<clipPath id="site-avatar"><rect ${chipShape}/></clipPath><image href="${options.siteImageDataUrl}" x="${chipX}" y="${PAD}" width="${chip}" height="${chip}" preserveAspectRatio="xMidYMid slice" clip-path="url(#site-avatar)"/><rect ${chipShape} fill="none" stroke="${INK}" stroke-opacity="0.06" stroke-width="2"/>`
     : `<rect ${chipShape} fill="${INK}"/>${text(chipX + chip / 2, PAD + 44, initial, `fill="#F4EDE2" font-size="32" font-weight="700" text-anchor="middle"`)}`;
   const site = `<g>${avatar}${text(chipX + chip + 20, PAD + 47, payload.site.name, `fill="${INK}" font-size="${SIZE.site}" font-weight="500"`)}</g>`;
-  const mark = options.markDataUrl ? `<image href="${options.markDataUrl}" x="${SHARE_SIZE - PAD - 150}" y="${BASELINE_FOOT - 30}" width="38" height="38"/>` : "";
-  const footer = `${text(PAD, BASELINE_FOOT, payload.site.domain, `fill="${FAINT}" font-size="${SIZE.foot}"`)}${mark}${text(SHARE_SIZE - PAD, BASELINE_FOOT, "Tallyo", `fill="${FAINT}" font-size="${SIZE.foot}" font-weight="500" text-anchor="end"`)}`;
+  const image = options.markDataUrl ? `<image href="${options.markDataUrl}" x="${SHARE_SIZE - PAD - 150}" y="${BASELINE_FOOT - 30}" width="38" height="38"/>` : "";
+  const mark = payload.mark === false ? "" : `${image}${text(SHARE_SIZE - PAD, BASELINE_FOOT, "Tallyo", `fill="${FAINT}" font-size="${SIZE.foot}" font-weight="500" text-anchor="end"`)}`;
+  const footer = `${text(PAD, BASELINE_FOOT, payload.site.domain, `fill="${FAINT}" font-size="${SIZE.foot}"`)}${mark}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHARE_SIZE}" height="${SHARE_SIZE}" viewBox="0 0 ${SHARE_SIZE} ${SHARE_SIZE}" font-family="${FONT}">
 <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(accent, 0.08)}"/><stop offset="0.65" stop-color="#FFFFFF"/></linearGradient></defs>
 <rect width="${SHARE_SIZE}" height="${SHARE_SIZE}" fill="url(#bg)"/>
