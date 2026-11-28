@@ -3,6 +3,7 @@ import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 
 import { agentPanel } from "../agent/views.js";
 import { withSignIn } from "../auth/sign-in-gate.js";
+import { useSheetGestures } from "../components/ui/sheet-gesture.js";
 import { Toaster } from "../components/ui/toast.js";
 import { IN_DEMO } from "../demo.js";
 import { useLocaleSync } from "../i18n/switch.js";
@@ -23,6 +24,7 @@ function SignedIn() {
 }
 
 function Root() {
+  useSheetGestures();
   return (
     <>
       {IN_DEMO ? <Outlet /> : <Gated />}

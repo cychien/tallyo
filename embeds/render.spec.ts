@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { heatLevels, pageName, renderWidget, type RenderOptions } from "./render.js";
+import { heatLevels, pageName, renderWidget, type RenderOptions, WIDGET_CSS } from "./render.js";
 import type { WidgetPayload } from "./types.js";
 
 const options: RenderOptions = { locale: "zh-TW", theme: "light", markUrl: "https://t.test/mark.png", homeUrl: "https://gettallyo.com/", now: new Date("2026-11-27T10:00:00Z") };
@@ -43,6 +43,13 @@ describe("renderWidget", () => {
     );
     const icons = [...html.matchAll(/<span class="ic">(.*?)<\/span>/g)].map(([, icon]) => (icon!.startsWith("<svg") ? `svg:${icon!.match(/<path/g)!.length}` : icon));
     expect(icons).toEqual(["svg:3", "svg:1", "★"]);
+  });
+
+  test("an embed draws bare, without the card around it; a preview keeps the card", () => {
+    const payload: WidgetPayload = { kind: "pulse", options: { range: "30m", metric: "views" }, data: { total: 3, buckets: [1, 2] }, site, accent: "#2F6B55" };
+    expect(renderWidget(payload, { ...options, bare: true })).toMatch(/^<div class="tly light bare"/);
+    expect(renderWidget(payload, options)).toMatch(/^<div class="tly light"/);
+    expect(WIDGET_CSS).toContain(".tly.bare .card{background:none;border-radius:0;box-shadow:none;padding:0}");
   });
 
   test("the accent and the page's theme reach the markup", () => {

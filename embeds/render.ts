@@ -17,6 +17,8 @@ export interface RenderOptions {
   /** Where the mark links, the site's domain added for attribution. */
   readonly homeUrl: string;
   readonly now: Date;
+  /** Without the card's background, outline and padding, so the widget sits in the page (embeds); previews keep the card. */
+  readonly bare?: boolean;
 }
 
 const TEXT = {
@@ -214,7 +216,7 @@ export function isEmptyPayload(payload: WidgetPayload): boolean {
 export function renderWidget(payload: WidgetPayload, options: RenderOptions): string {
   const body = renderBody(payload, options);
   if (body === "") return "";
-  return `<div class="tly ${options.theme}" style="--accent:${escapeHtml(payload.accent)}">${body}</div>`;
+  return `<div class="tly ${options.theme}${options.bare ? " bare" : ""}" style="--accent:${escapeHtml(payload.accent)}">${body}</div>`;
 }
 
 function renderBody(payload: WidgetPayload, options: RenderOptions): string {
@@ -487,6 +489,7 @@ export const WIDGET_CSS = `
 .tly.dark{--bg:#25272b;--ink:#f4f2ee;--ink2:#e4e1da;--mute:#c2bfb7;--faint:#9a978f;--line:#393b40;--well:#34363b;--shadow:0 0 0 1px rgba(255,255,255,.08),0 6px 18px -8px rgba(0,0,0,.5);--acc:color-mix(in srgb,var(--accent) 62%,#fff)}
 .tly *{box-sizing:border-box}
 .card{background:var(--bg);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 12px;max-width:100%}
+.tly.bare .card{background:none;border-radius:0;box-shadow:none;padding:0}
 .head{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;color:var(--mute)}
 .spread{justify-content:space-between;gap:12px}
 .muted{color:var(--faint);font-weight:400}

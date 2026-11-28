@@ -56,6 +56,7 @@ function mount(host: HTMLElement): void {
         markUrl: `${ORIGIN}/mark.png`,
         homeUrl: `https://gettallyo.com/?utm_source=embed&utm_medium=widget&utm_campaign=${encodeURIComponent(payload.site.domain)}`,
         now: new Date(),
+        bare: true,
       });
       // Redraw only on change, so a feed animates a new item and nothing else flickers.
       if (html !== last) {

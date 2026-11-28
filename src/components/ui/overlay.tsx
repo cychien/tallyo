@@ -38,14 +38,14 @@ export function Dialog({
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop forceRender className="fixed inset-0 z-50 bg-ink/32 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <BaseDialog.Backdrop forceRender data-sheet-shade="" className="fixed inset-0 z-50 bg-ink/32 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <BaseDialog.Viewport className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-start overflow-y-auto px-3 py-6 max-sm:place-items-end max-sm:overflow-clip max-sm:px-0 max-sm:pt-12 max-sm:pb-0 sm:pt-16">
           <BaseDialog.Popup
             data-sheet="dialog"
             style={{ maxWidth: width }}
             className={cx("relative mx-auto flex w-full flex-col rounded-dialog bg-white shadow-dialog outline-none", POPUP_MOTION)}
           >
-            <div className="flex items-start gap-3 px-5 pt-4 pb-1.5 max-sm:pt-6">
+            <div className="flex shrink-0 items-start gap-3 px-5 pt-4 pb-1.5 max-sm:pt-6">
               <div className="min-w-0">
                 <BaseDialog.Title className="text-13.5 font-medium text-ink sm:text-16">{title}</BaseDialog.Title>
                 {description ? <BaseDialog.Description className="mt-1 text-13 leading-relaxed text-mute">{description}</BaseDialog.Description> : null}
@@ -54,8 +54,12 @@ export function Dialog({
                 <Icon icon={Cancel01Icon} size={16} />
               </BaseDialog.Close>
             </div>
-            {children ? <div className="px-5 pt-3 pb-2">{children}</div> : null}
-            {footer ? <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line-2 px-5 pt-3.5 pb-[18px]">{footer}</div> : null}
+            {children ? (
+              <div data-sheet-body="" className="px-5 pt-3 pb-2">
+                {children}
+              </div>
+            ) : null}
+            {footer ? <div className="mt-3 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line-2 px-5 pt-3.5 pb-[18px] max-sm:mt-0">{footer}</div> : null}
           </BaseDialog.Popup>
         </BaseDialog.Viewport>
       </BaseDialog.Portal>
