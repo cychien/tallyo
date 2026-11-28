@@ -1,7 +1,6 @@
 import {
   Bookmark01Icon,
   ChartHistogramIcon,
-  ChartIncreaseIcon,
   FilterIcon,
   Home04Icon,
   Megaphone01Icon,
@@ -20,7 +19,6 @@ import { messages } from "../i18n/index.js";
 const m = messages({
   "zh-TW": {
     overview: "總覽",
-    experiments: "增長實驗",
     links: "短連結產生器",
     utm: "UTM 產生器",
     share: "分享與嵌入",
@@ -38,7 +36,6 @@ const m = messages({
   },
   en: {
     overview: "Overview",
-    experiments: "Growth experiments",
     links: "Short links",
     utm: "UTM builder",
     share: "Share & embed",
@@ -93,7 +90,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     key: "tools",
     label: m("groupTools"),
     pages: [
-      { to: "/sites/$siteId/experiments", label: m("experiments"), icon: ChartIncreaseIcon, exact: false },
       { to: "/sites/$siteId/utm", label: m("utm"), icon: Megaphone01Icon, exact: false },
       { to: "/sites/$siteId/links", label: m("links"), icon: Unlink04Icon, exact: false },
       { to: "/sites/$siteId/share", label: m("share"), icon: Share08Icon, exact: false },
