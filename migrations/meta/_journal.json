@@ -232,6 +232,13 @@
       "when": 1795925332319,
       "tag": "0032_link_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795934481777,
+      "tag": "0033_link_domain_ownership",
+      "breakpoints": true
     }
   ]
 }

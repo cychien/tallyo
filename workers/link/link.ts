@@ -55,13 +55,19 @@ export function clearLinkMemo(): void {
   memo.clear();
 }
 
+/** Where tallyo.link's own paths are served: the short domain, and the Worker run locally. */
+const SHORT_HOSTS = new Set([SHORT_DOMAIN, "localhost", "127.0.0.1"]);
+
 export const link = {
   async fetch(request: Request, env: LinkEnv, ctx: ExecutionContext): Promise<Response> {
     if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter((part) => part !== "");
     if (parts.length === 1 && parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
-    const host = url.hostname === SHORT_DOMAIN ? null : await lookup<LinkHost>(env, linkHostKey(url.hostname));
+    const custom = !SHORT_HOSTS.has(url.hostname);
+    const host = custom ? await lookup<LinkHost>(env, linkHostKey(url.hostname)) : null;
+    // A hostname with no entry is one whose owner has not proven it yet: it serves nothing, never tallyo.link's links.
+    if (custom && !host) return page(request, 404, "notFound");
     if (host && parts.length === 0) return Response.redirect(host.home, 302);
     if (parts.length === 0) return Response.redirect("https://gettallyo.com", 302);
     if (parts.length !== (host ? 1 : 2)) return page(request, 404, "notFound");

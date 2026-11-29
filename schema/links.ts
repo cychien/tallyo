@@ -83,7 +83,9 @@ export type LinkDomainStatus = "pending" | "active" | "moved" | "failed";
 /**
  * A site's own domain for its short links (`go.brand.com/<code>`), at most one per site, served by
  * the link Worker through a Cloudflare for SaaS custom hostname on the short domain's zone. The
- * short domain's URLs keep working beside it. Removed when the org's plan no longer includes it.
+ * short domain's URLs keep working beside it. It serves links only once its ownership TXT record is
+ * seen, so a registration made ahead of the domain's owner never captures the domain. Removed when the org's
+ * plan no longer includes it, or when it never turned active within LINK_DOMAIN_PENDING_DAYS.
  */
 export const linkDomains = pgTable(
   "link_domains",
@@ -96,13 +98,15 @@ export const linkDomains = pgTable(
     status: text("status").$type<LinkDomainStatus>().notNull().default("pending"),
     /** Why it is not active yet, as Cloudflare last said; null when it said nothing. */
     problem: text("problem"),
-    /** The TXT record Cloudflare checks to prove ownership where no CNAME can be seen, as on an apex domain. */
+    /** The TXT record that proves this registration's claim to the domain; its value is new for every registration. */
     ownershipName: text("ownership_name"),
     ownershipValue: text("ownership_value"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     activatedAt: timestamp("activated_at", { withTimezone: true }),
+    /** When the ownership TXT record was first seen in public DNS; the domain serves no link before it. */
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
     checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
-    /** When the edge last received this hostname's entry; null means it must be written again. */
+    /** When the edge received this hostname's entry, written once the domain turns active; null before that, or when a write failed. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
   },
   (table) => [uniqueIndex("link_domains_hostname_idx").on(table.hostname), index("link_domains_scope_idx").on(table.scope), siteScopeFk([table.scope, table.siteId], "link_domains_site_fk")],

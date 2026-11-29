@@ -16,10 +16,17 @@ import { addUsers, startApp, type TestApp } from "../test/app.js";
  */
 const cloudflare = {
   hostnames: new Map<string, { hostname: string; state: CustomHostname }>(),
+  registrations: 0,
   refuse: null as string | null,
   deleted: [] as string[],
+  txt: new Map<string, string>(),
+  /** The domain's DNS points at Tallyo, so Cloudflare issues the certificate. */
   activate(hostname: string) {
     for (const entry of this.hostnames.values()) if (entry.hostname === hostname) entry.state = { ...entry.state, status: "active", problem: null };
+  },
+  /** The domain's owner adds the TXT record the registration asks for. */
+  prove(hostname: string) {
+    for (const { state } of this.hostnames.values()) if (state.ownership?.name === `_cf-custom-hostname.${hostname}`) this.txt.set(state.ownership.name, state.ownership.value);
   },
 };
 
@@ -27,7 +34,8 @@ const fakeHostnames: CustomHostnames = {
   create: async (hostname) => {
     if (cloudflare.refuse) throw new HostnameRefused(cloudflare.refuse);
     const id = `cf_${hostname}`;
-    const state: CustomHostname = { id, status: "pending", problem: null, ownership: { name: `_cf-custom-hostname.${hostname}`, value: "0f1e2d3c" } };
+    cloudflare.registrations += 1;
+    const state: CustomHostname = { id, status: "pending", problem: null, ownership: { name: `_cf-custom-hostname.${hostname}`, value: `0f1e2d3c-${cloudflare.registrations}` } };
     cloudflare.hostnames.set(id, { hostname, state });
     return state;
   },
@@ -36,6 +44,7 @@ const fakeHostnames: CustomHostnames = {
     cloudflare.deleted.push(id);
     cloudflare.hostnames.delete(id);
   },
+  ownershipVisible: async ({ name, value }) => cloudflare.txt.get(name) === value,
 };
 
 const tallyo = { site: undefined as string | undefined };
@@ -71,6 +80,7 @@ afterAll(() => app?.close());
 beforeEach(async () => {
   cloudflare.refuse = null;
   cloudflare.deleted = [];
+  cloudflare.txt.clear();
   await app.db.update(billingAccounts).set({ planId: "trial", status: "trialing" }).where(eq(billingAccounts.scope, scope()));
 });
 
@@ -80,7 +90,7 @@ const hostEntry = (hostname: string) => {
 };
 
 describe("link domains", () => {
-  test("a subdomain asks for one CNAME, is published to the edge at once, and short URLs move to it only once it is active", async () => {
+  test("a subdomain asks for a CNAME and a TXT record, and serves links, published to the edge, only once Cloudflare is active and the TXT record is seen", async () => {
     const owner = app.as("olivia", orgId);
     expect(await owner.call("getLinkDomain", { siteId })).toEqual({ domain: null, available: true, planLabel: "Trial", target: "cname.tallyo.link" });
 
@@ -90,16 +100,25 @@ describe("link domains", () => {
       apex: false,
       status: "pending",
       problem: null,
-      records: [{ type: "CNAME", host: "go", name: "go.senshop.tw", value: "cname.tallyo.link" }],
+      verified: false,
+      records: [
+        { type: "CNAME", host: "go", name: "go.senshop.tw", value: "cname.tallyo.link" },
+        { type: "TXT", host: "_cf-custom-hostname.go", name: "_cf-custom-hostname.go.senshop.tw", value: expect.stringMatching(/^0f1e2d3c-/) },
+      ],
       activatedAt: null,
+      expiresAt: new Date(new Date(set.domain!.createdAt).getTime() + 7 * 24 * 3_600_000).toISOString(),
     });
-    expect(hostEntry("go.senshop.tw")).toEqual({ v: 1, siteId, home: "https://www.senshop.tw" });
+    expect(hostEntry("go.senshop.tw")).toBeUndefined();
     expect((await owner.call("listLinks", { siteId })).links[0]?.shortUrl).toBe("https://tallyo.link/senshop/mia");
 
     expect((await owner.call("checkLinkDomain", { siteId })).domain?.status).toBe("pending");
     cloudflare.activate("go.senshop.tw");
+    expect((await owner.call("checkLinkDomain", { siteId })).domain).toMatchObject({ status: "pending", verified: false });
+    expect(hostEntry("go.senshop.tw")).toBeUndefined();
+    cloudflare.prove("go.senshop.tw");
     const active = await owner.call("checkLinkDomain", { siteId });
-    expect(active.domain).toMatchObject({ status: "active", activatedAt: expect.any(String) });
+    expect(active.domain).toMatchObject({ status: "active", verified: true, activatedAt: expect.any(String), expiresAt: null });
+    expect(hostEntry("go.senshop.tw")).toEqual({ v: 1, siteId, home: "https://www.senshop.tw" });
 
     const list = await owner.call("listLinks", { siteId });
     expect(list.shortBase).toBe("https://go.senshop.tw");
@@ -125,7 +144,7 @@ describe("link domains", () => {
       apex: true,
       records: [
         { type: "ALIAS", host: "@", name: "sen.sh", value: "cname.tallyo.link" },
-        { type: "TXT", host: "_cf-custom-hostname", name: "_cf-custom-hostname.sen.sh", value: "0f1e2d3c" },
+        { type: "TXT", host: "_cf-custom-hostname", name: "_cf-custom-hostname.sen.sh", value: expect.stringMatching(/^0f1e2d3c-/) },
       ],
     });
     await owner.call("removeLinkDomain", { siteId: otherSiteId });
@@ -163,6 +182,7 @@ describe("link domains", () => {
     const owner = app.as("olivia", orgId);
     await owner.call("setLinkDomain", { siteId, hostname: "go.senshop.tw" });
     cloudflare.activate("go.senshop.tw");
+    cloudflare.prove("go.senshop.tw");
     await owner.call("checkLinkDomain", { siteId });
 
     await app.db.update(billingAccounts).set({ planId: "growth", status: "active" }).where(eq(billingAccounts.scope, scope()));
@@ -180,6 +200,23 @@ describe("link domains", () => {
     expect((await owner.call("listLinks", { siteId })).links.find((link) => link.code === "mia")?.shortUrl).toBe("https://tallyo.link/senshop/mia");
   });
 
+  test("a registration that never turned active is released after 7 days, so a claim made ahead of the owner frees the domain", async () => {
+    const owner = app.as("olivia", orgId);
+    await owner.call("setLinkDomain", { siteId, hostname: "go.senshop.tw" });
+    cloudflare.activate("go.senshop.tw");
+    const sixDaysAgo = new Date(Date.now() - 6 * 24 * 3_600_000);
+    await app.db.update(linkDomains).set({ createdAt: sixDaysAgo, checkedAt: new Date() }).where(eq(linkDomains.siteId, siteId));
+    expect(await sweepLinkDomains(app.db, platform())).toEqual({ removed: 0, checked: 0 });
+
+    const eightDaysAgo = new Date(Date.now() - 8 * 24 * 3_600_000);
+    await app.db.update(linkDomains).set({ createdAt: eightDaysAgo }).where(eq(linkDomains.siteId, siteId));
+    expect(await sweepLinkDomains(app.db, platform())).toEqual({ removed: 1, checked: 0 });
+    expect(cloudflare.deleted).toEqual(["cf_go.senshop.tw"]);
+    expect(hostEntry("go.senshop.tw")).toBeUndefined();
+    expect((await owner.call("setLinkDomain", { siteId: otherSiteId, hostname: "go.senshop.tw" })).domain).toMatchObject({ hostname: "go.senshop.tw", status: "pending" });
+    await owner.call("removeLinkDomain", { siteId: otherSiteId });
+  });
+
   test("the sweep removes a deleted site's domain and checks pending ones as they come due", async () => {
     const owner = app.as("olivia", orgId);
     await owner.call("setLinkDomain", { siteId: otherSiteId, hostname: "go.blog.test" });
@@ -188,8 +225,10 @@ describe("link domains", () => {
     const twoMinutesAgo = new Date(Date.now() - 2 * 60_000);
     await app.db.update(linkDomains).set({ checkedAt: twoMinutesAgo }).where(eq(linkDomains.siteId, otherSiteId));
     cloudflare.activate("go.blog.test");
+    cloudflare.prove("go.blog.test");
     expect(await sweepLinkDomains(app.db, platform())).toEqual({ removed: 0, checked: 1 });
     expect((await owner.call("getLinkDomain", { siteId: otherSiteId })).domain?.status).toBe("active");
+    expect(hostEntry("go.blog.test")).toBeDefined();
 
     await app.db.update(sites).set({ deletedAt: new Date() }).where(eq(sites.id, otherSiteId));
     expect(await sweepLinkDomains(app.db, platform())).toEqual({ removed: 1, checked: 0 });

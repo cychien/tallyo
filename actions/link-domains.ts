@@ -10,6 +10,7 @@ import {
   HostnameRefused,
   HostnamesUnavailable,
   hostnameHolder,
+  LINK_DOMAIN_PENDING_DAYS,
   linkDomainOf,
   type LinkDomainView,
   parseLinkDomain,
@@ -74,8 +75,9 @@ async function requireDomain(ctx: SiteContext) {
 export const linkDomainActions = {
   getLinkDomain: siteAction({
     description:
-      `The site's own short-link domain, if it has one: its hostname, status (pending until its DNS points at ${CUSTOM_DOMAIN_TARGET} and the certificate is issued, then active; ` +
-      `moved when its DNS stopped pointing here; failed when Cloudflare refused it), Cloudflare's problem text, and the DNS records to add. ` +
+      `The site's own short-link domain, if it has one: its hostname, status (pending until its DNS points at ${CUSTOM_DOMAIN_TARGET}, its ownership TXT record is seen and the certificate is issued, then active; ` +
+      `moved when its DNS stopped pointing here; failed when Cloudflare refused it), whether the TXT record was seen, Cloudflare's problem text, the DNS records to add, ` +
+      `and when it is released unless it turns active first (${LINK_DOMAIN_PENDING_DAYS} days after it was set). ` +
       `Once active, short links read <domain>/<code>; ${SHORT_DOMAIN}/<site code>/<code> keeps working beside it. \`available\` says whether the plan includes it.`,
     role: "viewer",
     input: z.object({ siteId: siteIdSchema }),
@@ -86,8 +88,8 @@ export const linkDomainActions = {
   setLinkDomain: siteAction({
     description:
       `Give the site its own short-link domain (one per site; Growth and larger plans, and the trial): a subdomain such as go.brand.com, which points at ${CUSTOM_DOMAIN_TARGET} with a CNAME, ` +
-      `or an apex such as brand.com, which needs an ALIAS, ANAME or flattened CNAME to ${CUSTOM_DOMAIN_TARGET} and a TXT record that proves ownership. ` +
-      "Returns the DNS records to add; it turns active by itself within minutes of them being in place. Moving to a plan without it removes the domain.",
+      `or an apex such as brand.com, which needs an ALIAS, ANAME or flattened CNAME to it; either also needs a TXT record, new for every registration, that proves ownership. ` +
+      `Returns the DNS records to add; it turns active by itself within minutes of both being in place, and is released if it has not within ${LINK_DOMAIN_PENDING_DAYS} days. Moving to a plan without it removes the domain.`,
     role: "admin",
     input: z.object({ siteId: siteIdSchema, hostname: z.string().trim().min(1).max(260).describe("The domain, e.g. `go.brand.com` or `brand.com`") }),
     writes: [linkDomains],
@@ -117,7 +119,7 @@ export const linkDomainActions = {
   }),
 
   checkLinkDomain: siteAction({
-    description: "Ask Cloudflare for the site's short-link domain's status now, rather than waiting for the next automatic check.",
+    description: "Check the site's short-link domain now (Cloudflare's status and the ownership TXT record), rather than waiting for the next automatic check.",
     role: "admin",
     input: z.object({ siteId: siteIdSchema }),
     writes: [linkDomains],

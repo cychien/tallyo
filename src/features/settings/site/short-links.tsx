@@ -12,6 +12,7 @@ import { ConfirmDialog } from "../../../components/ui/confirm-dialog.js";
 import { Notice, useCopy } from "../../../components/ui/feedback.js";
 import { Field, Input } from "../../../components/ui/field.js";
 import { messages } from "../../../i18n/index.js";
+import { formatDate } from "../../../lib/format.js";
 import { SaveStatus } from "../save-status.js";
 
 const m = messages({
@@ -32,7 +33,9 @@ const m = messages({
     active: "使用中",
     moved: "DNS 已移走",
     failed: "無法啟用",
-    recordsHint: "到網域的 DNS 服務商新增下面的記錄，生效後通常幾分鐘內會自動啟用。",
+    recordsHint: "到 DNS 服務商新增下面兩筆記錄：第一筆讓短連結指向 Tallyo，TXT 證明網域是你的。通常幾分鐘內會自動啟用。",
+    verifiedHint: "已確認網域是你的，等第一筆記錄生效、憑證簽發後就會自動啟用，通常只要幾分鐘。",
+    expires: "{date} 前沒有啟用的話，這個網域會自動移除。",
     apexHint: "根網域不能設 CNAME，請用 ALIAS、ANAME 或 CNAME flattening (Cloudflare DNS 會自動處理)。DNS 服務商都不支援的話，請改用子網域。",
     name: "名稱",
     value: "值",
@@ -65,7 +68,9 @@ const m = messages({
     active: "Active",
     moved: "DNS moved away",
     failed: "Couldn't activate",
-    recordsHint: "Add these records at the domain's DNS provider. Once they are live, it usually turns active within minutes.",
+    recordsHint: "Add both records at your DNS provider: the first points short links at Tallyo, the TXT record proves the domain is yours. It usually turns active within minutes.",
+    verifiedHint: "The domain is confirmed as yours. It turns active once the first record is live and the certificate is issued, usually within minutes.",
+    expires: "If it isn't active by {date}, the domain is removed.",
     apexHint: "An apex domain can't have a CNAME: use an ALIAS, ANAME or CNAME flattening (Cloudflare DNS does this by itself). If your DNS provider supports none of these, use a subdomain.",
     name: "Name",
     value: "Value",
@@ -208,7 +213,13 @@ function DomainPanel({
   const remove = useActionMutation("removeLinkDomain");
   const [confirming, setConfirming] = useState(false);
   const active = domain.status === "active";
-  const hint = active ? m("activeHint", { hostname: domain.hostname }) : domain.status === "pending" ? m("recordsHint") : m(`${domain.status}Hint`);
+  const hint = active
+    ? m("activeHint", { hostname: domain.hostname })
+    : domain.status !== "pending"
+      ? m(`${domain.status}Hint`)
+      : domain.verified
+        ? m("verifiedHint")
+        : m("recordsHint");
   return (
     <div className="grid gap-1.5">
       <span className="text-13 font-medium text-ink-2">{m("domain")}</span>
@@ -234,6 +245,7 @@ function DomainPanel({
         <div className="grid gap-1 text-13 leading-relaxed">
           <span className="text-ink-2">{hint}</span>
           {domain.problem && !active ? <span className="text-12.5 break-words text-mute">{m("cloudflare", { problem: domain.problem })}</span> : null}
+          {domain.expiresAt ? <span className="text-12.5 text-mute">{m("expires", { date: formatDate(domain.expiresAt) })}</span> : null}
         </div>
         {active ? null : <DnsRecords domain={domain} />}
         {domain.apex && !active ? <span className="text-12.5 leading-relaxed text-mute">{m("apexHint")}</span> : null}

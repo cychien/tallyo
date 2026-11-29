@@ -109,12 +109,16 @@ describe("link Worker", () => {
     expect(reads).toEqual([linkHostKey("go.senshop.tw"), linkRouteKey(SITE, "mia"), linkRouteKey(SITE, "nope")]);
   });
 
-  test("tallyo.link never looks up a host entry, and an unknown host falls back to tallyo.link's paths", async () => {
+  test("tallyo.link and the local Worker serve tallyo.link's paths without a host entry; a hostname with none serves nothing", async () => {
     const { get, reads } = harness();
-    await get("/senshop/mia");
+    expect((await get("/senshop/mia")).status).toBe(302);
+    expect((await get("/senshop/mia", { "user-agent": SAFARI }, "GET", 3462, "localhost")).status).toBe(302);
     expect(reads).not.toContain(linkHostKey("tallyo.link"));
-    const local = await get("/senshop/mia", { "user-agent": SAFARI }, "GET", 3462, "localhost");
-    expect(local.status).toBe(302);
-    expect(reads).toContain(linkHostKey("localhost"));
+    expect(reads).not.toContain(linkHostKey("localhost"));
+    const unproven = (path: string) => get(path, { "user-agent": SAFARI }, "GET", 3462, "go.brand.com");
+    expect((await unproven("/senshop/mia")).status).toBe(404);
+    expect((await unproven("/mia")).status).toBe(404);
+    expect((await unproven("/")).status).toBe(404);
+    expect(reads).toContain(linkHostKey("go.brand.com"));
   });
 });

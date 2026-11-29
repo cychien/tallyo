@@ -14,13 +14,20 @@ export interface CustomHostnames {
   get(id: string, signal?: AbortSignal): Promise<CustomHostname | null>;
   /** Succeeds when the hostname is already gone. */
   delete(id: string, signal?: AbortSignal): Promise<void>;
+  /** Whether public DNS shows the registration's ownership TXT record. */
+  ownershipVisible(ownership: Ownership, signal?: AbortSignal): Promise<boolean>;
+}
+
+export interface Ownership {
+  readonly name: string;
+  readonly value: string;
 }
 
 export interface CustomHostname {
   readonly id: string;
   readonly status: LinkDomainStatus;
   readonly problem: string | null;
-  readonly ownership: { readonly name: string; readonly value: string } | null;
+  readonly ownership: Ownership | null;
 }
 
 /** Cloudflare refused the hostname itself; `message` is Cloudflare's, in English. */
@@ -47,6 +54,8 @@ interface CloudflareEnvelope<T> {
 }
 
 const DUPLICATE_HOSTNAME = 1406;
+const DNS_TXT = 16;
+const DNS_NXDOMAIN = 3;
 const FAILED_HOSTNAME = new Set(["blocked", "pending_blocked", "deleted", "pending_deletion"]);
 const FAILED_SSL = new Set(["initializing_timed_out", "validation_timed_out", "issuance_timed_out", "deployment_timed_out", "deleted", "expired"]);
 
@@ -123,10 +132,21 @@ export function cloudflareHostnames(options: { readonly token: string; readonly 
       if (status === 404 || body.success) return;
       throw failure(status, body);
     },
+    ownershipVisible: async (ownership, signal) => (await txtRecords(ownership.name, fetcher, signal)).includes(ownership.value),
   };
 }
 
-/** Local development: a hostname is pending when added and active from its first check. Holds no state, so a restart loses nothing. */
+/** A name's TXT records through Cloudflare's DNS over HTTPS, each record's strings joined as resolvers read them. */
+export async function txtRecords(name: string, fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<readonly string[]> {
+  const response = await fetcher(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT`, { headers: { accept: "application/dns-json" }, signal: signal ?? null });
+  if (!response.ok) throw new Error(`DNS over HTTPS answered ${response.status} for ${name}`);
+  const body = (await response.json()) as { readonly Status: number; readonly Answer?: readonly { readonly type: number; readonly data: string }[] };
+  if (body.Status === DNS_NXDOMAIN) return [];
+  if (body.Status !== 0) throw new Error(`DNS over HTTPS answered status ${body.Status} for ${name}`);
+  return (body.Answer ?? []).filter((answer) => answer.type === DNS_TXT).map((answer) => [...answer.data.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((part) => part[1]!.replace(/\\(.)/g, "$1")).join(""));
+}
+
+/** Local development: a hostname is pending when added, and active with its ownership seen from its first check. Holds no state, so a restart loses nothing. */
 export function simulatedHostnames(): CustomHostnames {
   const state = (id: string, status: LinkDomainStatus): CustomHostname => {
     const hostname = id.slice(SIMULATED.length);
@@ -136,6 +156,7 @@ export function simulatedHostnames(): CustomHostnames {
     create: async (hostname) => state(`${SIMULATED}${hostname}`, "pending"),
     get: async (id) => (id.startsWith(SIMULATED) ? state(id, "active") : null),
     delete: async () => {},
+    ownershipVisible: async () => true,
   };
 }
 
@@ -147,4 +168,5 @@ export const unavailableHostnames: CustomHostnames = {
   },
   get: async () => null,
   delete: async () => {},
+  ownershipVisible: async () => false,
 };
