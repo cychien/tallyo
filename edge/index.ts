@@ -2,7 +2,7 @@ import type { Database } from "@parlor/data";
 import { eq } from "drizzle-orm";
 
 import { PLANS } from "../billing/index.js";
-import { DEMO_CH_IDS } from "../demo/identity.js";
+import { DEMO_CH_IDS, DEMO_HISTORY_DAYS } from "../demo/identity.js";
 import type { ClickHouseHttp } from "../clickhouse/http.js";
 import type { SiteCalendarInsertRow, SitePolicyInsertRow } from "../clickhouse/index.js";
 import { CALENDAR_FROM, CALENDAR_TO, type CalendarInterval, calendarIntervals, type EdgeSiteConfig, siteConfigKey } from "../ingest/index.js";
@@ -136,7 +136,7 @@ async function factsOf(db: Database, where?: { readonly scope: string }): Promis
     site,
     account: {
       collecting: account.collecting,
-      planRetentionDays: PLANS[account.planId].retentionDays,
+      planRetentionDays: DEMO_CH_IDS.has(site.chId) ? DEMO_HISTORY_DAYS : PLANS[account.planId].retentionDays,
       periodStart: account.periodStart,
     },
   }));

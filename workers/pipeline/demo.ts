@@ -1,10 +1,11 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
+import { DEMO_HISTORY_DAYS } from "../../demo/identity.js";
 import { DEMO_STORES, demoEdgeConfig, demoRequests, type DemoStore, MAX_VISIT_MS } from "../../demo/traffic.js";
 import { fromBrowser, type IngestEnvelope } from "../../ingest/index.js";
 import { writeEnvelopes } from "./consumer.js";
 
-/** How far back the demo's history reaches once filled in. */
-export const DEMO_HISTORY_DAYS = 400;
+export { DEMO_HISTORY_DAYS };
+
 /** Each run fills at most a week of history, newest first, so the first fill spreads over a couple of days of hourly runs instead of loading ClickHouse at once. */
 const BACKFILL_SPAN_MS = 7 * 86_400_000;
 const BATCH = 400;

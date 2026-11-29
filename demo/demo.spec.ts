@@ -1,10 +1,12 @@
+import { inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { registry } from "../actions/index.js";
 import { browserPayloadSchema } from "../ingest/index.js";
 import { platform } from "../platform/index.js";
+import { edgePublications } from "../schema/index.js";
 import { startApp, type TestApp } from "../test/app.js";
-import { DEMO_ACTIONS, DEMO_TOKEN_PREFIX, DEMOS, demoTokenFor } from "./identity.js";
+import { DEMO_ACTIONS, DEMO_HISTORY_DAYS, DEMO_TOKEN_PREFIX, DEMOS, demoTokenFor } from "./identity.js";
 import { ensureDemo } from "./setup.js";
 import { DEMO_STORES, demoRequests, MAX_VISIT_MS } from "./traffic.js";
 
@@ -114,6 +116,11 @@ describe("the demo through the app", () => {
 
   test("refuses a token that is not the configured one", async () => {
     await expect(app.withKey(`${DEMO_TOKEN_PREFIX}other`).call("listSites", {})).rejects.toBeDefined();
+  });
+
+  test("keeps each store's history short, by retention", async () => {
+    const rows = await app.db.select({ siteId: edgePublications.siteId, retentionDays: edgePublications.retentionDays }).from(edgePublications).where(inArray(edgePublications.siteId, Object.values(DEMOS).map((demo) => demo.siteId)));
+    expect(rows.map((row) => row.retentionDays)).toEqual(Object.values(DEMOS).map(() => DEMO_HISTORY_DAYS));
   });
 
   test("never collects from the edge", () => {

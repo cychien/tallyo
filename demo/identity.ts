@@ -25,6 +25,9 @@ export const DEMOS: Readonly<Record<Locale, DemoIdentity>> = {
 
 export const DEMO_CH_IDS: ReadonlySet<number> = new Set(Object.values(DEMOS).map((demo) => demo.chId));
 
+/** How far back each store's history reaches: enough for a 30-day range and the period before it, and kept to that by retention, so the demos stay small. */
+export const DEMO_HISTORY_DAYS = 60;
+
 /** The token the website's proxy sends for a store, derived from the one DEMO_TOKEN both Workers hold. */
 export function demoTokenFor(token: string, locale: Locale): string {
   return `${token}${DEMOS[locale].tokenSuffix}`;
