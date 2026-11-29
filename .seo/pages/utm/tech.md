@@ -1,6 +1,6 @@
 # Technical check: https://gettallyo.com/zh-tw/growth/utm/
 
-Checked 2026-11-29T16:02:37+00:00.
+Checked 2026-11-29T16:03:33+00:00.
 
 | result | check | evidence |
 |---|---|---|
@@ -20,6 +20,6 @@ Checked 2026-11-29T16:02:37+00:00.
 | PASS | content in the raw HTML | 6756 characters of text without JavaScript, minimum 200 |
 | PASS | links to other pages of the site | 26 internal links |
 | PASS | in the sitemap | 17 sitemap URLs |
-| FAIL | internal links pointing here | 4 of 17 inventory pages link here, minimum 5: https://gettallyo.com/zh-tw, https://gettallyo.com/zh-tw/blog/google-analytics-alternatives, https://gettallyo.com/zh-tw/features, https://gettallyo.com/zh-tw/growth |
+| PASS | internal links pointing here | 5 of 17 inventory pages link here, minimum 5: https://gettallyo.com/zh-tw, https://gettallyo.com/zh-tw/blog, https://gettallyo.com/zh-tw/blog/google-analytics-alternatives, https://gettallyo.com/zh-tw/features, https://gettallyo.com/zh-tw/growth |
 | WARN | Google index status | Google 無法辨識的網址 (inspected 2026-11-29T16:02:04+00:00), last crawl never |
 | WARN | Google has crawled the page | never: submit the sitemap in Search Console and link the page from pages Google already knows |
