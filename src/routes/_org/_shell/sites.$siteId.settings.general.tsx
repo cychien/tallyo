@@ -6,8 +6,7 @@ import { messages } from "../../../i18n/index.js";
 import { canAdmin, useCurrentOrg } from "../../../lib/active-org.js";
 import { DeleteSiteSection } from "../../../features/settings/site/delete-site.js";
 import { GeneralSection } from "../../../features/settings/site/general.js";
-import { LinkCodeSection } from "../../../features/settings/site/link-code.js";
-import { LinkDomainSection } from "../../../features/settings/site/link-domain.js";
+import { ShortLinksSection } from "../../../features/settings/site/short-links.js";
 
 const m = messages({
   "zh-TW": { title: "一般", description: "{site}的資料、短連結代碼與自訂網域，以及刪除網站。" },
@@ -33,8 +32,7 @@ function General() {
     <>
       <SettingsPaneHeader title={m("title")} description={m("description", { site: site.name })} />
       <GeneralSection key={site.id} site={site} editable={editable} />
-      <LinkCodeSection key={`links-${site.id}`} site={site} editable={editable} />
-      <LinkDomainSection key={`link-domain-${site.id}`} site={site} editable={editable} />
+      <ShortLinksSection key={`links-${site.id}`} site={site} editable={editable} />
       <DeleteSiteSection site={site} isOwner={role === "owner"} />
     </>
   );

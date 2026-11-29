@@ -106,7 +106,10 @@ export const linkDomainActions = {
         await addLinkDomain(ctx.db, platform(), { scope, siteId: ctx.site.id }, parsed.hostname, ctx.signal);
       } catch (error) {
         if (error instanceof HostnameRefused) throw new ActionError("invalid_input", t("refused", { reason: error.message }));
-        if (error instanceof HostnamesUnavailable) throw new ActionError("internal", t("unavailable"));
+        if (error instanceof HostnamesUnavailable) {
+          console.error(JSON.stringify({ event: "link_domain_unavailable", hostname: parsed.hostname, error: error.message }));
+          throw new ActionError("internal", t("unavailable"));
+        }
         throw error;
       }
       return stateOf(ctx);

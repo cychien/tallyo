@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { cloudflareHostnames, HostnameRefused, stateOf } from "./hostnames.js";
+import { cloudflareHostnames, HostnameRefused, HostnamesUnavailable, stateOf } from "./hostnames.js";
 
 /** The Cloudflare custom hostnames client against recorded API answers: what each call sends, and how Cloudflare's states read in Tallyo's terms. */
 const ZONE = "zone123";
@@ -51,12 +51,15 @@ describe("Cloudflare custom hostnames", () => {
     expect(calls[1]).toMatchObject({ method: "GET", url: `https://api.cloudflare.com/client/v4/zones/${ZONE}/custom_hostnames?hostname=go.brand.com` });
   });
 
-  test("a hostname Cloudflare rejects is refused with its words; an auth or server failure is an error", async () => {
+  test("a hostname Cloudflare rejects is refused with its words; an auth, server or zone setup failure is an error", async () => {
     await expect(recorder([[400, { success: false, errors: [{ code: 1411, message: "Hostname is a reserved domain." }] }]]).client.create("x.com")).rejects.toEqual(
       new HostnameRefused("Hostname is a reserved domain."),
     );
     await expect(recorder([[403, { success: false, errors: [{ code: 10000, message: "Authentication error" }] }]]).client.create("x.com")).rejects.not.toBeInstanceOf(HostnameRefused);
     await expect(recorder([[500, { success: false }]]).client.create("x.com")).rejects.toThrow("answered 500");
+    await expect(
+      recorder([[400, { success: false, errors: [{ message: "You must set up the Fallback Origin before adding a new Custom Hostname." }] }]]).client.create("x.com"),
+    ).rejects.toBeInstanceOf(HostnamesUnavailable);
   });
 
   test("a hostname gone from the zone reads as null, and deleting one that is gone succeeds", async () => {

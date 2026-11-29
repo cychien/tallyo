@@ -104,8 +104,11 @@ export function cloudflareHostnames(options: { readonly token: string; readonly 
         const existing = await find(hostname, signal);
         if (existing) return existing;
       }
+      const reason = body.errors?.map((error) => error.message).join("; ") ?? "";
+      // Cloudflare refuses every hostname with a 4xx while the zone itself is set up wrong; that is ours to fix, not the customer's.
+      if (/fallback origin/i.test(reason)) throw new HostnamesUnavailable(reason);
       if (status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 429) {
-        throw new HostnameRefused(body.errors?.map((error) => error.message).join("; ") || `Cloudflare answered ${status}`);
+        throw new HostnameRefused(reason || `Cloudflare answered ${status}`);
       }
       throw failure(status, body);
     },
