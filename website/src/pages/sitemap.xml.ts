@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 
 import { HTML_LANG, LOCALES } from "../../../i18n/index.js";
 import { allArticles } from "../lib/articles";
-import { articlePath } from "../lib/blog";
+import { articlePath, GROWTH_LOCALES, sectionPath } from "../lib/blog";
 import { localePath } from "../lib/i18n";
 import { LIVE_PAGE_PATHS } from "../lib/links";
 
@@ -16,14 +16,15 @@ interface SitemapPage {
 async function sitemapPages(): Promise<SitemapPage[]> {
   const everyLanguage = (path: string) => LOCALES.map((locale) => [locale, localePath(path, locale)] as const);
   const articles = await allArticles();
-  const slugs = [...new Set(articles.map((article) => article.slug))];
+  const pages = [...new Map(articles.map((article) => [`${article.section}/${article.slug}`, article])).values()];
   return [
     { paths: everyLanguage("/") },
     ...LIVE_PAGE_PATHS.map((path) => ({ paths: everyLanguage(path) })),
-    ...slugs.map((slug) => {
-      const translations = articles.filter((article) => article.slug === slug);
+    ...(GROWTH_LOCALES.length > 0 ? [{ paths: GROWTH_LOCALES.map((locale) => [locale, sectionPath("growth", locale)] as const) }] : []),
+    ...pages.map(({ section, slug }) => {
+      const translations = articles.filter((article) => article.section === section && article.slug === slug);
       return {
-        paths: translations.map((article) => [article.locale, articlePath(slug, article.locale)] as const),
+        paths: translations.map((article) => [article.locale, articlePath(slug, article.locale, section)] as const),
         lastModified: new Date(Math.max(...translations.map((article) => article.data.updatedAt.getTime()))),
       };
     }),

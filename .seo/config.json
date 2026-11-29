@@ -1,0 +1,18 @@
+{
+ "site": "https://gettallyo.com",
+ "location_code": 2158,
+ "language_code": "zh-TW",
+ "device": "desktop",
+ "created_at": "2026-11-29T12:23:49+00:00",
+ "gsc_property": "sc-domain:gettallyo.com",
+ "google_ads": {
+  "customer_id": "6204285554",
+  "market": {
+   "location_code": 2158,
+   "language_code": "zh-TW"
+  },
+  "language_id": "1018",
+  "location_name": "Taiwan",
+  "currency_code": "TWD"
+ }
+}

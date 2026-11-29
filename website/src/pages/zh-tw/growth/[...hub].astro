@@ -1,0 +1,9 @@
+---
+import GrowthIndex from "../../../components/growth/GrowthIndex.astro";
+import { GROWTH_LOCALES } from "../../../lib/blog";
+
+/** The hub exists only in the languages Growth 101 is written in. */
+export const getStaticPaths = () => (GROWTH_LOCALES.includes("zh-TW") ? [{ params: { hub: undefined } }] : []);
+---
+
+<GrowthIndex />

@@ -3,8 +3,13 @@ import mark from "../../../src/assets/brand/mark.webp";
 import wordmark from "../../../src/assets/brand/wordmark.svg";
 import { linksFor, type PageLink } from "../lib/links";
 import { HTML_LANG, LOCALE_NAMES, LOCALES } from "../../../i18n/index.js";
-import { defineMessages, localeOf, translatedPath } from "../lib/i18n";
+import { defineMessages, localeOf, switchedPath, type Translations } from "../lib/i18n";
 
+interface Props {
+  translations?: Translations;
+}
+
+const { translations } = Astro.props;
 const locale = localeOf(Astro);
 const links = linksFor(locale);
 const t = defineMessages({
@@ -32,7 +37,7 @@ const current = (link: PageLink) => (link.href === here ? "page" : undefined);
       ))}
     </ul>
   </nav>
-  <div class="end"><div class="langmenu" data-langmenu><button class="lbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" aria-label={t("language")} title={t("language")}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.38h4.5M17 8.38h-2.5m-3 0h3m-3 0V7m3 1.38c-.53 1.89-1.63 3.67-2.89 5.24M8.39 17c1.02-.94 2.17-2.09 3.22-3.38m0 0c-.65-.76-1.55-1.97-1.8-2.53m1.8 2.53 1.93 2.01"/><path d="M2.5 12c0-4.48 0-6.72 1.39-8.11S7.52 2.5 12 2.5s6.72 0 8.11 1.39S21.5 7.52 21.5 12s0 6.72-1.39 8.11S16.48 21.5 12 21.5s-6.72 0-8.11-1.39S2.5 16.48 2.5 12z"/></svg></button><div class="lpop" id="lang-menu" role="menu" aria-label={t("language")} hidden>{LOCALES.map((option) => <a role="menuitemradio" aria-checked={option === locale ? "true" : "false"} tabindex="-1" href={translatedPath(Astro.url.pathname, option)} hreflang={HTML_LANG[option]} lang={HTML_LANG[option]} data-locale={option}>{LOCALE_NAMES[option]}{option === locale ? <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> : null}</a>)}</div></div><a class="btn ghost" href={links.signIn}>{t("signIn")}</a><a class="btn pri" href={links.signUp} data-track="trial_click" data-track-location="nav">{t("trial")}</a><button class="burger" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label={t("menu")} data-burger><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="end"><div class="langmenu" data-langmenu><button class="lbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="lang-menu" aria-label={t("language")} title={t("language")}><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.38h4.5M17 8.38h-2.5m-3 0h3m-3 0V7m3 1.38c-.53 1.89-1.63 3.67-2.89 5.24M8.39 17c1.02-.94 2.17-2.09 3.22-3.38m0 0c-.65-.76-1.55-1.97-1.8-2.53m1.8 2.53 1.93 2.01"/><path d="M2.5 12c0-4.48 0-6.72 1.39-8.11S7.52 2.5 12 2.5s6.72 0 8.11 1.39S21.5 7.52 21.5 12s0 6.72-1.39 8.11S16.48 21.5 12 21.5s-6.72 0-8.11-1.39S2.5 16.48 2.5 12z"/></svg></button><div class="lpop" id="lang-menu" role="menu" aria-label={t("language")} hidden>{LOCALES.map((option) => <a role="menuitemradio" aria-checked={option === locale ? "true" : "false"} tabindex="-1" href={switchedPath(Astro.url.pathname, option, translations)} hreflang={HTML_LANG[option]} lang={HTML_LANG[option]} data-locale={option}>{LOCALE_NAMES[option]}{option === locale ? <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> : null}</a>)}</div></div><a class="btn ghost" href={links.signIn}>{t("signIn")}</a><a class="btn pri" href={links.signUp} data-track="trial_click" data-track-location="nav">{t("trial")}</a><button class="burger" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label={t("menu")} data-burger><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 </header>
 <nav class="mobile" id="mobile-menu" aria-label={t("main")} hidden>
   {links.menu.map((group) => (

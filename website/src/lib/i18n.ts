@@ -1,4 +1,4 @@
-import { defineMessages, isLocale, type Locale, LOCALE_PARAM } from "../../../i18n/index.js";
+import { defineMessages, isLocale, type Locale, LOCALE_PARAM, LOCALES } from "../../../i18n/index.js";
 
 export { defineMessages, type Locale };
 
@@ -21,6 +21,18 @@ export function localePath(path: string, locale: Locale): string {
 export function translatedPath(pathname: string, to: Locale): string {
   const bare = pathname.replace(PREFIXED, "") || "/";
   return localePath(bare, to);
+}
+
+/** The languages a page is written in, each with its address; a page without one exists in every language. */
+export type Translations = Partial<Readonly<Record<Locale, string>>>;
+
+export function pageTranslations(pathname: string, translations?: Translations): Translations {
+  return translations ?? Object.fromEntries(LOCALES.map((locale) => [locale, translatedPath(pathname, locale)]));
+}
+
+/** Where switching to another language takes a reader: this page in it, else that language's home. */
+export function switchedPath(pathname: string, to: Locale, translations?: Translations): string {
+  return pageTranslations(pathname, translations)[to] ?? localePath("/", to);
 }
 
 /** A link into the app that says which language the visitor was reading, so the app opens in it. */

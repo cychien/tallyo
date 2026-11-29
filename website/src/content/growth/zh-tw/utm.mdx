@@ -1,0 +1,164 @@
+---
+title: UTM 是什麼？參數意思、命名表與 UTM 產生器教學
+headline: UTM 是什麼？參數意思、命名表與 UTM 產生器教學
+description: UTM 是加在網址後面的追蹤參數，讓你分出流量和訂單來自 LINE、IG、網紅還是廣告。5 個參數、台灣管道命名表、發送前檢查，附免費 UTM 產生器。
+publishedAt: 2026-11-29
+updatedAt: 2026-11-29
+---
+
+**UTM 是加在網址問號後面的一組追蹤參數，用來告訴網站分析工具：這位訪客是從哪個平台、哪種管道、哪一檔活動點進來的。** 它不會改變頁面內容，訪客看到的網頁一模一樣；差別只在報表上，你終於分得出 LINE 群發、IG 限動和網紅貼文，各自帶來多少流量和訂單。
+
+<Note label="先說重點">
+
+- UTM 全名是 Urchin Tracking Module，只是一段文字，免費，GA4、Tallyo 這類分析工具都讀得懂。
+- utm_source、utm_medium、utm_campaign 三個一定要填。
+- 一律小寫、一個平台只用一種寫法、medium 用分析工具認得的字，報表才不會亂掉。
+- 想直接做一條：往下到 [UTM 產生器](#直接產生-utm-連結)，它會即時告訴你這條連結會被歸到哪個管道。
+
+</Note>
+
+## UTM 是什麼？
+
+UTM 的名字來自 Google Analytics 的前身 Urchin，這組參數的寫法一直沿用到今天。做法很單純：在你要發出去的網址後面，加上一個問號，再接上幾段「名稱=值」，段和段之間用 & 連起來。
+
+<UtmAnatomy />
+
+訪客點了這條連結，打開的還是同一個活動頁。分析工具讀到問號後面那串字，就把這次造訪記成「從 LINE 來、社群管道、冬季特賣這檔活動、12 月 1 日那則群發」。
+
+你可以把它想成貼在連結上的一張標籤：標籤不會讓更多人點，也不會改變頁面，只負責在訪客進站時說出「我是從哪裡來的」。也因為它只記得這一次點的連結，所以每個想分開看成效的地方，都要給一條自己的連結。
+
+## 沒加 UTM 會怎樣？為什麼 LINE、IG 來的人常被算成「直接」
+
+沒有 UTM 時，分析工具只能看瀏覽器帶來的「上一頁網址」來猜來源。問題是很多台灣常用的推廣方式，根本不會帶上一頁，或只帶一個很籠統的網域：
+
+| 推廣方式 | 沒加 UTM 時常見的結果 |
+| --- | --- |
+| LINE 官方帳號訊息、群組轉傳 | LINE 用 App 內建的瀏覽器打開連結，常常不帶上一頁網址，被算成直接流量 |
+| IG 限時動態、個人簡介連結 | 一樣在 App 內建瀏覽器打開，常變成直接流量，就算有來源也分不出是限動還是簡介 |
+| FB 粉專貼文和 FB 廣告 | 都只看得到 facebook.com，分不出免費貼文和付費廣告 |
+| 網紅、團購主的貼文 | 五位網紅都記成 instagram.com，混在同一列 |
+| 電子報 | 收件人用的信箱 App 不一定會帶上一頁網址，沒帶到就算直接流量 |
+| 傳單、包裝上的 QR code | 手機相機掃完直接開網頁，沒有上一頁，算直接流量 |
+
+結果就是報表上一大片「直接流量」，加上幾列籠統的社群網站，你看得到業績，卻說不出是哪一招帶來的。
+
+Tallyo 會從 LINE、Facebook、Instagram 的 App 內建瀏覽器認出平台，把這些造訪歸到 Organic Social，不會全部掉進直接流量。但它也只能知道「從 LINE 來」，不知道是哪一則群發、哪一檔活動。要分到活動和素材，還是得在連結上加 UTM。
+
+## UTM 有哪 5 個參數？哪些一定要填
+
+常用的 UTM 參數有 5 個，前 3 個一定要填；少了任何一個，報表上對應的欄位就會顯示 (not set)。
+
+| 參數 | 回答的問題 | 例子 | 要不要填 |
+| --- | --- | --- | --- |
+| `utm_source` | 誰把人送來：哪個平台、網站或名單 | `line`、`instagram`、`newsletter` | 必填 |
+| `utm_medium` | 用什麼方式送來：哪一種管道 | `social`、`paid_social`、`email` | 必填 |
+| `utm_campaign` | 哪一檔活動 | `winter_sale`、`double11` | 必填 |
+| `utm_content` | 同一檔活動裡的哪一則素材、哪個位置 | `story_1201`、`bio`、`mia_story` | 選填，建議填 |
+| `utm_term` | 付費搜尋買的關鍵字 | `linen_apron` | 選填，投關鍵字廣告才用 |
+
+最容易搞混的是 source 和 medium。**source 是「誰送來的」，medium 是「用什麼方式送來的」。** 同一個 Instagram，限時動態和廣告的 source 都是 `instagram`，medium 一個是 `social`、一個是 `paid_social`；分析工具就是靠 medium 分出免費和付費。
+
+GA4 另外還支援 `utm_id`（廣告活動 ID，匯入廣告成本時用）、`utm_source_platform`、`utm_creative_format` 和 `utm_marketing_tactic`，可以在 [Google 的說明頁](https://support.google.com/analytics/answer/10917952?hl=zh-Hant) 查到。一般品牌官網和電商，用上面 5 個就夠了。
+
+## 直接產生 UTM 連結
+
+參數懂了，就直接做一條。下面的產生器會邊打邊組出網址，提醒你大小寫和空格，並且算出這條連結會被歸到哪個管道。它用的是 Tallyo 收資料時真正在跑的分類程式，規則照 GA4 的預設管道群組，所以你在這裡看到的結果，就是報表上會出現的分類。
+
+<UtmBuilder />
+
+你也可以用 Google 的 [Campaign URL Builder](https://ga-dev-tools.google/campaign-url-builder/)，欄位是一樣的；差別在它不會告訴你連結最後會被歸到哪個管道。
+
+## 台灣常見管道怎麼命名？
+
+報表上「這條連結算哪個管道」，主要看 source 和 medium 的組合。下面是台灣品牌最常用的推廣方式，照著填就會歸到正確的管道；utm_campaign 填你的活動名稱，content 換成實際的日期或素材。
+
+| 推廣方式 | 會歸到的管道 | utm_source | utm_medium | utm_content 例子 |
+| --- | --- | --- | --- | --- |
+| LINE 官方帳號群發 | Organic Social | `line` | `social` | `broadcast_1201` |
+| LINE 圖文選單 | Organic Social | `line` | `social` | `rich_menu` |
+| Facebook 粉專貼文 | Organic Social | `facebook` | `social` | `post_1201` |
+| Facebook 廣告 | Paid Social | `facebook` | `paid_social` | `video_a` |
+| Instagram 廣告 | Paid Social | `instagram` | `paid_social` | `reels_a` |
+| Instagram 限時動態 | Organic Social | `instagram` | `social` | `story_1201` |
+| Instagram 個人簡介 | Organic Social | `instagram` | `social` | `bio` |
+| Threads 貼文 | Organic Social | `threads` | `social` | `post_1201` |
+| 網紅、團購主 | Organic Social | 發文的平台，如 `instagram` | `social` | `mia_story` |
+| 電子報 | Email | `newsletter` | `email` | `button_top` |
+| 簡訊 | SMS | `sms` | `sms` | `vip_1201` |
+| 傳單、包裝 QR code | Unassigned | `flyer` | `qr` | `store_1201` |
+
+幾個值得注意的地方：
+
+- **網紅放在 content，不放在 source。** source 留給平台，管道才會正確；每位網紅用自己的 content（例如 `mia_story`），同一檔活動裡就能比出誰帶來最多訂單。
+- **廣告的 medium 一定要帶 paid。** 寫成 `fb_ads` 這類自創的字，會被當成免費社群，和粉專貼文混在一起。
+- **QR code 落在 Unassigned 是正常的。** 預設管道裡沒有「實體」這一類，但只要看 utm_source 或 utm_medium，`flyer / qr` 還是分得清清楚楚。
+
+## 命名要守哪幾條規則？
+
+命名表是第一步，難的是半年後大家還照著寫。這幾條規則守住，報表就不會越來越亂：
+
+1. **一律小寫。** UTM 的值有分大小寫，`Facebook` 和 `facebook` 會變成兩個來源。
+2. **一個平台只用一種寫法。** 決定寫 `facebook` 就一直用它，不要這次 `fb`、下次 `facebook`。
+3. **medium 用分析工具認得的字。** 免費社群用 `social`，付費用 `paid_social` 或 `cpc` 這類含 cp、以 paid 開頭的字，電子報用 `email`。完整規則見 [GA4 預設管道群組說明](https://support.google.com/analytics/answer/9756891?hl=zh-Hant)。
+4. **不要用空格。** 空格在網址裡會變成 + 或 %20，用底線 `_` 或連字號 `-` 代替。
+5. **網站裡的連結不要加 UTM。** 訪客從 LINE 進站，再點了首頁上帶 UTM 的橫幅，這次造訪的來源就會被橫幅蓋掉，LINE 的功勞也跟著不見。UTM 只加在發到站外的連結上。
+6. **不要放個人資料。** 姓名、Email、電話不要寫進參數，網址會留在報表、瀏覽紀錄和別人的轉傳裡。
+7. **留一份全團隊共用的紀錄。** 用一張試算表記下每條連結的日期、管道和完整網址，下一檔活動照著延用。
+
+
+如果不想自己維護試算表，Tallyo 的 UTM 產生器會把值自動轉成小寫、空格換成底線，並在每個欄位提示團隊用過的寫法，大家用的就是同一份命名。
+
+<Shot of="utm/builder" alt="Tallyo UTM 產生器：在 utm_source 欄位提示團隊用過的 instagram、line、newsletter，下方的儲存的網址列出每條連結的來源、媒介、活動與內容">在 utm_source 欄位一點開，就列出團隊用過的寫法；每條複製過的連結都留在下方「儲存的網址」，大家照同一份命名（示範帳號的模擬資料，非真實客戶）。</Shot>
+
+## 發出去之前怎麼檢查？
+
+連結一旦發出去，LINE 群發收不回來、傳單也重印不了。每條連結發出去之前，花一分鐘做這四件事：
+
+1. **用無痕視窗點一次。** 確認打開的是對的頁面，而且網址列上的 UTM 還在；有些網站轉址時會把問號後面的參數弄掉。
+2. **轉成短網址的話，也點一次。** 確認轉過去之後參數還在。Tallyo 的短連結會帶著完整的 UTM 轉到目的地。
+3. **QR code 要用帶 UTM 的網址產生，印之前實際掃一次。** 用首頁網址做 QR code，掃進來的人一樣會變成直接流量。
+4. **打開分析工具的即時報表。** 確認看得到剛剛那次造訪，來源和活動都對。
+
+## 發出去之後去哪裡看成效？
+
+**在 GA4：** 到「報表」→「獲客」→「流量開發」，把表格的維度換成「工作階段來源/媒介」或「工作階段廣告活動」，就能看到每組 UTM 帶來的工作階段和重要事件。如果你覺得 GA4 的報表太難找，可以參考這篇 [GA4 替代方案比較](/zh-tw/blog/google-analytics-alternatives/)。
+
+**在 Tallyo：** 到「來源分析」，把分組依據換成 utm_campaign，再把指標切到營收：哪一檔活動賣得最好、和前一期比是升是降，一眼就看得出來。
+
+<Shot of="utm/campaign-sources" alt="Tallyo 來源分析：依 utm_campaign 分組、指標切到營收，列出沒有 UTM 的造訪以及 double11、line_oa_weekly、edm_202611 等活動各自帶來的營收">在 Tallyo 的來源分析依 utm_campaign 分組、把指標切到營收，每檔活動帶來多少營收一目了然；第一列「(無)」是沒有帶 UTM 的造訪（Demo 的模擬數據）。</Shot>
+
+分組依據也可以換成 utm_source、utm_medium 或 utm_content，比較同一檔活動裡每位網紅帶來的營收。
+
+想再多給每位網紅一個 QR code，可以在 Tallyo 的 UTM 產生器切到「短連結」：它會建立一條帶著同一組 UTM 的短網址，附 QR code，來源分析也能直接依短連結分組，看每條連結各帶來幾筆訂單。content 和短連結可以並用：content 讓任何分析工具都分得出網紅，短連結則讓貼文和實體素材更好用。
+
+想先看看實際操作，可以打開 [Tallyo 的公開 Demo](https://app.gettallyo.com/demo?lang=zh-TW)，不用註冊就能在來源分析切換這些分組。
+
+## 常見問題
+
+### UTM 是什麼的縮寫？
+
+Urchin Tracking Module。Urchin 是 Google Analytics 的前身，這組參數的名稱從那時沿用到現在。
+
+### UTM 要錢嗎？
+
+不用。UTM 只是網址後面的一段文字，誰都可以加，GA4、Tallyo 這類分析工具都讀得懂。要付費的是讀取它的分析工具，不是 UTM 本身。
+
+### 加了 UTM 會影響 SEO 嗎？
+
+不會。只要你的頁面設好 canonical，Google 會把帶 UTM 和不帶 UTM 的網址視為同一頁，詳見 [Google 對重複網址的說明](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls?hl=zh-tw)。真正要避免的是在網站裡的連結加 UTM，那會蓋掉訪客原本的來源。
+
+### UTM 的大小寫有差嗎？
+
+有。`Facebook` 和 `facebook` 在報表上會變成兩列，所以統一用小寫最保險。
+
+### 短網址會保留 UTM 嗎？
+
+要看短網址服務和它的轉址設定，所以發出去之前一定要自己點一次，確認網址列上的 UTM 還在。Tallyo 的短連結會帶著完整的 UTM 轉到目的地，而且每條短連結帶來的訂單分開算。
+
+### ChatGPT 帶來的流量也要自己加 UTM 嗎？
+
+不需要。那些連結出現在 AI 的回答裡，不是你發出去的。Tallyo 會依上一頁網址或連結上的 utm_source，把從 ChatGPT、Perplexity、Claude、Gemini 這類 AI 工具點進來的訪客，歸到獨立的 AI 管道。
+
+---
+
+UTM 是成效追蹤的第一步：連結貼對了，報表才答得出「哪個管道最值得繼續投」。如果你想讓整個團隊共用同一份 UTM、用短連結追蹤每位網紅，並直接看到每檔活動帶來的營收，可以 [免費開始使用 Tallyo](https://app.gettallyo.com/sign-up?lang=zh-TW)。Free 方案每月 1 萬個事件，註冊後先免費試用 Growth 方案 14 天，不用信用卡（2026 年 11 月 29 日查詢），詳見 [價格方案](/zh-tw/pricing/)。

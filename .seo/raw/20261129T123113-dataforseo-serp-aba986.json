@@ -1,0 +1,1603 @@
+{
+ "source": "dataforseo",
+ "operation": "serp",
+ "fetched_at": "2026-11-29T12:31:13+00:00",
+ "market": {
+  "location_code": 2158,
+  "language_code": "zh-TW"
+ },
+ "budget": "20261129T122911",
+ "meta": {},
+ "calls": [
+  {
+   "endpoint": "serp/google/organic/live/advanced",
+   "request": {
+    "location_code": 2158,
+    "language_code": "zh-TW",
+    "keyword": "utm",
+    "depth": 10,
+    "device": "desktop",
+    "resolve_goto_urls": true
+   },
+   "response": {
+    "version": "0.1.20261117",
+    "status_code": 20000,
+    "status_message": "Ok.",
+    "time": "46.1475 sec.",
+    "cost": 0.002,
+    "tasks_count": 1,
+    "tasks_error": 0,
+    "tasks": [
+     {
+      "id": "11291230-3311-0139-0000-64a4e40a3f03",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "time": "45.9207 sec.",
+      "cost": 0.002,
+      "result_count": 1,
+      "path": [
+       "v3",
+       "serp",
+       "google",
+       "organic",
+       "live",
+       "advanced"
+      ],
+      "data": {
+       "api": "serp",
+       "function": "live",
+       "se": "google",
+       "se_type": "organic",
+       "location_code": 2158,
+       "language_code": "zh-TW",
+       "keyword": "utm",
+       "depth": 10,
+       "device": "desktop",
+       "resolve_goto_urls": true,
+       "os": "windows"
+      },
+      "result": [
+       {
+        "keyword": "utm",
+        "type": "organic",
+        "se_domain": "google.com",
+        "location_code": 2158,
+        "language_code": "zh-TW",
+        "check_url": "https://www.google.com/search?q=utm&hl=zh-TW&gl=TW&ie=UTF-8&uule=w+CAIQIFISCS9XB1wG8240EWlUnL8E8BHn",
+        "datetime": "2026-11-29 12:30:58 +00:00",
+        "spell": null,
+        "refinement_chips": null,
+        "item_types": [
+         "ai_overview",
+         "organic",
+         "people_also_ask",
+         "video"
+        ],
+        "se_results_count": 66,
+        "pages_count": 1,
+        "items_count": 11,
+        "items": [
+         {
+          "type": "ai_overview",
+          "rank_group": 1,
+          "rank_absolute": 1,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[1]/div[2]/div[1]/div[1]/div[1]/div[1]/div[1]",
+          "asynchronous_ai_overview": false,
+          "markdown": "**UTM** 在不同領域有幾種常見含義，最常指的是**行銷追蹤參數** ，此外也包含 **Mac 虛擬機軟體**、**資安設備** 與**大學名稱**：\n\n1. **行銷流量追蹤參數（Urchin Tracking Module）** \n\t- 加在網址後方（以 `?` 開始、用 `&` 連接）的參數，用來在 GA4 等分析工具中追蹤流量來源與行銷活動成效。\n\t- **常見參數**：`utm_source` （來源）、`utm_medium` （媒介）、`utm_campaign` （活動名稱）、`utm_content` （素材／位置）、`utm_term` （關鍵字）。可參考 [犬哥網站](https://frankknow.com/what-is-utm/) 的完整說明。[[1]](https://frankknow.com/what-is-utm/)[[2]](https://luke.cafe/blog/what-is-utm-parameters)[[3]](https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM)\n2. **Mac 虛擬機軟體** \n\t- 免費開源的虛擬機工具，可在 Apple Silicon 等裝置上執行 Windows、Linux 或其他架構作業系統，詳見 [UTM](https://getutm.app/) 官方網站。[[1]](https://getutm.app/)[[2]](https://free.com.tw/utm/)\n3. **統一威脅管理（Unified Threat Management）** \n\t- 網路資安技術，將防火牆、防毒、入侵防禦、網址過濾等多項安全功能整合於單一設備或平台管理。[[1]](https://www.fortinet.com/tw/resources/cyberglossary/unified-threat-management)[[2]](https://www.checkpoint.com/tw/cyber-hub/network-security/what-is-unified-threat-management-utm/)\n4. **馬來西亞理工大學（Universiti Teknologi Malaysia）** \n\t- 馬來西亞的公立研究型大學。[[1]](https://www.nthuwise.com.tw/ertss/UTM/)\n\n你想深入了解哪一個 **UTM** ？如果是**行銷追蹤參數** ，可以告訴我你的**推廣管道** 或**活動名稱** ，我能幫你組出對應的 UTM 網址與命名規範。",
+          "items": [
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": null,
+            "text": "UTM 在不同領域有幾種常見含義，最常指的是 行銷追蹤參數 ，此外也包含 Mac 虛擬機軟體 、 資安設備 與 大學名稱 ：",
+            "markdown": "**UTM** 在不同領域有幾種常見含義，最常指的是**行銷追蹤參數** ，此外也包含 **Mac 虛擬機軟體**、**資安設備** 與**大學名稱**：",
+            "links": null,
+            "images": null,
+            "references": null
+           },
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": null,
+            "text": "行銷流量追蹤參數（Urchin Tracking Module） 加在網址後方（以 ? 開始、用 & 連接）的參數，用來在 GA4 等分析工具中追蹤流量來源與行銷活動成效。 常見參數 ： utm_source （來源）、 utm_medium （媒介）、 utm_campaign （活動名稱）、 utm_content （素材／位置）、 utm_term （關鍵字）。可參考 犬哥網站 的完整說明。 Mac 虛擬機軟體 免費開源的虛擬機工具，可在 Apple Silicon 等裝置上執行 Windows、Linux 或其他架構作業系統，詳見 UTM 官方網站。 統一威脅管理（Unified Threat Management） 網路資安技術，將防火牆、防毒、入侵防禦、網址過濾等多項安全功能整合於單一設備或平台管理。 馬來西亞理工大學（Universiti Teknologi Malaysia） 馬來西亞的公立研究型大學。",
+            "markdown": "1. **行銷流量追蹤參數（Urchin Tracking Module）** \n\t- 加在網址後方（以 `?` 開始、用 `&` 連接）的參數，用來在 GA4 等分析工具中追蹤流量來源與行銷活動成效。\n\t- **常見參數**：`utm_source` （來源）、`utm_medium` （媒介）、`utm_campaign` （活動名稱）、`utm_content` （素材／位置）、`utm_term` （關鍵字）。可參考 [犬哥網站](https://frankknow.com/what-is-utm/) 的完整說明。[[1]](https://frankknow.com/what-is-utm/)[[2]](https://luke.cafe/blog/what-is-utm-parameters)[[3]](https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM)\n2. **Mac 虛擬機軟體** \n\t- 免費開源的虛擬機工具，可在 Apple Silicon 等裝置上執行 Windows、Linux 或其他架構作業系統，詳見 [UTM](https://getutm.app/) 官方網站。[[1]](https://getutm.app/)[[2]](https://free.com.tw/utm/)\n3. **統一威脅管理（Unified Threat Management）** \n\t- 網路資安技術，將防火牆、防毒、入侵防禦、網址過濾等多項安全功能整合於單一設備或平台管理。[[1]](https://www.fortinet.com/tw/resources/cyberglossary/unified-threat-management)[[2]](https://www.checkpoint.com/tw/cyber-hub/network-security/what-is-unified-threat-management-utm/)\n4. **馬來西亞理工大學（Universiti Teknologi Malaysia）** \n\t- 馬來西亞的公立研究型大學。[[1]](https://www.nthuwise.com.tw/ertss/UTM/)",
+            "links": [
+             {
+              "type": "link_element",
+              "title": "犬哥網站",
+              "description": null,
+              "url": "https://frankknow.com/what-is-utm/",
+              "domain": "frankknow.com"
+             },
+             {
+              "type": "link_element",
+              "title": "UTM",
+              "description": null,
+              "url": "https://getutm.app/",
+              "domain": "getutm.app"
+             }
+            ],
+            "images": null,
+            "references": [
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "犬哥網站",
+              "domain": "frankknow.com",
+              "url": "https://frankknow.com/what-is-utm/",
+              "title": "UTM 是什麼？怎麼追蹤成效？從定義到實際應用，1 篇就搞懂！ | 犬哥網站",
+              "text": "UTM（Urchin Tracking Module）：加在網址後面的參數，用來追蹤網站流量的來源與成效，協助分辨不同管道流量來源，避免被歸類成「Direct」或無法比較素材。 5大參數：utm_source（來源，必填）、utm_medium（媒介，必填）、..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "luke.cafe",
+              "domain": "luke.cafe",
+              "url": "https://luke.cafe/blog/what-is-utm-parameters",
+              "title": "UTM 是什麼？UTM 參數設定教學＋命名規範範例表（可直接套用）",
+              "text": "UTM 是什麼？ UTM 參數設定教學＋命名規範範例表（可直接套用） ... UTM 是什麼？ UTM 參數設定教學＋命名規範範例表（可直接套用） * UTM 是什麼？ 為什麼需要它？ * UTM 有哪幾個參數？ * UTM 網址怎麼組？ * utm_medi..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "AsiaPac Net Media",
+              "domain": "www.asiapacdigital.com",
+              "url": "https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM",
+              "title": "UTM是什麼？怎麼用？一文看懂UTM GA4設定教學、產生器及數據分析",
+              "text": "UTM是附加在網址後方的追蹤參數，通常以「?」與「&」串接，不會改變網頁內容，而是提供流量來源與行銷活動等資訊。當使用者點擊帶有UTM的連結進入網站，GA4等分析工具就能依據參數辨識流量來源、媒介與活動。 對行銷人員而言，UTM能協助區分不同管道的流量與成效，..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "getutm.app",
+              "domain": "getutm.app",
+              "url": "https://getutm.app/",
+              "title": "UTM | Virtual machines on Apple devices",
+              "text": "UTM uses Apple's Hypervisor framework to run ARM64 operating systems on Apple Silicon at near native speed. Slower emulation cover..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "免費資源網",
+              "domain": "free.com.tw",
+              "url": "https://free.com.tw/utm/",
+              "title": "UTM Mac 虛擬機教學：免費下載，在Apple 晶片安裝Windows",
+              "text": "效能方面，UTM 適合文書處理、跑一些只有Windows 的小工具或做測試，但因為是虛擬化、且免費版沒有專業級的圖形加速，遇到3D 遊戲、影音剪輯等吃資源的工作會明顯比不上付費的Parallels Desktop。 想輕量免費地在Mac 上用Windows，U..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "Fortinet",
+              "domain": "www.fortinet.com",
+              "url": "https://www.fortinet.com/tw/resources/cyberglossary/unified-threat-management",
+              "title": "什麼是統一威脅管理(UTM)？ - Fortinet",
+              "text": "統一威脅管理(UTM)，是指將多個安全功能或服務結合到網路中單一裝置的技術。使用UTM，網路的使用者可獲得多種不同功能的保護，包括防毒、内容篩選、電子郵件和網站過濾、反垃圾郵件等。 UTM 可讓組織將其IT 安全服務整合到單一裝置中，進而簡化網路保護。因此，企..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "Check Point Software",
+              "domain": "www.checkpoint.com",
+              "url": "https://www.checkpoint.com/tw/cyber-hub/network-security/what-is-unified-threat-management-utm/",
+              "title": "什麼是統一威脅管理 (UTM)？ - Check Point軟體",
+              "text": "統一威脅管理 (UTM)：將多個安全功能整合到一個設備中，消除獨立產品需求，簡化安全性可見性和管理，加速威脅偵測與回應，降低總擁有成本 (TCO)。 運作方式：部署於網路外圍掃描進出資料，使用深度資料包偵測 (DPI) 識別威脅與封鎖網站，提供單一儀表板管理。..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "www.nthuwise.com.tw",
+              "domain": "www.nthuwise.com.tw",
+              "url": "https://www.nthuwise.com.tw/ertss/UTM/",
+              "title": "UTM",
+              "text": "馬來西亞理工大學（UTM）的前身為成立於1904年的科技學校，至1972年才正式轉型為大學，目前為馬來西亞相當頂尖的研究型公立大學，現有學生16,000人，研究生比例26%，教師人數則為2,300人，其中有256人為國際籍教師。"
+             }
+            ]
+           },
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": null,
+            "text": "你想深入了解哪一個 UTM ？如果是 行銷追蹤參數 ，可以告訴我你的 推廣管道 或 活動名稱 ，我能幫你組出對應的 UTM 網址與命名規範。",
+            "markdown": "你想深入了解哪一個 **UTM** ？如果是**行銷追蹤參數** ，可以告訴我你的**推廣管道** 或**活動名稱** ，我能幫你組出對應的 UTM 網址與命名規範。",
+            "links": null,
+            "images": null,
+            "references": null
+           }
+          ],
+          "references": [
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "getutm.app",
+            "domain": "getutm.app",
+            "url": "https://getutm.app/",
+            "title": "UTM | Virtual machines on Apple devices",
+            "text": "UTM uses Apple's Hypervisor framework to run ARM64 operating systems on Apple Silicon at near native speed. Slower emulation covers Intel x86/x64 on Apple Silicon"
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "犬哥網站",
+            "domain": "frankknow.com",
+            "url": "https://frankknow.com/what-is-utm/",
+            "title": "UTM 是什麼？怎麼追蹤成效？從定義到實際應用，1 篇就搞懂！ | 犬哥網站",
+            "text": "UTM（Urchin Tracking Module）：加在網址後面的參數，用來追蹤網站流量的來源與成效，協助分辨不同管道流量來源，避免被歸類成「Direct」或無法比較素材。 5大參數：utm_source（來源，必填）、utm_medium（媒介，必填）、..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "luke.cafe",
+            "domain": "luke.cafe",
+            "url": "https://luke.cafe/blog/what-is-utm-parameters",
+            "title": "UTM 是什麼？UTM 參數設定教學＋命名規範範例表（可直接套用）",
+            "text": "UTM 是什麼？ UTM 參數設定教學＋命名規範範例表（可直接套用） ... UTM 是什麼？ UTM 參數設定教學＋命名規範範例表（可直接套用） * UTM 是什麼？ 為什麼需要它？ * UTM 有哪幾個參數？ * UTM 網址怎麼組？ * utm_medi..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "AsiaPac Net Media",
+            "domain": "www.asiapacdigital.com",
+            "url": "https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM",
+            "title": "UTM是什麼？怎麼用？一文看懂UTM GA4設定教學、產生器及數據分析",
+            "text": "UTM是附加在網址後方的追蹤參數，通常以「?」與「&」串接，不會改變網頁內容，而是提供流量來源與行銷活動等資訊。當使用者點擊帶有UTM的連結進入網站，GA4等分析工具就能依據參數辨識流量來源、媒介與活動。 對行銷人員而言，UTM能協助區分不同管道的流量與成效，..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "免費資源網",
+            "domain": "free.com.tw",
+            "url": "https://free.com.tw/utm/",
+            "title": "UTM Mac 虛擬機教學：免費下載，在Apple 晶片安裝Windows",
+            "text": "效能方面，UTM 適合文書處理、跑一些只有Windows 的小工具或做測試，但因為是虛擬化、且免費版沒有專業級的圖形加速，遇到3D 遊戲、影音剪輯等吃資源的工作會明顯比不上付費的Parallels Desktop。 想輕量免費地在Mac 上用Windows，U..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "Fortinet",
+            "domain": "www.fortinet.com",
+            "url": "https://www.fortinet.com/tw/resources/cyberglossary/unified-threat-management",
+            "title": "什麼是統一威脅管理(UTM)？ - Fortinet",
+            "text": "統一威脅管理(UTM)，是指將多個安全功能或服務結合到網路中單一裝置的技術。使用UTM，網路的使用者可獲得多種不同功能的保護，包括防毒、内容篩選、電子郵件和網站過濾、反垃圾郵件等。 UTM 可讓組織將其IT 安全服務整合到單一裝置中，進而簡化網路保護。因此，企..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "Check Point Software",
+            "domain": "www.checkpoint.com",
+            "url": "https://www.checkpoint.com/tw/cyber-hub/network-security/what-is-unified-threat-management-utm/",
+            "title": "什麼是統一威脅管理 (UTM)？ - Check Point軟體",
+            "text": "統一威脅管理 (UTM)：將多個安全功能整合到一個設備中，消除獨立產品需求，簡化安全性可見性和管理，加速威脅偵測與回應，降低總擁有成本 (TCO)。 運作方式：部署於網路外圍掃描進出資料，使用深度資料包偵測 (DPI) 識別威脅與封鎖網站，提供單一儀表板管理。..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "www.nthuwise.com.tw",
+            "domain": "www.nthuwise.com.tw",
+            "url": "https://www.nthuwise.com.tw/ertss/UTM/",
+            "title": "UTM",
+            "text": "馬來西亞理工大學（UTM）的前身為成立於1904年的科技學校，至1972年才正式轉型為大學，目前為馬來西亞相當頂尖的研究型公立大學，現有學生16,000人，研究生比例26%，教師人數則為2,300人，其中有256人為國際籍教師。"
+           }
+          ],
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 1,
+          "rank_absolute": 2,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[3]/div[1]/div[1]",
+          "domain": "www.da-vinci.com.tw",
+          "title": "UTM是什麼？簡單看懂GA4流量！",
+          "url": "https://www.da-vinci.com.tw/tw/utm",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://www.da-vinci.com.tw › ... › SEO優化 › 網站分析",
+          "website_name": "達文西數位科技",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "2022年1月2日 — utm主要的目的就是讓使用者知道網站的流量從哪來 ，Google Analytics 4無法細部定義流量來源，透過utm就可以精準定義來源流量，可以清楚把每一個KOL、 ...",
+          "pre_snippet": "01/02/2022 00:00:00",
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "utm主要的目的就是讓使用者知道網站的流量從哪來"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2022-01-02 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 2,
+          "rank_absolute": 3,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[5]/div[1]/div[1]",
+          "domain": "site-now.app",
+          "title": "UTM 是什麼？5 個參數、轉址檢查與GA4 報表教學",
+          "url": "https://site-now.app/what-is-utm/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://site-now.app › what-is-utm",
+          "website_name": "秒站 x 即站力",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "2026年11月6日 — UTM 是加在行銷連結網址上的活動參數，用來標記流量來源、媒介和活動名稱。要用GA4 看資料，先確認最終到站頁保留這些參數，並且網站在適用的同意條件下 ...",
+          "pre_snippet": "11/06/2026 00:00:00",
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2026-11-06 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 3,
+          "rank_absolute": 4,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[7]/div[1]/div[1]",
+          "domain": "blog.shopline.hk",
+          "title": "【開網店教學】 UTM 是甚麼？5 分鐘學識解讀網店瀏覽量",
+          "url": "https://blog.shopline.hk/what-is-utm/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://blog.shopline.hk › what-is-utm",
+          "website_name": "shopline.hk",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "2021年10月29日 — UTM（全名為：Urchin Tracking Module）是Google Analytics （GA）提供給用家自行設定網站連結的標記，方便定義不同的瀏覽量來源。",
+          "pre_snippet": "10/29/2021 00:00:00",
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2021-10-29 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "people_also_ask",
+          "rank_group": 1,
+          "rank_absolute": 5,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[9]/div[1]/div[1]/div[1]",
+          "items": [
+           {
+            "type": "people_also_ask_element",
+            "title": "請問 UTM 是什麼的縮寫?",
+            "seed_question": null,
+            "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[9]/div[1]/div[1]/div[1]/div[1]/div[2]/div[1]",
+            "expanded_element": [
+             {
+              "type": "people_also_ask_ai_overview_expanded_element",
+              "items": null,
+              "references": null,
+              "asynchronous_ai_overview": true
+             }
+            ]
+           },
+           {
+            "type": "people_also_ask_element",
+            "title": "UTM 免費嗎？",
+            "seed_question": null,
+            "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[9]/div[1]/div[1]/div[1]/div[1]/div[2]/div[2]",
+            "expanded_element": [
+             {
+              "type": "people_also_ask_ai_overview_expanded_element",
+              "items": null,
+              "references": null,
+              "asynchronous_ai_overview": true
+             }
+            ]
+           },
+           {
+            "type": "people_also_ask_element",
+            "title": "UTM虛擬機好用嗎？",
+            "seed_question": null,
+            "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[9]/div[1]/div[1]/div[1]/div[1]/div[2]/div[3]",
+            "expanded_element": [
+             {
+              "type": "people_also_ask_ai_overview_expanded_element",
+              "items": null,
+              "references": null,
+              "asynchronous_ai_overview": true
+             }
+            ]
+           },
+           {
+            "type": "people_also_ask_element",
+            "title": "UTM是什麼大學？",
+            "seed_question": null,
+            "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[9]/div[1]/div[1]/div[1]/div[1]/div[2]/div[4]",
+            "expanded_element": [
+             {
+              "type": "people_also_ask_ai_overview_expanded_element",
+              "items": null,
+              "references": null,
+              "asynchronous_ai_overview": true
+             }
+            ]
+           }
+          ],
+          "rectangle": null
+         },
+         {
+          "type": "video",
+          "rank_group": 1,
+          "rank_absolute": 6,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[11]/div[1]",
+          "items": [
+           {
+            "type": "video_element",
+            "source": "YouTube · FriendStudio",
+            "title": "最全面解释UTM参数，UTM构建器如何使用",
+            "timestamp": "2025-09-17 00:00:00 +00:00",
+            "url": "https://www.youtube.com/watch?v=wfYYc8vEg78"
+           },
+           {
+            "type": "video_element",
+            "source": "YouTube · 六角學院",
+            "title": "第一堂：從網址UTM 偵測流量來源",
+            "timestamp": "2018-08-23 00:00:00 +00:00",
+            "url": "https://www.youtube.com/watch?v=NsHVZxlYWEo"
+           },
+           {
+            "type": "video_element",
+            "source": "YouTube · 眾至資訊ShareTech",
+            "title": "眾至UTM教學_1-5 設定語系",
+            "timestamp": "2014-12-16 00:00:00 +00:00",
+            "url": "https://www.youtube.com/watch?v=qY8JHA-SncY"
+           }
+          ],
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 4,
+          "rank_absolute": 7,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[13]/div[1]/div[1]",
+          "domain": "runningmatemarketing.com",
+          "title": "UTM 是什麼？UTM 管理表＋GA4 追蹤教學與線上課程 - 電商陪跑",
+          "url": "https://runningmatemarketing.com/courses/utm/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://runningmatemarketing.com › 課程專區",
+          "website_name": "runningmatemarketing.com",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "30 分鐘的精準工具課：學會UTM 寫法＋一張團隊級UTM 管理表，讓每一條撒出去的連結自己回報成效，全團隊追蹤不再打架。 錄播課・約30 分鐘・4 單元・附UTM 管理表範本 ...",
+          "pre_snippet": null,
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": null,
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 5,
+          "rank_absolute": 8,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[15]/div[1]/div[1]",
+          "domain": "s.ee",
+          "title": "什麼是UTM 追蹤連結？",
+          "url": "https://s.ee/blog/zh-TW/what-is-a-utm-tracking-link/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://s.ee › S.EE 部落格 › UTM 連結",
+          "website_name": "S.EE",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "2026年3月5日 — UTM 是Urchin Tracking Module 的縮寫，名稱來自Google 在2005 年收購的網站分析公司Urchin Software。Urchin 開發的參數格式成為活動追蹤的通用標準， ...",
+          "pre_snippet": "03/05/2026 00:00:00",
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM 是Urchin Tracking Module 的縮"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2026-03-05 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 6,
+          "rank_absolute": 9,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[17]/div[1]/div[1]",
+          "domain": "fatnerdstock.com",
+          "title": "UTM 是什麼？UTM 產生器、GA4分析一次學會",
+          "url": "https://fatnerdstock.com/what-is-utm/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://fatnerdstock.com › 網路行銷",
+          "website_name": "宇宙島整合行銷",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "UTM 是什麼？ · utm_source（來源）：標示流量來自哪個網站或平台，例如：google, facebook, newsletter. · utm_medium（媒介）：指出流量的推廣媒介，例如：PPC（點擊付費 ...",
+          "pre_snippet": null,
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": null,
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 7,
+          "rank_absolute": 10,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[19]/div[1]/div[1]",
+          "domain": "www.informationsecurity.com.tw",
+          "title": "UTM",
+          "url": "https://www.informationsecurity.com.tw/main/search_list.aspx?tv=61&search=UTM",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://www.informationsecurity.com.tw › search_list › s...",
+          "website_name": "資安人科技網",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": null,
+          "pre_snippet": null,
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": null,
+          "links": [
+           {
+            "type": "link_element",
+            "title": "瞭解原因",
+            "description": null,
+            "url": "https://support.google.com/webmasters/answer/7489871?hl=zh",
+            "domain": "support.google.com"
+           }
+          ],
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": null,
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 8,
+          "rank_absolute": 11,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[13]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[21]/div[1]/div[1]",
+          "domain": "www.anywhere.today",
+          "title": "新手流量追蹤教學流量怎麼來？ 行銷人必會UTM 設定- Anywhere",
+          "url": "https://www.anywhere.today/utm/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://www.anywhere.today › Anywhere Blog › 職業專業",
+          "website_name": "anywhere.today",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "UTM 全名為「Urchin Tracking Module」 ，簡單來說，UTM 是在你家產品網頁連結的後面加上特定的參數，之後把你設定好參數的連結分享到各個你尋求曝光的平台；這些參數不會 ...",
+          "pre_snippet": null,
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM 全名為「Urchin Tracking Module」"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": null,
+          "rectangle": null
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "cost_usd": 0.002
+  },
+  {
+   "endpoint": "serp/google/organic/live/advanced",
+   "request": {
+    "location_code": 2158,
+    "language_code": "zh-TW",
+    "keyword": "utm是什麼",
+    "depth": 10,
+    "device": "desktop",
+    "resolve_goto_urls": true
+   },
+   "response": {
+    "version": "0.1.20261117",
+    "status_code": 20000,
+    "status_message": "Ok.",
+    "time": "59.4865 sec.",
+    "cost": 0.002,
+    "tasks_count": 1,
+    "tasks_error": 0,
+    "tasks": [
+     {
+      "id": "11291230-3311-0139-0000-36a805da48f1",
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "time": "59.4092 sec.",
+      "cost": 0.002,
+      "result_count": 1,
+      "path": [
+       "v3",
+       "serp",
+       "google",
+       "organic",
+       "live",
+       "advanced"
+      ],
+      "data": {
+       "api": "serp",
+       "function": "live",
+       "se": "google",
+       "se_type": "organic",
+       "location_code": 2158,
+       "language_code": "zh-TW",
+       "keyword": "utm是什麼",
+       "depth": 10,
+       "device": "desktop",
+       "resolve_goto_urls": true,
+       "os": "windows"
+      },
+      "result": [
+       {
+        "keyword": "utm是什麼",
+        "type": "organic",
+        "se_domain": "google.com",
+        "location_code": 2158,
+        "language_code": "zh-TW",
+        "check_url": "https://www.google.com/search?q=utm%E6%98%AF%E4%BB%80%E9%BA%BC&hl=zh-TW&gl=TW&ie=UTF-8&uule=w+CAIQIFISCS9XB1wG8240EWlUnL8E8BHn",
+        "datetime": "2026-11-29 12:31:11 +00:00",
+        "spell": null,
+        "refinement_chips": null,
+        "item_types": [
+         "ai_overview",
+         "organic",
+         "people_also_ask",
+         "images"
+        ],
+        "se_results_count": 62,
+        "pages_count": 1,
+        "items_count": 11,
+        "items": [
+         {
+          "type": "ai_overview",
+          "rank_group": 1,
+          "rank_absolute": 1,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[1]/div[2]/div[1]/div[1]/div[1]/div[1]/div[1]",
+          "asynchronous_ai_overview": false,
+          "markdown": "**UTM** 全名為 **Urchin Tracking Module**，` [醒目顯示開始] 是一串加在網址結尾的追蹤參數 [醒目顯示結束] ` 。它不會改變網頁內容，但能幫助網站分析工具（如 GA4）辨識訪客從哪個管道、活動或素材點擊進來。[[1]](https://www.yesharris.com/google-analytics-basic/utm-tag/)[[2]](https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM)[[3]](https://nabi.104.com.tw/posts/nabi_post_af8d4cba-cbf2-4f4a-95f0-90da01290e97)[[4]](https://blog.shopline.tw/utm-ultimate-guide/)\n\n### 常見的 5 大 UTM 參數\n\n- **`utm_source` （來源）** ：訪客來自哪個平台或網站，例如 `facebook`、`line`、`newsletter`。\n- **`utm_medium` （媒介）** ：流量透過什麼方式進入，例如 `cpc` （付費廣告）、`social` （社群）、`email` （電子報）。\n- **`utm_campaign` （活動）** ：行銷活動或專案名稱，例如 `double11`、`summer_sale`。\n- **`utm_content` （內容）** ：區分同一個活動或版面中的不同連結或素材，常用於 A/B 測試，例如 `banner_a`、`cta_button`。\n- **`utm_term` （關鍵字）** ：主要用於記錄付費搜尋廣告的關鍵字，例如 `running_shoes`。[[1]](https://www.cyberbiz.io/blog/utm/)[[2]](https://frankknow.com/what-is-utm/)[[3]](https://www.waca.net/blog/id/327)\n\n### 網址範例\n\n`https://example.com` [[1]](https://www.yesharris.com/google-analytics-basic/utm-tag/)[[2]](https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM)\n\n### 常見用途\n\n- **比較管道成效** ：分辨電子報、社群貼文、網紅推薦或廣告哪個帶來較多流量與轉換。\n- **測試廣告或版位素材** ：找出同一則貼文或活動中，哪張圖片或按鈕點擊與轉換表現最好。\n- **避免流量被誤判** ：讓原本可能被歸類為「直接流量（Direct）」或混在一起的來源變得清楚可追蹤。[[1]](https://www.awoo.ai/zh-hant/blog/utm/)[[2]](https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM)[[3]](https://www.waca.net/blog/id/327)[[4]](https://www.cyberbiz.io/blog/utm/)[[5]](https://frankknow.com/what-is-utm/)[[6]](https://crescendolab.zendesk.com/hc/zh-tw/articles/4412897795225-%E5%BB%B6%E4%BC%B8%E6%87%89%E7%94%A8-UTM-%E6%98%AF%E4%BB%80%E9%BA%BC-%E4%BB%80%E9%BA%BC%E6%99%82%E5%80%99%E9%9C%80%E5%9F%8B-UTM-UTM-%E5%8F%AF%E4%BB%A5%E5%B8%B6%E4%BE%86%E4%BB%80%E9%BA%BC%E5%B9%AB%E5%8A%A9)\n\n### 使用小提醒\n\n- 參數名稱與數值建議**統一用小寫** ，因為分析工具通常會把大小寫視為不同來源。\n- 避免使用空格或特殊符號，建議用底線 `_` 或連字號 `-` 連接。\n- 不要在 UTM 參數中放入姓名、Email 或電話等個人資料。[[1]](https://www.waca.net/blog/id/327)[[2]](https://frankknow.com/what-is-utm/)[[3]](https://blog.shopline.tw/utm-ultimate-guide/)\n\n你可以參考 [UTM 網址產生器全攻略](https://www.yesharris.com/google-analytics-basic/utm-tag/)、UTM 實際應用指南 或 UTM 入門手冊 了解更多操作細節。[[1]](https://frankknow.com/what-is-utm/)[[2]](https://www.yesharris.com/google-analytics-basic/utm-tag/)[[3]](https://blog.shopline.tw/utm-ultimate-guide/)如果你想實際套用，告訴我你的**行銷管道** （例如社群貼文、EDM、廣告或網紅合作）與**目標網址** ，我可以幫你組出對應的 UTM 網址範例。",
+          "items": [
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": null,
+            "text": "UTM 全名為 Urchin Tracking Module ， [醒目顯示開始] 是一串加在網址結尾的追蹤參數 [醒目顯示結束] 。它不會改變網頁內容，但能幫助網站分析工具（如 GA4）辨識訪客從哪個管道、活動或素材點擊進來。",
+            "markdown": "**UTM** 全名為 **Urchin Tracking Module**，` [醒目顯示開始] 是一串加在網址結尾的追蹤參數 [醒目顯示結束] ` 。它不會改變網頁內容，但能幫助網站分析工具（如 GA4）辨識訪客從哪個管道、活動或素材點擊進來。[[1]](https://www.yesharris.com/google-analytics-basic/utm-tag/)[[2]](https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM)[[3]](https://nabi.104.com.tw/posts/nabi_post_af8d4cba-cbf2-4f4a-95f0-90da01290e97)[[4]](https://blog.shopline.tw/utm-ultimate-guide/)",
+            "links": null,
+            "images": null,
+            "references": [
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "Harris先生",
+              "domain": "www.yesharris.com",
+              "url": "https://www.yesharris.com/google-analytics-basic/utm-tag/",
+              "title": "UTM是什麼？學GA必看的【UTM網址產生器】全攻略 - Harris先生",
+              "text": "UTM是什麼？ UTM是什麼. UTM 全名為Urchin Tracking Module，是一串添加在網址結尾的標記（稱為UTM 參數），幫助Google 分辨不同管道的流量來源，告訴我們網站訪客從哪裡來。 舉例來說，有時候若從E-mail、Facebook..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "AsiaPac Net Media",
+              "domain": "www.asiapacdigital.com",
+              "url": "https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM",
+              "title": "UTM是什麼？怎麼用？一文看懂UTM GA4設定教學、產生器及數據分析",
+              "text": "UTM是附加在網址後方的追蹤參數，通常以「?」與「&」串接，不會改變網頁內容，而是提供流量來源與行銷活動等資訊。當使用者點擊帶有UTM的連結進入網站，GA4等分析工具就能依據參數辨識流量來源、媒介與活動。 對行銷人員而言，UTM能協助區分不同管道的流量與成效，..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "104學習",
+              "domain": "nabi.104.com.tw",
+              "url": "https://nabi.104.com.tw/posts/nabi_post_af8d4cba-cbf2-4f4a-95f0-90da01290e97",
+              "title": "UTM 是什麼？行銷人追蹤竟然都用它！邏輯概念你一定要懂 - 104學習",
+              "text": "UTM代表Urchin Tracking Module，是一種用於跟蹤網站流量來源的標準化方法。它通常用於分析網站分析和行銷活動的效果，讓你更好地了解訪問者是從哪裡來的，他們在網站上的行為是什麼。 ..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "SHOPLINE 電商教室",
+              "domain": "blog.shopline.tw",
+              "url": "https://blog.shopline.tw/utm-ultimate-guide/",
+              "title": "2026 年UTM 入門手冊：一次搞懂UTM 重要性與流量從哪來？",
+              "text": "UTM 是加在網址後方的追蹤參數，可辨識流量的來源、媒介與活動，協助品牌評估行銷成效、分配預算。 五個常用參數為Source、Medium、Campaign、Term、Content；命名與大小寫應一致，並用管理表保存設定，避免放入個人資料。 SHOPLINE..."
+             }
+            ]
+           },
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": "常見的 5 大 UTM 參數",
+            "text": "utm_source （來源） ：訪客來自哪個平台或網站，例如 facebook 、 line 、 newsletter 。 utm_medium （媒介） ：流量透過什麼方式進入，例如 cpc （付費廣告）、 social （社群）、 email （電子報）。 utm_campaign （活動） ：行銷活動或專案名稱，例如 double11 、 summer_sale 。 utm_content （內容） ：區分同一個活動或版面中的不同連結或素材，常用於 A/B 測試，例如 banner_a 、 cta_button 。 utm_term （關鍵字） ：主要用於記錄付費搜尋廣告的關鍵字，例如 running_shoes 。",
+            "markdown": "- **`utm_source` （來源）** ：訪客來自哪個平台或網站，例如 `facebook`、`line`、`newsletter`。\n- **`utm_medium` （媒介）** ：流量透過什麼方式進入，例如 `cpc` （付費廣告）、`social` （社群）、`email` （電子報）。\n- **`utm_campaign` （活動）** ：行銷活動或專案名稱，例如 `double11`、`summer_sale`。\n- **`utm_content` （內容）** ：區分同一個活動或版面中的不同連結或素材，常用於 A/B 測試，例如 `banner_a`、`cta_button`。\n- **`utm_term` （關鍵字）** ：主要用於記錄付費搜尋廣告的關鍵字，例如 `running_shoes`。[[1]](https://www.cyberbiz.io/blog/utm/)[[2]](https://frankknow.com/what-is-utm/)[[3]](https://www.waca.net/blog/id/327)",
+            "links": null,
+            "images": null,
+            "references": [
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "CYBERBIZ",
+              "domain": "www.cyberbiz.io",
+              "url": "https://www.cyberbiz.io/blog/utm/",
+              "title": "UTM是什麼？從UTM設定到產生手把手帶你做，電商行銷必讀！ - CYBERBIZ 電商部落格",
+              "text": "UTM (Urchin Tracking Module) 是 Google Analytics 提供的連結標記參數，用於追蹤網站流量來源與活動成效。 五大參數類型： - 廣告活動來源 Campaign Source（必填）：流量來源，如 utm_source="
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "犬哥網站",
+              "domain": "frankknow.com",
+              "url": "https://frankknow.com/what-is-utm/",
+              "title": "UTM 是什麼？怎麼追蹤成效？從定義到實際應用，1 篇就搞懂！ | 犬哥網站",
+              "text": "UTM（Urchin Tracking Module）：加在網址後面的參數，用來追蹤網站流量的來源與成效，協助分辨不同管道流量來源，避免被歸類成「Direct」或無法比較素材。 5大參數：utm_source（來源，必填）、utm_medium（媒介，必填）、..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "WACA",
+              "domain": "www.waca.net",
+              "url": "https://www.waca.net/blog/id/327",
+              "title": "想知道網站流量從哪來，靠UTM埋碼步上數位行銷第一步－UTM是...",
+              "text": "你需要的電商知識都在這裡 * 商家專訪 ... 想知道網站流量從哪來，靠UTM 埋碼步上數位行銷第一步－UTM 是什麼、怎麼設定？ ... 想知道你的網站流量是從哪裡來的嗎？ 哪種曝光方式對你的品牌最有效？ 是下了廣告的Facebook貼文？ 針對特定族群發送..."
+             }
+            ]
+           },
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": "網址範例",
+            "text": "https://example.com",
+            "markdown": "`https://example.com` [[1]](https://www.yesharris.com/google-analytics-basic/utm-tag/)[[2]](https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM)",
+            "links": null,
+            "images": null,
+            "references": [
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "Harris先生",
+              "domain": "www.yesharris.com",
+              "url": "https://www.yesharris.com/google-analytics-basic/utm-tag/",
+              "title": "UTM是什麼？學GA必看的【UTM網址產生器】全攻略 - Harris先生",
+              "text": "UTM是什麼？ UTM是什麼. UTM 全名為Urchin Tracking Module，是一串添加在網址結尾的標記（稱為UTM 參數），幫助Google 分辨不同管道的流量來源，告訴我們網站訪客從哪裡來。 舉例來說，有時候若從E-mail、Facebook 貼文點擊連結進入網頁，網址會變成一長串包含「?utm_sourc..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "AsiaPac Net Media",
+              "domain": "www.asiapacdigital.com",
+              "url": "https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM",
+              "title": "UTM是什麼？怎麼用？一文看懂UTM GA4設定教學、產生器及數據分析",
+              "text": "UTM是附加在網址後方的追蹤參數，通常以「?」與「&」串接，不會改變網頁內容，而是提供流量來源與行銷活動等資訊。當使用者點擊帶有UTM的連結進入網站，GA4等分析工具就能依據參數辨識流量來源、媒介與活動。 對行銷人員而言，UTM能協助區分不同管道的流量與成效，..."
+             }
+            ]
+           },
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": "常見用途",
+            "text": "比較管道成效 ：分辨電子報、社群貼文、網紅推薦或廣告哪個帶來較多流量與轉換。 測試廣告或版位素材 ：找出同一則貼文或活動中，哪張圖片或按鈕點擊與轉換表現最好。 避免流量被誤判 ：讓原本可能被歸類為「直接流量（Direct）」或混在一起的來源變得清楚可追蹤。",
+            "markdown": "- **比較管道成效** ：分辨電子報、社群貼文、網紅推薦或廣告哪個帶來較多流量與轉換。\n- **測試廣告或版位素材** ：找出同一則貼文或活動中，哪張圖片或按鈕點擊與轉換表現最好。\n- **避免流量被誤判** ：讓原本可能被歸類為「直接流量（Direct）」或混在一起的來源變得清楚可追蹤。[[1]](https://www.awoo.ai/zh-hant/blog/utm/)[[2]](https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM)[[3]](https://www.waca.net/blog/id/327)[[4]](https://www.cyberbiz.io/blog/utm/)[[5]](https://frankknow.com/what-is-utm/)[[6]](https://crescendolab.zendesk.com/hc/zh-tw/articles/4412897795225-%E5%BB%B6%E4%BC%B8%E6%87%89%E7%94%A8-UTM-%E6%98%AF%E4%BB%80%E9%BA%BC-%E4%BB%80%E9%BA%BC%E6%99%82%E5%80%99%E9%9C%80%E5%9F%8B-UTM-UTM-%E5%8F%AF%E4%BB%A5%E5%B8%B6%E4%BE%86%E4%BB%80%E9%BA%BC%E5%B9%AB%E5%8A%A9)",
+            "links": null,
+            "images": null,
+            "references": [
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "www.awoo.ai",
+              "domain": "www.awoo.ai",
+              "url": "https://www.awoo.ai/zh-hant/blog/utm/",
+              "title": "什麼是UTM？如何使用UTM追蹤成效、數據與流量？ - Awoo 阿物科技",
+              "text": "UTM 的全名是Urchin Tracking Module，作法是將原本的網址後面連接一段參數，只要點擊到帶有這段參數的連結，GA 都會記錄其來源與在網站中的行爲，以利我們在GA 中檢視與分析，這常常用來評估各行銷活動的成效。 舉例來說：. 今天請了幾位不同..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "AsiaPac Net Media",
+              "domain": "www.asiapacdigital.com",
+              "url": "https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM",
+              "title": "UTM是什麼？怎麼用？一文看懂UTM GA4設定教學、產生器及數據分析",
+              "text": "UTM是附加在網址後方的追蹤參數，通常以「?」與「&」串接，不會改變網頁內容，而是提供流量來源與行銷活動等資訊。當使用者點擊帶有UTM的連結進入網站，GA4等分析工具就能依據參數辨識流量來源、媒介與活動。 對行銷人員而言，UTM能協助區分不同管道的流量與成效，..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "WACA",
+              "domain": "www.waca.net",
+              "url": "https://www.waca.net/blog/id/327",
+              "title": "想知道網站流量從哪來，靠UTM埋碼步上數位行銷第一步－UTM是...",
+              "text": "你需要的電商知識都在這裡 * 商家專訪 ..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "CYBERBIZ",
+              "domain": "www.cyberbiz.io",
+              "url": "https://www.cyberbiz.io/blog/utm/",
+              "title": "UTM是什麼？從UTM設定到產生手把手帶你做，電商行銷必讀！ - CYBERBIZ 電商部落格",
+              "text": "UTM (Urchin Tracking Module) 是 Google Analytics 提供的連結標記參數，用於追蹤網站流量來源與活動成效。 五大參數類型： - 廣告活動來源 Campaign Source（必填）：流量來源，如 utm_source="
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "犬哥網站",
+              "domain": "frankknow.com",
+              "url": "https://frankknow.com/what-is-utm/",
+              "title": "UTM 是什麼？怎麼追蹤成效？從定義到實際應用，1 篇就搞懂！ | 犬哥網站",
+              "text": "UTM（Urchin Tracking Module）：加在網址後面的參數，用來追蹤網站流量的來源與成效，協助分辨不同管道流量來源，避免被歸類成「Direct」或無法比較素材。 5大參數：utm_source（來源，必填）、utm_medium（媒介，必填）、..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "Zendesk",
+              "domain": "crescendolab.zendesk.com",
+              "url": "https://crescendolab.zendesk.com/hc/zh-tw/articles/4412897795225-%E5%BB%B6%E4%BC%B8%E6%87%89%E7%94%A8-UTM-%E6%98%AF%E4%BB%80%E9%BA%BC-%E4%BB%80%E9%BA%BC%E6%99%82%E5%80%99%E9%9C%80%E5%9F%8B-UTM-UTM-%E5%8F%AF%E4%BB%A5%E5%B8%B6%E4%BE%86%E4%BB%80%E9%BA%BC%E5%B9%AB%E5%8A%A9",
+              "title": "延伸應用｜UTM 是什麼？什麼時候需埋UTM？UTM 可以帶來什麼幫助？",
+              "text": "適用對象為：專業版客戶（ 需完成GA4 串接）. 說明：UTM 的全名是Urchin Tracking Module，原理是將原本的網址後面連接一段參數，只要點擊到帶有這段參數的連結，GA4 都會自動記錄其來源與在網站中的行爲，以利我們在GA4 中檢視與分析，..."
+             }
+            ]
+           },
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": "使用小提醒",
+            "text": "參數名稱與數值建議 統一用小寫 ，因為分析工具通常會把大小寫視為不同來源。 避免使用空格或特殊符號，建議用底線 _ 或連字號 - 連接。 不要在 UTM 參數中放入姓名、Email 或電話等個人資料。",
+            "markdown": "- 參數名稱與數值建議**統一用小寫** ，因為分析工具通常會把大小寫視為不同來源。\n- 避免使用空格或特殊符號，建議用底線 `_` 或連字號 `-` 連接。\n- 不要在 UTM 參數中放入姓名、Email 或電話等個人資料。[[1]](https://www.waca.net/blog/id/327)[[2]](https://frankknow.com/what-is-utm/)[[3]](https://blog.shopline.tw/utm-ultimate-guide/)",
+            "links": null,
+            "images": null,
+            "references": [
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "WACA",
+              "domain": "www.waca.net",
+              "url": "https://www.waca.net/blog/id/327",
+              "title": "想知道網站流量從哪來，靠UTM埋碼步上數位行銷第一步－UTM是...",
+              "text": "你需要的電商知識都在這裡 * 商家專訪 ..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "犬哥網站",
+              "domain": "frankknow.com",
+              "url": "https://frankknow.com/what-is-utm/",
+              "title": "UTM 是什麼？怎麼追蹤成效？從定義到實際應用，1 篇就搞懂！ | 犬哥網站",
+              "text": "UTM（Urchin Tracking Module）：加在網址後面的參數，用來追蹤網站流量的來源與成效，協助分辨不同管道流量來源，避免被歸類成「Direct」或無法比較素材。 5大參數：utm_source（來源，必填）、utm_medium（媒介，必填）、..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "SHOPLINE 電商教室",
+              "domain": "blog.shopline.tw",
+              "url": "https://blog.shopline.tw/utm-ultimate-guide/",
+              "title": "2026 年UTM 入門手冊：一次搞懂UTM 重要性與流量從哪來？",
+              "text": "UTM 是加在網址後方的追蹤參數，可辨識流量的來源、媒介與活動，協助品牌評估行銷成效、分配預算。 五個常用參數為Source、Medium、Campaign、Term、Content；命名與大小寫應一致，並用管理表保存設定，避免放入個人資料。 SHOPLINE..."
+             }
+            ]
+           },
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": null,
+            "text": "你可以參考 UTM 網址產生器全攻略 、 UTM 實際應用指南 或 UTM 入門手冊 了解更多操作細節。",
+            "markdown": "你可以參考 [UTM 網址產生器全攻略](https://www.yesharris.com/google-analytics-basic/utm-tag/)、UTM 實際應用指南 或 UTM 入門手冊 了解更多操作細節。[[1]](https://frankknow.com/what-is-utm/)[[2]](https://www.yesharris.com/google-analytics-basic/utm-tag/)[[3]](https://blog.shopline.tw/utm-ultimate-guide/)",
+            "links": [
+             {
+              "type": "link_element",
+              "title": "UTM 網址產生器全攻略",
+              "description": null,
+              "url": "https://www.yesharris.com/google-analytics-basic/utm-tag/",
+              "domain": "www.yesharris.com"
+             }
+            ],
+            "images": null,
+            "references": [
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "犬哥網站",
+              "domain": "frankknow.com",
+              "url": "https://frankknow.com/what-is-utm/",
+              "title": "UTM 是什麼？怎麼追蹤成效？從定義到實際應用，1 篇就搞懂！ | 犬哥網站",
+              "text": "UTM（Urchin Tracking Module）：加在網址後面的參數，用來追蹤網站流量的來源與成效，協助分辨不同管道流量來源，避免被歸類成「Direct」或無法比較素材。 5大參數：utm_source（來源，必填）、utm_medium（媒介，必填）、..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "Harris先生",
+              "domain": "www.yesharris.com",
+              "url": "https://www.yesharris.com/google-analytics-basic/utm-tag/",
+              "title": "UTM是什麼？學GA必看的【UTM網址產生器】全攻略 - Harris先生",
+              "text": "UTM是什麼？ UTM是什麼. UTM 全名為Urchin Tracking Module，是一串添加在網址結尾的標記（稱為UTM 參數），幫助Google 分辨不同管道的流量來源，告訴我們網站訪客從哪裡來。 舉例來說，有時候若從E-mail、Facebook 貼文點擊連結進入網頁，網址會變成一長串包含「?utm_sourc..."
+             },
+             {
+              "type": "ai_overview_reference",
+              "position": "left",
+              "source": "SHOPLINE 電商教室",
+              "domain": "blog.shopline.tw",
+              "url": "https://blog.shopline.tw/utm-ultimate-guide/",
+              "title": "2026 年UTM 入門手冊：一次搞懂UTM 重要性與流量從哪來？",
+              "text": "UTM 是加在網址後方的追蹤參數，可辨識流量的來源、媒介與活動，協助品牌評估行銷成效、分配預算。 五個常用參數為Source、Medium、Campaign、Term、Content；命名與大小寫應一致，並用管理表保存設定，避免放入個人資料。 SHOPLINE..."
+             }
+            ]
+           },
+           {
+            "type": "ai_overview_element",
+            "position": "left",
+            "title": null,
+            "text": "如果你想實際套用，告訴我你的 行銷管道 （例如社群貼文、EDM、廣告或網紅合作）與 目標網址 ，我可以幫你組出對應的 UTM 網址範例。",
+            "markdown": "如果你想實際套用，告訴我你的**行銷管道** （例如社群貼文、EDM、廣告或網紅合作）與**目標網址** ，我可以幫你組出對應的 UTM 網址範例。",
+            "links": null,
+            "images": null,
+            "references": null
+           }
+          ],
+          "references": [
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "Harris先生",
+            "domain": "www.yesharris.com",
+            "url": "https://www.yesharris.com/google-analytics-basic/utm-tag/",
+            "title": "UTM是什麼？學GA必看的【UTM網址產生器】全攻略 - Harris先生",
+            "text": "UTM是什麼？ UTM是什麼. UTM 全名為Urchin Tracking Module，是一串添加在網址結尾的標記（稱為UTM 參數），幫助Google 分辨不同管道的流量來源，告訴我們網站訪客從哪裡來。 舉例來說，有時候若從E-mail、Facebook 貼文點擊連結進入網頁，網址會變成一長串包含「?utm_sourc..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "WACA",
+            "domain": "www.waca.net",
+            "url": "https://www.waca.net/blog/id/327",
+            "title": "想知道網站流量從哪來，靠UTM埋碼步上數位行銷第一步－UTM是...",
+            "text": "你需要的電商知識都在這裡 * 商家專訪 ..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "AsiaPac Net Media",
+            "domain": "www.asiapacdigital.com",
+            "url": "https://www.asiapacdigital.com/tw/digital-marketing-insight/What-Is-UTM",
+            "title": "UTM是什麼？怎麼用？一文看懂UTM GA4設定教學、產生器及數據分析",
+            "text": "UTM是附加在網址後方的追蹤參數，通常以「?」與「&」串接，不會改變網頁內容，而是提供流量來源與行銷活動等資訊。當使用者點擊帶有UTM的連結進入網站，GA4等分析工具就能依據參數辨識流量來源、媒介與活動。 對行銷人員而言，UTM能協助區分不同管道的流量與成效，..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "104學習",
+            "domain": "nabi.104.com.tw",
+            "url": "https://nabi.104.com.tw/posts/nabi_post_af8d4cba-cbf2-4f4a-95f0-90da01290e97",
+            "title": "UTM 是什麼？行銷人追蹤竟然都用它！邏輯概念你一定要懂 - 104學習",
+            "text": "UTM代表Urchin Tracking Module，是一種用於跟蹤網站流量來源的標準化方法。它通常用於分析網站分析和行銷活動的效果，讓你更好地了解訪問者是從哪裡來的，他們在網站上的行為是什麼。 ..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "SHOPLINE 電商教室",
+            "domain": "blog.shopline.tw",
+            "url": "https://blog.shopline.tw/utm-ultimate-guide/",
+            "title": "2026 年UTM 入門手冊：一次搞懂UTM 重要性與流量從哪來？",
+            "text": "UTM 是加在網址後方的追蹤參數，可辨識流量的來源、媒介與活動，協助品牌評估行銷成效、分配預算。 五個常用參數為Source、Medium、Campaign、Term、Content；命名與大小寫應一致，並用管理表保存設定，避免放入個人資料。 SHOPLINE..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "CYBERBIZ",
+            "domain": "www.cyberbiz.io",
+            "url": "https://www.cyberbiz.io/blog/utm/",
+            "title": "UTM是什麼？從UTM設定到產生手把手帶你做，電商行銷必讀！ - CYBERBIZ 電商部落格",
+            "text": "UTM (Urchin Tracking Module) 是 Google Analytics 提供的連結標記參數，用於追蹤網站流量來源與活動成效。 五大參數類型： - 廣告活動來源 Campaign Source（必填）：流量來源，如 utm_source="
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "犬哥網站",
+            "domain": "frankknow.com",
+            "url": "https://frankknow.com/what-is-utm/",
+            "title": "UTM 是什麼？怎麼追蹤成效？從定義到實際應用，1 篇就搞懂！ | 犬哥網站",
+            "text": "UTM（Urchin Tracking Module）：加在網址後面的參數，用來追蹤網站流量的來源與成效，協助分辨不同管道流量來源，避免被歸類成「Direct」或無法比較素材。 5大參數：utm_source（來源，必填）、utm_medium（媒介，必填）、..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "www.awoo.ai",
+            "domain": "www.awoo.ai",
+            "url": "https://www.awoo.ai/zh-hant/blog/utm/",
+            "title": "什麼是UTM？如何使用UTM追蹤成效、數據與流量？ - Awoo 阿物科技",
+            "text": "UTM 的全名是Urchin Tracking Module，作法是將原本的網址後面連接一段參數，只要點擊到帶有這段參數的連結，GA 都會記錄其來源與在網站中的行爲，以利我們在GA 中檢視與分析，這常常用來評估各行銷活動的成效。 舉例來說：. 今天請了幾位不同..."
+           },
+           {
+            "type": "ai_overview_reference",
+            "position": "right",
+            "source": "Zendesk",
+            "domain": "crescendolab.zendesk.com",
+            "url": "https://crescendolab.zendesk.com/hc/zh-tw/articles/4412897795225-%E5%BB%B6%E4%BC%B8%E6%87%89%E7%94%A8-UTM-%E6%98%AF%E4%BB%80%E9%BA%BC-%E4%BB%80%E9%BA%BC%E6%99%82%E5%80%99%E9%9C%80%E5%9F%8B-UTM-UTM-%E5%8F%AF%E4%BB%A5%E5%B8%B6%E4%BE%86%E4%BB%80%E9%BA%BC%E5%B9%AB%E5%8A%A9",
+            "title": "延伸應用｜UTM 是什麼？什麼時候需埋UTM？UTM 可以帶來什麼幫助？",
+            "text": "適用對象為：專業版客戶（ 需完成GA4 串接）. 說明：UTM 的全名是Urchin Tracking Module，原理是將原本的網址後面連接一段參數，只要點擊到帶有這段參數的連結，GA4 都會自動記錄其來源與在網站中的行爲，以利我們在GA4 中檢視與分析，..."
+           }
+          ],
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 1,
+          "rank_absolute": 2,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[2]/div[1]/div[1]",
+          "domain": "cloudad.tech",
+          "title": "行銷新手必看！標準化UTM 參數，精準追蹤所有流量",
+          "url": "https://cloudad.tech/utm_parameter/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://cloudad.tech › Blog",
+          "website_name": "CloudAD",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "2025年8月15日 — 想追蹤每一次連結點擊來源？這篇文章教你正確使用UTM 參數，搞懂utm_source、utm_medium 等欄位怎麼填，避免GA4 報表亂糟糟，還附上CloudAD 免費UTM ...",
+          "pre_snippet": "08/15/2025 00:00:00",
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2025-08-15 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "people_also_ask",
+          "rank_group": 1,
+          "rank_absolute": 3,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[4]/div[1]/div[1]/div[1]",
+          "items": [
+           {
+            "type": "people_also_ask_element",
+            "title": "請問 UTM 是什麼的縮寫?",
+            "seed_question": null,
+            "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[4]/div[1]/div[1]/div[1]/div[1]/div[2]/div[1]",
+            "expanded_element": [
+             {
+              "type": "people_also_ask_ai_overview_expanded_element",
+              "items": null,
+              "references": null,
+              "asynchronous_ai_overview": true
+             }
+            ]
+           },
+           {
+            "type": "people_also_ask_element",
+            "title": "UTM 免費嗎？",
+            "seed_question": null,
+            "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[4]/div[1]/div[1]/div[1]/div[1]/div[2]/div[2]",
+            "expanded_element": [
+             {
+              "type": "people_also_ask_ai_overview_expanded_element",
+              "items": null,
+              "references": null,
+              "asynchronous_ai_overview": true
+             }
+            ]
+           },
+           {
+            "type": "people_also_ask_element",
+            "title": "UTM虛擬機好用嗎？",
+            "seed_question": null,
+            "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[4]/div[1]/div[1]/div[1]/div[1]/div[2]/div[3]",
+            "expanded_element": [
+             {
+              "type": "people_also_ask_ai_overview_expanded_element",
+              "items": null,
+              "references": null,
+              "asynchronous_ai_overview": true
+             }
+            ]
+           },
+           {
+            "type": "people_also_ask_element",
+            "title": "網址UTM是什麼？",
+            "seed_question": null,
+            "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[4]/div[1]/div[1]/div[1]/div[1]/div[2]/div[4]",
+            "expanded_element": [
+             {
+              "type": "people_also_ask_ai_overview_expanded_element",
+              "items": null,
+              "references": null,
+              "asynchronous_ai_overview": true
+             }
+            ]
+           }
+          ],
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 2,
+          "rank_absolute": 4,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[6]/div[1]/div[1]",
+          "domain": "www.instagram.com",
+          "title": "UTM是什麼？UTM怎麼設定？今天來跟大家介紹行銷人 ...",
+          "url": "https://www.instagram.com/p/B4H8zc-lKqa/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "超過 50 人按讚  ·  7 年前",
+          "website_name": "Instagram · adlab_sharon",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "#什麼是UTM？ ﹋﹋﹋﹋﹋﹋﹋﹋ UTM的全稱是Urchin Tracking Module，是透過在網址後方加入參數的方式為來源做記號，讓你可以在Google Analytics報表中 ...",
+          "pre_snippet": null,
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM的全稱是Urchin Tracking Module"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": null,
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 3,
+          "rank_absolute": 5,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[8]/div[1]/div[1]",
+          "domain": "www.365shop.com.tw",
+          "title": "如何標註廣告流量？不可不知的廣告參數utm，有效分析廣告活動",
+          "url": "https://www.365shop.com.tw/zh/news/31379/%E5%A6%82%E4%BD%95%E6%A8%99%E8%A8%BB%E5%BB%A3%E5%91%8A%E6%B5%81%E9%87%8F%EF%BC%9F%E4%B8%8D%E5%8F%AF%E4%B8%8D%E7%9F%A5%E7%9A%84%E5%BB%A3%E5%91%8A%E5%8F%83%E6%95%B8%20utm%EF%BC%8C%E6%9C%89%E6%95%88%E5%88%86%E6%9E%90%E5%BB%A3%E5%91%8A%E6%B4%BB%E5%8B%95",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://www.365shop.com.tw › news › 如何標註廣告流...",
+          "website_name": "365shop.com.tw",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "2016年1月15日 — utm 參數是Google Analytics 提供給分析人員可以自訂寫入的連結標記(Link tagging)，來追蹤網址(URL) 的格式。 用來做行銷廣告的追蹤，減少無法統計的 ...",
+          "pre_snippet": "01/15/2016 00:00:00",
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "utm"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2016-01-15 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 4,
+          "rank_absolute": 6,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[10]/div[1]/div[1]",
+          "domain": "www.ethorx.com",
+          "title": "UTM 是什麼？UTM 參數設定、命名表與GA4 報表",
+          "url": "https://www.ethorx.com/blog/what-is-utm",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://www.ethorx.com › EthorX 專欄 › SEO 基礎",
+          "website_name": "EthorX",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "2026年10月31日 — UTM 是加在網址問號後面的一組標記，告訴GA4 這個訪客是從哪裡點進來的。它的全名是Urchin Tracking Module，Google 的中文譯名是「Urchin 流量監視器」。",
+          "pre_snippet": "10/31/2026 00:00:00",
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM 是"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2026-10-31 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 5,
+          "rank_absolute": 7,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[12]/div[1]/div[1]",
+          "domain": "nabi.104.com.tw",
+          "title": "什麼是UTM?社群行銷不可獲缺的東西！行銷小白必看！",
+          "url": "https://nabi.104.com.tw/posts/nabi_post_fe0c10f9-2eaf-415e-b257-c9671b8d9fcb",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://nabi.104.com.tw › posts",
+          "website_name": "104學習",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "2024年5月26日 — 在這個例子中，utm_source告訴我們流量來自Facebook、utm_medium表示是付費廣告、utm_campaign則讓我們知道是夏季促銷活動。有了這樣詳細的數據，我們就能 ...",
+          "pre_snippet": "05/26/2024 00:00:00",
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": null,
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2024-05-26 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 6,
+          "rank_absolute": 8,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[14]/div[1]/div[1]",
+          "domain": "robert.coffee",
+          "title": "UTM參數是什麼怎麼看? 快速了解GA追蹤原理",
+          "url": "https://robert.coffee/google-analytics-utm-setting/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://robert.coffee › GA教學和訣竅",
+          "website_name": "robert.coffee",
+          "is_image": true,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": [
+           "is_image"
+          ],
+          "description": "2019年9月14日 — 重點：一定要在所有的廣告連結(FB、DSP等其他Banner影音廣告)、合作的部落格KOL站外連結放置UTM參數，這樣才能在GA追蹤每個廣告預算投資的效益。",
+          "pre_snippet": "09/14/2019 00:00:00",
+          "extended_snippet": null,
+          "images": [
+           {
+            "type": "images_element",
+            "alt": "utm是什麼 (來源：robert.coffee)",
+            "url": "https://robert.coffee/google-analytics-utm-setting/",
+            "image_url": "https://api.dataforseo.com/cdn/i/11291230-3311-0139-0000-36a805da48f1:0"
+           }
+          ],
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": "2019-09-14 00:00:00 +00:00",
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 7,
+          "rank_absolute": 9,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[16]/div[1]/div[1]",
+          "domain": "www.facebook.com",
+          "title": "【GA必備UTM流量追蹤教學🔎】 你知道UTM是什麼嗎？ ...",
+          "url": "https://www.facebook.com/geniushubcc/posts/ga%E5%BF%85%E5%82%99utm%E6%B5%81%E9%87%8F%E8%BF%BD%E8%B9%A4%E6%95%99%E5%AD%B8-%E4%BD%A0%E7%9F%A5%E9%81%93utm%E6%98%AF%E4%BB%80%E9%BA%BC%E5%97%8E-%E4%BB%80%E9%BA%BC%E6%99%82%E5%80%99%E6%9C%83%E9%9C%80%E8%A6%81%E7%94%A8%E5%88%B0utm%E5%91%A2-%E9%80%99%E6%AC%A1%E6%96%87%E7%AB%A0%E6%9C%83%E5%B8%B6%E4%BD%A0%E4%BA%86%E8%A7%A3-utm%E6%98%AF%E4%BB%80%E9%BA%BC-%E6%9C%83%E7%94%A8%E5%88%B0-utm-%E7%9A%84%E6%83%85%E6%B3%81-%E8%AA%8D%E8%AD%986%E5%80%8Butm%E5%8F%83%E6%95%B8-ut/422884980670791/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "2 年前",
+          "website_name": "Facebook · GeniusHub萬智匯數位行銷",
+          "is_image": true,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": [
+           "is_image"
+          ],
+          "description": "【GA必備UTM流量追蹤教學  】 你知道UTM是什麼嗎？ 什麼時候會需要用到UTM呢   這次文章會帶你了解： ☑️UTM是什麼 ☑️會用到UTM 的情況 ☑️認識6個UTM ...",
+          "pre_snippet": null,
+          "extended_snippet": null,
+          "images": [
+           {
+            "type": "images_element",
+            "alt": "utm是什麼 (來源：www.facebook.com)",
+            "url": "https://www.facebook.com/geniushubcc/posts/ga%E5%BF%85%E5%82%99utm%E6%B5%81%E9%87%8F%E8%BF%BD%E8%B9%A4%E6%95%99%E5%AD%B8-%E4%BD%A0%E7%9F%A5%E9%81%93utm%E6%98%AF%E4%BB%80%E9%BA%BC%E5%97%8E-%E4%BB%80%E9%BA%BC%E6%99%82%E5%80%99%E6%9C%83%E9%9C%80%E8%A6%81%E7%94%A8%E5%88%B0utm%E5%91%A2-%E9%80%99%E6%AC%A1%E6%96%87%E7%AB%A0%E6%9C%83%E5%B8%B6%E4%BD%A0%E4%BA%86%E8%A7%A3-utm%E6%98%AF%E4%BB%80%E9%BA%BC-%E6%9C%83%E7%94%A8%E5%88%B0-utm-%E7%9A%84%E6%83%85%E6%B3%81-%E8%AA%8D%E8%AD%986%E5%80%8Butm%E5%8F%83%E6%95%B8-ut/422884980670791/",
+            "image_url": "https://api.dataforseo.com/cdn/i/11291230-3311-0139-0000-36a805da48f1:1"
+           }
+          ],
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM是什麼"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": null,
+          "rectangle": null
+         },
+         {
+          "type": "images",
+          "rank_group": 1,
+          "rank_absolute": 10,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[18]/div[1]",
+          "title": "圖片",
+          "url": null,
+          "items": [
+           {
+            "type": "images_element",
+            "alt": "UTM 是什麼？UTM 產生器、GA4分析一次學會- 宇宙島整合行銷",
+            "url": "https://fatnerdstock.com/what-is-utm/",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR8pYIuQetA-1nIrthj9w-E9MyM4u72Jr4RSQ_sL9exJl1byVqwvBU0VOBGyg&s"
+           },
+           {
+            "type": "images_element",
+            "alt": "數位廣告｜UTM 是什麼？行銷人一定要會使用的追蹤好方法！",
+            "url": "https://kkmarketing.solutions/blog/ads/utm-intro/",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQrSFqSvDFwgwknPldeV5Rw6Wogx11YAhPLGmWcgt8H84gyUI1FkAp-Am4&s"
+           },
+           {
+            "type": "images_element",
+            "alt": "UTM 是什麼？讓流量來源無所遁形的超級助手！成為行銷人的第一課",
+            "url": "https://mdigi.net/utm/",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTBmMOF99QHMTU2PZtmhjlZFW5imI4_2OIWQrKat5WjpBg9hwY1C9tDbqw&s"
+           },
+           {
+            "type": "images_element",
+            "alt": "UTM 完整教學｜UTM 是什麼？Google Analytics 的追蹤功能| 電商隨筆",
+            "url": "https://hsienblog.com/2017/08/15/utm-tag/",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQjPO0NKQY5XwIdwewx5IdoIRqZQ1Bh-6OLToxBBYx_9WoZGaNAQNojAto&s"
+           },
+           {
+            "type": "images_element",
+            "alt": "教學】UTM 是什麼？五分鐘學會追蹤流量從哪來！ | seo公司-鯊客科技",
+            "url": "https://blog.sharktech.tw/2023/06/19/how-to-build-utm-tracker",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRD5UlisBVUkqyjLpSDsQCCi2Z2HDY_WJFrNa9iQ4Vx3NCu6n18mfCrzQFdHQ&s"
+           },
+           {
+            "type": "images_element",
+            "alt": "UTM網址產生器】UTM是什麼？用GA設定、追蹤網址 - 數位馬克町",
+            "url": "https://digimkt.com.tw/digital_marketing/utm%E6%98%AF%E4%BB%80%E9%BA%BC/",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRZcsUsjfCtK9g7w-mmwQg9GprAF9XgnWjs2eoLHMfruFzJG89JYD8QXS8&s"
+           },
+           {
+            "type": "images_element",
+            "alt": "UTM是什麼? 該怎麼用UTM追蹤流量? 行銷人必學免費工具介紹! - FB ...",
+            "url": "https://www.eilis-ai.com/%E6%9C%AA%E5%88%86%E9%A1%9E/utm-traffic-tracking",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRZ7JvpWN6DkEFCAvfGb6_po80VbvXdxKDLNH8loCqb9ZXgTnpViFVqNbY&s"
+           },
+           {
+            "type": "images_element",
+            "alt": "UTM 參數怎麼設定？免費UTM 產生器+ GA4 精準追蹤｜行銷迷的進化筆記",
+            "url": "https://twmkt.com/utm/",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT7_R5p7fyWjM08LS3LibuAXA6ATNmcuInlJcTq_Nq_yTQivdgjU4s3ejc&s"
+           },
+           {
+            "type": "images_element",
+            "alt": "UTM是什麼？如何設定追蹤官網流量來源網址！ - MTMG SEO",
+            "url": "https://mtmgseo.com/utm/",
+            "image_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRyBxBQTRRS2cLfmGLOA-GdF6fuP--AvMChAVmkk0AUPk7y4b-F80LVbi5G_g&s"
+           }
+          ],
+          "related_image_searches": null,
+          "rectangle": null
+         },
+         {
+          "type": "organic",
+          "rank_group": 8,
+          "rank_absolute": 11,
+          "page": 1,
+          "position": "left",
+          "xpath": "/html[1]/body[1]/div[3]/div[1]/div[14]/div[1]/div[2]/div[1]/div[2]/div[1]/div[1]/div[2]/div[20]/div[1]/div[1]",
+          "domain": "www.keywordseo.com.tw",
+          "title": "UTM參數意義完整拆解，行銷數據追蹤新手必讀 - 八拓SEO公司",
+          "url": "https://www.keywordseo.com.tw/utm-parameter-meaning-guide/",
+          "cache_url": null,
+          "related_search_url": null,
+          "breadcrumb": "https://www.keywordseo.com.tw › 外銷獨立站SEO",
+          "website_name": "keywordseo.com.tw",
+          "is_image": false,
+          "is_video": false,
+          "is_featured_snippet": false,
+          "is_malicious": false,
+          "is_web_story": false,
+          "checks": null,
+          "description": "UTM全稱是Urchin Tracking Module ，這個名字來自Google在2005年併購的分析公司Urchin，UTM參數意義說穿了就是在網址後面附加一組標準化的追蹤欄位，讓Google Analytics或 ...",
+          "pre_snippet": null,
+          "extended_snippet": null,
+          "images": null,
+          "amp_version": false,
+          "rating": null,
+          "price": null,
+          "highlighted": [
+           "UTM全稱是Urchin Tracking Module"
+          ],
+          "links": null,
+          "faq": null,
+          "extended_people_also_search": null,
+          "about_this_result": null,
+          "related_result": null,
+          "timestamp": null,
+          "rectangle": null
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "cost_usd": 0.002
+  }
+ ]
+}

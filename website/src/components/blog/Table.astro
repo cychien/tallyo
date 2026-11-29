@@ -1,29 +1,65 @@
 ---
-/** A Markdown table, scrolling sideways on its own when it is wider than the column. */
+/**
+ * A Markdown table. Six or more columns break out of the text column and scroll sideways on narrow
+ * screens; fewer stack into one card per row on phones, each cell labelled with its column's header.
+ */
+const html = await Astro.slots.render("default");
+const headers = [...html.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(([, cell]) => cell!.replace(/<[^>]+>/g, "").trim());
+const wide = headers.length >= 6;
+const valueTexts = [...html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].flatMap(([, row]) => [...row!.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].slice(1).map(([, cell]) => cell!.replace(/<[^>]+>/g, "").trim()));
+/** Every value short enough to sit beside its label, so a phone card wraps them as pairs instead of one per line. */
+const compact = !wide && valueTexts.length > 0 && valueTexts.every((text) => text.length <= 24);
+const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const labelled = wide
+  ? html
+  : html.replace(/<tr>([\s\S]*?)<\/tr>/g, (row, cells: string) => {
+      let column = 0;
+      return row.includes("<td") ? `<tr>${cells.replace(/<td\b/g, () => `<td data-label="${escape(headers[column++] ?? "")}"`)}</tr>` : row;
+    });
 ---
 
-<div class="tbl"><table><slot /></table></div>
+<div class:list={["tbl", { wide, stack: !wide, compact }]}><table set:html={labelled} /></div>
 
 <style>
-.tbl { margin: 32px -160px 0; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; overflow-x: auto; }
+.tbl { margin: 32px 0 0; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; overflow-x: auto; }
+.tbl.wide { margin: 32px -160px 0; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.6; }
 table :global(th), table :global(td) { padding: 12px 14px; border-bottom: 1px solid #E9E5DD; text-align: left; vertical-align: top; }
 table :global(thead th) { background: #FCFBF9; font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
 table :global(tbody tr:last-child td) { border-bottom: 0; }
 table :global(tbody td:first-child) { min-width: 8em; font-weight: 600; color: var(--ink); }
-table :global(tbody td:nth-child(2)) { min-width: 11em; }
-table :global(td:nth-child(3)), table :global(td:nth-child(6)), table :global(td:nth-child(7)) { white-space: nowrap; }
-table :global(td:nth-last-child(2)) { white-space: nowrap; }
-table :global(td:last-child) { min-width: 10em; }
+table :global(code) { white-space: nowrap; }
+.wide table :global(tbody td:nth-child(2)) { min-width: 11em; }
+.wide table :global(td:nth-child(3)), .wide table :global(td:nth-child(6)), .wide table :global(td:nth-child(7)) { white-space: nowrap; }
+.wide table :global(td:nth-last-child(2)) { white-space: nowrap; }
+.wide table :global(td:last-child) { min-width: 10em; }
 
 @media (max-width:1180px) {
-  .tbl { margin: 32px 0 0; }
-  table { min-width: 900px; }
-  table :global(tbody td:first-child) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #E9E5DD; }
+  .tbl.wide { margin: 32px 0 0; }
+  .wide table { min-width: 900px; }
+  /* A sticky cell does not paint a collapsed border, so it draws its own. */
+  .wide table :global(tbody td:first-child) { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #E9E5DD, inset 0 -1px 0 #E9E5DD; }
+  .wide table :global(tbody tr:last-child td:first-child) { box-shadow: 1px 0 0 #E9E5DD; }
 }
 
 @media (max-width:900px) {
-  .tbl { margin: 28px -20px 0; border-radius: 0; }
+  .tbl, .tbl.wide { margin: 28px -20px 0; border-radius: 0; }
   table { font-size: 13px; }
+}
+
+@media (max-width:600px) {
+  .stack { overflow: visible; }
+  .stack table, .stack table :global(tbody), .stack table :global(tr), .stack table :global(td) { display: block; }
+  .stack table :global(thead) { display: none; }
+  .stack table :global(tr) { padding: 14px 20px; border-bottom: 1px solid #E9E5DD; }
+  .stack table :global(tbody tr:last-child) { border-bottom: 0; }
+  .stack table :global(td) { position: relative; padding: 3px 0 3px 8.5rem; border: 0; }
+  .stack table :global(td::before) { content: attr(data-label); position: absolute; left: 0; width: 8rem; font-size: 12.5px; font-weight: 500; color: var(--mute); }
+  .stack table :global(tbody td:first-child) { min-width: 0; padding: 0 0 6px; font-size: 14.5px; }
+  .stack table :global(tbody td:first-child::before) { display: none; }
+  .compact table :global(tr) { padding: 12px 20px; }
+  .compact table :global(td) { display: inline-block; margin-right: 12px; padding: 2px 0; }
+  .compact table :global(td::before) { position: static; width: auto; margin-right: 4px; font-size: 11.5px; }
+  .compact table :global(tbody td:first-child) { display: block; margin-right: 0; padding: 0 0 4px; }
 }
 </style>

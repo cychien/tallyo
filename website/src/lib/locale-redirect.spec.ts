@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { localePath, translatedPath } from "./i18n";
+import { localePath, switchedPath, translatedPath } from "./i18n";
 import { homeRedirect, legacyEnglishRedirect } from "./locale-redirect";
 
 const home = (headers: Record<string, string> = {}) => homeRedirect(new Request("https://gettallyo.com/?ref=x", { headers }));
@@ -56,5 +56,13 @@ describe("paths per language", () => {
     expect(translatedPath("/zh-cn/features/", "zh-TW")).toBe("/zh-tw/features/");
     expect(translatedPath("/zh-cn", "en")).toBe("/");
     expect(translatedPath("/zh-cnx", "en")).toBe("/zh-cnx");
+  });
+
+  it("switches language to the same page when it is written in that language, else to that language's home", () => {
+    expect(switchedPath("/zh-tw/pricing/", "en")).toBe("/pricing/");
+    const zhTwOnly = { "zh-TW": "/zh-tw/growth/utm/" };
+    expect(switchedPath("/zh-tw/growth/utm/", "zh-TW", zhTwOnly)).toBe("/zh-tw/growth/utm/");
+    expect(switchedPath("/zh-tw/growth/utm/", "en", zhTwOnly)).toBe("/");
+    expect(switchedPath("/zh-tw/growth/utm/", "zh-CN", zhTwOnly)).toBe("/zh-cn/");
   });
 });

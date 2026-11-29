@@ -1,0 +1,311 @@
+---
+import { defineMessages, localeOf } from "../../lib/i18n";
+import { linksFor } from "../../lib/links";
+import { classifyChannel } from "../../../../ingest/channel.js";
+import type { Channel } from "../../../../ingest/vocabulary.js";
+
+const locale = localeOf(Astro);
+const signUp = linksFor(locale).signUp;
+const t = defineMessages({
+  "zh-TW": {
+    title: "UTM 產生器",
+    hint: "填好之後，下面會即時組出網址，並告訴你這條連結會被歸到哪個管道。資料只在你的瀏覽器裡，不會送出。",
+    destination: "目的地網址",
+    source: "utm_source 來源",
+    medium: "utm_medium 媒介",
+    campaign: "utm_campaign 活動",
+    content: "utm_content 內容",
+    term: "utm_term 關鍵字",
+    required: "必填",
+    optional: "選填",
+    result: "你的 UTM 連結",
+    copy: "複製",
+    copied: "已複製",
+    channel: "會被歸到的管道",
+    pending: "填完 3 個必填欄位後顯示",
+    missing: "utm_source、utm_medium、utm_campaign 三個都要填，報表才不會出現 (not set)。",
+    badUrl: "目的地要是完整網址，例如 https://shop.example.com/sale。",
+    upper: "建議全部用小寫：Facebook 和 facebook 會被當成兩個來源。",
+    space: "值裡有空格，網址會把它變成 +；建議改用底線 _ 或連字號 -。",
+    unassigned: "這個 medium 對不上 GA4 的預設管道，管道報表會顯示 Unassigned，但在來源和媒介仍分得出來。傳單、QR code 這類實體管道可以保留；如果這是社群、廣告或電子報，照下方命名表改寫 medium。",
+    rule: "依 GA4 預設管道群組規則判斷，和 Tallyo 收資料時用的是同一套程式。",
+    save: "想讓整個團隊共用同一份連結，不再各寫各的？{link}",
+    saveLink: "在 Tallyo 免費建立 UTM 連結",
+    "channel.Organic Search": "自然搜尋",
+    "channel.Paid Search": "付費搜尋",
+    "channel.Organic Social": "自然社群",
+    "channel.Paid Social": "付費社群",
+    "channel.Organic Video": "自然影音",
+    "channel.Paid Video": "付費影音",
+    "channel.Organic Shopping": "自然購物",
+    "channel.Paid Shopping": "付費購物",
+    "channel.Paid Other": "其他付費",
+    "channel.Display": "多媒體廣告",
+    "channel.Email": "電子郵件",
+    "channel.Affiliates": "聯盟行銷",
+    "channel.SMS": "簡訊",
+    "channel.Mobile Push": "行動推播",
+    "channel.Referral": "參照連結",
+    "channel.AI": "AI 工具 (Tallyo 專有分類)",
+    "channel.Cross-network": "跨聯播網",
+    "channel.Direct": "直接",
+    "channel.Unassigned": "未分配",
+  },
+  "zh-CN": {
+    title: "UTM 生成器",
+    hint: "填好后，下方会实时生成网址，并告诉你这条链接会被归入哪个渠道。数据只在你的浏览器里，不会发送。",
+    destination: "目标网址",
+    source: "utm_source 来源",
+    medium: "utm_medium 媒介",
+    campaign: "utm_campaign 活动",
+    content: "utm_content 内容",
+    term: "utm_term 关键词",
+    required: "必填",
+    optional: "选填",
+    result: "你的 UTM 链接",
+    copy: "复制",
+    copied: "已复制",
+    channel: "会被归入的渠道",
+    pending: "填完 3 个必填字段后显示",
+    missing: "utm_source、utm_medium、utm_campaign 三个都要填，报表才不会出现 (not set)。",
+    badUrl: "目标地址要是完整网址，例如 https://shop.example.com/sale。",
+    upper: "建议全部用小写：Facebook 和 facebook 会被当成两个来源。",
+    space: "值里有空格，网址会把它变成 +；建议改用下划线 _ 或连字符 -。",
+    unassigned: "这个 medium 对不上 GA4 的默认渠道，渠道报表会显示 Unassigned，但在来源和媒介里仍能区分。传单、二维码这类线下渠道可以保留；如果这是社交、广告或邮件，请按下方命名表改写 medium。",
+    rule: "依 GA4 默认渠道分组规则判断，和 Tallyo 收集数据时用的是同一套程序。",
+    save: "想让整个团队共用同一份链接，不再各写各的？{link}",
+    saveLink: "在 Tallyo 免费创建 UTM 链接",
+    "channel.Organic Search": "自然搜索",
+    "channel.Paid Search": "付费搜索",
+    "channel.Organic Social": "自然社交",
+    "channel.Paid Social": "付费社交",
+    "channel.Organic Video": "自然视频",
+    "channel.Paid Video": "付费视频",
+    "channel.Organic Shopping": "自然购物",
+    "channel.Paid Shopping": "付费购物",
+    "channel.Paid Other": "其他付费",
+    "channel.Display": "展示广告",
+    "channel.Email": "电子邮件",
+    "channel.Affiliates": "联盟营销",
+    "channel.SMS": "短信",
+    "channel.Mobile Push": "移动推送",
+    "channel.Referral": "引荐",
+    "channel.AI": "AI 工具（Tallyo 独有分类）",
+    "channel.Cross-network": "跨网络",
+    "channel.Direct": "直接",
+    "channel.Unassigned": "未分配",
+  },
+  en: {
+    title: "UTM builder",
+    hint: "Fill it in and the URL is built as you type, along with the channel the link will count under. Everything stays in your browser.",
+    destination: "Destination URL",
+    source: "utm_source",
+    medium: "utm_medium",
+    campaign: "utm_campaign",
+    content: "utm_content",
+    term: "utm_term",
+    required: "Required",
+    optional: "Optional",
+    result: "Your UTM link",
+    copy: "Copy",
+    copied: "Copied",
+    channel: "Counts under",
+    pending: "Shown once the 3 required fields are filled",
+    missing: "Fill in utm_source, utm_medium and utm_campaign, or reports show (not set).",
+    badUrl: "The destination must be a full URL, such as https://shop.example.com/sale.",
+    upper: "Keep everything lowercase: Facebook and facebook count as two sources.",
+    space: "A space turns into + in the URL; use an underscore _ or a hyphen - instead.",
+    unassigned: "This medium matches none of GA4's default channels, so channel reports show Unassigned, though source and medium still tell it apart. Keep it for offline channels such as flyers and QR codes; if it is social, an ad or email, rename the medium as the table below shows.",
+    rule: "Classified with GA4's default channel group rules, by the same code Tallyo uses when it collects data.",
+    save: "Want the whole team to share one set of links? {link}",
+    saveLink: "Build UTM links in Tallyo for free",
+    "channel.Organic Search": "Organic Search",
+    "channel.Paid Search": "Paid Search",
+    "channel.Organic Social": "Organic Social",
+    "channel.Paid Social": "Paid Social",
+    "channel.Organic Video": "Organic Video",
+    "channel.Paid Video": "Paid Video",
+    "channel.Organic Shopping": "Organic Shopping",
+    "channel.Paid Shopping": "Paid Shopping",
+    "channel.Paid Other": "Paid Other",
+    "channel.Display": "Display",
+    "channel.Email": "Email",
+    "channel.Affiliates": "Affiliates",
+    "channel.SMS": "SMS",
+    "channel.Mobile Push": "Mobile Push",
+    "channel.Referral": "Referral",
+    "channel.AI": "AI tools (a Tallyo channel)",
+    "channel.Cross-network": "Cross-network",
+    "channel.Direct": "Direct",
+    "channel.Unassigned": "Unassigned",
+  },
+}).in(locale);
+
+const CHANNELS: readonly Channel[] = [
+  "Organic Search", "Paid Search", "Organic Social", "Paid Social", "Organic Video", "Paid Video", "Organic Shopping", "Paid Shopping",
+  "Paid Other", "Display", "Email", "Affiliates", "SMS", "Mobile Push", "Referral", "AI", "Cross-network", "Direct", "Unassigned",
+];
+const glosses = Object.fromEntries(CHANNELS.map((channel) => [channel, t(`channel.${channel}`)]));
+const fields = [
+  { name: "source", value: "line", required: true },
+  { name: "medium", value: "social", required: true },
+  { name: "campaign", value: "winter_sale", required: true },
+  { name: "content", value: "broadcast_1201", required: false },
+  { name: "term", value: "", required: false },
+] as const;
+const [before, after] = t("save").split("{link}");
+const DEFAULT_DESTINATION = "https://shop.example.com/winter-sale";
+const defaultUrl = new URL(DEFAULT_DESTINATION);
+for (const field of fields) if (field.value) defaultUrl.searchParams.set(`utm_${field.name}`, field.value);
+const defaults = Object.fromEntries(fields.map((field) => [field.name, field.value]));
+const { channel: defaultChannel } = classifyChannel({
+  referrerHost: "",
+  referrerDomain: "",
+  utm: { source: defaults.source ?? "", medium: defaults.medium ?? "", campaign: defaults.campaign ?? "" },
+  clickIds: new Set(),
+  inAppBrowser: undefined,
+});
+---
+
+<section class="ub" data-utm-builder data-glosses={JSON.stringify(glosses)} data-copied={t("copied")} data-pending={t("pending")} aria-labelledby="utm-builder-title">
+  <h3 id="utm-builder-title">{t("title")}</h3>
+  <p class="hint">{t("hint")}</p>
+  <div class="grid">
+    <label class="wide">
+      <span>{t("destination")}<em>{t("required")}</em></span>
+      <input name="destination" type="url" inputmode="url" autocomplete="off" spellcheck="false" value={DEFAULT_DESTINATION} />
+    </label>
+    {fields.map((field) => (
+      <label>
+        <span>{t(field.name)}<em>{t(field.required ? "required" : "optional")}</em></span>
+        <input name={field.name} type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value={field.value} />
+      </label>
+    ))}
+  </div>
+  <div class="out">
+    <div class="ol">{t("result")}</div>
+    <div class="row">
+      <output data-url aria-live="polite">{defaultUrl.toString()}</output>
+      <button type="button" data-copy>{t("copy")}</button>
+    </div>
+    <div class="ch"><span>{t("channel")}</span><b data-channel data-state="ok">{glosses[defaultChannel] === defaultChannel ? defaultChannel : `${defaultChannel} · ${glosses[defaultChannel]}`}</b></div>
+    <ul class="warn" data-warnings></ul>
+    <p class="rule">{t("rule")}</p>
+  </div>
+  <p class="save">{before}<a href={signUp} data-track="trial_click" data-track-location="utm_builder">{t("saveLink")}</a>{after}</p>
+  <template data-message="missing">{t("missing")}</template>
+  <template data-message="badUrl">{t("badUrl")}</template>
+  <template data-message="upper">{t("upper")}</template>
+  <template data-message="space">{t("space")}</template>
+  <template data-message="unassigned">{t("unassigned")}</template>
+</section>
+
+<script>
+  import { classifyChannel } from "../../../../ingest/channel.js";
+
+  const PARAMS = ["source", "medium", "campaign", "content", "term"] as const;
+
+  for (const root of document.querySelectorAll<HTMLElement>("[data-utm-builder]")) {
+    const glosses = JSON.parse(root.dataset.glosses ?? "{}") as Record<string, string>;
+    const input = (name: string) => root.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+    const message = (name: string) => root.querySelector<HTMLTemplateElement>(`template[data-message="${name}"]`)!.innerHTML;
+    const output = root.querySelector<HTMLOutputElement>("[data-url]")!;
+    const channelOut = root.querySelector<HTMLElement>("[data-channel]")!;
+    const warnings = root.querySelector<HTMLUListElement>("[data-warnings]")!;
+    const copy = root.querySelector<HTMLButtonElement>("[data-copy]")!;
+    const copyLabel = copy.textContent ?? "";
+
+    const destinationOf = (raw: string): URL | undefined => {
+      const value = raw.trim();
+      try {
+        const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`);
+        return /^https?:$/.test(url.protocol) && url.hostname.includes(".") ? url : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    const render = () => {
+      const values = Object.fromEntries(PARAMS.map((name) => [name, input(name).value.trim()])) as Record<(typeof PARAMS)[number], string>;
+      const destination = destinationOf(input("destination").value);
+      const notes: string[] = [];
+      if (!destination) notes.push(message("badUrl"));
+      if (!values.source || !values.medium || !values.campaign) notes.push(message("missing"));
+      if (PARAMS.some((name) => values[name] !== values[name].toLowerCase())) notes.push(message("upper"));
+      if (PARAMS.some((name) => /\s/.test(values[name]))) notes.push(message("space"));
+
+      if (destination) {
+        for (const name of PARAMS) {
+          if (values[name]) destination.searchParams.set(`utm_${name}`, values[name]);
+          else destination.searchParams.delete(`utm_${name}`);
+        }
+      }
+      output.textContent = destination?.toString() ?? "";
+      copy.disabled = !destination;
+
+      const complete = Boolean(values.source && values.medium && values.campaign);
+      const { channel } = classifyChannel({
+        referrerHost: "",
+        referrerDomain: "",
+        utm: { source: values.source, medium: values.medium, campaign: values.campaign },
+        clickIds: new Set(),
+        inAppBrowser: undefined,
+      });
+      channelOut.textContent = !complete ? (root.dataset.pending ?? "") : channel === glosses[channel] ? channel : `${channel} · ${glosses[channel] ?? ""}`;
+      channelOut.dataset.state = !complete ? "pending" : channel === "Unassigned" ? "unassigned" : "ok";
+      if (complete && channel === "Unassigned") notes.push(message("unassigned"));
+
+      warnings.replaceChildren(...notes.map((note) => Object.assign(document.createElement("li"), { textContent: note })));
+    };
+
+    root.addEventListener("input", render);
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(output.textContent ?? "");
+        copy.textContent = root.dataset.copied ?? copyLabel;
+        setTimeout(() => (copy.textContent = copyLabel), 1600);
+      } catch {
+        getSelection()?.selectAllChildren(output);
+      }
+    });
+    render();
+  }
+</script>
+
+<style>
+.ub { margin-top: 32px; padding: 26px 26px 22px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; }
+.ub h3 { font-size: 19px; font-weight: 650; letter-spacing: -.02em; color: var(--ink); }
+.hint { margin-top: 6px; font-size: 14px; line-height: 1.7; color: var(--mute); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin-top: 20px; }
+.grid .wide { grid-column: 1/-1; }
+label { display: grid; gap: 6px; }
+label span { display: flex; align-items: baseline; gap: 8px; font-family: var(--mono); font-size: 12.5px; font-weight: 600; color: var(--ink2); }
+label em { font-family: var(--sans); font-size: 11.5px; font-style: normal; font-weight: 500; color: var(--mute); }
+input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid #DDD8CE; border-radius: 10px; background: var(--paper); font: 14px/1 var(--mono); color: var(--ink); }
+input:focus { outline: 2px solid color-mix(in srgb, var(--green) 35%, transparent); outline-offset: 1px; border-color: var(--green); background: #fff; }
+.out { margin-top: 20px; padding: 18px; border-radius: 14px; background: var(--well); }
+.ol { font-size: 12.5px; font-weight: 600; color: var(--mute); }
+.row { display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; }
+output { flex: 1; min-width: 0; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+button { flex: none; height: 34px; padding: 0 14px; border-radius: 9px; background: var(--ink); font-size: 13px; font-weight: 600; color: #fff; cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+.ch { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #E5E0D5; font-size: 13.5px; }
+.ch span { color: var(--mute); }
+.ch b { font-weight: 650; color: var(--green); }
+.ch b[data-state="unassigned"] { color: #8A5A16; }
+.ch b[data-state="pending"] { font-weight: 500; color: var(--mute); }
+.warn { display: grid; gap: 4px; margin-top: 10px; padding-left: 1.2em; font-size: 13px; line-height: 1.65; color: #8A5A16; }
+.warn:empty { display: none; }
+.rule { margin-top: 10px; font-size: 12.5px; line-height: 1.6; color: var(--mute); }
+.save { margin-top: 16px; font-size: 14px; line-height: 1.7; color: var(--mute); }
+.save a { font-weight: 600; }
+
+@media (max-width:900px) {
+  .ub { margin: 28px -4px 0; padding: 20px 16px 18px; }
+  .grid { gap: 12px 10px; margin-top: 16px; }
+  label span { flex-wrap: wrap; gap: 0 6px; font-size: 12px; }
+  input { height: 38px; padding: 0 10px; font-size: 13.5px; }
+  .out { margin-top: 16px; padding: 14px; }
+  .row { flex-direction: column; }
+}
+</style>

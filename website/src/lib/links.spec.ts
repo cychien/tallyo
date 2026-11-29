@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { LOCALES } from "../../../i18n/index.js";
+import { GROWTH_LOCALES } from "./blog";
 import { LIVE_PAGE_PATHS, linksFor, UPCOMING_KEYS, upcomingSlug } from "./links";
 
 describe("site links", () => {
@@ -19,6 +20,11 @@ describe("site links", () => {
       for (const page of Object.values(links.pages)) expect(page.href).toMatch(/\/$/);
     });
   }
+
+  it("links Growth 101 only in the languages it is written in", () => {
+    for (const locale of LOCALES) expect(linksFor(locale).pages.growth.live).toBe(GROWTH_LOCALES.includes(locale));
+    expect(LIVE_PAGE_PATHS).not.toContain("/growth/");
+  });
 
   it("lists written pages for the sitemap and builds placeholders for the rest", () => {
     expect(LIVE_PAGE_PATHS).toEqual(expect.arrayContaining(["/features/", "/pricing/", "/blog/"]));

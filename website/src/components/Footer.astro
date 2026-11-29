@@ -2,8 +2,13 @@
 import { AUTHOR, linksFor, type PageKey } from "../lib/links";
 import wordmark from "../../../src/assets/brand/wordmark.svg";
 import { HTML_LANG, LOCALE_NAMES, LOCALES } from "../../../i18n/index.js";
-import { defineMessages, localeOf, translatedPath } from "../lib/i18n";
+import { defineMessages, localeOf, switchedPath, type Translations } from "../lib/i18n";
 
+interface Props {
+  translations?: Translations;
+}
+
+const { translations } = Astro.props;
 const locale = localeOf(Astro);
 const { home, pages, demo, privacy, terms } = linksFor(locale);
 const others = LOCALES.filter((other) => other !== locale);
@@ -49,7 +54,7 @@ const column = (...keys: PageKey[]) => keys.map((key) => pages[key]);
 const columns = [
   { title: t("features"), links: column("trends", "sources", "funnels", "notifications", "links", "ask") },
   { title: t("useCases"), links: column("ecommerce", "influencers", "agencies", "content") },
-  { title: t("resources"), links: [pages.blog, ...column("compareGa", "comparePlausible", "install", "docs", "changelog")] },
+  { title: t("resources"), links: [pages.blog, ...(pages.growth.live ? [pages.growth] : []), ...column("compareGa", "comparePlausible", "install", "docs", "changelog")] },
   { title: t("company"), links: [{ title: t("pricing"), href: pages.pricing.href }, { title: t("demo"), href: demo.href }, pages.contact, { title: t("privacy"), href: privacy }, { title: t("terms"), href: terms }] },
 ];
 ---
@@ -60,7 +65,7 @@ const columns = [
 {columns.map((column) => <div><h5>{column.title}</h5><ul>{column.links.map((link) => <li><a href={link.href}>{link.title}</a></li>)}</ul></div>)}
 </footer>
 <div class="rule"></div>
-<div class="base"><span>© 2026 Tallyo</span><span class="langs">{others.map((other) => <a class="lang" href={translatedPath(Astro.url.pathname, other)} hreflang={HTML_LANG[other]} lang={HTML_LANG[other]} data-locale={other}>{LOCALE_NAMES[other]}</a>)}</span><span>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR}>Justin</a> in Taiwan</span></div>
+<div class="base"><span>© 2026 Tallyo</span><span class="langs">{others.map((other) => <a class="lang" href={switchedPath(Astro.url.pathname, other, translations)} hreflang={HTML_LANG[other]} lang={HTML_LANG[other]} data-locale={other}>{LOCALE_NAMES[other]}</a>)}</span><span>Made with <span class="heart" aria-label="love">♥</span> by <a href={AUTHOR}>Justin</a> in Taiwan</span></div>
 
 <style>
 .foot { display: grid; gap: 32px; max-width: 1040px; margin: 72px auto 0; padding: 40px 0 28px; grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr; margin-top: 0; }

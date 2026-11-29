@@ -34,8 +34,8 @@ export function homeStructuredData({ site, url, description, locale }: { readonl
   return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 }
 
-/** BlogPosting and its breadcrumb trail for an article page. */
-export function articleStructuredData({ site, url, locale, headline, description, publishedAt, updatedAt, author, crumbs }: {
+/** A blog post (BlogPosting) or a tutorial (Article), and its breadcrumb trail. */
+export function articleStructuredData({ site, url, locale, headline, description, publishedAt, updatedAt, type, author, crumbs }: {
   readonly site: URL;
   readonly url: URL;
   readonly locale: Locale;
@@ -43,6 +43,7 @@ export function articleStructuredData({ site, url, locale, headline, description
   readonly description: string;
   readonly publishedAt: Date;
   readonly updatedAt: Date;
+  readonly type: "BlogPosting" | "Article";
   readonly author: { readonly name: string; readonly url: string };
   readonly crumbs: readonly { readonly name: string; readonly url: URL }[];
 }): string {
@@ -50,7 +51,7 @@ export function articleStructuredData({ site, url, locale, headline, description
   const graph = [
     { "@type": "Organization", "@id": organization, name: "Tallyo", url: new URL("/", site).href, logo: new URL("/apple-touch-icon.png", site).href },
     {
-      "@type": "BlogPosting",
+      "@type": type,
       "@id": `${url.href}#article`,
       headline,
       description,
@@ -61,6 +62,40 @@ export function articleStructuredData({ site, url, locale, headline, description
       image: new URL(shareImagePath(locale), site).href,
       author: { "@type": "Person", name: author.name, url: author.url },
       publisher: { "@id": organization },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: crumbs.map((crumb, index) => ({ "@type": "ListItem", position: index + 1, name: crumb.name, item: crumb.url.href })),
+    },
+  ];
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
+}
+
+/** CollectionPage listing a section's articles, and its breadcrumb trail. */
+export function collectionStructuredData({ site, url, locale, name, description, items, crumbs }: {
+  readonly site: URL;
+  readonly url: URL;
+  readonly locale: Locale;
+  readonly name: string;
+  readonly description: string;
+  readonly items: readonly { readonly name: string; readonly url: URL }[];
+  readonly crumbs: readonly { readonly name: string; readonly url: URL }[];
+}): string {
+  const organization = new URL("/#organization", site).href;
+  const graph = [
+    { "@type": "Organization", "@id": organization, name: "Tallyo", url: new URL("/", site).href, logo: new URL("/apple-touch-icon.png", site).href },
+    {
+      "@type": "CollectionPage",
+      "@id": `${url.href}#page`,
+      name,
+      description,
+      url: url.href,
+      inLanguage: HTML_LANG[locale],
+      publisher: { "@id": organization },
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, url: item.url.href })),
+      },
     },
     {
       "@type": "BreadcrumbList",

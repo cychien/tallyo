@@ -14,20 +14,23 @@ import Shot from "./Shot.astro";
 import Table from "./Table.astro";
 import TallyoEvents from "./TallyoEvents.astro";
 import TallyoPrice from "./TallyoPrice.astro";
+import UtmAnatomy from "../growth/UtmAnatomy.astro";
+import UtmBuilder from "../growth/UtmBuilder.astro";
 import avatarSrc from "../../assets/avatar-justin.jpg";
 import { INTL_LOCALE } from "../../../../i18n/index.js";
 import type { Article } from "../../lib/articles";
 import { art } from "../../lib/art";
 import { readingMinutes } from "../../lib/blog";
-import { defineMessages, localeOf } from "../../lib/i18n";
+import { defineMessages, localeOf, type Translations } from "../../lib/i18n";
 import { AUTHOR, linksFor } from "../../lib/links";
 import { articleStructuredData } from "../../lib/seo";
 
 interface Props {
   article: Article;
+  translations: Translations;
 }
 
-const { article } = Astro.props;
+const { article, translations } = Astro.props;
 const locale = localeOf(Astro);
 const links = linksFor(locale);
 const { Content, headings } = await render(article);
@@ -72,23 +75,24 @@ const structuredData = articleStructuredData({
   description,
   publishedAt,
   updatedAt,
+  type: article.section === "blog" ? "BlogPosting" : "Article",
   author: { name: t("author"), url: AUTHOR },
   crumbs: [
     { name: t("home"), url: new URL(links.home, Astro.site) },
-    { name: links.pages.blog.title, url: new URL(links.pages.blog.href, Astro.site) },
+    { name: links.pages[article.section].title, url: new URL(links.pages[article.section].href, Astro.site) },
     { name: headline, url },
   ],
 });
 const contents = headings.filter((heading) => heading.depth === 2);
 ---
 
-<Base ogType="article" title={t("pageTitle", { title })} description={description}>
+<Base ogType="article" title={t("pageTitle", { title })} description={description} translations={translations}>
   <Fragment slot="head">
     <meta property="article:published_time" content={publishedAt.toISOString()} />
     <meta property="article:modified_time" content={updatedAt.toISOString()} />
     <script type="application/ld+json" is:inline set:html={structuredData} />
   </Fragment>
-  <Nav />
+  <Nav translations={translations} />
   <main class="art">
     <header class="ah">
       <h1>{headline}</h1>
@@ -101,16 +105,20 @@ const contents = headings.filter((heading) => heading.depth === 2);
     </header>
     {contents.length > 2 && (
       <nav class="toc" aria-labelledby="toc-title">
-        <h2 id="toc-title">{t("toc")}</h2>
-        <ol>{contents.map((heading) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol>
+        <details open data-toc>
+          <summary><h2 id="toc-title">{t("toc")}</h2><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+          <ol>{contents.map((heading) => <li><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol>
+        </details>
+        {/* Collapsed on phones before first paint, so the answer is on the first screen. */}
+        <script is:inline>if (matchMedia("(max-width:900px)").matches) document.querySelector("[data-toc]").removeAttribute("open");</script>
       </nav>
     )}
     <div class="prose">
-      <Content components={{ table: Table, AskTallyo, ChooserFlow, Facts, Note, PositioningMap, Shot, TallyoEvents, TallyoPrice }} />
+      <Content components={{ table: Table, AskTallyo, ChooserFlow, Facts, Note, PositioningMap, Shot, TallyoEvents, TallyoPrice, UtmAnatomy, UtmBuilder }} />
     </div>
   </main>
   <Cta />
-  <Footer />
+  <Footer translations={translations} />
 </Base>
 
 <style>
@@ -124,7 +132,11 @@ const contents = headings.filter((heading) => heading.depth === 2);
 .by span { color: var(--mute2); font-size: 12.5px; }
 .by .meta { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; margin-left: auto; color: var(--mute2); font-size: 12.5px; }
 .toc { margin-top: 32px; padding: 20px 24px; border-radius: 16px; background: var(--well); }
+.toc summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; }
+.toc summary::-webkit-details-marker { display: none; }
 .toc h2 { font-size: 13px; font-weight: 600; color: var(--mute); }
+.toc .chev { width: 16px; height: 16px; color: var(--mute); transition: transform 160ms ease; }
+.toc details[open] .chev { transform: rotate(180deg); }
 .toc ol { display: grid; gap: 8px; margin-top: 12px; padding-left: 1.3em; font-size: 15px; line-height: 1.55; color: var(--ink2); }
 .toc li::marker { color: #B3AA96; font-size: 13px; }
 .toc a:hover { color: var(--green); }
@@ -149,7 +161,7 @@ const contents = headings.filter((heading) => heading.depth === 2);
   .dek { font-size: 16px; }
   .by { flex-wrap: wrap; }
   .by .meta { flex-direction: row; gap: 6px 14px; width: 100%; margin-left: 48px; }
-  .toc { padding: 18px 20px; }
+  .toc { margin-top: 24px; padding: 14px 20px; }
   .prose { font-size: 16px; line-height: 1.85; }
   .prose > :global(h2) { margin-top: 52px; font-size: 23px; }
   .prose > :global(h3) { margin-top: 36px; font-size: 19px; }

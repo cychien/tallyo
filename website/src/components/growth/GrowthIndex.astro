@@ -1,0 +1,108 @@
+---
+import Base from "../../layouts/Base.astro";
+import Cta from "../Cta.astro";
+import Footer from "../Footer.astro";
+import Nav from "../Nav.astro";
+import { articlesIn } from "../../lib/articles";
+import { articlePath, GROWTH_LOCALES, sectionPath } from "../../lib/blog";
+import { defineMessages, localeOf } from "../../lib/i18n";
+import { linksFor } from "../../lib/links";
+import { collectionStructuredData } from "../../lib/seo";
+
+const locale = localeOf(Astro);
+const links = linksFor(locale);
+const guides = await articlesIn("growth", locale);
+const translations = Object.fromEntries(GROWTH_LOCALES.map((other) => [other, sectionPath("growth", other)]));
+const t = defineMessages({
+  "zh-TW": {
+    title: "Growth 101：網站成長與行銷成效追蹤教學 · Tallyo",
+    description: "Growth 101 是 Tallyo 的網站成長教學：從 UTM 怎麼加、每個管道怎麼命名，到怎麼看出哪個管道帶來訂單，一步步教你追蹤行銷成效。",
+    home: "首頁",
+    eyebrow: "Tallyo 教學",
+    heading: "Growth 101",
+    body: "想讓網站帶來更多訂單，第一步是看得出每個管道的成效。這裡從最基礎的追蹤做法開始，一篇解決一個問題，看完就能照著做。",
+    read: "開始閱讀",
+  },
+  "zh-CN": {
+    title: "Growth 101：网站增长与营销效果跟踪教程 · Tallyo",
+    description: "Growth 101 是 Tallyo 的网站增长教程：从 UTM 怎么加、每个渠道怎么命名，到怎么看出哪个渠道带来订单，一步步教你跟踪营销效果。",
+    home: "首页",
+    eyebrow: "Tallyo 教程",
+    heading: "Growth 101",
+    body: "想让网站带来更多订单，第一步是看清每个渠道的效果。这里从最基础的跟踪方法讲起，一篇解决一个问题，看完就能照着做。",
+    read: "开始阅读",
+  },
+  en: {
+    title: "Growth 101: tutorials on tracking marketing and growing a website · Tallyo",
+    description: "Growth 101 is Tallyo's set of growth tutorials: how to add UTMs, how to name each channel, and how to see which channel brings orders, step by step.",
+    home: "Home",
+    eyebrow: "Tallyo tutorials",
+    heading: "Growth 101",
+    body: "Growing a website starts with seeing what each channel brings. These tutorials start from the basics of tracking, one problem each, ready to follow.",
+    read: "Start reading",
+  },
+}).in(locale);
+const url = new URL(Astro.url.pathname, Astro.site);
+const structuredData = collectionStructuredData({
+  site: Astro.site!,
+  url,
+  locale,
+  name: t("heading"),
+  description: t("description"),
+  items: guides.map((guide) => ({ name: guide.data.headline, url: new URL(articlePath(guide.slug, locale, "growth"), Astro.site) })),
+  crumbs: [
+    { name: t("home"), url: new URL(links.home, Astro.site) },
+    { name: t("heading"), url },
+  ],
+});
+---
+
+<Base title={t("title")} description={t("description")} translations={translations}>
+  <script slot="head" type="application/ld+json" is:inline set:html={structuredData} />
+  <Nav translations={translations} />
+  <main class="gi">
+    <header class="sh">
+      <p class="eyebrow">{t("eyebrow")}</p>
+      <h1>{t("heading")}</h1>
+      <p class="body">{t("body")}</p>
+    </header>
+    <ol class="list">
+      {guides.map((guide, index) => (
+        <li>
+          <a href={articlePath(guide.slug, locale, "growth")}>
+            <span class="n">{String(index + 1).padStart(2, "0")}</span>
+            <div>
+              <h2>{guide.data.headline}</h2>
+              <p>{guide.data.description}</p>
+              <span class="more">{t("read")}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            </div>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </main>
+  <Cta />
+  <Footer translations={translations} />
+</Base>
+
+<style>
+.gi { max-width: 768px; margin: 0 auto; padding: 72px 24px 0; }
+.eyebrow { font-size: 13px; font-weight: 600; color: var(--green); }
+h1 { margin-top: 10px; font-size: 40px; font-weight: 650; letter-spacing: -.03em; line-height: 1.25; text-wrap: balance; }
+.body { margin-top: 14px; font-size: 16.5px; line-height: 1.75; color: var(--mute); text-wrap: pretty; }
+.list { display: grid; gap: 16px; margin-top: 40px; list-style: none; }
+.list a { display: flex; gap: 20px; padding: 24px 26px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; transition: box-shadow 160ms ease; }
+.list a:hover { box-shadow: var(--shadow-card),0 0 0 1px var(--green2); }
+.n { flex: none; font-family: var(--mono); font-size: 13px; font-weight: 600; line-height: 30px; color: var(--mute); }
+h2 { font-size: 21px; font-weight: 650; letter-spacing: -.02em; line-height: 1.45; text-wrap: pretty; }
+.list p { margin-top: 8px; font-size: 15px; line-height: 1.75; color: var(--mute); text-wrap: pretty; }
+.more { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 13.5px; font-weight: 600; color: var(--green); }
+
+@media (max-width:900px) {
+  .gi { padding: 40px 20px 0; }
+  h1 { font-size: 29px; }
+  .list { margin-top: 28px; }
+  .list a { gap: 14px; padding: 20px; }
+  h2 { font-size: 19px; }
+}
+</style>

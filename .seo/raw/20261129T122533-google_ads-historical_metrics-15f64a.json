@@ -1,0 +1,2235 @@
+{
+ "source": "google_ads",
+ "operation": "historical_metrics",
+ "fetched_at": "2026-11-29T12:25:33+00:00",
+ "market": {
+  "location_code": 2158,
+  "language_code": "zh-TW"
+ },
+ "budget": null,
+ "meta": {
+  "currency_code": "TWD"
+ },
+ "calls": [
+  {
+   "endpoint": "generateKeywordHistoricalMetrics",
+   "request": {
+    "language": "languageConstants/1018",
+    "geoTargetConstants": [
+     "geoTargetConstants/2158"
+    ],
+    "keywordPlanNetwork": "GOOGLE_SEARCH",
+    "historicalMetricsOptions": {
+     "includeAverageCpc": true
+    },
+    "keywords": [
+     "網站流量分析",
+     "網站流量分析工具",
+     "網站流量查詢",
+     "網站分析工具",
+     "utm",
+     "utm是什麼",
+     "utm產生器",
+     "utm參數",
+     "短網址產生器",
+     "短網址",
+     "qr code產生器",
+     "漏斗分析",
+     "轉換漏斗",
+     "轉換率",
+     "轉換率計算",
+     "歸因模型",
+     "plausible",
+     "microsoft clarity",
+     "cloudflare web analytics",
+     "ga4教學",
+     "ga4轉換",
+     "ga4事件",
+     "ga4電子商務",
+     "ga4漏斗",
+     "ga4 utm",
+     "跳出率",
+     "工作階段",
+     "網站流量",
+     "網站流量來源",
+     "導購連結",
+     "團購連結追蹤",
+     "網紅成效追蹤",
+     "電商數據分析"
+    ]
+   },
+   "response": {
+    "results": [
+     {
+      "text": "網站 流量 分析",
+      "keywordMetrics": {
+       "competition": "MEDIUM",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "110"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "50"
+        }
+       ],
+       "avgMonthlySearches": "70",
+       "competitionIndex": "38",
+       "lowTopOfPageBidMicros": "31799463",
+       "highTopOfPageBidMicros": "87282098",
+       "averageCpcMicros": "84377023"
+      },
+      "closeVariants": [
+       "網站流量分析"
+      ]
+     },
+     {
+      "text": "網站 流量 分析 工具",
+      "keywordMetrics": {
+       "competition": "MEDIUM",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        }
+       ],
+       "avgMonthlySearches": "20",
+       "competitionIndex": "36",
+       "lowTopOfPageBidMicros": "38747919",
+       "highTopOfPageBidMicros": "98290380"
+      },
+      "closeVariants": [
+       "網站流量分析工具"
+      ]
+     },
+     {
+      "text": "網站 流量 查詢",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "320"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "170"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "170"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "170"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "140"
+        }
+       ],
+       "avgMonthlySearches": "210",
+       "competitionIndex": "18",
+       "lowTopOfPageBidMicros": "25569780",
+       "highTopOfPageBidMicros": "75049455",
+       "averageCpcMicros": "67932428"
+      },
+      "closeVariants": [
+       "網站流量查詢"
+      ]
+     },
+     {
+      "text": "網站 分析 工具",
+      "keywordMetrics": {
+       "competition": "MEDIUM",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "30"
+        }
+       ],
+       "avgMonthlySearches": "30",
+       "competitionIndex": "46",
+       "lowTopOfPageBidMicros": "29929949",
+       "highTopOfPageBidMicros": "84868951",
+       "averageCpcMicros": "56595073"
+      },
+      "closeVariants": [
+       "網站分析工具"
+      ]
+     },
+     {
+      "text": "utm",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "4400"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "2900"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "4400"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "2900"
+        }
+       ],
+       "avgMonthlySearches": "3600",
+       "competitionIndex": "1",
+       "lowTopOfPageBidMicros": "2611081",
+       "highTopOfPageBidMicros": "42228966",
+       "averageCpcMicros": "62732948"
+      }
+     },
+     {
+      "text": "utm 是 什麼",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "320"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "320"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "320"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "320"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "390"
+        }
+       ],
+       "avgMonthlySearches": "390",
+       "competitionIndex": "1"
+      },
+      "closeVariants": [
+       "utm是什麼"
+      ]
+     },
+     {
+      "text": "utm 產生 器",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "170"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "170"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "170"
+        }
+       ],
+       "avgMonthlySearches": "210",
+       "competitionIndex": "1"
+      },
+      "closeVariants": [
+       "utm產生器"
+      ]
+     },
+     {
+      "text": "utm 參數",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "70"
+        }
+       ],
+       "avgMonthlySearches": "50",
+       "competitionIndex": "3"
+      },
+      "closeVariants": [
+       "utm參數"
+      ]
+     },
+     {
+      "text": "短 網址 產生 器",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "4400"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "4400"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "4400"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "4400"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "4400"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "4400"
+        }
+       ],
+       "avgMonthlySearches": "3600",
+       "competitionIndex": "2",
+       "lowTopOfPageBidMicros": "710966",
+       "highTopOfPageBidMicros": "10705535",
+       "averageCpcMicros": "5794665"
+      },
+      "closeVariants": [
+       "短網址產生器"
+      ]
+     },
+     {
+      "text": "短 網址",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "110000"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "110000"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "110000"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "90500"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "110000"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "110000"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "110000"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "110000"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "90500"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "90500"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "90500"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "90500"
+        }
+       ],
+       "avgMonthlySearches": "90500",
+       "competitionIndex": "1",
+       "lowTopOfPageBidMicros": "695155",
+       "highTopOfPageBidMicros": "1422920",
+       "averageCpcMicros": "2151572"
+      },
+      "closeVariants": [
+       "短網址"
+      ]
+     },
+     {
+      "text": "qr code 產生 器",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "33100"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "40500"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "33100"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "22200"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "49500"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "49500"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "49500"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "33100"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "33100"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "49500"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "40500"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "49500"
+        }
+       ],
+       "avgMonthlySearches": "40500",
+       "competitionIndex": "18",
+       "lowTopOfPageBidMicros": "2235768",
+       "highTopOfPageBidMicros": "11604618",
+       "averageCpcMicros": "12237269"
+      },
+      "closeVariants": [
+       "qr code產生器"
+      ]
+     },
+     {
+      "text": "漏斗 分析",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "90"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "30"
+        }
+       ],
+       "avgMonthlySearches": "50",
+       "competitionIndex": "4"
+      },
+      "closeVariants": [
+       "漏斗分析"
+      ]
+     },
+     {
+      "text": "轉換 率",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "590"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "320"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "260"
+        }
+       ],
+       "avgMonthlySearches": "390",
+       "competitionIndex": "2",
+       "lowTopOfPageBidMicros": "12380936",
+       "highTopOfPageBidMicros": "1043523359"
+      },
+      "closeVariants": [
+       "轉換率"
+      ]
+     },
+     {
+      "text": "轉換 率 計算",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "20"
+        }
+       ],
+       "avgMonthlySearches": "30",
+       "competitionIndex": "5"
+      },
+      "closeVariants": [
+       "轉換率計算"
+      ]
+     },
+     {
+      "text": "plausible",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "2900"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "2900"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "2400"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "1600"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "2400"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "2400"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "2900"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "2400"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "2400"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "2900"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "3600"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "2900"
+        }
+       ],
+       "avgMonthlySearches": "2900",
+       "competitionIndex": "0"
+      }
+     },
+     {
+      "text": "microsoft clarity",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "390"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "590"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "720"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "590"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "590"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "590"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "390"
+        }
+       ],
+       "avgMonthlySearches": "480",
+       "competitionIndex": "2",
+       "lowTopOfPageBidMicros": "75830022",
+       "highTopOfPageBidMicros": "407660371",
+       "averageCpcMicros": "338440187"
+      }
+     },
+     {
+      "text": "cloudflare web analytics",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "70"
+        }
+       ],
+       "avgMonthlySearches": "40",
+       "competitionIndex": "6",
+       "lowTopOfPageBidMicros": "47497276",
+       "highTopOfPageBidMicros": "137417697",
+       "averageCpcMicros": "123546018"
+      }
+     },
+     {
+      "text": "ga4 教學",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "170"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "110"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "90"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "480"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "90"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "90"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "110"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "90"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "90"
+        }
+       ],
+       "avgMonthlySearches": "140",
+       "competitionIndex": "4",
+       "lowTopOfPageBidMicros": "694331",
+       "highTopOfPageBidMicros": "26739396",
+       "averageCpcMicros": "13363080"
+      },
+      "closeVariants": [
+       "ga4教學"
+      ]
+     },
+     {
+      "text": "ga4 轉換",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        }
+       ],
+       "avgMonthlySearches": "10",
+       "competitionIndex": "7"
+      },
+      "closeVariants": [
+       "ga4轉換"
+      ]
+     },
+     {
+      "text": "ga4 事件",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "90"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "90"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "20"
+        }
+       ],
+       "avgMonthlySearches": "70",
+       "competitionIndex": "3"
+      },
+      "closeVariants": [
+       "ga4事件"
+      ]
+     },
+     {
+      "text": "ga4 電子 商務",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "0"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        }
+       ],
+       "avgMonthlySearches": "10",
+       "competitionIndex": "0"
+      },
+      "closeVariants": [
+       "ga4電子商務"
+      ]
+     },
+     {
+      "text": "ga4 utm",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        }
+       ],
+       "avgMonthlySearches": "20",
+       "competitionIndex": "2"
+      }
+     },
+     {
+      "text": "跳出 率",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        }
+       ],
+       "avgMonthlySearches": "50",
+       "competitionIndex": "4"
+      },
+      "closeVariants": [
+       "跳出率"
+      ]
+     },
+     {
+      "text": "工作 階段",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "110"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "70"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "50"
+        }
+       ],
+       "avgMonthlySearches": "70",
+       "competitionIndex": "0"
+      },
+      "closeVariants": [
+       "工作階段"
+      ]
+     },
+     {
+      "text": "網站 流量",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "260"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "320"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "210"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "90"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "110"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "140"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "110"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "140"
+        }
+       ],
+       "avgMonthlySearches": "170",
+       "competitionIndex": "13",
+       "lowTopOfPageBidMicros": "32759683",
+       "highTopOfPageBidMicros": "99067687",
+       "averageCpcMicros": "96011857"
+      },
+      "closeVariants": [
+       "網站流量"
+      ]
+     },
+     {
+      "text": "網站 流量 來源",
+      "keywordMetrics": {
+       "competition": "HIGH",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "0"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "0"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "0"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "0"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "0"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "0"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        }
+       ],
+       "avgMonthlySearches": "10",
+       "competitionIndex": "86"
+      },
+      "closeVariants": [
+       "網站流量來源"
+      ]
+     },
+     {
+      "text": "導購 連結",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        }
+       ],
+       "avgMonthlySearches": "10",
+       "competitionIndex": "7",
+       "averageCpcMicros": "49666475"
+      },
+      "closeVariants": [
+       "導購連結"
+      ]
+     },
+     {
+      "text": "電 商 數據 分析",
+      "keywordMetrics": {
+       "competition": "MEDIUM",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "10"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "20"
+        }
+       ],
+       "avgMonthlySearches": "20",
+       "competitionIndex": "38",
+       "lowTopOfPageBidMicros": "26351599",
+       "highTopOfPageBidMicros": "73471258",
+       "averageCpcMicros": "100985584"
+      },
+      "closeVariants": [
+       "電商數據分析"
+      ]
+     },
+     {
+      "text": "轉換 漏斗",
+      "keywordMetrics": {
+       "competition": "LOW",
+       "monthlySearchVolumes": [
+        {
+         "month": "NOVEMBER",
+         "year": "2025",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "DECEMBER",
+         "year": "2025",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "JANUARY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "FEBRUARY",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "MARCH",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "APRIL",
+         "year": "2026",
+         "monthlySearches": "50"
+        },
+        {
+         "month": "MAY",
+         "year": "2026",
+         "monthlySearches": "40"
+        },
+        {
+         "month": "JUNE",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "JULY",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "AUGUST",
+         "year": "2026",
+         "monthlySearches": "20"
+        },
+        {
+         "month": "SEPTEMBER",
+         "year": "2026",
+         "monthlySearches": "30"
+        },
+        {
+         "month": "OCTOBER",
+         "year": "2026",
+         "monthlySearches": "20"
+        }
+       ],
+       "avgMonthlySearches": "30",
+       "competitionIndex": "1"
+      },
+      "closeVariants": [
+       "轉換漏斗"
+      ]
+     },
+     {
+      "text": "歸 因 模型",
+      "closeVariants": [
+       "歸因模型"
+      ]
+     },
+     {
+      "text": "ga4 漏斗",
+      "closeVariants": [
+       "ga4漏斗"
+      ]
+     },
+     {
+      "text": "團購 連結 追蹤",
+      "closeVariants": [
+       "團購連結追蹤"
+      ]
+     },
+     {
+      "text": "網 紅 成效 追蹤",
+      "closeVariants": [
+       "網紅成效追蹤"
+      ]
+     }
+    ]
+   },
+   "cost_usd": 0.0
+  }
+ ]
+}

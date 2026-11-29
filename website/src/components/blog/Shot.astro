@@ -18,16 +18,17 @@ const path = `../../assets/blog/${of}-${localeOf(Astro)}.png`;
 const source = SCREENSHOTS[path]?.default;
 if (!source) throw new Error(`No screenshot at ${path}`);
 const image = await getImage({ src: source, width: WIDTH, densities: [1, 2], format: "webp", quality: 86 });
+const full = await getImage({ src: source, format: "webp", quality: 86 });
 ---
 
 <figure class="shot">
-  <div class="frame"><img src={image.src} srcset={image.srcSet.attribute} width={WIDTH} height={Math.round((WIDTH * source.height) / source.width)} alt={alt} loading="lazy" decoding="async" /></div>
+  <a class="frame" href={full.src} target="_blank"><img src={image.src} srcset={image.srcSet.attribute} width={WIDTH} height={Math.round((WIDTH * source.height) / source.width)} alt={alt} loading="lazy" decoding="async" /></a>
   {Astro.slots.has("default") && <figcaption><slot /></figcaption>}
 </figure>
 
 <style>
 .shot { margin: 32px -56px 0; }
-.frame { overflow: hidden; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; }
+.frame { display: block; overflow: hidden; cursor: zoom-in; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; }
 img { display: block; width: 100%; height: auto; }
 figcaption { margin-top: 12px; padding: 0 56px; font-size: 13.5px; line-height: 1.7; color: var(--mute2); text-align: center; text-wrap: pretty; }
 

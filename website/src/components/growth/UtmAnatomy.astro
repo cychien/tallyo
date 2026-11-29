@@ -1,0 +1,83 @@
+---
+import { defineMessages, localeOf } from "../../lib/i18n";
+
+const t = defineMessages({
+  "zh-TW": {
+    label: "一條帶 UTM 的網址：網址本身、問號，以及 utm_source、utm_medium、utm_campaign、utm_content 四段參數",
+    page: "網址本身",
+    source: "從哪來",
+    medium: "什麼管道",
+    campaign: "哪一檔活動",
+    content: "哪一則素材",
+    caption: "問號前面是頁面本身，後面用 & 串起的每一段都是一個 UTM 參數。",
+  },
+  "zh-CN": {
+    label: "一条带 UTM 的网址：网址本身、问号，以及 utm_source、utm_medium、utm_campaign、utm_content 四段参数",
+    page: "网址本身",
+    source: "从哪来",
+    medium: "什么渠道",
+    campaign: "哪一场活动",
+    content: "哪一条素材",
+    caption: "问号前面是页面本身，后面用 & 连起来的每一段都是一个 UTM 参数。",
+  },
+  en: {
+    label: "A URL with UTMs: the page itself, a question mark, then four parameters, utm_source, utm_medium, utm_campaign and utm_content",
+    page: "The page",
+    source: "Where from",
+    medium: "Which channel",
+    campaign: "Which campaign",
+    content: "Which post",
+    caption: "Before the question mark is the page itself; each part joined by & after it is one UTM parameter.",
+  },
+}).in(localeOf(Astro));
+
+const { example = "https://shop.example.com/winter-sale" } = Astro.props as { example?: string };
+const parts = [
+  { kind: "page", text: example, note: t("page") },
+  { kind: "mark", text: "?" },
+  { kind: "source", text: "utm_source=line", note: t("source") },
+  { kind: "amp", text: "&" },
+  { kind: "medium", text: "utm_medium=social", note: t("medium") },
+  { kind: "amp", text: "&" },
+  { kind: "campaign", text: "utm_campaign=winter_sale", note: t("campaign") },
+  { kind: "amp", text: "&" },
+  { kind: "content", text: "utm_content=broadcast_1201", note: t("content") },
+] as const;
+---
+
+<figure class="anatomy" role="img" aria-label={t("label")}>
+  <div class="url">
+    {parts.map((part) => (
+      <span class={`seg ${part.kind}`}>
+        <code>{part.text}</code>
+        {"note" in part && <small>{part.note}</small>}
+      </span>
+    ))}
+  </div>
+  <figcaption>{t("caption")}</figcaption>
+</figure>
+
+<style>
+.anatomy { margin: 32px 0 0; }
+.url { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 2px; padding: 22px 22px 18px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; }
+.seg { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.anatomy .seg code { padding: 5px 8px; border-radius: 7px; background: none; font-family: var(--mono); font-size: 13.5px; line-height: 1.4; white-space: nowrap; color: var(--ink); }
+.seg small { padding-left: 8px; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.anatomy .page code { background: var(--well); color: var(--mute); }
+.page small { color: var(--mute); }
+.anatomy .mark code, .anatomy .amp code { padding: 5px 2px; font-weight: 700; color: var(--mute); }
+.anatomy .source code { background: #E3EFE8; }
+.source small { color: #2F6B55; }
+.anatomy .medium code { background: #F6EBD9; }
+.medium small { color: #9A6A1E; }
+.anatomy .campaign code { background: #E6ECF6; }
+.campaign small { color: #3D5F92; }
+.anatomy .content code { background: #F2E6EE; }
+.content small { color: #7E4466; }
+figcaption { margin-top: 12px; font-size: 13.5px; line-height: 1.7; color: var(--mute); text-align: center; }
+
+@media (max-width:900px) {
+  .url { padding: 18px 16px 14px; }
+  .anatomy .seg code { font-size: 12.5px; }
+}
+</style>

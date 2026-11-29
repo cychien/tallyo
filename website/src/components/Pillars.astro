@@ -1,5 +1,6 @@
 ---
 import { art } from "../lib/art";
+import { growthGuidePath } from "../lib/blog";
 import { linksFor } from "../lib/links";
 import trendSrc from "../assets/illustrations/trend.webp";
 import channelSrc from "../assets/illustrations/channel.webp";
@@ -18,6 +19,7 @@ import { defineMessages, localeOf } from "../lib/i18n";
 
 const locale = localeOf(Astro);
 const { signUp } = linksFor(locale);
+const utmGuide = growthGuidePath("utm", locale);
 const t = defineMessages({
   "zh-TW": {
     kicker: "豐富報表",
@@ -140,7 +142,7 @@ const t = defineMessages({
 <div class="txt"><img loading="lazy" decoding="async" class="qart" src={channel.src} srcset={channel.srcset} alt=""><div class="qn"><b>2</b>{t("channel")}</div>
 <h3 set:html={t("channelTitle")} />
 <p>{t("channelBody")}</p>
-<div class="tags"><span>{t("channelTag1")}</span><span>{t("channelTag2")}</span><span>{t("channelTag3")}</span><span>{t("channelTag4")}</span></div>
+<div class="tags"><span>{t("channelTag1")}</span><span>{t("channelTag2")}</span><span>{t("channelTag3")}</span>{utmGuide ? <a href={utmGuide}>{t("channelTag4")}</a> : <span>{t("channelTag4")}</span>}</div>
 <a class="more" href={signUp} data-track="trial_click" data-track-location="pillar_channel">{t("tryIt")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
 <div class="stage"><SourcesCard /></div>
 </div>
@@ -177,8 +179,10 @@ const t = defineMessages({
 .stage { position: relative; }
 .qart { display: block; margin: 0 0 20px -6px; width: 170px; filter: none; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
-.tags span { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; color: var(--ink2); }
-.tags span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green2); }
+.tags span, .tags a { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; color: var(--ink2); }
+.tags a { transition: box-shadow 160ms ease, color 160ms ease; }
+.tags a:hover { box-shadow: inset 0 0 0 1px var(--green2); color: var(--green); }
+.tags span::before, .tags a::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green2); }
 .more { display: inline-flex; align-items: center; gap: 6px; margin-top: 22px; font-size: 14px; font-weight: 600; color: var(--green); }
 .more svg { width: 15px; height: 15px; }
 

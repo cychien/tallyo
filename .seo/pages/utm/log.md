@@ -1,0 +1,10 @@
+- 2026-11-29T12:29:04+00:00 brief started for utm 是什麼 (create)
+- 2026-11-29T14:49:12+00:00 brief approved by the user
+- 2026-11-29T15:06:42+00:00 written: website/src/content/growth/zh-tw/utm.mdx, website/src/components/growth/UtmBuilder.astro, website/src/components/growth/UtmAnatomy.astro, website/src/components/growth/GrowthIndex.astro; preview http://localhost:4331/zh-tw/growth/utm/
+- 2026-11-29T15:14:35+00:00 review pass
+- 2026-11-29T15:14:35+00:00 review pass
+- 2026-11-29T15:22:05+00:00 review fail
+- 2026-11-29T15:41:26+00:00 review pass
+- 2026-11-29T15:45:11+00:00 review fail
+- 2026-11-29T15:50:13+00:00 review pass
+- 2026-11-29T15:55:53+00:00 review pass

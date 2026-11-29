@@ -7,9 +7,11 @@ import { INTL_LOCALE } from "../../../../i18n/index.js";
 import { articlesIn } from "../../lib/articles";
 import { articlePath } from "../../lib/blog";
 import { defineMessages, localeOf } from "../../lib/i18n";
+import { linksFor } from "../../lib/links";
 
 const locale = localeOf(Astro);
-const articles = await articlesIn(locale);
+const articles = await articlesIn("blog", locale);
+const { growth } = linksFor(locale).pages;
 const t = defineMessages({
   "zh-TW": {
     title: "文章 · Tallyo",
@@ -17,6 +19,7 @@ const t = defineMessages({
     heading: "Tallyo 文章",
     body: "網站分析、行銷成效，以及 Tallyo 的最新消息。",
     read: "閱讀文章",
+    growth: "想從基礎學起？{link} 從 UTM 開始，一步步教你追蹤行銷成效。",
   },
   "zh-CN": {
     title: "文章 · Tallyo",
@@ -24,6 +27,7 @@ const t = defineMessages({
     heading: "Tallyo 文章",
     body: "网站分析、营销效果，以及 Tallyo 的最新动态。",
     read: "阅读文章",
+    growth: "想从基础学起？{link} 从 UTM 开始，一步步教你跟踪营销效果。",
   },
   en: {
     title: "Blog · Tallyo",
@@ -31,6 +35,7 @@ const t = defineMessages({
     heading: "Tallyo blog",
     body: "Web analytics, marketing results, and what's new in Tallyo.",
     read: "Read the article",
+    growth: "Starting from the basics? {link} walks you through tracking marketing, beginning with UTMs.",
   },
 }).in(locale);
 const dateOf = new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "long" });
@@ -42,6 +47,7 @@ const dateOf = new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "long" 
     <header class="sh">
       <h1>{t("heading")}</h1>
       <p>{t("body")}</p>
+      {growth.live && <p class="growth" set:html={t("growth", { link: `<a href="${growth.href}">${growth.title}</a>` })} />}
     </header>
     <ul class="list">
       {articles.map((article) => (
@@ -63,6 +69,8 @@ const dateOf = new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "long" 
 <style>
 .bi { max-width: 768px; margin: 0 auto; padding: 72px 24px 0; }
 h1 { margin-top: 10px; font-size: 40px; font-weight: 650; letter-spacing: -.03em; line-height: 1.25; text-wrap: balance; }
+.sh .growth { margin-top: 10px; font-size: 15px; }
+.sh .growth :global(a) { font-weight: 600; color: var(--green); }
 .sh p { margin-top: 14px; font-size: 16.5px; line-height: 1.75; color: var(--mute); text-wrap: pretty; }
 .list { display: grid; gap: 16px; margin-top: 40px; list-style: none; }
 .list a { display: block; padding: 24px 26px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; transition: box-shadow 160ms ease; }

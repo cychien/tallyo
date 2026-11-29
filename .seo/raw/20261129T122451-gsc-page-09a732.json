@@ -1,0 +1,44 @@
+{
+ "source": "gsc",
+ "operation": "page",
+ "fetched_at": "2026-11-29T12:24:51+00:00",
+ "market": null,
+ "budget": null,
+ "meta": {
+  "property": "sc-domain:gettallyo.com",
+  "start_date": "2026-08-29",
+  "end_date": "2026-11-26",
+  "page": null
+ },
+ "calls": [
+  {
+   "endpoint": "searchAnalytics.query",
+   "request": {
+    "startDate": "2026-08-29",
+    "endDate": "2026-11-26",
+    "dimensions": [
+     "page"
+    ],
+    "type": "web",
+    "dataState": "final",
+    "rowLimit": 25000,
+    "startRow": 0
+   },
+   "response": {
+    "rows": [
+     {
+      "keys": [
+       "https://app.gettallyo.com/"
+      ],
+      "clicks": 1,
+      "impressions": 5,
+      "ctr": 0.2,
+      "position": 7.8
+     }
+    ],
+    "responseAggregationType": "byPage"
+   },
+   "cost_usd": 0.0
+  }
+ ]
+}

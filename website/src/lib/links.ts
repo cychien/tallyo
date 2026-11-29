@@ -1,4 +1,4 @@
-import { BLOG_PATH } from "./blog";
+import { BLOG_PATH, GROWTH_LOCALES, GROWTH_PATH } from "./blog";
 import { appLink, defineMessages, type Locale, localePath } from "./i18n";
 
 /** `PUBLIC_APP_ORIGIN` points the site at a local app in development. */
@@ -15,6 +15,7 @@ const PAGE_PATHS = {
   features: "/features/",
   pricing: "/pricing/",
   blog: BLOG_PATH,
+  growth: GROWTH_PATH,
   trends: "/features/trends/",
   sources: "/features/sources/",
   funnels: "/features/funnels/",
@@ -64,8 +65,15 @@ export type UpcomingKey = (typeof UPCOMING_KEYS)[number];
 
 const UPCOMING = new Set<PageKey>(UPCOMING_KEYS);
 
-/** The written pages' paths, in the site's default language: what the sitemap lists besides the home page and articles. */
-export const LIVE_PAGE_PATHS: readonly string[] = (Object.keys(PAGE_PATHS) as PageKey[]).filter((key) => !UPCOMING.has(key)).map((key) => PAGE_PATHS[key]);
+/** Pages written only in some languages, live in those. */
+const PARTIAL: Partial<Record<PageKey, readonly Locale[]>> = { growth: GROWTH_LOCALES };
+
+function isLive(key: PageKey, locale: Locale): boolean {
+  return !UPCOMING.has(key) && (PARTIAL[key]?.includes(locale) ?? true);
+}
+
+/** The paths of pages written in every language, in the site's default language: what the sitemap lists besides the home page and the sections. */
+export const LIVE_PAGE_PATHS: readonly string[] = (Object.keys(PAGE_PATHS) as PageKey[]).filter((key) => !UPCOMING.has(key) && !PARTIAL[key]).map((key) => PAGE_PATHS[key]);
 
 /** Where a placeholder page is built: its path without the slashes around it. */
 export function upcomingSlug(key: UpcomingKey): string {
@@ -94,6 +102,8 @@ const m = defineMessages({
     "pricing.blurb": "永久免費的 Free 方案，付費依每月事件數計價",
     "blog.title": "文章",
     "blog.blurb": "網站分析、行銷成效與最新消息",
+    "growth.title": "Growth 101",
+    "growth.blurb": "從 UTM 開始，一步步追蹤行銷成效",
     "demo.title": "公開 Demo",
     "demo.blurb": "不用註冊，體驗真實介面",
     "trends.title": "趨勢總覽",
@@ -142,6 +152,8 @@ const m = defineMessages({
     "pricing.blurb": "永久免费的 Free 方案，付费方案按每月事件数计费",
     "blog.title": "文章",
     "blog.blurb": "网站分析、营销效果与产品动态",
+    "growth.title": "Growth 101",
+    "growth.blurb": "从 UTM 开始，一步步跟踪营销效果",
     "demo.title": "公开 Demo",
     "demo.blurb": "无需注册，直接体验真实界面",
     "trends.title": "趋势概览",
@@ -190,6 +202,8 @@ const m = defineMessages({
     "pricing.blurb": "A Free plan that stays free, paid plans by monthly events",
     "blog.title": "Blog",
     "blog.blurb": "Web analytics, marketing and what's new",
+    "growth.title": "Growth 101",
+    "growth.blurb": "Track marketing step by step, starting with UTMs",
     "demo.title": "Live demo",
     "demo.blurb": "Try the real interface, no sign-up",
     "trends.title": "Trends",
@@ -241,7 +255,7 @@ export function linksFor(locale: Locale) {
     return { title: t(`${key}.title`), href, live, ...(blurb ? { blurb } : {}) };
   };
   const pages = Object.fromEntries(
-    (Object.keys(PAGE_PATHS) as PageKey[]).map((key) => [key, link(key, localePath(PAGE_PATHS[key], locale), !UPCOMING.has(key))]),
+    (Object.keys(PAGE_PATHS) as PageKey[]).map((key) => [key, link(key, localePath(PAGE_PATHS[key], locale), isLive(key, locale))]),
   ) as Record<PageKey, PageLink>;
   /** The public demo, read-only, on its own page; the landing page also frames it. */
   const demo = link("demo", appLink(`${APP}/demo`, locale), true);
@@ -258,7 +272,7 @@ export function linksFor(locale: Locale) {
     menu: [
       group(t("product"), [pages.features, pages.trends, pages.sources, pages.funnels, pages.notifications, pages.links, pages.ask]),
       group(t("useCases"), [pages.ecommerce, pages.influencers, pages.agencies, pages.content]),
-      group(t("resources"), [pages.blog, demo, pages.compare, pages.compareGa, pages.comparePlausible, pages.install, pages.docs, pages.changelog]),
+      group(t("resources"), [pages.blog, pages.growth, demo, pages.compare, pages.compareGa, pages.comparePlausible, pages.install, pages.docs, pages.changelog]),
       group(t("pricing"), [pages.pricing]),
     ].filter((menu) => menu.links.length > 0),
   } as const;
