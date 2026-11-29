@@ -23,6 +23,7 @@
     "bench": "tsx scripts/bench.ts",
     "website:dev": "pnpm --filter tallyo-website run dev",
     "website:build": "pnpm --filter tallyo-website run build",
+    "website:og": "pnpm --filter tallyo-website run og",
     "website:deploy": "pnpm --filter tallyo-website run deploy"
   },
   "dependencies": {

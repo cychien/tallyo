@@ -92,6 +92,8 @@ export interface PageLink {
 export interface MenuGroup {
   readonly label: string;
   readonly links: readonly PageLink[];
+  /** Which page a single-link menu leads to, so the header can give it its icon. */
+  readonly page?: PageKey;
 }
 
 const m = defineMessages({
@@ -259,7 +261,7 @@ export function linksFor(locale: Locale) {
   ) as Record<PageKey, PageLink>;
   /** The public demo, read-only, on its own page; the landing page also frames it. */
   const demo = link("demo", appLink(`${APP}/demo`, locale), true);
-  const group = (label: string, links: readonly PageLink[]): MenuGroup => ({ label, links: links.filter((page) => page.live) });
+  const group = (label: string, links: readonly PageLink[], page?: PageKey): MenuGroup => ({ label, links: links.filter((link) => link.live), ...(page ? { page } : {}) });
   return {
     home: localePath("/", locale),
     signUp: appLink(`${APP}/sign-up`, locale),
@@ -272,8 +274,9 @@ export function linksFor(locale: Locale) {
     menu: [
       group(t("product"), [pages.features, pages.trends, pages.sources, pages.funnels, pages.notifications, pages.links, pages.ask]),
       group(t("useCases"), [pages.ecommerce, pages.influencers, pages.agencies, pages.content]),
-      group(t("resources"), [pages.blog, pages.growth, demo, pages.compare, pages.compareGa, pages.comparePlausible, pages.install, pages.docs, pages.changelog]),
       group(t("pricing"), [pages.pricing]),
+      group(t("resources"), [pages.blog, demo, pages.compare, pages.compareGa, pages.comparePlausible, pages.install, pages.docs, pages.changelog]),
+      group(pages.growth.title, [pages.growth], "growth"),
     ].filter((menu) => menu.links.length > 0),
   } as const;
 }

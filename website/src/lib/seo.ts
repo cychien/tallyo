@@ -35,7 +35,7 @@ export function homeStructuredData({ site, url, description, locale }: { readonl
 }
 
 /** A blog post (BlogPosting) or a tutorial (Article), and its breadcrumb trail. */
-export function articleStructuredData({ site, url, locale, headline, description, publishedAt, updatedAt, type, author, crumbs }: {
+export function articleStructuredData({ site, url, locale, headline, description, publishedAt, updatedAt, type, image, author, crumbs }: {
   readonly site: URL;
   readonly url: URL;
   readonly locale: Locale;
@@ -44,6 +44,7 @@ export function articleStructuredData({ site, url, locale, headline, description
   readonly publishedAt: Date;
   readonly updatedAt: Date;
   readonly type: "BlogPosting" | "Article";
+  readonly image: URL;
   readonly author: { readonly name: string; readonly url: string };
   readonly crumbs: readonly { readonly name: string; readonly url: URL }[];
 }): string {
@@ -59,7 +60,7 @@ export function articleStructuredData({ site, url, locale, headline, description
       datePublished: publishedAt.toISOString(),
       dateModified: updatedAt.toISOString(),
       mainEntityOfPage: url.href,
-      image: new URL(shareImagePath(locale), site).href,
+      image: image.href,
       author: { "@type": "Person", name: author.name, url: author.url },
       publisher: { "@id": organization },
     },

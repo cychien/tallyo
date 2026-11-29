@@ -1,5 +1,7 @@
 ---
 import mark from "../../../src/assets/brand/mark.webp";
+import sproutSrc from "../assets/growth/sprout.png";
+import { art } from "../lib/art";
 import wordmark from "../../../src/assets/brand/wordmark.svg";
 import { linksFor, type PageLink } from "../lib/links";
 import { HTML_LANG, LOCALE_NAMES, LOCALES } from "../../../i18n/index.js";
@@ -18,6 +20,8 @@ const t = defineMessages({
   en: { home: "Tallyo home", main: "Main", signIn: "Sign in", trial: "Start for free", language: "Language · 語言", menu: "Menu" },
 }).in(locale);
 const here = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;
+const sprout = await art(sproutSrc, 18);
+const icons: Partial<Record<string, { readonly src: string; readonly srcset: string }>> = { growth: sprout };
 const current = (link: PageLink) => (link.href === here ? "page" : undefined);
 ---
 
@@ -26,7 +30,7 @@ const current = (link: PageLink) => (link.href === here ? "page" : undefined);
   <nav class="links" aria-label={t("main")}>
     <ul>
       {links.menu.map((group, index) => group.links.length === 1 ? (
-        <li><a class="plain" href={group.links[0]!.href} aria-current={current(group.links[0]!)}>{group.label}</a></li>
+        <li><a class="plain" href={group.links[0]!.href} aria-current={current(group.links[0]!)}>{group.page && icons[group.page] && <img class="ic" src={icons[group.page]!.src} srcset={icons[group.page]!.srcset} width="18" height="18" alt="" />}<span class="label">{group.label}</span></a></li>
       ) : (
         <li class="dd" data-dropdown>
           <button class="plain" type="button" aria-expanded="false" aria-controls={`nav-menu-${index}`}>{group.label}<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
@@ -43,7 +47,7 @@ const current = (link: PageLink) => (link.href === here ? "page" : undefined);
   {links.menu.map((group) => (
     <section>
       {group.links.length > 1 && <h2>{group.label}</h2>}
-      <ul>{group.links.map((link) => <li><a href={link.href} aria-current={current(link)}><b>{link.title}</b>{link.blurb && <span>{link.blurb}</span>}</a></li>)}</ul>
+      <ul>{group.links.map((link) => <li><a href={link.href} aria-current={current(link)}><b>{group.page && icons[group.page] && <img class="ic" src={icons[group.page]!.src} srcset={icons[group.page]!.srcset} width="18" height="18" alt="" />}{link.title}</b>{link.blurb && <span>{link.blurb}</span>}</a></li>)}</ul>
     </section>
   ))}
   <a class="btn sec lg" href={links.signIn}>{t("signIn")}</a>
@@ -151,6 +155,9 @@ const current = (link: PageLink) => (link.href === here ? "page" : undefined);
 .plain { display: flex; align-items: center; gap: 3px; padding: 6px 10px; border-radius: 8px; font-size: 13.5px; color: var(--mute); }
 .plain:hover, .plain:focus-visible, .plain[aria-expanded="true"] { color: var(--ink); background: var(--well); outline: none; }
 .plain[aria-current="page"] { color: var(--ink); font-weight: 500; }
+.plain:has(> .ic) { padding-left: 6px; }
+.plain .ic { width: 18px; height: 18px; margin-right: 3px; }
+.plain .ic + .label { transform: translateY(1.5px); font-weight: 600; color: transparent; background: linear-gradient(180deg,#3E8A68 20%,#1F5442 85%); -webkit-background-clip: text; background-clip: text; }
 .chev { width: 14px; height: 14px; margin-right: -3px; transition: transform 160ms; }
 .plain[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .dd { position: relative; }
@@ -178,6 +185,7 @@ const current = (link: PageLink) => (link.href === here ? "page" : undefined);
 .mobile b { font-size: 16px; font-weight: 600; color: var(--ink); }
 .mobile span { font-size: 13px; line-height: 1.5; color: var(--mute2); }
 .mobile a[aria-current="page"] b { color: var(--green); }
+.mobile b .ic { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
 .mobile .btn { width: 100%; margin-top: 24px; }
 :global(html.menu-open) { overflow: hidden; }
 .nav .end { display: flex; align-items: center; gap: 10px; margin-left: auto; }

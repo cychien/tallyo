@@ -61,7 +61,7 @@ const columns = [
 
 <div class="rule top"></div>
 <footer class="foot">
-<div class="bd"><a href={home} aria-label={t("home")}><img loading="lazy" decoding="async" src={wordmark.src} width={wordmark.width} height={wordmark.height} alt="Tallyo"></a><p>{t("tagline")}</p></div>
+<div class="bd"><a href={home} aria-label={t("home")}><img loading="lazy" decoding="async" src={wordmark.src} width={wordmark.width} height={wordmark.height} alt="Tallyo"></a><p>{t("tagline")}</p>{Astro.slots.has("default") && <div class="extra"><slot /></div>}</div>
 {columns.map((column) => <div><h5>{column.title}</h5><ul>{column.links.map((link) => <li><a href={link.href}>{link.title}</a></li>)}</ul></div>)}
 </footer>
 <div class="rule"></div>
@@ -71,6 +71,7 @@ const columns = [
 .foot { display: grid; gap: 32px; max-width: 1040px; margin: 72px auto 0; padding: 40px 0 28px; grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr; margin-top: 0; }
 .foot .bd img { width: auto; height: 22px; }
 .foot .bd p { margin-top: 12px; max-width: 260px; font-size: 13px; line-height: 1.65; color: var(--mute2); }
+.foot .bd .extra { margin-top: 24px; max-width: 260px; zoom: .85; }
 .foot h5 { font-size: 12.5px; font-weight: 600; color: var(--ink2); }
 .foot ul { display: grid; gap: 9px; margin-top: 12px; list-style: none; font-size: 13px; color: var(--mute2); }
 
@@ -91,7 +92,10 @@ const columns = [
 .base .lang { margin-left: 16px; }
 
 @media (max-width:900px) {
-  .base { margin: 0 20px; }
+  .base { flex-wrap: wrap; gap: 10px 16px; margin: 0 20px; }
+  .base > span { white-space: nowrap; }
+  .base > span:last-child { margin-left: 0; }
+  .base .lang:first-child { margin-left: 0; }
 }
 .foot ul a:hover { color: var(--ink); }
 </style>

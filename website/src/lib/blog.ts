@@ -25,6 +25,11 @@ export function sectionPath(section: Section, locale: Locale): string {
   return localePath(SECTION_PATHS[section], locale);
 }
 
+/** An article's own share image, rendered by `scripts/og-images.ts` into `public/og/`. */
+export function ogImagePath(section: Section, slug: string, locale: Locale): string {
+  return `/og/${section}/${BLOG_FOLDERS[locale]}/${slug}.jpg`;
+}
+
 export function articlePath(slug: string, locale: Locale, section: Section = "blog"): string {
   return localePath(`${SECTION_PATHS[section]}${slug}/`, locale);
 }

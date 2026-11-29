@@ -8,12 +8,13 @@ import { articlesIn } from "../../lib/articles";
 import { articlePath } from "../../lib/blog";
 import { defineMessages, localeOf } from "../../lib/i18n";
 import { linksFor } from "../../lib/links";
+import sproutSrc from "../../assets/growth/sprout.png";
+import { art } from "../../lib/art";
 
 const locale = localeOf(Astro);
 const articles = await articlesIn("blog", locale);
 const { growth } = linksFor(locale).pages;
-const firstGuide = (await articlesIn("growth", locale)).at(-1);
-const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const sprout = await art(sproutSrc, 32);
 const t = defineMessages({
   "zh-TW": {
     title: "文章 · Tallyo",
@@ -21,7 +22,7 @@ const t = defineMessages({
     heading: "Tallyo 文章",
     body: "網站分析、行銷成效，以及 Tallyo 的最新消息。",
     read: "閱讀文章",
-    growth: "想從基礎學起？{link} 收錄一步步的成長教學，第一篇是「{first}」。",
+    growth: "想從基礎學起？一步步教你追蹤行銷成效",
   },
   "zh-CN": {
     title: "文章 · Tallyo",
@@ -29,7 +30,7 @@ const t = defineMessages({
     heading: "Tallyo 文章",
     body: "网站分析、营销效果，以及 Tallyo 的最新动态。",
     read: "阅读文章",
-    growth: "想从基础学起？{link} 收录一步步的增长教程，第一篇是「{first}」。",
+    growth: "想从基础学起？一步步教你跟踪营销效果",
   },
   en: {
     title: "Blog · Tallyo",
@@ -37,7 +38,7 @@ const t = defineMessages({
     heading: "Tallyo blog",
     body: "Web analytics, marketing results, and what's new in Tallyo.",
     read: "Read the article",
-    growth: "Starting from the basics? {link} has step-by-step growth tutorials, starting with “{first}”.",
+    growth: "Starting from the basics? Learn to track your marketing, step by step",
   },
 }).in(locale);
 const dateOf = new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "long" });
@@ -49,8 +50,14 @@ const dateOf = new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "long" 
     <header class="sh">
       <h1>{t("heading")}</h1>
       <p>{t("body")}</p>
-      {growth.live && firstGuide && <p class="growth" set:html={t("growth", { link: `<a href="${growth.href}">${growth.title}</a>`, first: `<a href="${articlePath(firstGuide.slug, locale, "growth")}">${escape(firstGuide.data.headline)}</a>` })} />}
     </header>
+    {growth.live && (
+      <a class="growth" href={growth.href}>
+        <img src={sprout.src} srcset={sprout.srcset} width="32" height="32" alt="" />
+        <span><b>{growth.title}</b><span>{t("growth")}</span></span>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    )}
     <ul class="list">
       {articles.map((article) => (
         <li>
@@ -71,10 +78,16 @@ const dateOf = new Intl.DateTimeFormat(INTL_LOCALE[locale], { dateStyle: "long" 
 <style>
 .bi { max-width: 768px; margin: 0 auto; padding: 72px 24px 0; }
 h1 { margin-top: 10px; font-size: 40px; font-weight: 650; letter-spacing: -.03em; line-height: 1.25; text-wrap: balance; }
-.sh .growth { margin-top: 10px; font-size: 15px; }
-.sh .growth :global(a) { font-weight: 600; color: var(--green); }
+.growth { display: flex; align-items: center; gap: 14px; margin-top: 28px; padding: 14px 18px; border-radius: 14px; background: var(--mist); transition: background-color 160ms ease; }
+.growth:hover { background: color-mix(in srgb, var(--mist) 90%, var(--green2)); }
+.growth img { flex: none; width: 32px; height: 32px; }
+.growth > span { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.growth b { font-size: 15px; font-weight: 650; color: var(--ink); }
+.growth > span > span { font-size: 13.5px; line-height: 1.5; color: var(--ink2); }
+.growth .i { flex: none; width: 18px; height: 18px; color: var(--green); }
 .sh p { margin-top: 14px; font-size: 16.5px; line-height: 1.75; color: var(--mute); text-wrap: pretty; }
 .list { display: grid; gap: 16px; margin-top: 40px; list-style: none; }
+.growth + .list { margin-top: 24px; }
 .list a { display: block; padding: 24px 26px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-card),0 0 0 1px #E6E2DA; transition: box-shadow 160ms ease; }
 .list a:hover { box-shadow: var(--shadow-card),0 0 0 1px var(--green2); }
 time { font-size: 12.5px; color: var(--mute2); }
@@ -86,6 +99,8 @@ h2 { margin-top: 6px; font-size: 21px; font-weight: 650; letter-spacing: -.02em;
   .bi { padding: 40px 20px 0; }
   h1 { font-size: 29px; }
   .list { margin-top: 28px; }
+  .growth { margin-top: 22px; padding: 12px 14px; }
+  .growth + .list { margin-top: 20px; }
   .list a { padding: 20px; }
   h2 { font-size: 19px; }
 }

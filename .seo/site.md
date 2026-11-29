@@ -47,10 +47,11 @@
 ## Stack and publishing
 
 - Framework: Astro 7 + @astrojs/mdx，靜態網站，部署在 Cloudflare Workers static assets (source: website/package.json, website/astro.config.mjs, website/wrangler.jsonc)
-- Pages live in: 文章是 website/src/content/blog/{zh-tw|zh-cn|en}/{slug}.mdx，frontmatter: title (頁面 title 標籤)、headline (H1)、description、publishedAt、updatedAt (website/src/content.config.ts)；網址 /zh-tw/blog/{slug}/、/zh-cn/blog/{slug}/、/blog/{slug}/ (website/src/lib/blog.ts)
+- Pages live in: 部落格文章是 website/src/content/blog/{zh-tw|zh-cn|en}/{slug}.mdx，Growth 101 教學是 website/src/content/growth/{zh-tw|zh-cn|en}/{slug}.mdx (只在寫了的語言出現，hreflang 與語言切換自動只列有翻譯的語言)，frontmatter: title (頁面 title 標籤)、headline (H1)、description、publishedAt、updatedAt (website/src/content.config.ts)；網址 /zh-tw/blog/{slug}/、/zh-cn/blog/{slug}/、/blog/{slug}/ (website/src/lib/blog.ts)
 - Model page: website/src/content/blog/zh-tw/google-analytics-alternatives.mdx；MDX 元件不用 import，可用 Note、Facts、Shot、AskTallyo、TallyoPrice、TallyoEvents、Table、ChooserFlow、PositioningMap (website/src/components/blog/)
 - Images go in: 截圖放 website/src/assets/blog/{slug}/{name}-{zh-TW|zh-CN|en}.png，文章裡用 Shot 元件：of="{slug}/{name}"、alt、子元素是圖說，自動轉 webp 880px 1x/2x
-- Preview: `pnpm website:dev` → http://localhost:4321/zh-tw/blog/{slug}/ (或 `pnpm website:build && pnpm --filter tallyo-website preview`)
+- Share image: 每篇文章 (blog 和 Growth 101) 的 og:image 由 `pnpm website:og` 產生：把 headline 放進 website/src/assets/og/post-template.png，輸出到 website/public/og/{section}/{語言資料夾}/{slug}.jpg；新增文章或改 headline 後要跑，`src/lib/og.spec.ts` 會擋下缺少或過期的圖。Growth 101 每篇必須有 cover (frontmatter `cover: ../../../assets/growth/{slug}-cover.jpg`，16:9、寬至少 1200px，只出現在總集頁)，用 image-gen skill 生成：藝術風格和既有 cover 一致 (以 website/src/assets/growth/utm-cover.jpg 為風格參考：手繪紙質紋理、深色底、彎曲的彩色路徑、溫暖的光)，色彩可以不同；沒有 cover 的教學無法 build
+- Preview: `pnpm website:build`，再以背景工作執行 `python3 -m http.server 4331 --bind 127.0.0.1 -d website/dist` → http://localhost:4331/zh-tw/growth/{slug}/ (或 /zh-tw/blog/{slug}/)。不要用使用者自己的 `pnpm website:dev` (新增檔案後可能 stale，且 Astro 一個專案只允許一個 dev server)，也不要用會自行 daemonize 的 `astro preview`
 - Publish: 提交並 push 到 main，再在 repo 根目錄執行 `pnpm website:deploy` (astro build && wrangler deploy)
 - Sitemap: website/src/pages/sitemap.xml.ts 產生 https://gettallyo.com/sitemap.xml，自動包含所有文章與 hreflang；placeholder 頁面 (links.ts UPCOMING_KEYS) 是 noindex、不進 sitemap
 
