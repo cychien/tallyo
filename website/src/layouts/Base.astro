@@ -2,9 +2,11 @@
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "@fontsource-variable/noto-sans-tc";
+import "@fontsource-variable/noto-sans-sc";
 import "../styles/global.css";
 import { HTML_LANG, LOCALES } from "../../../i18n/index.js";
 import { localeOf, SITE_DEFAULT_LOCALE, translatedPath } from "../lib/i18n";
+import { marketOf, SHOW_ONE_MARKET } from "../lib/market";
 import { BILLING_CURRENCIES, currencyOf } from "../lib/plans";
 import { shareImagePath } from "../lib/seo";
 
@@ -20,7 +22,7 @@ const { title, description, noindex = false, ogType = "website" } = Astro.props;
 const locale = localeOf(Astro);
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const alternates = LOCALES.map((other) => ({ lang: HTML_LANG[other], href: new URL(translatedPath(Astro.url.pathname, other), Astro.site) }));
-const OG_LOCALES = { "zh-TW": "zh_TW", en: "en_US" } as const;
+const OG_LOCALES = { "zh-TW": "zh_TW", "zh-CN": "zh_CN", en: "en_US" } as const;
 /**
  * A price is written once per billing currency, each marked `data-ccy`, and the page shows the one
  * `data-currency` names: the fallback as built, the visitor's once worker.ts has served the page.
@@ -32,7 +34,7 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
 ---
 
 <!doctype html>
-<html lang={HTML_LANG[locale]} data-locale={locale} data-currency={currencyOf(undefined)}>
+<html lang={HTML_LANG[locale]} data-locale={locale} data-currency={currencyOf(undefined)} data-market={marketOf(undefined)}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -56,7 +58,7 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
     <meta property="og:image" content={new URL(shareImagePath(locale), Astro.site)} />
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
-    <style is:inline set:html={SHOW_ONE_CURRENCY}></style>
+    <style is:inline set:html={SHOW_ONE_CURRENCY + SHOW_ONE_MARKET}></style>
     <script defer src={TRACKER} data-site={TRACKED_SITE} data-domains="gettallyo.com,app.gettallyo.com"></script>
   </head>
   <body>

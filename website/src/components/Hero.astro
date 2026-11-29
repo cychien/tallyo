@@ -1,6 +1,6 @@
 ---
 import { art } from "../lib/art";
-import { LINE_CONSULT, linksFor } from "../lib/links";
+import { DEMO_BOOKING, LINE_CONSULT, linksFor } from "../lib/links";
 import lookoutSrc from "../assets/illustrations/lookout.webp";
 
 const lookout = await art(lookoutSrc, 160);
@@ -8,6 +8,8 @@ const SHOW_TRIAL_BONUS = false;
 import { defineMessages, localeOf } from "../lib/i18n";
 
 const locale = localeOf(Astro);
+/** The zh-TW page always books a consultation on LINE; the others do from Taiwan, and on cal.com elsewhere. */
+const lineOnly = locale === "zh-TW";
 const { demo: { href: demo }, signUp } = linksFor(locale);
 const t = defineMessages({
   "zh-TW": {
@@ -34,6 +36,31 @@ const t = defineMessages({
     collapseDemo: "收合 Demo",
     loading: "正在載入 Demo",
     frameTitle: "Tallyo Demo：一間選物店的真實介面與模擬數據",
+  },
+  "zh-CN": {
+    headlineMark: "简单直观",
+    headlineRest: "的",
+    headlineLine2: "网站流量分析工具",
+    sub1: "Google Analytics 替代方案，适用于品牌官网、电商、SaaS 等各类网站。",
+    sub2: "通过跟踪技术精准找出流量来源，再借助多维度图表与 AI 助手，",
+    sub3: "帮你发现增长机会，提升流量与转化。",
+    q1: "最近的趋势，和过去相比怎么样？",
+    q2: "哪个渠道最值得投入？不同目标下各渠道表现如何？",
+    q3: "访客都是谁？他们分别经历了怎样的访问路径？",
+    trial: "免费开始使用",
+    consult: "预约咨询",
+    trialBonus: "试用延长至",
+    trialBonusRest: "30 天",
+    freePlan: "提供免费方案",
+    oneLine: "粘贴一行代码即可安装",
+    anySite: "电商、知识付费、SaaS 都适用",
+    closeDemo: "关闭放大的 Demo",
+    expand: "放大",
+    collapse: "收起",
+    expandDemo: "放大 Demo",
+    collapseDemo: "收起 Demo",
+    loading: "Demo 加载中",
+    frameTitle: "Tallyo Demo：一家生活方式选品店的真实界面与模拟数据",
   },
   en: {
     headlineMark: "Simple",
@@ -71,7 +98,7 @@ const t = defineMessages({
 <h1><mark class="hl">{t("headlineMark")}</mark>{t("headlineRest")}<br>{t("headlineLine2")}</h1>
 <p class="sub"><span class="ln">{t("sub1")}</span><span class="ln">{t("sub2")}</span><span class="ln">{t("sub3")}</span></p>
 <ul class="qs"><li><b>1</b>{t("q1")}</li><li><b>2</b>{t("q2")}</li><li><b>3</b>{t("q3")}</li></ul>
-<div class="ctas"><a class="btn pri lg" href={signUp} data-track="trial_click" data-track-location="hero">{t("trial")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg" href={LINE_CONSULT} target="_blank" rel="noopener" data-track="line_consult_click" data-track-location="hero"><svg class="i line" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10.5C2 15.1944 6.47715 19 12 19C12.6849 19 13.3538 18.9415 14 18.83V22C15.6708 20.365 18.5 17.5 20.2561 15.2974C21.3564 13.9321 22 12.2799 22 10.5C22 5.80558 17.5228 2 12 2C6.47715 2 2 5.80558 2 10.5Z"/><path d="M6 8.5V12.5H7M9 8.5V12.5M11.1 12.5V8.5L13.5 12.5V8.5M17.5 8.5H15.6V10.5M17.5 12.5H15.6V10.5M15.6 10.5H17.04"/></svg>{t("consult")}</a>{SHOW_TRIAL_BONUS && <span class="perk"><svg class="side" viewBox="0 0 28 16" aria-hidden="true"><path d="M26 12C19 13 11 10 5.5 4.5M5 9.5 5.5 4.5 10.5 4"/></svg><svg class="up" viewBox="0 0 18 22" aria-hidden="true"><path d="M16 19C9.5 19 6 14.5 6 3.5M2.5 7 6 3.5 9.5 7"/></svg><span class="lines"><span>{t("trialBonus")}</span><span>{t("trialBonusRest")}</span></span></span>}</div>
+<div class="ctas"><a class="btn pri lg" href={signUp} data-track="trial_click" data-track-location="hero">{t("trial")}<svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn sec lg" href={LINE_CONSULT} data-for-market={lineOnly ? undefined : "tw"} target="_blank" rel="noopener" data-track="line_consult_click" data-track-location="hero"><svg class="i line" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10.5C2 15.1944 6.47715 19 12 19C12.6849 19 13.3538 18.9415 14 18.83V22C15.6708 20.365 18.5 17.5 20.2561 15.2974C21.3564 13.9321 22 12.2799 22 10.5C22 5.80558 17.5228 2 12 2C6.47715 2 2 5.80558 2 10.5Z"/><path d="M6 8.5V12.5H7M9 8.5V12.5M11.1 12.5V8.5L13.5 12.5V8.5M17.5 8.5H15.6V10.5M17.5 12.5H15.6V10.5M15.6 10.5H17.04"/></svg>{t("consult")}</a>{lineOnly ? null : <a class="btn sec lg" href={DEMO_BOOKING} target="_blank" rel="noopener" data-for-market="global" data-track="demo_booking_click" data-track-location="hero"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 2v4M8 2v4M3 10h18"/><path d="M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>{t("consult")}</a>}{SHOW_TRIAL_BONUS && <span class="perk"><svg class="side" viewBox="0 0 28 16" aria-hidden="true"><path d="M26 12C19 13 11 10 5.5 4.5M5 9.5 5.5 4.5 10.5 4"/></svg><svg class="up" viewBox="0 0 18 22" aria-hidden="true"><path d="M16 19C9.5 19 6 14.5 6 3.5M2.5 7 6 3.5 9.5 7"/></svg><span class="lines"><span>{t("trialBonus")}</span><span>{t("trialBonusRest")}</span></span></span>}</div>
 <div class="fine"><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("freePlan")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("oneLine")}</span><span><svg class="i" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{t("anySite")}</span></div>
 </div>
 </div>

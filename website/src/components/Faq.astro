@@ -21,7 +21,22 @@ const t = defineMessages({
     q5: "多個網站要分開付費嗎？",
     a5: "不用。方案以組織計算，所有網站共用每月的事件額度；可以有幾個網站、幾位成員，依方案而定。",
     q6: "遇到問題可以聯絡誰？",
-    a6: "直接寫信到 {email}，或在 Threads 私訊 {threads}，我會親自回覆。",
+    a6: "直接寫信到 {email}、在 Threads 私訊 {threads}，或在右下角的對話框留言，我會親自回覆。",
+  },
+  "zh-CN": {
+    title: "常见问题",
+    q1: "已经在用 GA 了，还需要 Tallyo 吗？",
+    a1: "GA 适合愿意花时间配置、深入钻研的人；Tallyo 适合想快速了解近期表现、最佳渠道和漏斗卡点的人。按你的需求选择就好。",
+    q2: "会拖慢我的网站吗？",
+    a2: "不会。跟踪代码经过专门设计，不会影响网站性能。",
+    q3: "数据会保存多久？",
+    a3: "所有方案都保存 {months} 个月。付费方案可查看全部数据，把今年和去年同期做对比；Free 方案可查看最近 {free} 个月，升级后即可看到完整历史。",
+    q4: "试用结束后会怎样？",
+    a4: "试用无需绑卡，不会自动扣费。试用结束后会自动转为永久免费的 Free 方案，每月可采集 {events}个事件，试用期间的数据全部保留。需要更多额度时再升级即可。",
+    q5: "多个网站需要分别付费吗？",
+    a5: "不需要。方案按组织计费，所有网站共享每月的事件额度；可添加多少个网站、多少位成员，取决于所选方案。",
+    q6: "遇到问题可以找谁？",
+    a6: "直接发邮件到 {email}、在 Threads 上私信 {threads}，或在右下角的对话框留言，我会亲自回复。",
   },
   en: {
     title: "FAQ",
@@ -36,7 +51,7 @@ const t = defineMessages({
     q5: "Do multiple sites cost extra?",
     a5: "No. Plans are per organization and all its sites share the monthly event allowance; how many sites and members you can have depends on the plan.",
     q6: "Who can I contact if I run into problems?",
-    a6: "Email {email} or DM {threads} on Threads, and I'll reply personally.",
+    a6: "Email {email}, DM {threads} on Threads, or leave a message in the chat at the bottom right, and I'll reply personally.",
   },
 }).in(localeOf(Astro));
 const [beforeEmail, betweenLinks, afterThreads] = t("a6").split(/\{email\}|\{threads\}/);

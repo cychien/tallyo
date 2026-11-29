@@ -1,12 +1,13 @@
 import { handleDemoApi, isDemoApi } from "./src/lib/demo-proxy";
 import { homeRedirect, legacyEnglishRedirect, VARY } from "./src/lib/locale-redirect";
+import { marketOf } from "./src/lib/market";
 import { currencyOf } from "./src/lib/plans";
 import { handleSharePage, sharePath } from "./src/lib/share-page";
 
 /**
  * gettallyo.com: static pages from `dist/`, served without running this script, except the paths
  * `run_worker_first` sends here: the home page in both languages, priced in the visitor's
- * currency, with the root sent to /zh-tw/ for Chinese readers and the old /en addresses to the
+ * currency, with the root sent to /zh-tw/ or /zh-cn/ for Chinese readers and the old /en addresses to the
  * root (src/lib/locale-redirect.ts), the public demo's caching proxy (src/lib/demo-proxy.ts), and
  * share links' pages (src/lib/share-page.ts).
  */
@@ -40,7 +41,7 @@ export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/") return homeRedirect(request) ?? withVary(await priced(request, env));
-    if (url.pathname === "/zh-tw/") return priced(request, env);
+    if (url.pathname === "/zh-tw/" || url.pathname === "/zh-cn/") return priced(request, env);
     const legacy = legacyEnglishRedirect(url);
     if (legacy) return legacy;
     const share = sharePath(url);
@@ -60,8 +61,8 @@ export default {
 };
 
 /**
- * A page in the visitor's currency: it holds its prices in every billing currency, and
- * `data-currency` on <html> shows one (layouts/Base.astro). One address answers differently by
+ * A page for the visitor's country: it holds its prices in every billing currency and a
+ * consultation link per market, and `data-currency` and `data-market` on <html> show one of each (layouts/Base.astro). One address answers differently by
  * country, so the answer carries no validator: a browser that kept another country's copy fetches again.
  */
 async function priced(request: Request, env: Env): Promise<Response> {
@@ -71,7 +72,15 @@ async function priced(request: Request, env: Env): Promise<Response> {
   const page = await env.ASSETS.fetch(new Request(request, { headers }));
   if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) return page;
   const currency = currencyOf(request);
-  const rewritten = new HTMLRewriter().on("html", { element: (html) => html.setAttribute("data-currency", currency) }).transform(page);
+  const market = marketOf(request);
+  const rewritten = new HTMLRewriter()
+    .on("html", {
+      element: (html) => {
+        html.setAttribute("data-currency", currency);
+        html.setAttribute("data-market", market);
+      },
+    })
+    .transform(page);
   const response = new Response(rewritten.body, rewritten);
   response.headers.delete("etag");
   response.headers.delete("last-modified");
