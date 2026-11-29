@@ -14,7 +14,7 @@ import { toast } from "../../components/ui/toast.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { UtmInput } from "../utm/utm-input.js";
-import { randomCode, useCodeCheck } from "./code.js";
+import { baseOf, randomCode, shortPrefix, useCodeCheck } from "./code.js";
 import { downloadQr, LinkQr } from "./qr.js";
 
 const m = messages({
@@ -112,8 +112,7 @@ function LinkForm({ siteId, siteDomain, list, open, onOpenChange, editing }: Lin
 
   const check = useCodeCheck(siteId, code, !editing);
 
-  const siteCode = list.siteCode ?? list.suggestedSiteCode;
-  const shortUrl = editing?.shortUrl ?? `https://${list.shortDomain}/${siteCode}/${code}`;
+  const shortUrl = editing?.shortUrl ?? `${list.shortBase}/${code}`;
   const full = /^https?:\/\//i.test(destination.trim());
   const domain = bareDomain(siteDomain);
 
@@ -196,9 +195,7 @@ function LinkForm({ siteId, siteDomain, list, open, onOpenChange, editing }: Lin
               {!editing && check.valid && check.available ? <span className="text-brand-ink">{m("available")}</span> : null}
             </span>
             <span className="flex min-w-0 items-center text-13.5">
-              <span className="shrink-0 text-mute-2">
-                {list.shortDomain}/{siteCode}/
-              </span>
+              <span className="shrink-0 text-mute-2">{shortPrefix(editing?.shortUrl ? baseOf(editing.shortUrl) : list.shortBase)}</span>
               {editing ? (
                 <span className="truncate font-medium text-ink">{editing.code}</span>
               ) : (

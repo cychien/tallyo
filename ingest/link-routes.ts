@@ -1,11 +1,14 @@
 /**
  * The tracking-link contract between the app (which writes these KV entries, links/), the link
- * Worker (which reads them to redirect `tallyo.link/<site code>/<code>`), the browser script
+ * Worker (which reads them to redirect `tallyo.link/<site code>/<code>` and `<site's own domain>/<code>`), the browser script
  * (which reads `LINK_PARAM` off the landing URL) and the pipeline (which stores clicks).
  *
  * Two levels, so renaming a site's code writes one entry: the namespace entry maps any code the
  * site ever had to the site, the route entry maps the site's link code to its target.
  */
+
+/** The domain every short link lives on, beside a site's own domain when it has one. */
+export const SHORT_DOMAIN = "tallyo.link";
 
 /** The query parameter a link's redirect adds to its destination: the link's id. */
 export const LINK_PARAM = "_tl";
@@ -25,6 +28,18 @@ export interface LinkRoute {
   readonly target: string;
   /** A safety check found the destination unsafe: the Worker shows a warning instead of redirecting. */
   readonly blocked: boolean;
+}
+
+/** A site's own short-link domain: `<hostname>/<code>` resolves like `tallyo.link/<site code>/<code>`. */
+export interface LinkHost {
+  readonly v: 1;
+  readonly siteId: string;
+  /** Where the domain's bare root sends a visitor: the site itself. */
+  readonly home: string;
+}
+
+export function linkHostKey(hostname: string): string {
+  return `lhost:${hostname}`;
 }
 
 export function linkNamespaceKey(siteCode: string): string {

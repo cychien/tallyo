@@ -168,3 +168,29 @@ resource "cloudflare_workers_kv_namespace" "edge_config" {
   account_id = var.cloudflare_account_id
   title      = "tallyo-edge-config${local.suffix}"
 }
+
+# --- Sites' own short-link domains: Cloudflare for SaaS custom hostnames on tallyo.link ---
+# Production only, like the link Worker. Cloudflare for SaaS must be enabled on the zone first
+# (dashboard: tallyo.link > SSL/TLS > Custom Hostnames); the app creates the hostnames itself.
+
+data "cloudflare_zone" "link" {
+  count  = var.environment == "production" ? 1 : 0
+  filter = { name = "tallyo.link" }
+}
+
+# What customers' CNAME and ALIAS records point at; originless, since the link Worker's catch-all route answers.
+resource "cloudflare_dns_record" "link_domains_target" {
+  count   = var.environment == "production" ? 1 : 0
+  zone_id = data.cloudflare_zone.link[0].zone_id
+  name    = "cname.tallyo.link"
+  type    = "AAAA"
+  content = "100::"
+  proxied = true
+  ttl     = 1
+}
+
+resource "cloudflare_custom_hostname_fallback_origin" "link" {
+  count   = var.environment == "production" ? 1 : 0
+  zone_id = data.cloudflare_zone.link[0].zone_id
+  origin  = cloudflare_dns_record.link_domains_target[0].name
+}

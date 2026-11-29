@@ -6,6 +6,7 @@ import { z } from "zod";
 import { type LinkClicks, linkClicks, rangeSchema, suggestValues } from "../analytics/index.js";
 import { requireRoom } from "../billing/index.js";
 import {
+  activeLinkDomain,
   allowedHost,
   cleanTags,
   cleanUtm,
@@ -15,7 +16,7 @@ import {
   publishLinks,
   publishSiteCodes,
   randomCode,
-  SHORT_DOMAIN,
+  shortBase,
   shortUrl,
   SITE_CODE,
   siteCodeCandidates,
@@ -24,7 +25,7 @@ import {
 } from "../links/index.js";
 import { defineMessages, requestLocale } from "../i18n/index.js";
 import { platform } from "../platform/index.js";
-import { links, type LinkUtm, siteLinkCodes, user } from "../schema/index.js";
+import { linkDomains, links, type LinkUtm, siteLinkCodes, user } from "../schema/index.js";
 import {
   formatScope,
   type LinkId,
@@ -69,7 +70,7 @@ export interface LinkSummary {
   readonly name: string | null;
   /** A short link's code; null for a UTM URL saved without one. */
   readonly code: string | null;
-  /** `https://tallyo.link/<site code>/<code>`; null for a link without a code, or until the site has a code (its first short link gives it one). */
+  /** `https://<site's own domain>/<code>` once that domain is active, else `https://tallyo.link/<site code>/<code>`; null for a link without a code, or until the site has a code (its first short link gives it one). */
   readonly shortUrl: string | null;
   readonly destination: string;
   /** The destination with the link's UTM: the long URL to share. */
@@ -86,7 +87,8 @@ export interface LinkSummary {
 }
 
 export interface LinkList {
-  readonly shortDomain: string;
+  /** What a new short link's code follows: `https://go.brand.com` once the site's own domain is active, else `https://tallyo.link/<site code or suggested code>`. */
+  readonly shortBase: string;
   /** The site's code on the short domain; null until its first short link, `suggestedSiteCode` until then. */
   readonly siteCode: string | null;
   readonly suggestedSiteCode: string;
@@ -127,7 +129,7 @@ const linkFields = {
     .toLowerCase()
     .regex(LINK_CODE, "Use lowercase letters, digits and hyphens")
     .optional()
-    .describe("The short link's last part (`tallyo.link/<site code>/<code>`); generated when omitted. Fixed once created."),
+    .describe("The short link's last part (`tallyo.link/<site code>/<code>`, or `<site's own domain>/<code>`); generated when omitted. Fixed once created."),
   utm: utmSchema.optional(),
 };
 
@@ -245,8 +247,9 @@ function byUse(values: Iterable<string>): string[] {
 }
 
 async function listOf(ctx: SiteContext, archived: boolean): Promise<LinkList> {
-  const [code, rows] = await Promise.all([
+  const [code, domain, rows] = await Promise.all([
     currentCode(ctx.db, ctx.site.id),
+    activeLinkDomain(ctx.db, ctx.site.id),
     ctx.db
       .select({ link: links, savedBy: user.name })
       .from(links)
@@ -255,22 +258,23 @@ async function listOf(ctx: SiteContext, archived: boolean): Promise<LinkList> {
       .orderBy(desc(links.updatedAt)),
   ]);
   const valuesOf = (field: UtmField) => byUse(rows.flatMap(({ link }) => (link.utm[field] ? [link.utm[field]] : [])));
+  const suggestedSiteCode = code ?? (await suggestedCode(ctx.db, ctx.site));
   return {
-    shortDomain: SHORT_DOMAIN,
+    shortBase: shortBase(suggestedSiteCode, domain),
     siteCode: code,
-    suggestedSiteCode: code ?? (await suggestedCode(ctx.db, ctx.site)),
-    links: rows.map(({ link, savedBy }) => summaryOf(link, savedBy, code)),
+    suggestedSiteCode,
+    links: rows.map(({ link, savedBy }) => summaryOf(link, savedBy, code, domain)),
     tags: byUse(rows.flatMap(({ link }) => link.tags)),
     utmValues: { source: valuesOf("source"), medium: valuesOf("medium"), campaign: valuesOf("campaign"), content: valuesOf("content"), term: valuesOf("term") },
   };
 }
 
-function summaryOf(link: typeof links.$inferSelect, savedBy: string | null, siteCode: string | null): LinkSummary {
+function summaryOf(link: typeof links.$inferSelect, savedBy: string | null, siteCode: string | null, domain: string | null): LinkSummary {
   return {
     id: link.id as LinkId,
     name: link.name,
     code: link.code,
-    shortUrl: siteCode && link.code ? shortUrl(siteCode, link.code) : null,
+    shortUrl: siteCode && link.code ? shortUrl(siteCode, link.code, domain) : null,
     destination: link.destination,
     url: utmUrl(link.destination, link.utm).toString(),
     tags: link.tags,
@@ -296,17 +300,18 @@ async function linkRow(ctx: SiteContext, linkId: LinkId): Promise<typeof links.$
 async function summaryById(ctx: SiteContext, linkId: LinkId): Promise<LinkSummary> {
   const row = await linkRow(ctx, linkId);
   const [saver] = await ctx.db.select({ name: user.name }).from(user).where(eq(user.id, row.createdBy)).limit(1);
-  return summaryOf(row, saver?.name ?? null, await currentCode(ctx.db, ctx.site.id));
+  const [code, domain] = await Promise.all([currentCode(ctx.db, ctx.site.id), activeLinkDomain(ctx.db, ctx.site.id)]);
+  return summaryOf(row, saver?.name ?? null, code, domain);
 }
 
 export const linkActions = {
   listLinks: siteAction({
     description:
-      "A site's links: short links on tallyo.link (they have a code and a name, and redirect to the site with UTM and the link's id) and UTM URLs saved from UTM 產生器 (no code), " +
+      "A site's links: short links on tallyo.link, or on the site's own domain once it has an active one (getLinkDomain), (they have a code and a name, and redirect to the site with UTM and the link's id) and UTM URLs saved from UTM 產生器 (no code), " +
       "with their tags, plus every tag and UTM value in use. Reports break visits and orders down by `link` (a short link's id) and `link_tag`, and by the utm_* dimensions.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema, archived: z.boolean().default(false).describe("List archived links instead") }),
-    reads: [links, siteLinkCodes],
+    reads: [links, siteLinkCodes, linkDomains],
     run: ({ archived }, ctx): Promise<LinkList> => listOf(ctx, archived),
   }),
 
@@ -331,7 +336,7 @@ export const linkActions = {
 
   createLink: siteAction({
     description:
-      "Create a short link. Its destination must be on the site; it gets a short URL on tallyo.link at once. " +
+      "Create a short link. Its destination must be on the site; it gets a short URL at once, on the site's own domain when it has an active one, else on tallyo.link. " +
       "Give each influencer or channel its own link and tag it (who it is for, the campaign), then compare them with `query` by link or link_tag.",
     role: "admin",
     input: z.object({ siteId: siteIdSchema, ...linkFields }),

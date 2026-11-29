@@ -14,6 +14,7 @@ export interface PlanCard {
   readonly embedMark: boolean;
   readonly maxGoals: number | null;
   readonly funnels: boolean;
+  readonly linkDomain: boolean;
   /** How many months back reports reach; null is the whole retention. */
   readonly historyMonths: number | null;
   readonly retentionMonths: number;
@@ -33,6 +34,7 @@ export const PLAN_CARDS: readonly PlanCard[] = (["free", ...PAID_PLAN_IDS] as co
     embedMark: plan.embedMark,
     maxGoals: plan.maxGoals,
     funnels: plan.funnels,
+    linkDomain: plan.linkDomain,
     historyMonths: plan.historyDays === null ? null : Math.round(plan.historyDays / 30.4),
     retentionMonths: Math.floor(plan.retentionDays / 30.4),
   };

@@ -33,6 +33,8 @@ export interface PlanSummary {
   readonly maxMembers: number | null;
   /** Short links; null is no limit. */
   readonly maxLinks: number | null;
+  /** Sites may serve short links on their own domain. */
+  readonly linkDomain: boolean;
   readonly retentionDays: number;
   /** A month, in `currency`. */
   readonly monthlyPrice: number;
@@ -47,7 +49,7 @@ export const billingActions = {
       "collection is stopped and why, and sites, members and short links against the plan's limits. Usage is recounted every minute. " +
       "Over the plan's event limit, collection stops until the next period and reports stay readable. A trial that ends and a subscription " +
       "that ends both move to the Free plan (status `free`), which costs nothing and renews every month by itself. " +
-      "`plan` also says what the plan includes: `funnels` (false on Free: funnels cannot be saved or run), `maxGoals` per site and `historyDays`, " +
+      "`plan` also says what the plan includes: `funnels` (false on Free: funnels cannot be saved or run), `linkDomain` (sites may serve short links on their own domain; Growth and larger, and the trial), `maxGoals` per site and `historyDays`, " +
       "how far back reports reach (on Free a range starts no earlier than that, and older data is kept, not shown); null is no limit. " +
       "An org whose renewal failed (past_due) keeps its reports until graceEndsAt; after that `locked` is true and every site tool is " +
       "refused until an owner pays. " +
@@ -61,15 +63,15 @@ export const billingActions = {
 
   listPlans: orgAction({
     description:
-      "The paid plans you can subscribe to, with their monthly event, site, member and short link limits and their monthly price in the organization's billing currency (TWD or USD). The Free plan is in getBilling when the organization is on it.",
+      "The paid plans you can subscribe to, with their monthly event, site, member and short link limits, whether sites may use their own short-link domain (`linkDomain`), and their monthly price in the organization's billing currency (TWD or USD). The Free plan is in getBilling when the organization is on it.",
     role: "viewer",
     input: z.object({}),
     reads: [billingAccounts],
     run: async (_input, { db, org }): Promise<readonly PlanSummary[]> => {
       const currency = await accountCurrency(db, org);
       return PAID_PLAN_IDS.map((id) => {
-        const { label, monthlyEvents, maxSites, maxMembers, maxLinks, retentionDays, monthlyPrice } = PLANS[id];
-        return { id, label, monthlyEvents, maxSites, maxMembers, maxLinks, retentionDays, monthlyPrice: monthlyPrice[currency], currency };
+        const { label, monthlyEvents, maxSites, maxMembers, maxLinks, linkDomain, retentionDays, monthlyPrice } = PLANS[id];
+        return { id, label, monthlyEvents, maxSites, maxMembers, maxLinks, linkDomain, retentionDays, monthlyPrice: monthlyPrice[currency], currency };
       });
     },
   }),

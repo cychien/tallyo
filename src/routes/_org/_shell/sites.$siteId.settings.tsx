@@ -15,7 +15,7 @@ const m = messages({
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/settings")({
   staticData: {
     description:
-      "A site's settings, with a nav of five pages: general (details, short-link code, deleting the site), install (the tracking snippet and the server API), " +
+      "A site's settings, with a nav of five pages: general (details, short-link code and custom domain, deleting the site), install (the tracking snippet and the server API), " +
       "excluded traffic, payments (Polar, Teachable, instructions for one's own AI), and integrations (Google Search Console). Only admins and owners see it.",
   },
   component: SiteSettings,

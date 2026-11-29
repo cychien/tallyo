@@ -6,7 +6,7 @@ import { billingAccounts, goals } from "../schema/index.js";
 import { type PlanId, PLANS } from "./plans.js";
 
 /**
- * What a plan includes besides its seats (seats.ts): funnels, and how many goals a site may have.
+ * What a plan includes besides its seats (seats.ts): funnels, custom short-link domains, and how many goals a site may have.
  * How far back reports reach is the third, applied where a range is resolved (tenancy `SiteHistory`).
  * An org that moved to a smaller plan keeps what it made and cannot add to it or run it. Worded for
  * an agent, which gets the refusal as the tool's error.
@@ -23,6 +23,12 @@ async function planOf(db: Database, scope: string): Promise<PlanId> {
 export async function requireFunnels(db: Database, scope: string): Promise<void> {
   const plan = PLANS[await planOf(db, scope)];
   if (!plan.funnels) throw new ActionError("forbidden", `The ${plan.label} plan has no funnels. ${UPGRADE}`);
+}
+
+/** Refuses a site's own short-link domain on a plan without it. */
+export async function requireLinkDomain(db: Database, scope: string): Promise<void> {
+  const plan = PLANS[await planOf(db, scope)];
+  if (!plan.linkDomain) throw new ActionError("forbidden", `The ${plan.label} plan has no custom short-link domains; Growth and larger plans have them. ${UPGRADE}`);
 }
 
 /** Refuses a new goal on a site that has as many as the plan allows. */

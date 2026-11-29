@@ -35,6 +35,7 @@ const m = messages({
     retention: "資料保留 {n} 個月",
     funnels: "漏斗分析，目標數量不限",
     linksUnlimited: "短連結數量不限",
+    linkDomain: "短連結使用自己的網域",
     noMark: "嵌入與分享卡不帶 Tallyo 標記",
     runsOut: "照目前用量，每月約第 {n} 天會暫停收集",
     choose: "選擇 {plan}",
@@ -75,6 +76,7 @@ const m = messages({
     retention: { one: "{n} month of data retention", other: "{n} months of data retention" },
     funnels: "Funnels and unlimited goals",
     linksUnlimited: "Unlimited short links",
+    linkDomain: "Short links on your own domain",
     noMark: "Embeds and share cards without the Tallyo mark",
     runsOut: "At the current pace, collection pauses around day {n} of each month",
     choose: "Choose {plan}",
@@ -175,6 +177,7 @@ export function PlanPicker({
                 <Feature>{m("retention", { n: retentionMonths(plan.retentionDays) })}</Feature>
                 <Feature>{m("funnels")}</Feature>
                 {plan.maxLinks === null ? <Feature>{m("linksUnlimited")}</Feature> : null}
+                {plan.linkDomain ? <Feature>{m("linkDomain")}</Feature> : null}
                 <Feature>{m("noMark")}</Feature>
                 {runsOut !== null ? <Feature warn>{m("runsOut", { n: runsOut })}</Feature> : null}
               </ul>

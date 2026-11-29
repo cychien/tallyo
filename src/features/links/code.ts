@@ -10,6 +10,16 @@ export function randomCode(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => alphabet[byte % alphabet.length]).join("");
 }
 
+/** What precedes a short link's code as shown: `go.brand.com/`, `tallyo.link/senshop/`. */
+export function shortPrefix(base: string): string {
+  return `${base.replace(/^https?:\/\//, "")}/`;
+}
+
+/** A short URL without its code: where it lives. */
+export function baseOf(shortUrl: string): string {
+  return shortUrl.slice(0, shortUrl.lastIndexOf("/"));
+}
+
 export interface CodeCheck {
   readonly valid: boolean;
   /** Whether the code as typed is free, once the check for it answered; undefined while unknown. */

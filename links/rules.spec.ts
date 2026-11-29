@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { allowedHost, cleanTags, parseDestination, siteCodeCandidates, targetUrl } from "./rules.js";
+import { allowedHost, cleanTags, parseDestination, parseLinkDomain, shortUrl, siteCodeCandidates, targetUrl } from "./rules.js";
 
 describe("link rules", () => {
   test("a site's code comes from its domain's name, numbered when taken, and never a reserved word", () => {
@@ -35,5 +35,29 @@ describe("link rules", () => {
   test("tags are trimmed, deduplicated ignoring case and capped", () => {
     expect(cleanTags([" 網紅 ", "Sale", "sale", "", "雙  11"])).toEqual(["網紅", "Sale", "雙 11"]);
     expect(cleanTags(Array.from({ length: 30 }, (_, index) => `t${index}`))).toHaveLength(20);
+  });
+
+  test("a site's own short-link domain is a public hostname, told apex from subdomain by the public suffix list", () => {
+    expect(parseLinkDomain("go.brand.com", "senshop.tw")).toEqual({ hostname: "go.brand.com", apex: false });
+    expect(parseLinkDomain(" https://Brand.com/ ", "senshop.tw")).toEqual({ hostname: "brand.com", apex: true });
+    expect(parseLinkDomain("brand.com.tw.", "senshop.tw")).toEqual({ hostname: "brand.com.tw", apex: true });
+    expect(parseLinkDomain("s.brand.com.tw/path?x=1", "senshop.tw")).toEqual({ hostname: "s.brand.com.tw", apex: false });
+    expect(parseLinkDomain("例子.tw", "senshop.tw")).toEqual({ hostname: "xn--fsqu00a.tw", apex: true });
+  });
+
+  test("a short-link domain is refused when it is not a hostname, is Tallyo's, or is the site itself", () => {
+    for (const input of ["", "brand", "com", "co.uk", "192.168.0.1", "brand.com:8080", "user@brand.com", "-x.brand.com", "a b.com"]) {
+      expect(parseLinkDomain(input, "senshop.tw")).toEqual({ problem: "invalid" });
+    }
+    expect(parseLinkDomain("tallyo.link", "senshop.tw")).toEqual({ problem: "reserved" });
+    expect(parseLinkDomain("go.gettallyo.com", "senshop.tw")).toEqual({ problem: "reserved" });
+    expect(parseLinkDomain("senshop.tw", "www.senshop.tw")).toEqual({ problem: "siteDomain" });
+    expect(parseLinkDomain("www.senshop.tw", "https://senshop.tw/")).toEqual({ problem: "siteDomain" });
+    expect(parseLinkDomain("go.senshop.tw", "www.senshop.tw")).toEqual({ hostname: "go.senshop.tw", apex: false });
+  });
+
+  test("a short link lives on the site's own domain once it is active, else on tallyo.link under the site's code", () => {
+    expect(shortUrl("senshop", "mia")).toBe("https://tallyo.link/senshop/mia");
+    expect(shortUrl("senshop", "mia", "go.senshop.tw")).toBe("https://go.senshop.tw/mia");
   });
 });

@@ -25,4 +25,11 @@ app configs (commit them), runs the ClickHouse and Postgres migrations, puts eve
 deploys the collector, the pipeline and the app. It reads the app's secrets (Better Auth, Polar)
 from the environment; the script's header lists them.
 
+Sites' own short-link domains (production): enable Cloudflare for SaaS on the tallyo.link zone once
+(SSL/TLS > Custom Hostnames; 100 hostnames free, then US$0.10 a month each), apply the plan (it adds
+`cname.tallyo.link` and makes it the fallback origin), then deploy the link Worker (its catch-all route
+serves the custom hostnames) and pass `LINK_DOMAINS_TOKEN`, a token with Zone > SSL and Certificates >
+Edit on tallyo.link, to `deploy.sh`. An apex domain needs a DNS provider that supports ALIAS, ANAME or
+CNAME flattening: plain A records need Cloudflare's Enterprise apex proxying.
+
 Later ClickHouse config changes: `infra/clickhouse/apply-config.sh <host ip>`, never a new instance.

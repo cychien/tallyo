@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { type LinkClickMessage, linkNamespaceKey, type LinkRoute, linkRouteKey } from "../../ingest/index.js";
+import { type LinkClickMessage, linkHostKey, linkNamespaceKey, type LinkRoute, linkRouteKey } from "../../ingest/index.js";
 import { clearLinkMemo, link, type LinkEnv } from "./link.js";
 
 const SITE = "site_abc123";
@@ -16,8 +16,8 @@ function harness(entries: Readonly<Record<string, unknown>> = { [linkNamespaceKe
     CLICKS: { send: async (body) => void sent.push(body) },
   };
   const ctx = { waitUntil: (work: Promise<unknown>) => void waits.push(work), passThroughOnException: () => {} } as unknown as ExecutionContext;
-  const get = async (path: string, headers: Record<string, string> = { "user-agent": SAFARI }, method = "GET", asn = 3462) => {
-    const request = Object.assign(new Request(`https://tallyo.link${path}`, { method, headers }), { cf: { asn } });
+  const get = async (path: string, headers: Record<string, string> = { "user-agent": SAFARI }, method = "GET", asn = 3462, host = "tallyo.link") => {
+    const request = Object.assign(new Request(`https://${host}${path}`, { method, headers }), { cf: { asn } });
     const response = await link.fetch(request, env, ctx);
     await Promise.all(waits);
     return response;
@@ -89,5 +89,32 @@ describe("link Worker", () => {
     expect((await get("/senshop/mia/extra")).status).toBe(404);
     expect((await get("/")).status).toBe(302);
     expect((await get("/senshop/mia", {}, "POST")).status).toBe(405);
+  });
+
+  test("a site's own domain resolves /<code> to the same route, counts the click with a cookie on that path, and sends its root to the site", async () => {
+    const { get, sent, reads } = harness({ [linkHostKey("go.senshop.tw")]: { v: 1, siteId: SITE, home: "https://www.senshop.tw" }, [linkRouteKey(SITE, "mia")]: ROUTE });
+    const own = (path: string) => get(path, { "user-agent": SAFARI }, "GET", 3462, "go.senshop.tw");
+    const click = await own("/MIA");
+    expect(click.status).toBe(302);
+    expect(click.headers.get("location")).toBe(ROUTE.target);
+    expect(click.headers.get("set-cookie")).toBe("tl_lnk_mia00001=1; Max-Age=1800; Path=/mia; Secure; HttpOnly; SameSite=Lax");
+    expect(sent).toEqual([{ kind: "link_click", v: 1, chId: 7, linkId: "lnk_mia00001", timestamp: expect.any(String) }]);
+
+    const root = await own("/");
+    expect(root.status).toBe(302);
+    expect(root.headers.get("location")).toBe("https://www.senshop.tw/");
+    expect((await own("/senshop/mia")).status).toBe(404);
+    expect((await own("/nope")).status).toBe(404);
+    expect(await (await own("/robots.txt")).text()).toBe("User-agent: *\nDisallow: /\n");
+    expect(reads).toEqual([linkHostKey("go.senshop.tw"), linkRouteKey(SITE, "mia"), linkRouteKey(SITE, "nope")]);
+  });
+
+  test("tallyo.link never looks up a host entry, and an unknown host falls back to tallyo.link's paths", async () => {
+    const { get, reads } = harness();
+    await get("/senshop/mia");
+    expect(reads).not.toContain(linkHostKey("tallyo.link"));
+    const local = await get("/senshop/mia", { "user-agent": SAFARI }, "GET", 3462, "localhost");
+    expect(local.status).toBe(302);
+    expect(reads).toContain(linkHostKey("localhost"));
   });
 });

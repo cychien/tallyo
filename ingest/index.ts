@@ -22,11 +22,14 @@ export {
   LINK_ID,
   LINK_PARAM,
   type LinkClickMessage,
+  type LinkHost,
+  linkHostKey,
   linkIdOf,
   type LinkNamespace,
   linkNamespaceKey,
   type LinkRoute,
   linkRouteKey,
+  SHORT_DOMAIN,
 } from "./link-routes.js";
 export {
   decodeEnvelope,

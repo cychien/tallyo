@@ -32,7 +32,7 @@ describe("links", () => {
   test("the first link gives the site a code from its domain and publishes its route with the UTM and its id", async () => {
     const owner = app.as("olivia", orgId);
     const before = await owner.call("listLinks", { siteId });
-    expect(before).toMatchObject({ shortDomain: "tallyo.link", siteCode: null, suggestedSiteCode: "senshop", links: [] });
+    expect(before).toMatchObject({ shortBase: "https://tallyo.link/senshop", siteCode: null, suggestedSiteCode: "senshop", links: [] });
 
     const link = await owner.call("createLink", {
       siteId,

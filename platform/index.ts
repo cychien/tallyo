@@ -5,7 +5,7 @@ import type { PluginHost } from "@parlor/server";
 import { type AnalyticsClickHouse, analyticsClickHouse } from "../analytics/index.js";
 import { type PolarApi, polarApi, polarUnconfigured } from "../billing/index.js";
 import { type ClickHouseHttp, createClickHouseHttp } from "../clickhouse/http.js";
-import { type LinkSafety, unconfiguredSafety, webRiskSafety } from "../links/index.js";
+import { cloudflareHostnames, type CustomHostnames, type LinkSafety, simulatedHostnames, unavailableHostnames, unconfiguredSafety, webRiskSafety } from "../links/index.js";
 import { polarClient, type RevenueKit, teachableClient } from "../revenue/index.js";
 import { CALLBACK_PATH, type SearchConsoleKit, searchConsoleApi, sealer, stateSigner } from "../search-console/index.js";
 import { createTallyo, type Tallyo } from "../sdk/server.js";
@@ -25,6 +25,8 @@ export interface Platform {
   readonly mailer: Mailer;
   /** Checks a tracking link's destination against known malware and phishing (links/safety.ts). */
   readonly linkSafety: LinkSafety;
+  /** Sites' own short-link domains, as Cloudflare for SaaS custom hostnames on the short domain's zone (links/hostnames.ts). */
+  readonly linkHostnames: CustomHostnames;
   /** Google Search Console, through the sign-in Google client; undefined while Google sign-in is not configured. */
   readonly searchConsole: SearchConsoleKit | undefined;
   /** Polar and Teachable orders as sites' revenue (revenue/); undefined without the app secret. */
@@ -122,6 +124,7 @@ function build(): Platform {
     },
     mailer: process.env.MAIL_FROM ? cloudflareMailer({ from: process.env.MAIL_FROM }) : consoleMailer(),
     linkSafety: process.env.WEB_RISK_API_KEY ? webRiskSafety(process.env.WEB_RISK_API_KEY) : unconfiguredSafety,
+    linkHostnames: linkHostnames(origin),
     searchConsole: searchConsoleKit(origin),
     revenue: revenueKit(origin, collectOrigin),
     collectOrigin,
@@ -149,6 +152,12 @@ function build(): Platform {
       await host.announce(scope, tags);
     },
   };
+}
+
+function linkHostnames(origin: string): CustomHostnames {
+  const { LINK_DOMAINS_TOKEN: token, LINK_ZONE_ID: zoneId } = process.env;
+  if (token && zoneId) return cloudflareHostnames({ token, zoneId });
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:|$)/.test(origin) ? simulatedHostnames() : unavailableHostnames;
 }
 
 function searchConsoleKit(origin: string): SearchConsoleKit | undefined {

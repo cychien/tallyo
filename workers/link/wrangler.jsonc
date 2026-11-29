@@ -4,7 +4,11 @@
   "main": "index.ts",
   "compatibility_date": "2026-10-01",
   // A domain of its own, apart from the app's: whatever happens to one link's reputation stays off the app.
-  "routes": [{ "pattern": "tallyo.link", "custom_domain": true }],
+  // The catch-all route serves sites' own domains, Cloudflare for SaaS custom hostnames on this zone (infra/main.tf).
+  "routes": [
+    { "pattern": "tallyo.link", "custom_domain": true },
+    { "pattern": "*/*", "zone_name": "tallyo.link" }
+  ],
   // No placement hint: a redirect must answer from the visitor's edge.
   "kv_namespaces": [{ "binding": "EDGE_CONFIG", "id": "44b6fc10c80f4a95a7ea842d5d20cf62" }],
   // Clicks go to a queue of their own, so a viral link never delays event ingestion.

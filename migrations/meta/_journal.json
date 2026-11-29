@@ -225,6 +225,13 @@
       "when": 1795854645549,
       "tag": "0031_goal_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795925332319,
+      "tag": "0032_link_domains",
+      "breakpoints": true
     }
   ]
 }

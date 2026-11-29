@@ -1,9 +1,11 @@
-import { LINK_PARAM, registrableDomain } from "../ingest/index.js";
+import { getDomain } from "tldts";
+
+import { LINK_PARAM, registrableDomain, SHORT_DOMAIN } from "../ingest/index.js";
 import { randomBase62 } from "../tenancy/index.js";
 import type { LinkUtm } from "../schema/index.js";
-import { destinationUrl, normalizeUtmValue, UTM_FIELDS, utmUrl } from "./utm.js";
+import { bareDomain, destinationUrl, normalizeUtmValue, UTM_FIELDS, utmUrl } from "./utm.js";
 
-export const SHORT_DOMAIN = "tallyo.link";
+export { SHORT_DOMAIN };
 
 /** A site's code: 3 to 32 lowercase letters, digits and inner hyphens. */
 export const SITE_CODE = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])$/;
@@ -21,8 +23,48 @@ export function isReservedSiteCode(code: string): boolean {
   return RESERVED.has(code);
 }
 
-export function shortUrl(siteCode: string, code: string): string {
-  return `https://${SHORT_DOMAIN}/${siteCode}/${code}`;
+/** Where a site's own short-link domain points: a CNAME, or an ALIAS / ANAME / flattened CNAME at an apex. */
+export const CUSTOM_DOMAIN_TARGET = `cname.${SHORT_DOMAIN}`;
+
+/** Where a site's short links live: its own domain once active, else the short domain under its code. */
+export function shortBase(siteCode: string, activeDomain: string | null): string {
+  return activeDomain ? `https://${activeDomain}` : `https://${SHORT_DOMAIN}/${siteCode}`;
+}
+
+export function shortUrl(siteCode: string, code: string, activeDomain: string | null = null): string {
+  return `${shortBase(siteCode, activeDomain)}/${code}`;
+}
+
+/** Tallyo's own domains, which no site may claim. */
+const OWN_DOMAINS = [SHORT_DOMAIN, "gettallyo.com"];
+
+export type LinkDomainProblem = "invalid" | "reserved" | "siteDomain";
+
+/**
+ * A domain as entered (`go.brand.com`, `https://Brand.com/`, `例子.tw`), as the lowercase ASCII
+ * hostname a request carries, and whether it is an apex (a registrable domain itself, which needs
+ * an ALIAS-style record rather than a CNAME). Refused: anything not a public hostname, Tallyo's own
+ * domains, and the site's own domain, which would take the site itself off the air.
+ */
+export function parseLinkDomain(input: string, siteDomain: string): { readonly hostname: string; readonly apex: boolean } | { readonly problem: LinkDomainProblem } {
+  const text = input.trim().replace(/^https?:\/\//i, "").replace(/[/?#].*$/, "").replace(/\.$/, "");
+  if (text === "" || /[\s:@]/.test(text)) return { problem: "invalid" };
+  let hostname: string;
+  try {
+    hostname = new URL(`https://${text}`).hostname;
+  } catch {
+    return { problem: "invalid" };
+  }
+  const labels = hostname.split(".");
+  if (hostname.length > 253 || labels.length < 2 || labels.some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) || /^\d+$/.test(labels.at(-1)!)) {
+    return { problem: "invalid" };
+  }
+  const registrable = getDomain(hostname, { allowPrivateDomains: false });
+  if (!registrable) return { problem: "invalid" };
+  if (OWN_DOMAINS.some((own) => hostname === own || hostname.endsWith(`.${own}`))) return { problem: "reserved" };
+  const site = bareDomain(siteDomain).split("/")[0]!.toLowerCase().replace(/^www\./, "");
+  if (hostname === site || hostname === `www.${site}`) return { problem: "siteDomain" };
+  return { hostname, apex: hostname === registrable };
 }
 
 /**

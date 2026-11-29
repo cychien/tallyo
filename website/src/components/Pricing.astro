@@ -43,6 +43,7 @@ const t = defineMessages({
     funnels: "漏斗分析，目標數量不限",
     links: "最多 {n} 條短連結",
     linksUnlimited: "短連結數量不限",
+    linkDomain: "短連結使用自己的網域",
     marked: "嵌入與分享卡帶 Tallyo 標記",
     unmarked: "嵌入與分享卡不帶 Tallyo 標記",
     reports: "流量與訪客分析、AI 助理",
@@ -81,6 +82,7 @@ const t = defineMessages({
     funnels: "Funnels and unlimited goals",
     links: "Up to {n} short links",
     linksUnlimited: "Unlimited short links",
+    linkDomain: "Short links on your own domain",
     marked: "Embeds and share cards carry the Tallyo mark",
     unmarked: "Embeds and share cards without the Tallyo mark",
     reports: "Traffic and visitor reports, AI assistant",
@@ -117,6 +119,7 @@ const features = (plan: PlanCard): Feature[] => [
   plan.historyMonths === null ? included(t("retention", { n: plan.retentionMonths })) : limit(t("history", { n: plan.historyMonths })),
   plan.funnels ? included(t("funnels")) : limit(t("goals", { n: plan.maxGoals ?? 0 })),
   plan.maxLinks === null ? included(t("linksUnlimited")) : limit(t("links", { n: plan.maxLinks.toLocaleString("en-US") })),
+  ...(plan.linkDomain ? [included(t("linkDomain"))] : []),
   plan.embedMark ? limit(t("marked")) : included(t("unmarked")),
 ];
 const plansJson = JSON.stringify(PLAN_CARDS.map((plan) => ({ name: plan.name, monthlyEvents: plan.monthlyEvents, free: isFree(plan), price: priceLabels(plan) })));

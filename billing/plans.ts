@@ -17,6 +17,7 @@ export const PLANS = {
     embedMark: false,
     maxGoals: null,
     funnels: true,
+    linkDomain: true,
     historyDays: null,
     retentionDays: 760,
     monthlyPrice: { TWD: 0, USD: 0 },
@@ -31,6 +32,7 @@ export const PLANS = {
     embedMark: true,
     maxGoals: 3,
     funnels: false,
+    linkDomain: false,
     historyDays: 183,
     retentionDays: 760,
     monthlyPrice: { TWD: 0, USD: 0 },
@@ -45,6 +47,7 @@ export const PLANS = {
     embedMark: false,
     maxGoals: null,
     funnels: true,
+    linkDomain: false,
     historyDays: null,
     retentionDays: 760,
     monthlyPrice: { TWD: 290, USD: 9 },
@@ -59,6 +62,7 @@ export const PLANS = {
     embedMark: false,
     maxGoals: null,
     funnels: true,
+    linkDomain: true,
     historyDays: null,
     retentionDays: 760,
     monthlyPrice: { TWD: 890, USD: 29 },
@@ -73,6 +77,7 @@ export const PLANS = {
     embedMark: false,
     maxGoals: null,
     funnels: true,
+    linkDomain: true,
     historyDays: null,
     retentionDays: 760,
     monthlyPrice: { TWD: 2490, USD: 79 },
@@ -95,6 +100,8 @@ export const PLANS = {
     readonly maxGoals: number | null;
     /** Funnels can be saved and run. */
     readonly funnels: boolean;
+    /** A site may serve its short links on its own domain; moving to a plan without it removes the domain. */
+    readonly linkDomain: boolean;
     /** How far back reports reach, in days; null is everything retained. Older data is kept, not shown. */
     readonly historyDays: number | null;
     readonly retentionDays: number;

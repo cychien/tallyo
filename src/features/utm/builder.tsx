@@ -14,7 +14,7 @@ import { TagsInput } from "../../components/ui/tags-input.js";
 import { toast } from "../../components/ui/toast.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
-import { randomCode, useCodeCheck } from "../links/code.js";
+import { randomCode, shortPrefix, useCodeCheck } from "../links/code.js";
 import { decoded, readableUrl } from "../links/copy.js";
 import { downloadQr, LinkQr } from "../links/qr.js";
 import { UtmInput } from "./utm-input.js";
@@ -360,8 +360,7 @@ function ShortResult({ siteId, draft, url, list, onInvalid }: { readonly siteId:
   const check = useCodeCheck(siteId, code);
   const create = useActionMutation("createLink");
 
-  const siteCode = list.siteCode ?? list.suggestedSiteCode;
-  const preview = `https://${list.shortDomain}/${siteCode}/${code}`;
+  const preview = `${list.shortBase}/${code}`;
   const codeError = !check.valid ? m("codeInvalid") : check.available === false ? m("codeTaken") : null;
   const nameError = name.trim() ? null : m("nameMissing");
 
@@ -390,7 +389,7 @@ function ShortResult({ siteId, draft, url, list, onInvalid }: { readonly siteId:
         >
           <Input
             id={`${formId}-code`}
-            prefix={`${list.shortDomain}/${siteCode}/`}
+            prefix={shortPrefix(list.shortBase)}
             value={code}
             onChange={(event) => setCode(event.target.value.toLowerCase())}
             aria-invalid={Boolean((attempted || check.available === false) && codeError)}

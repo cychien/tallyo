@@ -37,3 +37,8 @@ output "jobs_secret" {
   value     = random_password.jobs_secret.result
   sensitive = true
 }
+
+output "link_zone_id" {
+  description = "tallyo.link's zone, where the app creates sites' own short-link domains (LINK_ZONE_ID); null outside production"
+  value       = var.environment == "production" ? data.cloudflare_zone.link[0].zone_id : null
+}

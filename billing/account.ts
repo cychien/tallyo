@@ -22,6 +22,8 @@ export interface BillingSummary {
     readonly embedMark: boolean;
     readonly maxGoals: number | null;
     readonly funnels: boolean;
+    /** Sites may serve short links on their own domain. */
+    readonly linkDomain: boolean;
     readonly historyDays: number | null;
   };
   /** Live sites, members plus pending invitations, and short links, against the plan's limits (null max is no limit). */
@@ -135,6 +137,7 @@ export async function billingSummary(db: Database, org: OrgScope, now: Date): Pr
       embedMark: plan.embedMark,
       maxGoals: plan.maxGoals,
       funnels: plan.funnels,
+      linkDomain: plan.linkDomain,
       historyDays: plan.historyDays,
     },
     limits: {

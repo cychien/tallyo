@@ -3,7 +3,9 @@
 #   infra/deploy.sh <staging|production>
 # Needs: terraform state access, CLOUDFLARE_API_TOKEN (Workers, KV, Queues), and in the environment
 # BETTER_AUTH_SECRET, POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_STARTER|GROWTH|SCALE,
-# and optionally FX_API_KEY and POLAR_SERVER (sandbox or production; default follows the environment).
+# and optionally FX_API_KEY, POLAR_SERVER (sandbox or production; default follows the environment) and
+# LINK_DOMAINS_TOKEN (production: a token with Zone > SSL and Certificates > Edit on tallyo.link, for
+# sites' own short-link domains; without it no site can add one).
 # Mail goes out through Cloudflare Email Sending from MAIL_FROM (default noreply@<zone>), whose domain
 # must be onboarded to Email Sending. APP_HOST and COLLECT_HOST default
 # to app.<zone> and t.<zone> (production) or app-staging.<zone> and t-staging.<zone>.
@@ -91,6 +93,10 @@ app_secret POLAR_WEBHOOK_SECRET "${POLAR_WEBHOOK_SECRET:?set POLAR_WEBHOOK_SECRE
 app_secret POLAR_PRODUCT_STARTER "${POLAR_PRODUCT_STARTER:?}"
 app_secret POLAR_PRODUCT_GROWTH "${POLAR_PRODUCT_GROWTH:?}"
 app_secret POLAR_PRODUCT_SCALE "${POLAR_PRODUCT_SCALE:?}"
+if [ -n "${LINK_DOMAINS_TOKEN:-}" ] && [ "$(out .link_zone_id.value)" != null ]; then
+  app_secret LINK_DOMAINS_TOKEN "$LINK_DOMAINS_TOKEN"
+  app_secret LINK_ZONE_ID "$(out .link_zone_id.value)"
+fi
 # Tallyo's own sign_up events (auth.ts): the website site's server key; without it the app sends none.
 if [ -n "${SELF_TRACKING_KEY:-}" ]; then app_secret SELF_TRACKING_KEY "$SELF_TRACKING_KEY"; fi
 
