@@ -2,7 +2,7 @@ import type { Database } from "@parlor/data";
 import { eq } from "drizzle-orm";
 
 import { PLANS } from "../billing/index.js";
-import { DEMO_CH_ID } from "../demo/identity.js";
+import { DEMO_CH_IDS } from "../demo/identity.js";
 import type { ClickHouseHttp } from "../clickhouse/http.js";
 import type { SiteCalendarInsertRow, SitePolicyInsertRow } from "../clickhouse/index.js";
 import { CALENDAR_FROM, CALENDAR_TO, type CalendarInterval, calendarIntervals, type EdgeSiteConfig, siteConfigKey } from "../ingest/index.js";
@@ -62,7 +62,7 @@ export function project(facts: SiteFacts): Projection {
     chId: site.chId,
     currency: site.currency,
     // The demo site's events come only from the pipeline's demo job, never from a page.
-    collecting: account.collecting && !deleted && site.archivedAt === null && site.chId !== DEMO_CH_ID,
+    collecting: account.collecting && !deleted && site.archivedAt === null && !DEMO_CH_IDS.has(site.chId),
     excludedIps: [...site.excludedIps],
     excludedHostnames: [...site.excludedHostnames],
     trackedPaths: [...site.trackedPaths],

@@ -4,30 +4,33 @@ import { registry } from "../actions/index.js";
 import { browserPayloadSchema } from "../ingest/index.js";
 import { platform } from "../platform/index.js";
 import { startApp, type TestApp } from "../test/app.js";
-import { DEMO_ACTIONS, DEMO_CH_ID, DEMO_ORG_ID, DEMO_SITE_ID, DEMO_TOKEN_PREFIX } from "./identity.js";
+import { DEMO_ACTIONS, DEMO_TOKEN_PREFIX, DEMOS, demoTokenFor } from "./identity.js";
 import { ensureDemo } from "./setup.js";
-import { demoRequests, MAX_VISIT_MS } from "./traffic.js";
+import { DEMO_STORES, demoRequests, MAX_VISIT_MS } from "./traffic.js";
 
 const TOKEN = `${DEMO_TOKEN_PREFIX}spec`;
+const { orgId: DEMO_ORG_ID, siteId: DEMO_SITE_ID } = DEMOS["zh-TW"];
+const TW = DEMO_STORES["zh-TW"];
 
 describe("the demo's traffic", () => {
+  const demoRequestsOf = (from: Date, to: Date) => demoRequests(TW, from, to);
   const to = new Date("2026-11-09T12:00:00Z");
   const from = new Date(to.getTime() - 86_400_000);
   const ids = (requests: ReturnType<typeof demoRequests>) => requests.flatMap((request) => request.payload.events.map((event) => event.id));
 
   test("is the same every time it is generated", () => {
-    expect(demoRequests(from, to)).toEqual(demoRequests(from, to));
+    expect(demoRequestsOf(from, to)).toEqual(demoRequestsOf(from, to));
   });
 
   test("splits into windows without losing or repeating an event", () => {
     const middle = new Date(from.getTime() + 7 * 3_600_000 + 12_345);
-    const whole = ids(demoRequests(from, to)).sort();
-    const halves = [...ids(demoRequests(from, middle)), ...ids(demoRequests(middle, to))].sort();
+    const whole = ids(demoRequestsOf(from, to)).sort();
+    const halves = [...ids(demoRequestsOf(from, middle)), ...ids(demoRequestsOf(middle, to))].sort();
     expect(halves).toEqual(whole);
   });
 
   test("is what the browser script sends, and only inside the window", () => {
-    const requests = demoRequests(from, to);
+    const requests = demoRequestsOf(from, to);
     expect(requests.length).toBeGreaterThan(1_000);
     for (const request of requests) {
       expect(browserPayloadSchema.safeParse(request.payload).success).toBe(true);
@@ -39,9 +42,22 @@ describe("the demo's traffic", () => {
     }
   });
 
+  test("each language's store draws its own visitors, in its own currency and places", () => {
+    const stores = Object.values(DEMO_STORES);
+    const idSets = stores.map((store) => new Set(demoRequests(store, from, to).flatMap((request) => request.payload.events.map((event) => event.id))));
+    for (const [index, ids] of idSets.entries()) for (const other of idSets.slice(index + 1)) expect([...ids].some((id) => other.has(id))).toBe(false);
+    for (const store of stores) {
+      const requests = demoRequests(store, from, to);
+      expect(requests.length).toBeGreaterThan(1_000);
+      expect(new Set(requests.flatMap((request) => request.payload.events.flatMap((event) => (event.revenue ? [event.revenue.currency] : []))))).toEqual(new Set([store.currency]));
+      expect(new Set(requests.map((request) => request.geo.country)).has(store.places[0]![0].country)).toBe(true);
+      expect(requests.every((request) => request.payload.site === store.publicKey)).toBe(true);
+    }
+  });
+
   test("keeps every visit shorter than the overlap a window reads back", () => {
     const sessions = new Map<string, { first: number; last: number }>();
-    for (const request of demoRequests(from, to)) {
+    for (const request of demoRequestsOf(from, to)) {
       for (const event of request.payload.events) {
         const span = sessions.get(event.session_id) ?? { first: event.ts, last: event.ts };
         sessions.set(event.session_id, { first: Math.min(span.first, event.ts), last: Math.max(span.last, event.ts) });
@@ -71,11 +87,14 @@ describe("the demo through the app", () => {
     expect(await ensureDemo(app.db, platform())).toBe(false);
   });
 
-  test("reads the demo org with the token", async () => {
-    const demo = app.withKey(TOKEN);
-    expect(await demo.call("listMyOrgs", {})).toEqual([expect.objectContaining({ id: DEMO_ORG_ID, role: "viewer" })]);
-    expect((await demo.call("listSites", {})).map((site) => site.id)).toEqual([DEMO_SITE_ID]);
-    expect((await demo.call("listGoals", { siteId: DEMO_SITE_ID as never })).length).toBeGreaterThan(0);
+  test("reads each language's demo org with that store's token, and only it", async () => {
+    for (const store of Object.values(DEMO_STORES)) {
+      const demo = app.withKey(demoTokenFor(TOKEN, store.locale));
+      expect(await demo.call("listMyOrgs", {})).toEqual([expect.objectContaining({ id: store.orgId, name: store.orgName, role: "viewer" })]);
+      expect((await demo.call("listSites", {})).map((site) => site.id)).toEqual([store.siteId]);
+      expect((await demo.call("listGoals", { siteId: store.siteId as never })).map((goal) => goal.name).sort()).toEqual(store.goals.map((goal) => goal.name).sort());
+    }
+    expect(DEMO_ORG_ID).toBe("org_tallyodemo");
   });
 
   test("calls nothing outside its read-only list", async () => {
@@ -98,7 +117,7 @@ describe("the demo through the app", () => {
   });
 
   test("never collects from the edge", () => {
-    const config = [...app.kv.values()].map((value) => JSON.parse(value) as { chId: number; collecting: boolean }).find((entry) => entry.chId === DEMO_CH_ID);
-    expect(config?.collecting).toBe(false);
+    const configs = [...app.kv.values()].map((value) => JSON.parse(value) as { chId: number; collecting: boolean });
+    for (const store of Object.values(DEMO_STORES)) expect(configs.find((entry) => entry.chId === store.chId)?.collecting).toBe(false);
   });
 });

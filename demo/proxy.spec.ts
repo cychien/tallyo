@@ -36,6 +36,17 @@ test("one read reaches the app once, whoever asks it", async () => {
   expect(second.headers.get("cache-control")).toBeNull();
 });
 
+test("each language's store is asked with its own token and cached apart, and the path without one is zh-TW's", async () => {
+  const at = (path: string) => handleDemoApi(new Request(`https://site.test/demo/api/${path}`, { method: "POST", headers: { origin: ENV.APP_ORIGIN }, body: "{}" }), ENV, { cache });
+  await at("zh-CN/actions/listMyOrgs");
+  await at("en/actions/listMyOrgs");
+  await at("actions/listMyOrgs");
+  await at("zh-TW/actions/listMyOrgs");
+  await at("zh-CN/actions/listMyOrgs");
+  expect(upstream.map((request) => request.authorization)).toEqual(["Bearer tly_live_demo_spec_zhcn", "Bearer tly_live_demo_spec_en", "Bearer tly_live_demo_spec"]);
+  expect((await at("fr/actions/listMyOrgs")).status).toBe(404);
+});
+
 test("a different read goes through", async () => {
   await handleDemoApi(call("query", { range: { last: "7d" } }), ENV, { cache });
   await handleDemoApi(call("query", { range: { last: "30d" } }), ENV, { cache });

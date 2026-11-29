@@ -1,7 +1,7 @@
-import { DEMO_API_PATH, DEMO_BASEPATH, DEMO_ORG_ID, DEMO_READY_MESSAGE, DEMO_SITE_ID } from "../demo/identity.js";
-import { messages } from "./i18n/index.js";
+import { DEMO_API_PATH, DEMO_BASEPATH, DEMO_READY_MESSAGE, DEMOS } from "../demo/identity.js";
+import { locale, messages } from "./i18n/index.js";
 
-const m = messages({ "zh-TW": { locked: "Demo 中未開放" }, en: { locked: "Not available in the demo" } });
+const m = messages({ "zh-TW": { locked: "Demo 中未開放" }, "zh-CN": { locked: "Demo 中未开放" }, en: { locked: "Not available in the demo" } });
 
 /**
  * The public demo is this app under `/demo` (demo/identity.ts), framed by the website. It reads
@@ -10,11 +10,15 @@ const m = messages({ "zh-TW": { locked: "Demo 中未開放" }, en: { locked: "No
  */
 export const IN_DEMO = typeof location !== "undefined" && (location.pathname === DEMO_BASEPATH || location.pathname.startsWith(`${DEMO_BASEPATH}/`));
 
-export { DEMO_BASEPATH, DEMO_ORG_ID, DEMO_SITE_ID };
+export { DEMO_BASEPATH };
 
-/** The website's proxy (`WEBSITE_ORIGIN` in parlor.config.ts): production's, or the local one in development. */
+/** The store of the reader's language (demo/stores/): its org and site, with its market's places, sources and prices. */
+export const DEMO_ORG_ID = DEMOS[locale].orgId;
+export const DEMO_SITE_ID = DEMOS[locale].siteId;
+
+/** The website's proxy (`WEBSITE_ORIGIN` in parlor.config.ts), production's or the local one in development, for this language's store. */
 export function demoApiUrl(): string {
-  return `${import.meta.env.VITE_WEBSITE_ORIGIN as string}${DEMO_API_PATH}`;
+  return `${import.meta.env.VITE_WEBSITE_ORIGIN as string}${DEMO_API_PATH}/${locale}`;
 }
 
 /**
