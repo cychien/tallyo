@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { messages } from "../i18n/index.js";
 import { CheckIcon, CloseIcon, CopyIcon } from "./icons.js";
 
-const m = messages({ "zh-TW": { close: "關閉", copied: "已複製", copy: "複製指令" }, en: { close: "Close", copied: "Copied", copy: "Copy command" } });
+const m = messages({ "zh-TW": { close: "關閉", copied: "已複製", copy: "複製指令" }, "zh-CN": { close: "关闭", copied: "已复制", copy: "复制命令" }, en: { close: "Close", copied: "Copied", copy: "Copy command" } });
 
 /** A card above the conversation for one task at a time: linking, devices, disconnecting. */
 export function Panel({

@@ -7,7 +7,7 @@ import { TipCard } from "../../components/charts/hover-tip.js";
 import { HeatLegend } from "../../components/charts/small-charts.js";
 import { Card, CardHeader } from "../../components/ui/card.js";
 import { Notice, Skeleton } from "../../components/ui/feedback.js";
-import { intlLocale, locale, messages } from "../../i18n/index.js";
+import { chinese, intlLocale, messages } from "../../i18n/index.js";
 import { errorMessage, formatMoney } from "../../lib/format.js";
 import { isMoney } from "../report/metrics.js";
 import type { Computed } from "../report/queries.js";
@@ -33,6 +33,20 @@ const m = messages({
     hours: "{n} 個小時",
     peak: "高峰在 {when}，平均每小時{metric} {value}",
     empty: "這段期間沒有資料",
+  },
+  "zh-CN": {
+    heatmap: "热力图",
+    savesAs30d: "保存为近 30 天",
+    savesLast31: "保存为所选期间的最后 31 天",
+    timezone: "时区 {timezone}（{offset}）",
+    clipped: " · 按小时的数据最多 31 天，这里只统计最近 31 天",
+    metric: "热力图的指标",
+    weekLabel: "每周各时段的平均每小时{metric}",
+    perHour: "平均每小时{metric}",
+    over: "基于",
+    hours: "{n} 个小时",
+    peak: "高峰在 {when}，平均每小时{metric} {value}",
+    empty: "这段期间没有数据",
   },
   en: {
     heatmap: "Heatmap",
@@ -185,7 +199,7 @@ export function HourOfWeekHeatmap({ result, metric, label, stale = false }: { re
         <p className="min-w-64 flex-1 text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink">
           {grid?.peak ? (
             <>
-              {m.rich("peak", { when: <b>{WEEKDAY_LABELS[grid.peak.weekday]} {hourSpan(grid.peak.hour)}</b>, metric: locale === "zh-TW" ? label : label.toLowerCase(), value: <b>{formatAverage(metric, grid.peak.value, currency)}</b> })}
+              {m.rich("peak", { when: <b>{WEEKDAY_LABELS[grid.peak.weekday]} {hourSpan(grid.peak.hour)}</b>, metric: chinese ? label : label.toLowerCase(), value: <b>{formatAverage(metric, grid.peak.value, currency)}</b> })}
             </>
           ) : grid ? (
             m("empty")

@@ -3,15 +3,14 @@ import { useActionMutation, useActionQuery } from "@parlor/client/react";
 import { useEffect, useRef } from "react";
 
 import { rememberedLocale, rememberLocale } from "../../i18n/browser.js";
-import { isLocale, type Locale, LOCALE_PARAM, LOCALES } from "../../i18n/index.js";
+import { HTML_LANG, isLocale, type Locale, LOCALE_NAMES, LOCALE_PARAM, LOCALES } from "../../i18n/index.js";
 import { Icon } from "../components/icon.js";
 import { cx } from "../lib/cx.js";
 import { locale } from "./index.js";
 
-/** Each language in its own words, as a picker lists them. */
-export const LOCALE_NAMES: Readonly<Record<Locale, string>> = { "zh-TW": "繁體中文", en: "English" };
+export { LOCALE_NAMES };
 
-export const OTHER_LOCALE: Locale = LOCALES.find((candidate) => candidate !== locale) ?? locale;
+export const OTHER_LOCALES: readonly Locale[] = LOCALES.filter((candidate) => candidate !== locale);
 
 /** Keeps the choice for this browser (and the website) and reloads the app in it. */
 export function switchLocale(next: Locale): void {
@@ -51,12 +50,16 @@ export function useLocaleSync(): void {
   }, [stored, update]);
 }
 
-/** The bare pages' footer link to the other language. */
+/** The bare pages' footer links to the other languages. */
 export function LanguageToggle({ className }: { readonly className?: string | undefined }) {
   return (
-    <button type="button" lang={OTHER_LOCALE === "zh-TW" ? "zh-Hant" : OTHER_LOCALE} onClick={() => switchLocale(OTHER_LOCALE)} className={cx("inline-flex items-center gap-1 rounded-sm transition-colors hover:text-ink-2", className)}>
-      <Icon icon={LanguageCircleIcon} size={13} />
-      {LOCALE_NAMES[OTHER_LOCALE]}
-    </button>
+    <span className={cx("inline-flex items-center gap-2.5", className)}>
+      <Icon icon={LanguageCircleIcon} size={13} className="-mr-1" />
+      {OTHER_LOCALES.map((other) => (
+        <button key={other} type="button" lang={HTML_LANG[other]} onClick={() => switchLocale(other)} className="rounded-sm transition-colors hover:text-ink-2">
+          {LOCALE_NAMES[other]}
+        </button>
+      ))}
+    </span>
   );
 }

@@ -8,6 +8,7 @@ import { Icon } from "../icon.js";
 
 const m = messages({
   "zh-TW": { create: "新增「{tag}」", remove: "移除標籤 {tag}", removeHint: "按 Backspace 移除" },
+  "zh-CN": { create: "添加“{tag}”", remove: "移除标签 {tag}", removeHint: "按 Backspace 移除" },
   en: { create: "Add “{tag}”", remove: "Remove tag {tag}", removeHint: "Press Backspace to remove" },
 });
 

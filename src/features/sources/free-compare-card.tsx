@@ -30,6 +30,18 @@ const m = messages({
     highest: "這一欄最高的一組",
     lowest: "這一欄最低的一組，跳出率越低越好",
   },
+  "zh-CN": {
+    title: "对比中的组",
+    count: "{n} / {max}",
+    groups: "对比中的组",
+    edit: "修改 {name}",
+    remove: "不再对比 {name}",
+    empty: "添加任意来源、渠道、UTM 或短链接，放在一起对比",
+    group: "组",
+    site: "全站",
+    highest: "该列中最高的一组",
+    lowest: "该列中最低的一组，跳出率越低越好",
+  },
   en: {
     title: "Compared groups",
     count: "{n} of {max}",

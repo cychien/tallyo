@@ -3,6 +3,7 @@ import { messages, t } from "./i18n/index.js";
 
 const m = messages({
   "zh-TW": { event: "事件 {event}", view: "瀏覽 {path}", or: " 或 ", and: "，" },
+  "zh-CN": { event: "事件 {event}", view: "浏览 {path}", or: " 或 ", and: "，" },
   en: { event: "Event {event}", view: "Views {path}", or: " or ", and: ", " },
 });
 

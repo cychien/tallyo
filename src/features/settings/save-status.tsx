@@ -8,6 +8,7 @@ import { issuesOf } from "./issues.js";
 
 const m = messages({
   "zh-TW": { invalid: "有欄位的格式不對，請修正後再儲存", saved: "已儲存" },
+  "zh-CN": { invalid: "部分字段格式有误，请修正后再保存", saved: "已保存" },
   en: { invalid: "Some fields aren't in the right format. Fix them and save again", saved: "Saved" },
 });
 

@@ -23,6 +23,16 @@ const m = messages({
     remove: "移除條件",
     add: "新增條件",
   },
+  "zh-CN": {
+    dimension: "维度",
+    op: "条件",
+    value: "值",
+    valuePlaceholder: "输入或选择一个值",
+    regexPlaceholder: "例如 ^/blog/",
+    choose: "选择",
+    remove: "移除条件",
+    add: "添加条件",
+  },
   en: {
     dimension: "Dimension",
     op: "Condition",

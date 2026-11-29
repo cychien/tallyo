@@ -63,10 +63,14 @@ describe("renderWidget", () => {
     expect(renderWidget(heatmap(true), options)).toMatch(/<div class="foot spread"><a class="by"/);
   });
 
-  test("the accent and the page's theme reach the markup", () => {
-    const html = renderWidget({ kind: "pulse", options: { range: "30m", metric: "views" }, data: { total: 184, buckets: [1, 2, 4] }, site, accent: "#8A5A3B" }, { ...options, theme: "dark" });
-    expect(html).toMatch(/^<div class="tly dark" style="--accent:#8A5A3B">/);
+  test("the accent, the page's theme and the reader's language reach the markup", () => {
+    const pulse: WidgetPayload = { kind: "pulse", options: { range: "30m", metric: "views" }, data: { total: 184, buckets: [1, 2, 4] }, site, accent: "#8A5A3B" };
+    const html = renderWidget(pulse, { ...options, theme: "dark" });
+    expect(html).toMatch(/^<div class="tly dark" lang="zh-Hant" style="--accent:#8A5A3B">/);
     expect(html).toContain("<b>184</b><span>次瀏覽</span>");
+    const simplified = renderWidget(pulse, { ...options, locale: "zh-CN" });
+    expect(simplified).toMatch(/^<div class="tly light" lang="zh-Hans"/);
+    expect(simplified).toContain("<span>次浏览</span>");
   });
 });
 

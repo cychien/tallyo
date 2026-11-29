@@ -9,6 +9,7 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 
 const m = messages({
   "zh-TW": { title: "網站設定", sections: "網站設定的分頁", general: "一般", install: "安裝", traffic: "排除流量", payments: "購買追蹤", integrations: "串接" },
+  "zh-CN": { title: "网站设置", sections: "网站设置分页", general: "通用", install: "安装", traffic: "排除流量", payments: "购买跟踪", integrations: "集成" },
   en: { title: "Site settings", sections: "Site settings pages", general: "General", install: "Install", traffic: "Excluded traffic", payments: "Purchase tracking", integrations: "Integrations" },
 });
 

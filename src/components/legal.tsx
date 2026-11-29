@@ -8,10 +8,11 @@ import { Mark, Wordmark } from "./brand.js";
 
 const m = messages({
   "zh-TW": { privacy: "隱私權政策", terms: "服務條款", consent: "{action}即表示你同意 {terms} 與 {privacy}。", updated: "最後更新：{date}" },
+  "zh-CN": { privacy: "隐私政策", terms: "服务条款", consent: "{action}即表示你同意 {terms} 与 {privacy}。", updated: "最后更新：{date}" },
   en: { privacy: "Privacy Policy", terms: "Terms of Service", consent: "By {action}, you agree to the {terms} and {privacy}.", updated: "Last updated: {date}" },
 });
 
-export const LEGAL_UPDATED = locale === "zh-TW" ? "2026 年 11 月 8 日" : "November 8, 2026";
+export const LEGAL_UPDATED = locale === "en" ? "November 8, 2026" : "2026 年 11 月 8 日";
 export const LEGAL_CONTACT = "support@gettallyo.com";
 
 /** 隱私權政策 and 服務條款, as the footers of the bare pages link them. */

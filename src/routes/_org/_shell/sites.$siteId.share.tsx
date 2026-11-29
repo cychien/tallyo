@@ -12,7 +12,7 @@ import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
-const m = messages({ "zh-TW": { title: "分享與嵌入" }, en: { title: "Share & embed" } });
+const m = messages({ "zh-TW": { title: "分享與嵌入" }, "zh-CN": { title: "分享与嵌入" }, en: { title: "Share & embed" } });
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/share")({
   staticData: {

@@ -8,6 +8,7 @@ import { settling } from "../report/settling.js";
 
 const m = messages({
   "zh-TW": { title: "步驟間隔", sub: "每一步驟轉換的中位數時間", none: "這段期間沒有人走到這一步" },
+  "zh-CN": { title: "步骤间隔", sub: "每一步转化所需时间的中位数", none: "这段期间没有人走到这一步" },
   en: { title: "Time between steps", sub: "Median time to convert at each step", none: "Nobody reached this step in this period" },
 });
 

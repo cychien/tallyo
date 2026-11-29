@@ -9,6 +9,7 @@ import { ServerApiSection } from "../../../features/settings/site/server-api.js"
 
 const m = messages({
   "zh-TW": { title: "安裝", description: "在網頁裝上追蹤碼收集造訪，或從你的伺服器回報付款、訂單等事件。" },
+  "zh-CN": { title: "安装", description: "在网页中添加跟踪代码来采集访问，或从你的服务器上报付款、订单等事件。" },
   en: { title: "Install", description: "Add the snippet to your pages to collect visits, or report payments, orders and other events from your server." },
 });
 

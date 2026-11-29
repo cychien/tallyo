@@ -38,6 +38,7 @@ const m = messages({
     inviter: "邀請你的人",
     resendHere: "想用現在這個帳號加入？請{inviter}改寄到這個 Email。",
     lead: "設定密碼完成註冊，就會直接加入，不用再建立組織。",
+    email: "Email",
     name: "名字",
     namePlaceholder: "你的名字",
     password: "設定密碼",
@@ -52,6 +53,29 @@ const m = messages({
     thatOrg: "那個組織",
     alreadyMember: "已經是成員了？從左上角的組織選單切換到{org}。",
   },
+  "zh-CN": {
+    accept: "接受邀请，前往概览",
+    expires: "邀请将于 {date} 到期。如果不想加入，忽略这封邮件即可。",
+    sentTo: "这份邀请是发给 {email} 的，请用这个邮箱登录后再接受。",
+    switchTo: "改用 {email} 登录",
+    inviter: "邀请你的人",
+    resendHere: "想用当前账号加入？请{inviter}改发到这个邮箱。",
+    lead: "设置密码完成注册后即可直接加入，无需再创建组织。",
+    email: "邮箱",
+    name: "名字",
+    namePlaceholder: "你的名字",
+    password: "设置密码",
+    join: "注册并加入{org}",
+    consentAction: "注册",
+    haveAccount: "已经有账号？",
+    signIn: "登录",
+    expired: "这个邀请已失效",
+    expiredBody: "邀请链接 7 天后过期，被撤回或使用过一次后也会失效。请{inviter}从 Tallyo 重新发送。",
+    back: "返回 Tallyo",
+    signInTallyo: "登录 Tallyo",
+    thatOrg: "那个组织",
+    alreadyMember: "已经是成员了？从左上角的组织菜单切换到{org}。",
+  },
   en: {
     accept: "Accept and go to the overview",
     expires: "The invitation expires on {date}. If you'd rather not join, just ignore the email.",
@@ -60,6 +84,7 @@ const m = messages({
     inviter: "the person who invited you",
     resendHere: "Want to join with this account? Ask {inviter} to send it to this email instead.",
     lead: "Set a password to finish signing up, and you'll join right away. No need to create an organization.",
+    email: "Email",
     name: "Name",
     namePlaceholder: "Your name",
     password: "Set a password",
@@ -256,7 +281,7 @@ function JoinWithNewAccount({
       <InviteHeader invitation={invitation} />
       <InviteLead>{m("lead")}</InviteLead>
       <form onSubmit={(event) => void submit(event)} className="mt-[22px] grid gap-3">
-        <Field label="Email">
+        <Field label={m("email")}>
           <LockedEmail email={email} />
         </Field>
         <Field label={m("name")} htmlFor="invite-name">

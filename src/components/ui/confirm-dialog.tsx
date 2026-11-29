@@ -7,6 +7,7 @@ import { Dialog } from "./overlay.js";
 
 const m = messages({
   "zh-TW": { cancel: "取消", typeToConfirm: "輸入「{text}」確認" },
+  "zh-CN": { cancel: "取消", typeToConfirm: "输入“{text}”以确认" },
   en: { cancel: "Cancel", typeToConfirm: "Type “{text}” to confirm" },
 });
 

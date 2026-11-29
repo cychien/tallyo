@@ -13,7 +13,7 @@ import { FormError, Input } from "../../components/ui/field.js";
 import { Dialog, Tooltip } from "../../components/ui/overlay.js";
 import { sourceText } from "../../components/ui/source-label.js";
 import { toast } from "../../components/ui/toast.js";
-import { locale, messages, t } from "../../i18n/index.js";
+import { chinese, messages, t } from "../../i18n/index.js";
 import { joinList } from "../../lib/format.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
@@ -39,6 +39,24 @@ const m = messages({
     conditions: "條件",
     attribution: "歸因 {model}",
     charts: "包含的圖表",
+  },
+  "zh-CN": {
+    audienceName: "{audience}访客的{name}",
+    save: "保存为报表",
+    adminsOnly: "只有管理员可以保存报表",
+    saveChart: "把{chart}保存为报表",
+    saved: "已保存为报表“{name}”",
+    open: "打开报表",
+    pin: "置顶到侧边栏",
+    cancel: "取消",
+    submit: "保存",
+    name: "名称",
+    optional: "选填",
+    description: "说明",
+    descriptionPlaceholder: "例如：每周一回顾上周的流量与收入变化",
+    conditions: "条件",
+    attribution: "归因 {model}",
+    charts: "包含的图表",
   },
   en: {
     audienceName: "{name} ({audience} visitors)",
@@ -90,7 +108,7 @@ function suggestedName(name: string, filters: readonly FilterSearch[]): string {
 }
 
 function conditionText(filter: FilterSearch): string {
-  return `${dimensionLabel(filter.dimension)} ${t(`op.${filter.op}`)} ${filter.values.map((value) => filterValueText(filter.dimension, value)).join(locale === "zh-TW" ? "、" : ", ")}`;
+  return `${dimensionLabel(filter.dimension)} ${t(`op.${filter.op}`)} ${filter.values.map((value) => filterValueText(filter.dimension, value)).join(chinese ? "、" : ", ")}`;
 }
 
 function Label({ children, aside, htmlFor, first = false }: { readonly children: ReactNode; readonly aside?: ReactNode; readonly htmlFor?: string; readonly first?: boolean }) {

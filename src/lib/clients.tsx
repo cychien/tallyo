@@ -4,6 +4,7 @@ import { messages } from "../i18n/index.js";
 
 const m = messages({
   "zh-TW": { Desktop: "桌機", Mobile: "手機", Tablet: "平板", unknown: "未知" },
+  "zh-CN": { Desktop: "电脑", Mobile: "手机", Tablet: "平板", unknown: "未知" },
   en: { Desktop: "Desktop", Mobile: "Mobile", Tablet: "Tablet", unknown: "Unknown" },
 });
 

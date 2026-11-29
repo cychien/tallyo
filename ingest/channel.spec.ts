@@ -33,6 +33,12 @@ describe("classifyChannel (D17, D52)", () => {
     ["Mobile01", { referrer: "https://www.mobile01.com/topicdetail.php" }, "Organic Social"],
     ["YouTube", { referrer: "https://www.youtube.com/" }, "Organic Video"],
     ["Shopee", { referrer: "https://shopee.tw/product/1" }, "Organic Shopping"],
+    ["Baidu", { referrer: "https://www.baidu.com/link?url=x" }, "Organic Search"],
+    ["a WeChat article", { referrer: "https://mp.weixin.qq.com/s/abc" }, "Organic Social"],
+    ["Zhihu", { referrer: "https://www.zhihu.com/question/1" }, "Organic Social"],
+    ["Xiaohongshu share link", { referrer: "https://xhslink.com/a/b" }, "Organic Social"],
+    ["Douyin", { referrer: "https://www.douyin.com/video/1" }, "Organic Video"],
+    ["tagged WeChat push is social by source name", utm("wechat", "mp"), "Organic Social"],
     ["a blog", { referrer: "https://blog.example.org/post" }, "Referral"],
     ["Google Ads auto-tagging", { clickIds: new Set(["gclid"]) }, "Paid Search"],
     ["TikTok ads click id", { clickIds: new Set(["ttclid"]) }, "Paid Social"],
@@ -67,6 +73,8 @@ describe("classifyChannel (D17, D52)", () => {
     ["utm_source names are case-insensitive", utm(" HN ", ""), { channel: "Organic Social", referrerDomain: "ycombinator.com" }],
     ["a utm_source that is a hostname names its domain", utm("news.example.co.uk", "referral"), { channel: "Referral", referrerDomain: "example.co.uk" }],
     ["the referrer wins over utm_source", { referrer: "https://www.ptt.cc/bbs/x.html", ...utm("reddit", "social") }, { channel: "Organic Social", referrerDomain: "ptt.cc" }],
+    ["a tagged Xiaohongshu visit names its platform", utm("xhs", "social"), { channel: "Organic Social", referrerDomain: "xiaohongshu.com" }],
+    ["a tagged WeChat push names WeChat, not all of qq.com", utm("wechat", "mp"), { channel: "Organic Social", referrerDomain: "weixin.qq.com" }],
     ["an unknown utm_source names no domain", utm("tallyo", "link"), { channel: "Referral", referrerDomain: "" }],
   ])("%s", (_, overrides, expected) => {
     expect(classifyChannel(entry(overrides))).toEqual(expected);

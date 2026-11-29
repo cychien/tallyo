@@ -10,6 +10,7 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 
 const m = messages({
   "zh-TW": { title: "漏斗分析", lockedBody: "升級到付費方案，就能把結帳、註冊這類關鍵流程設成漏斗，看每一步留下多少人。已建立的漏斗都還在。" },
+  "zh-CN": { title: "漏斗分析", lockedBody: "升级到付费方案，就能把结账、注册这类关键流程设为漏斗，看每一步留下多少人。已创建的漏斗都还在。" },
   en: { title: "Funnels", lockedBody: "Move to a paid plan to turn key flows like checkout and sign-up into funnels and see how many people make it through each step. Funnels you already made are kept." },
 });
 

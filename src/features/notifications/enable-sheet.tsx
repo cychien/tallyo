@@ -9,6 +9,7 @@ import { usePhonePush } from "./settings.js";
 
 const m = messages({
   "zh-TW": { title: "最後一步：開啟通知", body: "有新訂單、新來源時，馬上推播到這支手機。", enable: "開啟通知", later: "之後再說" },
+  "zh-CN": { title: "最后一步：开启通知", body: "有新订单、新来源时，立即推送到这台手机。", enable: "开启通知", later: "之后再说" },
   en: { title: "One last step: turn on notifications", body: "Get a push on this phone the moment a new order or source comes in.", enable: "Turn on notifications", later: "Maybe later" },
 });
 

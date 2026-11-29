@@ -17,6 +17,11 @@ const m = messages({
     browserRanking: "瀏覽器排行", osRanking: "作業系統排行", deviceRanking: "裝置排行",
     metric: "裝置排行的指標", dimension: "裝置維度",
   },
+  "zh-CN": {
+    browser: "浏览器", os: "操作系统", device: "设备",
+    browserRanking: "浏览器排行", osRanking: "操作系统排行", deviceRanking: "设备排行",
+    metric: "设备排行的指标", dimension: "设备维度",
+  },
   en: {
     browser: "Browser", os: "OS", device: "Device",
     browserRanking: "Top browsers", osRanking: "Top operating systems", deviceRanking: "Top devices",

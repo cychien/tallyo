@@ -56,6 +56,45 @@ const m = messages({
     aiDescription: "複製這段指示給你的 AI 助手（ChatGPT、Claude、Cursor 等），它會幫你在網站加上購買追蹤。",
     aiPrompt: "給 AI 的指示",
   },
+  "zh-CN": {
+    status: "状态",
+    connected: "已连接",
+    revoked: "需重新连接",
+    disconnect: "断开连接",
+    unavailable: "当前环境尚未配置应用密钥，暂时无法连接。",
+    headCode: "Head code",
+    headCodeBody: "在 Teachable 的 Settings → Code Snippets 中粘贴到 Head code。如果之前粘贴过 Tallyo 跟踪代码，请替换为这段。",
+    polarCases: "你如何创建结账？",
+    polarLink: "结账链接",
+    polarApi: "Checkout API",
+    polarStepConnect: "连接 Polar",
+    polarToken: "Organization Access Token",
+    polarTokenHint: "在 Polar 的 Settings → Access Tokens 中创建，勾选 {write} 和 {read}。可以先用 Sandbox 的 token 测试。",
+    polarConnect: "连接",
+    organization: "组织",
+    sandbox: "Sandbox",
+    polarStepApi: "创建结账时传入访客信息",
+    polarStepApiBody: "在你的服务器上创建结账时，把访客的 {cookie} cookie 放入 {metadata}：",
+    polarStepApiCode: "创建结账",
+    polarStepApiSkip: "如果你已将用户 ID 放入 {external}，并在网站登录后用同一个 ID 调用 {identify}，可以跳过这一步。",
+    polarConfirmTitle: "断开与 Polar 的连接？",
+    polarConfirmBody: "Tallyo 会移除在 Polar 创建的 webhook，之后的订单不再计入收入。已记录的收入会保留。",
+    teachableCases: "学校的方案",
+    teachableGrowth: "Growth 以上",
+    teachableBasic: "Growth 以下",
+    teachableStepConnect: "连接 Teachable",
+    teachableKey: "API key",
+    teachableKeyHint: "在 Teachable 学校后台的 Settings → API 中创建。",
+    teachableConnect: "连接",
+    teachableStepIdentify: "粘贴 Head code，将学生的访问与购买关联起来",
+    teachableStepPurchase: "粘贴 Head code，在付款确认页记录收入",
+    teachableRetrying: "上次读取未完成，几分钟后会自动重试。",
+    teachableConfirmTitle: "断开与 Teachable 的连接？",
+    teachableConfirmBody: "Tallyo 会删除这个 API key，之后的订单不再计入收入。已记录的收入会保留。",
+    aiTitle: "自建网站或其他支付服务",
+    aiDescription: "把这段指令复制给你的 AI 助手（ChatGPT、Claude、Cursor 等），它会帮你在网站上添加购买跟踪。",
+    aiPrompt: "给 AI 的指令",
+  },
   en: {
     status: "Status",
     connected: "Connected",
@@ -338,6 +377,25 @@ const prompts = messages({
 
 4. 不要改動原本的付款流程與金額計算。完成後告訴我改了哪些檔案，以及各自改了什麼。`,
   },
+  "zh-CN": {
+    prompt: `请帮我在我的网站（{domain}）上添加 Tallyo 购买跟踪：每笔订单支付成功时记为收入，Tallyo 会将其归因到带来这位访客的来源。
+
+1. 确认网站每个页面的 <head> 中都有这段 Tallyo 跟踪代码，没有的话请加上：
+{snippet}
+
+2. 找到订单支付成功的位置，根据网站的实现方式选择其一：
+   A. 支付完成后会跳回我网站的页面（感谢页、订单完成页）：在该页面运行
+      tallyo.revenue({ orderId: "订单号", amount: 199, currency: "CNY" });
+      amount 使用常规货币单位（¥199 写作 199），currency 使用 ISO 代码（CNY、USD 等）。同一个订单号只会计算一次，刷新页面也没关系。
+   B. 支付结果由支付服务通过 webhook 通知我的服务器：改用 Tallyo 的服务器 SDK（npm install @tallyo/server，文档：https://www.npmjs.com/package/@tallyo/server）。
+      创建订单时，在访客的请求中调用 tallyo.browser(request)，并把结果与订单一起保存；
+      webhook 确认支付后调用 tallyo.revenue({ distinctId: 用户或订单的 ID, orderId, amount, currency, browser: 之前保存的值 })。
+      服务器密钥从环境变量 TALLYO_SERVER_KEY 读取，我会在 Tallyo 的“网站设置 → 安装 → 服务器 API”中生成。
+
+3. 如果网站有会员登录，请在登录后运行 tallyo.identify("用户 ID")，这样同一个人换设备购买时也能关联到最初的来源。
+
+4. 不要改动原有的支付流程与金额计算。完成后告诉我修改了哪些文件，以及各自改了什么。`,
+  },
   en: {
     prompt: `Please add Tallyo purchase tracking to my website ({domain}): record every successfully paid order as revenue, and Tallyo credits it to the source that brought the visitor.
 
@@ -347,7 +405,7 @@ const prompts = messages({
 2. Find where an order's payment succeeds, and use whichever fits the site:
    A. After paying, the buyer returns to a page on my site (a thank-you or order-complete page): on that page run
       tallyo.revenue({ orderId: "the order ID", amount: 49, currency: "USD" });
-      amount is in the currency's unit (49 for $49), currency an ISO code (USD, TWD and so on). Each order ID counts once, so reloading the page is fine.
+      amount is in the currency's unit (49 for $49), currency an ISO code (USD, EUR and so on). Each order ID counts once, so reloading the page is fine.
    B. The payment provider tells my server about the payment with a webhook: use Tallyo's server SDK instead (npm install @tallyo/server, docs: https://www.npmjs.com/package/@tallyo/server).
       When the order is created, call tallyo.browser(request) in the visitor's request and store the result with the order;
       once the webhook confirms the payment, call tallyo.revenue({ distinctId: the user's or order's ID, orderId, amount, currency, browser: the stored value }).

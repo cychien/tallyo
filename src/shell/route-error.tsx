@@ -8,6 +8,7 @@ import { messages } from "../i18n/index.js";
 
 const m = messages({
   "zh-TW": { updated: "Tallyo 剛更新，正在重新載入", failed: "畫面載入時出了問題", reload: "重新整理", hint: "重新整理通常就能恢復。如果一直發生，請寫信告訴我們。" },
+  "zh-CN": { updated: "Tallyo 刚更新，正在重新加载", failed: "页面加载出错了", reload: "刷新", hint: "刷新通常就能恢复。如果问题持续出现，请发邮件告诉我们。" },
   en: { updated: "Tallyo was just updated. Reloading…", failed: "Something went wrong loading this page", reload: "Reload", hint: "Reloading usually fixes it. If it keeps happening, please email us." },
 });
 

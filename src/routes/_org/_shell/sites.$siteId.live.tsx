@@ -21,6 +21,14 @@ const m = messages({
     window: "最近 15 分鐘",
     matched: "符合 {shown} 筆，共 {total} 筆",
   },
+  "zh-CN": {
+    title: "实时事件",
+    hint: "每 2 秒读取一次新写入的事件",
+    live: "实时更新",
+    search: "搜索事件、用户或页面",
+    window: "最近 15 分钟",
+    matched: "匹配 {shown} 条，共 {total} 条",
+  },
   en: {
     title: "Live events",
     hint: "Reads newly written events every 2 seconds",

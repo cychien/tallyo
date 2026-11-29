@@ -11,6 +11,7 @@ import { ArtStage, Glass, GridArt } from "./art.js";
 
 const m = messages({
   "zh-TW": { pasteHere: "貼在這裡", visitor: "訪客", realtime: "每一次造訪都會即時送到 Tallyo" },
+  "zh-CN": { pasteHere: "粘贴到这里", visitor: "访客", realtime: "每一次访问都会实时发送到 Tallyo" },
   en: { pasteHere: "Paste here", visitor: "Visitor", realtime: "Every visit reaches Tallyo in real time" },
 });
 

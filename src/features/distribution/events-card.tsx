@@ -16,6 +16,7 @@ import { joinList } from "../../lib/format.js";
 
 const m = messages({
   "zh-TW": { ranking: "事件排行", goal: "目標", metric: "事件排行的指標", events: "事件" },
+  "zh-CN": { ranking: "事件排行", goal: "目标", metric: "事件排行的指标", events: "事件" },
   en: { ranking: "Top events", goal: "Goal", metric: "Metric for the event ranking", events: "Events" },
 });
 

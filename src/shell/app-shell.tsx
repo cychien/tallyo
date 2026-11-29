@@ -20,7 +20,7 @@ import { ON_DEMAND_ART } from "./on-demand-art.js";
 import { usePageScroll } from "./page-scroll.js";
 import { lastSite, useLastSite, useSidebarCollapsed } from "./preferences.js";
 
-const m = messages({ "zh-TW": { navigation: "導覽", open: "開啟導覽" }, en: { navigation: "Navigation", open: "Open navigation" } });
+const m = messages({ "zh-TW": { navigation: "導覽", open: "開啟導覽" }, "zh-CN": { navigation: "导航", open: "打开导航" }, en: { navigation: "Navigation", open: "Open navigation" } });
 
 const DrawerContext = createContext<() => void>(() => {});
 

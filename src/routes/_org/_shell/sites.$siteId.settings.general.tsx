@@ -10,6 +10,7 @@ import { ShortLinksSection } from "../../../features/settings/site/short-links.j
 
 const m = messages({
   "zh-TW": { title: "一般", description: "{site}的資料、短連結代碼與自訂網域，以及刪除網站。" },
+  "zh-CN": { title: "通用", description: "{site}的基本信息、短链接代码与自定义域名，以及删除网站。" },
   en: { title: "General", description: "{site}'s details, its short-link code and custom domain, and deleting the site." },
 });
 

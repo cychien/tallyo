@@ -13,6 +13,7 @@ import type { PageTab } from "./view.js";
 
 const m = messages({
   "zh-TW": { page: "頁面", landing_page: "進站頁", hostname: "網域", pageRanking: "頁面排行", landingRanking: "進站頁排行", hostRanking: "網域排行", metric: "頁面排行的指標", dimension: "頁面維度" },
+  "zh-CN": { page: "页面", landing_page: "落地页", hostname: "域名", pageRanking: "页面排行", landingRanking: "落地页排行", hostRanking: "域名排行", metric: "页面排行的指标", dimension: "页面维度" },
   en: { page: "Page", landing_page: "Landing page", hostname: "Hostname", pageRanking: "Top pages", landingRanking: "Top landing pages", hostRanking: "Top hostnames", metric: "Metric for the page ranking", dimension: "Page dimension" },
 });
 

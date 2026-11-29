@@ -8,7 +8,7 @@ import { ChannelTag } from "../../components/ui/badge.js";
 import { Card, CardHeader } from "../../components/ui/card.js";
 import { EmptyState, ShareBar } from "../../components/ui/feedback.js";
 import { Rank, SortTh, Table, Td, Th, Tr } from "../../components/ui/table.js";
-import { locale, messages, t } from "../../i18n/index.js";
+import { chinese, messages, t } from "../../i18n/index.js";
 import { parseSource } from "../../lib/channels.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
@@ -37,6 +37,22 @@ const m = messages({
     breakdown: "依{dimension}細分",
     rate: "轉換率",
   },
+  "zh-CN": {
+    property: "属性 {name}",
+    attributedBy: "转化按 {model} 归因",
+    period: "。",
+    ranking: "按{dimension}排行",
+    top: "前 {n} 个",
+    count: "{n} 个",
+    empty: "这段期间没有数据",
+    rank: "名次",
+    entered: "{n} 人进入漏斗",
+    funnelSub: "{completed} 人完成 · 整体转化率 {rate} · {days} 天内按顺序完成",
+    nobody: "这段期间没有人进入漏斗",
+    nobodyBody: "没有访客完成第一步“{step}”。",
+    breakdown: "按{dimension}细分",
+    rate: "转化率",
+  },
   en: {
     property: "Property {name}",
     attributedBy: "Conversions attributed by {model}",
@@ -55,7 +71,7 @@ const m = messages({
   },
 });
 
-const lower = (text: string) => (locale === "zh-TW" ? text : text.toLowerCase());
+const lower = (text: string) => (chinese ? text : text.toLowerCase());
 
 function dimensionTitle(dimension: string): string {
   return dimension.startsWith("property:") ? m("property", { name: dimension.slice(9) }) : t(`dimension.${dimension}`);

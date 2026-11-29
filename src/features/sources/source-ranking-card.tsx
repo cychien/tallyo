@@ -11,7 +11,7 @@ import { Menu, MenuCheckboxItem, MenuLabel } from "../../components/ui/overlay.j
 import { Pagination } from "../../components/ui/pagination.js";
 import { SourceLabel } from "../../components/ui/source-label.js";
 import { Rank, SortTh, Table, Td, Th } from "../../components/ui/table.js";
-import { locale, messages } from "../../i18n/index.js";
+import { chinese, messages } from "../../i18n/index.js";
 import { channelColor, parseSource } from "../../lib/channels.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
@@ -45,6 +45,31 @@ const m = messages({
     summary: "第 {first}–{last} 個，共 {total} 個{noun}",
     truncated: "(只列出{metric}前 {n} 名)",
     hidden: "，隱藏 {n} 個樣本少的來源",
+  },
+  "zh-CN": {
+    few: "样本少",
+    fewHint: "访客少于 {n} 位，比率容易大幅波动",
+    title: "来源排行",
+    noun: "来源",
+    checked: "已选 {n} / {max}",
+    site: "全站",
+    hideFew: "隐藏样本少的{noun}",
+    columns: "列",
+    shownColumns: "显示的列",
+    goals: "目标",
+    failed: "排行暂时无法加载",
+    failedBody: "请稍后刷新重试；如果问题持续，请联系我们。",
+    allFew: "所有{noun}的样本都太少",
+    showAll: "显示全部 {n} 个{noun}",
+    allFewBody: "每个{noun}的访客都少于 {n} 位。",
+    noData: "该时间段内没有{noun}数据",
+    compare: "对比",
+    stopComparing: "不再对比这个{noun}",
+    compareFull: "最多对比 {n} 个{noun}",
+    compareThis: "对比这个{noun}的趋势",
+    summary: "第 {first}–{last} 个，共 {total} 个{noun}",
+    truncated: "（仅列出{metric}前 {n} 名）",
+    hidden: "，隐藏 {n} 个样本少的来源",
   },
   en: {
     few: "Few visits",
@@ -156,9 +181,9 @@ export function SourceRankingCard({
   /** A row's name when its value is not a source (a link's). */
   readonly labelOf?: ((value: string) => string) | undefined;
 }) {
-  const noun = locale === "zh-TW" ? nounLabel : nounLabel.toLowerCase();
+  const noun = chinese ? nounLabel : nounLabel.toLowerCase();
   // Chinese sentences set a Latin noun such as utm_source apart with spaces.
-  const phrase = locale === "zh-TW" && /^[A-Za-z]/.test(noun) ? ` ${noun} ` : noun;
+  const phrase = chinese && /^[A-Za-z]/.test(noun) ? ` ${noun} ` : noun;
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);

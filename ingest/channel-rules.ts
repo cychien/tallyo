@@ -27,6 +27,11 @@ export const UNWANTED_REFERRERS = [
   "ezpay.com.tw",
   "opay.tw",
   "tappaysdk.com",
+  // mainland China payment gateways
+  "alipay.com",
+  "tenpay.com",
+  "95516.com",
+  "unionpay.com",
   // global payment gateways
   "paypal.com",
   "stripe.com",
@@ -37,6 +42,8 @@ export const UNWANTED_REFERRERS = [
   "appleid.apple.com",
   "login.microsoftonline.com",
   "login.live.com",
+  "open.weixin.qq.com",
+  "graph.qq.com",
   "auth0.com",
 ] as const;
 
@@ -66,7 +73,7 @@ export const IN_APP_BROWSERS = [
 ] as const;
 export type InAppBrowser = (typeof IN_APP_BROWSERS)[number]["app"];
 
-/** The registrable domain a well-known `utm_source` name stands for. */
+/** The domain a well-known `utm_source` name stands for: registrable, except where that names a broader service (WeChat is weixin.qq.com, not all of qq.com). */
 export const SOURCE_NAME_DOMAINS: Readonly<Record<string, string>> = {
   google: "google.com",
   bing: "bing.com",
@@ -99,6 +106,15 @@ export const SOURCE_NAME_DOMAINS: Readonly<Record<string, string>> = {
   yt: "youtube.com",
   chatgpt: "chatgpt.com",
   perplexity: "perplexity.ai",
+  baidu: "baidu.com",
+  wechat: "weixin.qq.com",
+  weixin: "weixin.qq.com",
+  weibo: "weibo.com",
+  xiaohongshu: "xiaohongshu.com",
+  xhs: "xiaohongshu.com",
+  zhihu: "zhihu.com",
+  bilibili: "bilibili.com",
+  douyin: "douyin.com",
 };
 
 export type SourceCategory = "search" | "social" | "video" | "shopping" | "ai" | "email";
@@ -119,9 +135,10 @@ export const SOURCE_HOSTS: Readonly<Record<SourceCategory, readonly string[]>> =
     "t.co", "twitter.com", "x.com", "linkedin.com", "lnkd.in", "pinterest.com", "reddit.com", "tiktok.com",
     "bsky.app", "news.ycombinator.com", "snapchat.com", "weibo.com", "weibo.cn", "plurk.com", "t.me",
     "telegram.org", "whatsapp.com", "discord.com", "quora.com", "tumblr.com", "medium.com", "vk.com",
-    "dcard.tw", "ptt.cc", "mobile01.com", "line.me", "lin.ee", "mastodon.social", "xiaohongshu.com",
+    "dcard.tw", "ptt.cc", "mobile01.com", "line.me", "lin.ee", "mastodon.social", "xiaohongshu.com", "xhslink.com",
+    "weixin.qq.com", "zhihu.com", "douban.com",
   ],
-  video: ["youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "bilibili.com", "dailymotion.com", "netflix.com"],
+  video: ["youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "bilibili.com", "b23.tv", "douyin.com", "dailymotion.com", "netflix.com"],
   shopping: [
     "shopee.tw", "shopee.com", "momoshop.com.tw", "pchome.com.tw", "ruten.com.tw", "amazon.com", "ebay.com",
     "etsy.com", "aliexpress.com", "taobao.com", "tmall.com", "rakuten.com.tw", "tw.buy.yahoo.com",
@@ -145,9 +162,9 @@ export const SOURCE_NAMES: Readonly<Record<SourceCategory, readonly string[]>> =
   social: [
     "facebook", "fb", "meta", "instagram", "ig", "line", "threads", "twitter", "x", "linkedin", "pinterest",
     "reddit", "hackernews", "hn", "tiktok", "dcard", "ptt", "mobile01", "bsky", "bluesky", "snapchat", "weibo", "plurk", "telegram",
-    "whatsapp", "messenger", "discord", "wechat", "kakaotalk", "vk", "quora", "tumblr", "medium", "xiaohongshu",
+    "whatsapp", "messenger", "discord", "wechat", "weixin", "kakaotalk", "vk", "quora", "tumblr", "medium", "xiaohongshu", "xhs", "zhihu", "douban",
   ],
-  video: ["youtube", "yt", "vimeo", "twitch", "bilibili", "dailymotion", "netflix"],
+  video: ["youtube", "yt", "vimeo", "twitch", "bilibili", "douyin", "dailymotion", "netflix"],
   shopping: ["shopee", "momo", "pchome", "ruten", "amazon", "ebay", "etsy", "aliexpress", "taobao", "tmall", "rakuten"],
   ai: ["chatgpt", "chatgpt.com", "openai", "claude", "perplexity", "gemini", "copilot", "deepseek", "grok", "mistral"],
   email: ["email", "e-mail", "e_mail", "e mail", "newsletter", "gmail", "outlook"],

@@ -27,7 +27,7 @@ import { errorMessage } from "../../../lib/format.js";
 import { isFunnel } from "../../../features/funnels/steps.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
-const m = messages({ "zh-TW": { title: "總覽", addGoal: "新增目標" }, en: { title: "Overview", addGoal: "Add goal" } });
+const m = messages({ "zh-TW": { title: "總覽", addGoal: "新增目標" }, "zh-CN": { title: "概览", addGoal: "添加目标" }, en: { title: "Overview", addGoal: "Add goal" } });
 
 type FunnelReport = Extract<QueryInput["report"], { kind: "funnel" }>;
 

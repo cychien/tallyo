@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 
 import type { Profile } from "../../../actions/account.js";
-import { type Locale, LOCALES } from "../../../i18n/index.js";
+import { LOCALES, type Locale } from "../../../i18n/index.js";
 import { Avatar, AvatarUploader } from "../../components/ui/avatar.js";
 import { Badge } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";
@@ -11,7 +11,7 @@ import { FooterEnd, SettingsCard } from "../../components/ui/card.js";
 import { CheckboxField } from "../../components/ui/choice.js";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog.js";
 import { Field, Input, PasswordInput } from "../../components/ui/field.js";
-import { locale, messages } from "../../i18n/index.js";
+import { locale, messages, t } from "../../i18n/index.js";
 import { LOCALE_NAMES, switchLocale } from "../../i18n/switch.js";
 import { formatDate } from "../../lib/format.js";
 import { newPasswordError, PASSWORD_MESSAGES } from "../auth/flow.js";
@@ -59,6 +59,40 @@ const m = messages({
     leave: "離開組織",
     leaveTitle: "離開{org}？",
     leaveBody: "離開後就看不到這個組織的報表，要回來得請成員重新邀請。",
+  },
+  "zh-CN": {
+    basics: "基本信息",
+    nameHint: "其他成员会看到这个名称",
+    save: "保存",
+    avatarHint: "PNG 或 JPG，建议 256 × 256 以上。",
+    name: "名称",
+    signedUp: "{date} 注册",
+    wrongCurrent: "当前密码不正确",
+    googleOnly: "该账号使用 Google 登录，没有可修改的密码",
+    hasPassword: "该账号已设置密码，请通过当前密码修改",
+    password: "密码",
+    googleBody: "你当前使用 Google 登录。设置密码后，也可以用邮箱和密码登录。",
+    setPassword: "设置密码",
+    newPassword: "新密码",
+    newPlaceholder: "设置新密码",
+    again: "再输入一次新密码",
+    mismatch: "两次输入的密码不一致",
+    confirmPlaceholder: "确认新密码",
+    changed: "密码已修改",
+    changedOthers: "密码已修改，其他设备已退出登录",
+    change: "修改密码",
+    current: "当前密码",
+    currentPlaceholder: "输入当前密码",
+    signOutOthers: "同时在其他设备上退出登录",
+    orgs: "你加入的组织 · {n}",
+    orgsBody: "离开后将无法查看该组织的报表，如需重新加入，需由成员再次邀请。",
+    currentOrg: "当前",
+    orgSites: "{n} 个网站",
+    orgMembers: "{n} 位成员",
+    soleOwner: "你是唯一的所有者，无法离开",
+    leave: "离开组织",
+    leaveTitle: "离开{org}？",
+    leaveBody: "离开后将无法查看该组织的报表，如需重新加入，需由成员再次邀请。",
   },
   en: {
     basics: "Basic info",
@@ -139,7 +173,7 @@ export function BasicsCard() {
 export function EmailCard() {
   const { data: profile } = useActionSuspenseQuery("getProfile", {});
   return (
-    <SettingsCard title="Email">
+    <SettingsCard title={t("field.email")}>
       <div className="min-w-0 text-13.5">
         <b className="block truncate font-medium text-ink">{profile.email}</b>
         <small className="mt-0.5 block text-12 text-mute-2">{m("signedUp", { date: formatDate(profile.createdAt) })}</small>
@@ -388,6 +422,7 @@ export function MyOrgsCard() {
 
 const language = messages({
   "zh-TW": { title: "語言", description: "Tallyo 的介面，以及寄給你的 Email 與推播通知所用的語言。", label: "語言" },
+  "zh-CN": { title: "语言", description: "Tallyo 界面以及发给你的邮件和推送通知所使用的语言。", label: "语言" },
   en: { title: "Language", description: "The language of Tallyo's interface, and of the emails and push notifications you receive.", label: "Language" },
 });
 

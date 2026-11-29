@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Field, Input } from "../../components/ui/field.js";
 import { Select } from "../../components/ui/select.js";
 import { messages } from "../../i18n/index.js";
-import { CURRENCIES, CURRENCY_NAMES, timezoneOptions } from "../../lib/site-options.js";
+import { browserTimezone, CURRENCIES, CURRENCY_NAMES, defaultCurrency, timezoneOptions } from "../../lib/site-options.js";
 import type { Currency } from "../../../ingest/index.js";
 
 const m = messages({
@@ -15,6 +15,15 @@ const m = messages({
     timezone: "時區",
     currency: "幣別",
     hint: "報表以這個時區切分每一天，營收換算成這個幣別。",
+  },
+  "zh-CN": {
+    domainMissing: "请输入网站的域名，例如 shop.example.com",
+    name: "网站名称",
+    namePlaceholder: "例如：好物生活官网",
+    domain: "域名",
+    timezone: "时区",
+    currency: "币种",
+    hint: "报表按这个时区划分每一天，收入会换算成这个币种。",
   },
   en: {
     domainMissing: "Enter the site's domain, e.g. shop.example.com",
@@ -46,12 +55,12 @@ export interface SiteInput {
   readonly currency: Currency;
 }
 
-/** A new site's fields: name, domain, timezone (Asia/Taipei) and reporting currency (TWD). */
+/** A new site's fields: name, domain, timezone (the browser's) and reporting currency (that zone's). */
 export function useSiteDraft(initial: { readonly domain?: string | undefined } = {}) {
   const [name, setName] = useState("");
   const [domain, setDomain] = useState(() => (initial.domain ? hostnameOf(initial.domain) : ""));
-  const [timezone, setTimezone] = useState("Asia/Taipei");
-  const [currency, setCurrency] = useState<Currency>("TWD");
+  const [timezone, setTimezone] = useState(browserTimezone);
+  const [currency, setCurrency] = useState<Currency>(() => defaultCurrency(timezone));
   const [domainError, setDomainError] = useState<string | null>(null);
   return {
     name,
@@ -80,7 +89,7 @@ export function useSiteDraft(initial: { readonly domain?: string | undefined } =
 export type SiteDraft = ReturnType<typeof useSiteDraft>;
 
 export function SiteFields({ draft, size = "md", autoFocus = false }: { readonly draft: SiteDraft; readonly size?: "md" | "lg"; readonly autoFocus?: boolean }) {
-  const zones = useMemo(() => timezoneOptions(), []);
+  const zones = useMemo(() => timezoneOptions(draft.timezone), [draft.timezone]);
   const selectSize = size === "lg" ? "h-10 px-[13px] !text-14" : "h-9 px-3 !text-13";
   return (
     <div className="grid gap-4">

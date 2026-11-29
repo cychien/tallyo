@@ -6,16 +6,18 @@ import { auth } from "../auth/client.js";
 import { Icon } from "../components/icon.js";
 import { UnfoldIcon } from "../components/icons.js";
 import { Avatar } from "../components/ui/avatar.js";
-import { Menu, MenuItem, MenuLink, MenuSeparator } from "../components/ui/overlay.js";
-import { messages } from "../i18n/index.js";
-import { LOCALE_NAMES, OTHER_LOCALE, switchLocale } from "../i18n/switch.js";
+import { Menu, MenuCheckItem, MenuItem, MenuLink, MenuSeparator, MenuSubmenu } from "../components/ui/overlay.js";
+import { HTML_LANG, LOCALES } from "../../i18n/index.js";
+import { locale, messages } from "../i18n/index.js";
+import { LOCALE_NAMES, switchLocale } from "../i18n/switch.js";
 import { useActiveOrg } from "../lib/active-org.js";
 import { cx } from "../lib/cx.js";
 import { ROLE_LABELS } from "../lib/roles.js";
 
 const m = messages({
-  "zh-TW": { menu: "帳號選單", profile: "個人資料", signOut: "登出" },
-  en: { menu: "Account menu", profile: "Profile", signOut: "Sign out" },
+  "zh-TW": { menu: "帳號選單", profile: "個人資料", language: "語言", signOut: "登出" },
+  "zh-CN": { menu: "账号菜单", profile: "个人资料", language: "语言", signOut: "退出登录" },
+  en: { menu: "Account menu", profile: "Profile", language: "Language", signOut: "Sign out" },
 });
 
 export function UserMenu({ collapsed }: { readonly collapsed: boolean }) {
@@ -57,9 +59,13 @@ export function UserMenu({ collapsed }: { readonly collapsed: boolean }) {
       <MenuLink icon={UserCircleIcon} render={<Link to="/settings/profile" />}>
         {m("profile")}
       </MenuLink>
-      <MenuItem icon={LanguageCircleIcon} onSelect={() => switchLocale(OTHER_LOCALE)}>
-        <span lang={OTHER_LOCALE === "zh-TW" ? "zh-Hant" : OTHER_LOCALE}>{LOCALE_NAMES[OTHER_LOCALE]}</span>
-      </MenuItem>
+      <MenuSubmenu icon={LanguageCircleIcon} label={m("language")} hint={LOCALE_NAMES[locale]}>
+        {LOCALES.map((option) => (
+          <MenuCheckItem key={option} checked={option === locale} onSelect={() => switchLocale(option)}>
+            <span lang={HTML_LANG[option]}>{LOCALE_NAMES[option]}</span>
+          </MenuCheckItem>
+        ))}
+      </MenuSubmenu>
       <MenuItem icon={Logout01Icon} onSelect={() => void auth.signOut()}>
         {m("signOut")}
       </MenuItem>

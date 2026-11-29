@@ -2,7 +2,7 @@ import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatPercent } from "../../lib/format.js";
 
-const m = messages({ "zh-TW": { drop: "流失 {percent}" }, en: { drop: "{percent} dropped" } });
+const m = messages({ "zh-TW": { drop: "流失 {percent}" }, "zh-CN": { drop: "流失 {percent}" }, en: { drop: "{percent} dropped" } });
 
 export interface FunnelStepCount {
   readonly label: string;

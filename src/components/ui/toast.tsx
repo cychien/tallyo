@@ -5,7 +5,7 @@ import { type ReactNode, useEffect } from "react";
 import { messages } from "../../i18n/index.js";
 import { Icon } from "../icon.js";
 
-const m = messages({ "zh-TW": { close: "關閉", notifications: "通知" }, en: { close: "Close", notifications: "Notifications" } });
+const m = messages({ "zh-TW": { close: "關閉", notifications: "通知" }, "zh-CN": { close: "关闭", notifications: "通知" }, en: { close: "Close", notifications: "Notifications" } });
 
 const manager = Toast.createToastManager();
 

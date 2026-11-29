@@ -57,6 +57,7 @@ export async function pushWelcome(
 
 const welcome = defineMessages({
   "zh-TW": { title: "通知已開啟", body: "有好消息時，Tallyo 會第一時間告訴你。" },
+  "zh-CN": { title: "通知已开启", body: "有好消息时，Tallyo 会第一时间告诉你。" },
   en: { title: "Notifications are on", body: "Tallyo will tell you the moment there's good news." },
 });
 

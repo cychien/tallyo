@@ -29,6 +29,16 @@ const m = messages({
     instagramHint: "打開 Instagram 選這張圖發佈就行。",
     adminOnly: "只有管理員可以分享，因為它會公開網站的數字。",
   },
+  "zh-CN": {
+    title: "分享{name}",
+    download: "下载",
+    copyLink: "复制链接",
+    copied: "已复制",
+    text: "{site} 的实时数据",
+    downloaded: "已下载图片",
+    instagramHint: "打开 Instagram，选择这张图片发布即可。",
+    adminOnly: "只有管理员可以分享，因为分享会公开网站的数据。",
+  },
   en: {
     title: "Share {name}",
     download: "Download",

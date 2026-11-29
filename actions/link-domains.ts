@@ -34,6 +34,15 @@ const errors = defineMessages({
     refused: "Cloudflare 無法接受這個網域：{reason}",
     unavailable: "目前無法設定自訂網域，請稍後再試，或聯絡我們。",
   },
+  "zh-CN": {
+    invalid: "请输入域名，例如 go.example.com 或 example.com。",
+    reserved: "这是 Tallyo 自己的域名，不能使用。",
+    siteDomain: "这是网站本身的域名，指向这里会导致网站无法访问。请换一个域名，或使用 go.{domain} 这样的子域名。",
+    taken: "{hostname} 已被其他网站使用。",
+    hasOne: "这个网站已经设置了 {hostname}。请先移除它，再设置新的域名。",
+    refused: "Cloudflare 无法接受这个域名：{reason}",
+    unavailable: "暂时无法设置自定义域名，请稍后再试，或联系我们。",
+  },
   en: {
     invalid: "Enter a domain, such as go.example.com or example.com.",
     reserved: "This is one of Tallyo's own domains and can't be used.",

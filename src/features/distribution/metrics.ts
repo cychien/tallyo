@@ -1,10 +1,11 @@
 import type { MetricKey, MetricName, MetricRef, MetricValues } from "../../../analytics/index.js";
 import type { GoalSummary } from "../../../actions/goals.js";
-import { locale, messages } from "../../i18n/index.js";
+import { chinese, messages } from "../../i18n/index.js";
 import { isRate, metricLabel } from "../report/metrics.js";
 
 const m = messages({
   "zh-TW": { deletedGoal: "已刪除的目標", share: "佔{what}", shareAll: "佔全部{what}", conversions: "轉換", triggers: "觸發" },
+  "zh-CN": { deletedGoal: "已删除的目标", share: "占{what}", shareAll: "占全部{what}", conversions: "转化", triggers: "触发" },
   en: { deletedGoal: "Deleted goal", share: "% of {what}", shareAll: "% of all {what}", conversions: "conversions", triggers: "triggers" },
 });
 
@@ -72,7 +73,7 @@ function shareOf(key: MetricKey, goals: readonly GoalSummary[]): string {
   if (goalIdOf(key)) return m("conversions");
   if (key === "events") return m("triggers");
   const label = labelOf(key, goals);
-  return locale === "zh-TW" ? label : label.toLowerCase();
+  return chinese ? label : label.toLowerCase();
 }
 
 export function shareHeader(key: MetricKey, goals: readonly GoalSummary[]): string {

@@ -1,5 +1,5 @@
 import { type DateLib, DayPicker } from "@daypicker/react";
-import { enUS, zhTW } from "@daypicker/react/locale";
+import { enUS, zhCN, zhTW } from "@daypicker/react/locale";
 import { ArrowLeft01Icon, ArrowRight01Icon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import type { ComponentProps, ReactElement } from "react";
 
@@ -68,7 +68,7 @@ export function Calendar({ className, classNames, showOutsideDays = true, compon
     formatters: {
       formatMonthDropdown: (month: Date, dateLib: DateLib) => dateLib.format(month, "LLL"),
     } as ComponentProps<typeof DayPicker>["formatters"],
-    locale: locale === "zh-TW" ? zhTW : enUS,
+    locale: { "zh-TW": zhTW, "zh-CN": zhCN, en: enUS }[locale],
     mode,
     showOutsideDays,
     ...props,

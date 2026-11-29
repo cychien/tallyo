@@ -4,7 +4,7 @@ import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon } from "../icon.js";
 
-const m = messages({ "zh-TW": { remove: "從圖表移除 {label}" }, en: { remove: "Remove {label} from the chart" } });
+const m = messages({ "zh-TW": { remove: "從圖表移除 {label}" }, "zh-CN": { remove: "从图表移除 {label}" }, en: { remove: "Remove {label} from the chart" } });
 
 export interface SeriesChip {
   readonly key: string;

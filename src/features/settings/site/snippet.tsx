@@ -1,13 +1,18 @@
 import type { ReactNode } from "react";
 
 import { CODE } from "../../../components/ui/feedback.js";
-import { messages } from "../../../i18n/index.js";
+import { locale, messages } from "../../../i18n/index.js";
 
 const m = messages({
   "zh-TW": {
     afterSignIn: "登入後",
     afterSignUp: "註冊成功時：算進帶來這次註冊的造訪",
     webhook: "金流通知：帶回結帳時存下的 tallyo.browser(request)",
+  },
+  "zh-CN": {
+    afterSignIn: "登录后",
+    afterSignUp: "注册成功时：归因到带来这次注册的访问",
+    webhook: "支付回调：传回结账时保存的 tallyo.browser(request)",
   },
   en: {
     afterSignIn: "after sign-in",
@@ -16,8 +21,11 @@ const m = messages({
   },
 });
 
+/** An order the reader would recognize: a price and currency of their own market. */
+const SAMPLE_ORDER = { "zh-TW": { amount: 1990, currency: "TWD" }, "zh-CN": { amount: 199, currency: "CNY" }, en: { amount: 49, currency: "USD" } }[locale];
+
 export const EVENTS_SNIPPET = `tallyo.track("signup", { plan: "pro" });
-tallyo.revenue({ orderId: "A-1001", amount: 1990, currency: "TWD" });
+tallyo.revenue({ orderId: "A-1001", amount: ${SAMPLE_ORDER.amount}, currency: "${SAMPLE_ORDER.currency}" });
 tallyo.identify("user_42"); // ${m("afterSignIn")}`;
 
 export function EventsSnippet() {
@@ -26,7 +34,7 @@ export function EventsSnippet() {
   return (
     <>
       tallyo.{call("track")}({value('"signup"')}, {"{"} plan: {value('"pro"')} {"}"});{"\n"}
-      tallyo.{call("revenue")}({"{"} orderId: {value('"A-1001"')}, amount: {value("1990")}, currency: {value('"TWD"')} {"}"});{"\n"}
+      tallyo.{call("revenue")}({"{"} orderId: {value('"A-1001"')}, amount: {value(String(SAMPLE_ORDER.amount))}, currency: {value(`"${SAMPLE_ORDER.currency}"`)} {"}"});{"\n"}
       tallyo.{call("identify")}({value('"user_42"')}); <span className={CODE.comment}>// {m("afterSignIn")}</span>
     </>
   );
@@ -49,8 +57,8 @@ await tallyo.track({
 await tallyo.revenue({
   distinctId: user.id,
   orderId: "A-1001",
-  amount: 1990,
-  currency: "TWD",
+  amount: ${SAMPLE_ORDER.amount},
+  currency: "${SAMPLE_ORDER.currency}",
   browser: order.tallyo,
 });`;
 

@@ -1,4 +1,5 @@
 :root { --sans: "Geist Variable", "Noto Sans TC Variable", system-ui, sans-serif; --mono: "Geist Mono Variable", ui-monospace, monospace; }
+:root:lang(zh-Hans) { --sans: "Geist Variable", "Noto Sans SC Variable", system-ui, sans-serif; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root { --paper: #FAFAF8; --ink: #1C1B19; --ink2: #3A3833; --mute: #6B6860; --mute2: #8A877F; --faint: #A3A098; --line: #ECEAE5; --line2: #F1EEE8; --well: #F4F1EA; --stage: #F3F1EC; --green: #2F6B55; --green2: #6FBF98; --mist: #E3EFE8; --sand: #D9A256; --red: #B3392D;
   /* Key, edge and contact: every card on the page lifts off the paper the same way. */

@@ -5,6 +5,7 @@ import { messages } from "../../i18n/index.js";
 
 const m = messages({
   "zh-TW": { deletedGoal: "已刪除的目標", anyPageview: "任一頁面瀏覽", urlContains: "網址包含 {value}", home: "瀏覽首頁", flow: "{name}流程", browsing: "瀏覽流程" },
+  "zh-CN": { deletedGoal: "已删除的目标", anyPageview: "任一页面浏览", urlContains: "网址包含 {value}", home: "浏览首页", flow: "{name}流程", browsing: "浏览流程" },
   en: { deletedGoal: "Deleted goal", anyPageview: "Any pageview", urlContains: "URL contains {value}", home: "View home page", flow: "{name} flow", browsing: "Browsing flow" },
 });
 

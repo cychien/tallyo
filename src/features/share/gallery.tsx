@@ -8,7 +8,7 @@ import { useLiveSample } from "./demo.js";
 import { widgetName } from "./labels.js";
 import { WidgetPreview } from "./widget-preview.js";
 
-const m = messages({ "zh-TW": { embed: "嵌入{name}", share: "分享{name}" }, en: { embed: "Embed {name}", share: "Share {name}" } });
+const m = messages({ "zh-TW": { embed: "嵌入{name}", share: "分享{name}" }, "zh-CN": { embed: "嵌入{name}", share: "分享{name}" }, en: { embed: "Embed {name}", share: "Share {name}" } });
 
 /** The gallery's order; the wide widgets take two columns. */
 const CARDS: readonly { readonly kind: WidgetKind; readonly wide?: boolean }[] = [

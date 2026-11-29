@@ -1,5 +1,5 @@
 import type { Limit } from "../../../billing/index.js";
-import { intlLocale, locale, messages } from "../../i18n/index.js";
+import { chinese, intlLocale, messages } from "../../i18n/index.js";
 import { formatNumber } from "../../lib/format.js";
 
 const m = messages({
@@ -15,6 +15,19 @@ const m = messages({
     members: "{n} 位成員",
     upTo: "最多 {caps}",
     unlimited: "網站與成員不限",
+  },
+  "zh-CN": {
+    sitesUnlimited: "网站数量不限",
+    sitesMax: "最多 {n} 个网站",
+    membersUnlimited: "成员人数不限",
+    membersMax: "最多 {n} 位成员",
+    trialHolder: "试用期间",
+    planHolder: "{plan} 方案",
+    trial: "试用",
+    sites: "{n} 个网站",
+    members: "{n} 位成员",
+    upTo: "最多 {caps}",
+    unlimited: "网站与成员不限",
   },
   en: {
     sitesUnlimited: "Unlimited sites",
@@ -36,12 +49,12 @@ const disjunction = new Intl.ListFormat(intlLocale, { type: "disjunction" });
 
 /** "A、B" or "A and B". */
 export function listAnd(items: readonly string[]): string {
-  return locale === "zh-TW" ? items.join("、") : conjunction.format(items);
+  return chinese ? items.join("、") : conjunction.format(items);
 }
 
 /** "A或B" or "A or B". */
 export function listOr(items: readonly string[]): string {
-  return locale === "zh-TW" ? items.join("或") : disjunction.format(items);
+  return chinese ? items.join("或") : disjunction.format(items);
 }
 
 export function isFull(limit: Limit): boolean {

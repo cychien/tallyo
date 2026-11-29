@@ -3,8 +3,10 @@ import { art } from "../lib/art";
 import peekSrc from "../../../src/assets/brand/mascot-peek.webp";
 
 const peek = await art(peekSrc, 140);
-import { defineMessages, localeOf } from "../lib/i18n";
+import { defineMessages, type Locale, localeOf } from "../lib/i18n";
 
+const locale = localeOf(Astro);
+const SAMPLE_SITE: Readonly<Record<Locale, string>> = { "zh-TW": "shop.senmori.tw", "zh-CN": "shop.senmori.cn", en: "shop.senmori.com" };
 const t = defineMessages({
   "zh-TW": {
     kicker: "安裝",
@@ -21,6 +23,21 @@ const t = defineMessages({
     firstVisitor: "第一位訪客來了",
     justNow: "剛剛",
   },
+  "zh-CN": {
+    kicker: "安装",
+    title: "粘贴一行代码即可开始",
+    body: "在网站的 &lt;head&gt; 中加入跟踪代码即可，也可以让 AI agent 直接帮你安装。",
+    s1Title: "添加你的网站",
+    s1Body: "输入网址，Tallyo 会为你生成专属的跟踪代码。",
+    url: "网址",
+    s2Title: "粘贴一行代码",
+    s2Body: "放进网站的 &lt;head&gt; 中，每个页面都会加载。",
+    copy: "复制",
+    s3Title: "看到第一位访客",
+    s3Body: "打开你自己的网站，几秒内就会出现在 Tallyo 里。",
+    firstVisitor: "第一位访客来了",
+    justNow: "刚刚",
+  },
   en: {
     kicker: "Install",
     title: "One line of code to get started",
@@ -36,13 +53,13 @@ const t = defineMessages({
     firstVisitor: "Your first visitor is here",
     justNow: "just now",
   },
-}).in(localeOf(Astro));
+}).in(locale);
 ---
 
 <section class="blk" data-section="install">
 <div class="sh c"><div class="kick">{t("kicker")}</div><h2>{t("title")}</h2><p set:html={t("body")} /></div>
 <div class="inst">
-<div class="step"><span class="no">1</span><b>{t("s1Title")}</b><p>{t("s1Body")}</p><div class="inp2">shop.senmori.tw<span class="cur"></span><small>{t("url")}</small></div></div>
+<div class="step"><span class="no">1</span><b>{t("s1Title")}</b><p>{t("s1Body")}</p><div class="inp2">{SAMPLE_SITE[locale]}<span class="cur"></span><small>{t("url")}</small></div></div>
 <div class="step"><span class="no">2</span><b>{t("s2Title")}</b><p set:html={t("s2Body")} />
 <div class="code"><div class="cbh">HTML<span class="btn sec"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>{t("copy")}</span></div>
 <pre><span class="p">&lt;</span><span class="t">script</span> <span class="a">defer</span>

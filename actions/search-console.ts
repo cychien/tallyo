@@ -19,10 +19,16 @@ const errors = defineMessages({
     revoked: "Google 已收回這個網站的 Search Console 授權，請重新連結。",
     property: "連結的 Google 帳號沒有「{property}」的權限。",
   },
+  "zh-CN": {
+    unavailable: "当前环境尚未设置 Google 登录，无法连接 Search Console。",
+    notConnected: "这个网站还没有连接 Google Search Console。",
+    revoked: "Google 已撤销这个网站的 Search Console 授权，请重新连接。",
+    property: "已连接的 Google 账号没有“{property}”的权限。",
+  },
   en: {
     unavailable: "Google sign-in isn't set up here, so Search Console can't be connected.",
     notConnected: "This site isn't connected to Google Search Console.",
-    revoked: "Google withdrew this site's Search Console access. Connect it again.",
+    revoked: "Google revoked this site's Search Console access. Connect it again.",
     property: "The connected Google account can't read “{property}”.",
   },
 });

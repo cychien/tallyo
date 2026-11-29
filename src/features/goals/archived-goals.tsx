@@ -17,6 +17,12 @@ const m = messages({
     archivedOn: "{date} 封存",
     restore: "還原",
   },
+  "zh-CN": {
+    title: "已归档的目标",
+    sub: "不再统计、不占用方案的目标数，设置都会保留",
+    archivedOn: "{date} 归档",
+    restore: "恢复",
+  },
   en: {
     title: "Archived goals",
     sub: "No longer computed and not counted against the plan; their settings are kept",

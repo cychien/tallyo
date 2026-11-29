@@ -5,6 +5,7 @@ import { messages } from "../../i18n/index.js";
 
 const m = messages({
   "zh-TW": { paying: "付費訪客", bounced: "跳出的訪客", online: "正在線上", goal: "完成「{name}」", deletedGoal: "已刪除的目標" },
+  "zh-CN": { paying: "付费访客", bounced: "跳出的访客", online: "在线", goal: "完成“{name}”", deletedGoal: "已删除的目标" },
   en: { paying: "Paying visitors", bounced: "Bounced visitors", online: "Online now", goal: "Completed “{name}”", deletedGoal: "Deleted goal" },
 });
 

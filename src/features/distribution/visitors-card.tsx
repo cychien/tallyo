@@ -27,6 +27,16 @@ const m = messages({
     countAnonymous: "這段期間 {n} 位匿名訪客",
     empty: "這段期間沒有資料",
   },
+  "zh-CN": {
+    kind: "最近访客的类型",
+    recent: "最近访客",
+    lastSeen: "最近访问",
+    viewAll: "查看全部访客",
+    count: "这段期间 {n} 位访客",
+    countUsers: "这段期间 {n} 位用户",
+    countAnonymous: "这段期间 {n} 位匿名访客",
+    empty: "这段期间没有数据",
+  },
   en: {
     kind: "Type of recent visitors",
     recent: "Recent visitors",

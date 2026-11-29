@@ -13,6 +13,7 @@ import { formatMonthDay } from "../../lib/format.js";
 
 const m = messages({
   "zh-TW": { minute: "每分鐘", hour: "每小時", day: "每日", week: "每週", month: "每月" },
+  "zh-CN": { minute: "每分钟", hour: "每小时", day: "每天", week: "每周", month: "每月" },
   en: { minute: "Per minute", hour: "Hourly", day: "Daily", week: "Weekly", month: "Monthly" },
 });
 

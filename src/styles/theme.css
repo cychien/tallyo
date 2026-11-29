@@ -1,6 +1,7 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/noto-sans-tc";
+@import "@fontsource-variable/noto-sans-sc";
 
 /*
  * The one place Tallyo's look is defined. Tailwind's default palette is removed so every color
@@ -213,6 +214,9 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+  html:lang(zh-Hans) {
+    --font-sans: "Geist Variable", "Noto Sans SC Variable", system-ui, sans-serif;
   }
   body {
     background: var(--color-paper);

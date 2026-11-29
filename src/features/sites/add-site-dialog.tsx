@@ -14,6 +14,7 @@ import { SiteFields, useSiteDraft } from "./site-fields.js";
 
 const m = messages({
   "zh-TW": { title: "新增網站", description: "新增後會給你這個網站的安裝追蹤碼。", cancel: "取消", add: "新增網站" },
+  "zh-CN": { title: "添加网站", description: "添加后会为你生成这个网站的跟踪代码。", cancel: "取消", add: "添加网站" },
   en: { title: "Add site", description: "Once added, you'll get the site's tracking snippet.", cancel: "Cancel", add: "Add site" },
 });
 

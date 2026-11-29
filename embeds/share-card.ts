@@ -19,7 +19,11 @@ export interface ShareCardOptions {
   readonly siteImageDataUrl?: string | undefined;
 }
 
-const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif`;
+const CJK_FONTS: Readonly<Record<WidgetLocale, string>> = {
+  "zh-TW": "'PingFang TC','Noto Sans TC','Microsoft JhengHei'",
+  "zh-CN": "'PingFang SC','Noto Sans SC','Microsoft YaHei'",
+  en: "'PingFang TC','Noto Sans TC','Microsoft JhengHei'",
+};
 const INK = "#1C1B19";
 const MUTE = "#6B6860";
 const FAINT = "#A3A098";
@@ -61,7 +65,7 @@ export function shareCardSvg(payload: WidgetPayload, options: ShareCardOptions):
   const image = options.markDataUrl ? `<image href="${options.markDataUrl}" x="${SHARE_SIZE - PAD - 150}" y="${BASELINE_FOOT - 30}" width="38" height="38"/>` : "";
   const mark = payload.mark === false ? "" : `${image}${text(SHARE_SIZE - PAD, BASELINE_FOOT, "Tallyo", `fill="${FAINT}" font-size="${SIZE.foot}" font-weight="500" text-anchor="end"`)}`;
   const footer = `${text(PAD, BASELINE_FOOT, payload.site.domain, `fill="${FAINT}" font-size="${SIZE.foot}"`)}${mark}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHARE_SIZE}" height="${SHARE_SIZE}" viewBox="0 0 ${SHARE_SIZE} ${SHARE_SIZE}" font-family="${FONT}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SHARE_SIZE}" height="${SHARE_SIZE}" viewBox="0 0 ${SHARE_SIZE} ${SHARE_SIZE}" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',${CJK_FONTS[locale]},sans-serif">
 <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${mix(accent, 0.08)}"/><stop offset="0.65" stop-color="#FFFFFF"/></linearGradient></defs>
 <rect width="${SHARE_SIZE}" height="${SHARE_SIZE}" fill="url(#bg)"/>
 ${site}
@@ -80,7 +84,7 @@ function body(payload: WidgetPayload, locale: WidgetLocale, now: Date, accent: s
   switch (payload.kind) {
     case "online": {
       const center = SHARE_SIZE / 2;
-      const caption = locale === "zh-TW" ? "名訪客正在逛" : "visitors browsing now";
+      const caption = t(locale, "browsingNow");
       return `${hero(center, 600, number(locale, payload.data.visitors), 260, INK, ` text-anchor="middle"`)}${text(center, 690, caption, `fill="${MUTE}" font-size="54" text-anchor="middle"`)}`;
     }
     case "pulse": {
@@ -162,7 +166,7 @@ function body(payload: WidgetPayload, locale: WidgetLocale, now: Date, accent: s
         })
         .join("");
       const metrics: Record<string, WidgetTextKey> = { visits: "heatVisits", visitors: "heatVisitors", orders: "heatOrders" };
-      const lead = locale === "zh-TW" ? { "1y": "過去一年，有", year: "今年，有", "26w": "過去 26 週，有" }[payload.options.range] : { "1y": "In the past year", year: "This year", "26w": "In 26 weeks" }[payload.options.range];
+      const lead = t(locale, ({ "1y": "lead1y", year: "leadYear", "26w": "lead26w" } as const)[payload.options.range]);
       const peak = data.peakWeekStart ? sub(PAD, 620 + 7 * (size + 4) + 70, t(locale, "peakWeek", { date: formatDay(locale, data.peakWeekStart) })) : "";
       return `${label(PAD, 262, lead)}${hero(PAD, 448, number(locale, data.total))}${label(PAD, 534, t(locale, metrics[payload.options.metric]!))}${cells}${peak}`;
     }

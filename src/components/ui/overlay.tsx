@@ -3,14 +3,14 @@ import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { PreviewCard as BasePreviewCard } from "@base-ui/react/preview-card";
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
-import { Cancel01Icon, CheckIcon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, Cancel01Icon, CheckIcon } from "@hugeicons/core-free-icons";
 import type { ReactElement, ReactNode } from "react";
 
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon, type IconData } from "../icon.js";
 
-const m = messages({ "zh-TW": { close: "關閉" }, en: { close: "Close" } });
+const m = messages({ "zh-TW": { close: "關閉" }, "zh-CN": { close: "关闭" }, en: { close: "Close" } });
 
 const POPUP_MOTION =
   "origin-[var(--transform-origin)] transition-[opacity,scale] duration-100 data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0";
@@ -177,6 +177,28 @@ export function MenuCheckboxItem({ checked, onChange, children, disabled }: { re
       </span>
       <span className="min-w-0 flex-1 truncate">{children}</span>
     </BaseMenu.CheckboxItem>
+  );
+}
+
+/** An entry that opens its own list beside the menu (a sheet on top of it on phones). */
+export function MenuSubmenu({ icon, label, hint, children, width }: { readonly icon?: IconData | undefined; readonly label: ReactNode; readonly hint?: ReactNode; readonly children: ReactNode; readonly width?: number }) {
+  return (
+    <BaseMenu.SubmenuRoot>
+      <BaseMenu.SubmenuTrigger className={cx(ITEM, "data-popup-open:bg-well")}>
+        {icon ? <Icon icon={icon} size={15} /> : null}
+        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {hint ? <span className="text-12 text-faint">{hint}</span> : null}
+        <Icon icon={ArrowRight01Icon} size={13} />
+      </BaseMenu.SubmenuTrigger>
+      <BaseMenu.Portal>
+        <BaseMenu.Backdrop data-sheet-backdrop="" />
+        <BaseMenu.Positioner data-sheet-positioner="" sideOffset={4} alignOffset={-6} className="z-50 outline-none">
+          <BaseMenu.Popup data-sheet="" style={width ? { width } : undefined} className={cx("max-h-[var(--available-height)] min-w-[168px] overflow-y-auto rounded-xl bg-white p-1.5 shadow-pop outline-none", POPUP_MOTION)}>
+            {children}
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
+    </BaseMenu.SubmenuRoot>
   );
 }
 

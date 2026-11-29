@@ -13,6 +13,7 @@ import { useClayAvatar } from "./clay-avatar.js";
 
 const m = messages({
   "zh-TW": { anonymous: "訪客 {code}", user: "用戶", online: "正在線上", all: "全部", visitors: "訪客", usersShort: "用戶", view: "瀏覽 {path}" },
+  "zh-CN": { anonymous: "访客 {code}", user: "用户", online: "在线", all: "全部", visitors: "访客", usersShort: "用户", view: "浏览 {path}" },
   en: { anonymous: "Visitor {code}", user: "User", online: "Online", all: "All", visitors: "Visitors", usersShort: "Users", view: "Viewed {path}" },
 });
 

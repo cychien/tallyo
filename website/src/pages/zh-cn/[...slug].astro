@@ -1,0 +1,12 @@
+---
+import Upcoming from "../../components/Upcoming.astro";
+import { UPCOMING_KEYS, type UpcomingKey, upcomingSlug } from "../../lib/links";
+
+export function getStaticPaths() {
+  return UPCOMING_KEYS.map((page) => ({ params: { slug: upcomingSlug(page) }, props: { page } }));
+}
+
+const { page } = Astro.props as { page: UpcomingKey };
+---
+
+<Upcoming page={page} />

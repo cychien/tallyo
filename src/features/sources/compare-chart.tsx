@@ -15,6 +15,7 @@ import { bucketTick, bucketTitle, currentBucket } from "../report/trend.js";
 
 const m = messages({
   "zh-TW": { site: "全站" },
+  "zh-CN": { site: "全站" },
   en: { site: "Whole site" },
 });
 

@@ -6,6 +6,7 @@ import { cx } from "../../lib/cx.js";
 
 const m = messages({
   "zh-TW": { copied: "已複製", copyFailed: "無法複製", copy: "複製 {url}" },
+  "zh-CN": { copied: "已复制", copyFailed: "无法复制", copy: "复制 {url}" },
   en: { copied: "Copied", copyFailed: "Couldn't copy", copy: "Copy {url}" },
 });
 

@@ -6,7 +6,7 @@ import { cx } from "../../lib/cx.js";
 import { Icon, type IconData } from "../icon.js";
 import { Button, type ButtonSize } from "./button.js";
 
-const m = messages({ "zh-TW": { copy: "複製", copied: "已複製" }, en: { copy: "Copy", copied: "Copied" } });
+const m = messages({ "zh-TW": { copy: "複製", copied: "已複製" }, "zh-CN": { copy: "复制", copied: "已复制" }, en: { copy: "Copy", copied: "Copied" } });
 
 export type NoticeTone = "info" | "ok" | "warn" | "error";
 

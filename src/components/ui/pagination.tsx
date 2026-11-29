@@ -7,6 +7,7 @@ import { Icon } from "../icon.js";
 
 const m = messages({
   "zh-TW": { pagination: "分頁", previous: "上一頁", next: "下一頁" },
+  "zh-CN": { pagination: "分页", previous: "上一页", next: "下一页" },
   en: { pagination: "Pagination", previous: "Previous page", next: "Next page" },
 });
 

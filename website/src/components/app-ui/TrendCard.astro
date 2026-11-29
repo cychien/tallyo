@@ -9,17 +9,23 @@ const t = defineMessages({
     visitors: "不重複訪客", revenue: "營收", paying: "付費數", rate: "付費轉換率", perVisitor: "每位訪客營收", signUps: "註冊會員",
     label: "Tallyo 總覽的趨勢卡：營收和前一期間比較", last30: "近 30 天", previous: "前一期間",
   },
+  "zh-CN": {
+    visitors: "独立访客", revenue: "收入", paying: "付费数", rate: "付费转化率", perVisitor: "每位访客收入", signUps: "注册会员",
+    label: "Tallyo 概览中的趋势卡：收入与上一周期对比", last30: "近 30 天", previous: "上一周期",
+  },
   en: {
     visitors: "Unique visitors", revenue: "Revenue", paying: "Purchases", rate: "Purchase rate", perVisitor: "Revenue per visitor", signUps: "Sign-ups",
     label: "The trend card on Tallyo's overview: revenue against the previous period", last30: "Last 30 days", previous: "Previous period",
   },
 }).in(locale);
+const VISITORS = 51_697;
+const REVENUE = 1_218_603;
 const tiles = [
-  { label: t("visitors"), value: "51,697", delta: "9.4%" },
-  { label: t("revenue"), value: "NT$1,218,603", delta: "44.5%", on: true },
+  { label: t("visitors"), value: VISITORS.toLocaleString("en-US"), delta: "9.4%" },
+  { label: t("revenue"), value: demoMoney(REVENUE, locale), delta: "44.5%", on: true },
   { label: t("paying"), value: "851", delta: "40.9%" },
   { label: t("rate"), value: "1.65%", delta: "0.37 pp" },
-  { label: t("perVisitor"), value: "NT$24", delta: "32.1%" },
+  { label: t("perVisitor"), value: demoMoney(REVENUE / VISITORS, locale), delta: "32.1%" },
   { label: t("signUps"), value: "1,701", delta: "27.2%", goal: true },
 ];
 const current = [25682, 24480, 40250, 27790, 42040, 32100, 51610, 35910, 26840, 36830, 54380, 30100, 42300, 47980, 30470, 23290, 31370, 30370, 50100, 26920, 44210, 37600, 35290, 43590, 56130, 66079, 126632, 52760, 33780, 39200];
@@ -30,9 +36,10 @@ const MAX = 140000;
 const point = (value: number, index: number) => `${((index / (current.length - 1)) * W).toFixed(1)} ${(H - (value / MAX) * H).toFixed(1)}`;
 const line = (values: number[]) => values.map((value, index) => `${index === 0 ? "M" : "L"}${point(value, index)}`).join(" ");
 const area = `${line(current)} L${W} ${H} L0 ${H} Z`;
-const ticks = locale === "zh-TW" ? ["NT$14 萬", "NT$10.5 萬", "NT$7 萬", "NT$3.5 萬", "NT$0"] : ["NT$140K", "NT$105K", "NT$70K", "NT$35K", "NT$0"];
+const ticks = [MAX, MAX * 0.75, MAX * 0.5, MAX * 0.25, 0].map((value) => demoMoneyAxis(value, locale));
 const days = ["10/16", "10/21", "10/26", "10/31", "11/5", "11/10", "11/14"];
 import { defineMessages, localeOf } from "../../lib/i18n";
+import { demoMoney, demoMoneyAxis } from "./demo-money";
 ---
 
 <section class="card" aria-label={t("label")}>

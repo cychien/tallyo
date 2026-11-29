@@ -4,6 +4,7 @@ import { messages } from "../i18n/index.js";
 
 const m = messages({
   "zh-TW": { wants: "{agent} 想要執行 {action}", details: "詳細內容", approve: "核准", decline: "拒絕" },
+  "zh-CN": { wants: "{agent} 想要运行 {action}", details: "详情", approve: "批准", decline: "拒绝" },
   en: { wants: "{agent} wants to run {action}", details: "Details", approve: "Approve", decline: "Decline" },
 });
 

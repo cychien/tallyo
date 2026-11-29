@@ -5,6 +5,7 @@ import { ArtCard, ArtStage, Glass, GridArt } from "./art.js";
 
 const m = messages({
   "zh-TW": { blog: "部落格", event: "活動頁", org: "組", yourOrg: "你的組織", orgLabel: "組織", main: "官方網站", addNow: "現在新增" },
+  "zh-CN": { blog: "博客", event: "活动页", org: "组", yourOrg: "你的组织", orgLabel: "组织", main: "官方网站", addNow: "立即添加" },
   en: { blog: "Blog", event: "Campaign page", org: "O", yourOrg: "Your organization", orgLabel: "Organization", main: "Website", addNow: "Adding now" },
 });
 

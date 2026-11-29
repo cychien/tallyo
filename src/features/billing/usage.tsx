@@ -3,7 +3,7 @@ import { Avatar } from "../../components/ui/avatar.js";
 import { StatusPill } from "../../components/ui/badge.js";
 import { SettingsCard } from "../../components/ui/card.js";
 import { Meter, ShareBar } from "../../components/ui/feedback.js";
-import { intlLocale, locale, messages } from "../../i18n/index.js";
+import { chinese, intlLocale, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatDate, formatNumber } from "../../lib/format.js";
 import { clock } from "../settings/dates.js";
@@ -28,6 +28,25 @@ const m = messages({
     share: "占比",
     deleted: "已刪除",
     archived: "已封存",
+  },
+  "zh-CN": {
+    trialPeriod: "试用期 {range}",
+    period: "本期 {range}",
+    title: "本期用量",
+    collecting: "采集中",
+    paused: "已暂停采集",
+    ofEvents: "/ {n} 个事件",
+    used: "已使用",
+    projectedTrial: "预计到期时约 {n}",
+    projectedPeriod: "预计本期结束时约 {n}",
+    willExceed: "，将超出额度",
+    within: "，在额度内",
+    updated: "每分钟更新 · 最后一次 {time}",
+    bySite: "按网站",
+    events: "事件",
+    share: "占比",
+    deleted: "已删除",
+    archived: "已归档",
   },
   en: {
     trialPeriod: "Trial {range}",
@@ -55,7 +74,7 @@ const periodFormat = new Intl.DateTimeFormat(intlLocale, { year: "numeric", mont
 const SITE_ROW = "grid grid-cols-[minmax(0,1fr)_72px_44px] items-center gap-3.5 px-5 @2xl/main:grid-cols-[minmax(0,1fr)_180px_90px_48px]";
 
 function periodLabel(billing: BillingSummary): string {
-  const range = locale === "zh-TW" ? zhRange(formatDate(billing.period.start), formatDate(billing.period.end)) : periodFormat.formatRange(new Date(billing.period.start), new Date(billing.period.end));
+  const range = chinese ? zhRange(formatDate(billing.period.start), formatDate(billing.period.end)) : periodFormat.formatRange(new Date(billing.period.start), new Date(billing.period.end));
   return m(billing.status === "trialing" ? "trialPeriod" : "period", { range });
 }
 

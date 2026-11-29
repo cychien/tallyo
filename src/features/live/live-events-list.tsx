@@ -23,6 +23,17 @@ const m = messages({
     receivedAt: "收到於 {received}，發生於 {at}",
     end: "已顯示最近 15 分鐘的全部事件",
   },
+  "zh-CN": {
+    noMatch: "没有符合的事件",
+    empty: "最近 15 分钟没有事件",
+    emptyBody: "在另一个标签页打开你的网站并点击几个页面，事件写入后几秒内就会出现在这里，无需刷新本页。",
+    view: "浏览 {path}",
+    event: "触发 {name}",
+    server: "服务器事件 {name}",
+    login: "登录为 {user}",
+    receivedAt: "收到于 {received}，发生于 {at}",
+    end: "已显示最近 15 分钟的全部事件",
+  },
   en: {
     noMatch: "No matching events",
     empty: "No events in the last 15 minutes",
@@ -32,7 +43,7 @@ const m = messages({
     server: "Server event {name}",
     login: "Signed in as {user}",
     receivedAt: "Received {received}, happened {at}",
-    end: "That is every event of the last 15 minutes",
+    end: "That's every event from the last 15 minutes",
   },
 });
 

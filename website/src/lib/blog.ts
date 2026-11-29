@@ -5,7 +5,7 @@ import { localePath } from "./i18n";
 export const BLOG_PATH = "/blog/";
 
 /** Each language's folder under `src/content/blog`, named like its URL prefix. */
-export const BLOG_FOLDERS: Readonly<Record<Locale, string>> = { "zh-TW": "zh-tw", en: "en" };
+export const BLOG_FOLDERS: Readonly<Record<Locale, string>> = { "zh-TW": "zh-tw", "zh-CN": "zh-cn", en: "en" };
 
 /** An entry's id is `<folder>/<slug>`. */
 export function parseArticleId(id: string): { readonly locale: Locale; readonly slug: string } {
@@ -25,6 +25,6 @@ export function readingMinutes(body: string, locale: Locale): number {
     .replace(/^import .*$/gm, "")
     .replace(/<[^>]+>/g, " ")
     .replace(/[#>*|`_[\]()-]/g, " ");
-  const units = locale === "zh-TW" ? (prose.match(/[\p{Script=Han}]/gu)?.length ?? 0) + (prose.match(/[A-Za-z0-9]+/g)?.length ?? 0) / 2 : (prose.match(/\S+/g)?.length ?? 0);
-  return Math.max(1, Math.round(units / (locale === "zh-TW" ? 400 : 230)));
+  const units = locale !== "en" ? (prose.match(/[\p{Script=Han}]/gu)?.length ?? 0) + (prose.match(/[A-Za-z0-9]+/g)?.length ?? 0) / 2 : (prose.match(/\S+/g)?.length ?? 0);
+  return Math.max(1, Math.round(units / (locale !== "en" ? 400 : 230)));
 }

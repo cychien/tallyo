@@ -31,6 +31,7 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 
 const m = messages({
   "zh-TW": { title: "數據分佈", totals: "{pageviews} 瀏覽次數 · {visitors} 位不重複訪客 · {revenue} 營收" },
+  "zh-CN": { title: "数据分布", totals: "{pageviews} 浏览量 · {visitors} 位独立访客 · {revenue} 收入" },
   en: { title: "Breakdown", totals: "{pageviews} pageviews · {visitors} unique visitors · {revenue} revenue" },
 });
 

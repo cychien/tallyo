@@ -2,6 +2,7 @@ import { messages } from "../i18n/index.js";
 
 const m = messages({
   "zh-TW": { notImage: "請選擇圖片檔", tooLarge: "圖片太大，請選 10 MB 以內的檔案。", unsupported: "這個瀏覽器無法處理圖片" },
+  "zh-CN": { notImage: "请选择图片文件", tooLarge: "图片太大，请选择 10 MB 以内的文件。", unsupported: "这个浏览器无法处理图片" },
   en: { notImage: "Choose an image file", tooLarge: "The image is too large. Choose a file under 10 MB.", unsupported: "This browser can't process images" },
 });
 

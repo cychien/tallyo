@@ -6,7 +6,7 @@ import { SplitHeading, SplitNote } from "../../components/split-layout.js";
 import { Button, ButtonLink } from "../../components/ui/button.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { Field, Input, PasswordInput } from "../../components/ui/field.js";
-import { messages } from "../../i18n/index.js";
+import { messages, t } from "../../i18n/index.js";
 import { failureMessage, newPasswordError } from "./flow.js";
 import { PasswordRules } from "./password-rules.js";
 
@@ -34,6 +34,30 @@ const m = messages({
     again: "再輸入一次新密碼",
     mismatch: "兩次輸入的密碼不一樣",
     confirm: "確認新密碼",
+  },
+  "zh-CN": {
+    checkInbox: "请查看你的邮箱",
+    sent: "如果 {email} 注册了 Tallyo 账号，重置链接已发出，1 小时内有效。",
+    notReceived: "没收到的话，请检查垃圾邮件，或{resend}。",
+    resend: "重新发送",
+    backToSignIn: "返回登录",
+    resetTitle: "重置密码",
+    resetBody: "输入你的邮箱，我们会向你发送重置链接。",
+    sendLink: "发送重置链接",
+    remembered: "想起密码了？",
+    signIn: "登录",
+    expiredTitle: "这个链接已失效",
+    expiredBody: "重置链接 1 小时内有效，且只能使用一次。请重新发送。",
+    resendLink: "重新发送重置链接",
+    doneTitle: "密码已重置",
+    doneBody: "其他设备上的登录已全部退出。用新密码登录吧。",
+    toSignIn: "前往登录",
+    newTitle: "设置新密码",
+    newBody: "设置后，其他设备上的登录都会退出。",
+    newPassword: "新密码",
+    again: "再输入一次新密码",
+    mismatch: "两次输入的密码不一样",
+    confirm: "确认新密码",
   },
   en: {
     checkInbox: "Check your inbox",
@@ -113,7 +137,7 @@ export function ForgotPassword({ email: prefill }: { readonly email: string | un
     <>
       <SplitHeading title={m("resetTitle")}>{m("resetBody")}</SplitHeading>
       <form onSubmit={submit} className="mt-7">
-        <Field label="Email" htmlFor="forgot-email">
+        <Field label={t("field.email")} htmlFor="forgot-email">
           <Input id="forgot-email" name="email" type="email" size="lg" placeholder="you@company.com" autoComplete="email" defaultValue={prefill} autoFocus required />
         </Field>
         {error ? (

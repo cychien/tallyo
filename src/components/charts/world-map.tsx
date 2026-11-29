@@ -8,7 +8,7 @@ import { ATLAS_ALPHA2, ATLAS_NAMED_ALPHA2 } from "./atlas-codes.js";
 import { useHoverTip } from "./hover-tip.js";
 import { heatColor } from "./small-charts.js";
 
-const m = messages({ "zh-TW": { failed: "地圖載入失敗", loading: "載入地圖…" }, en: { failed: "Couldn't load the map", loading: "Loading map…" } });
+const m = messages({ "zh-TW": { failed: "地圖載入失敗", loading: "載入地圖…" }, "zh-CN": { failed: "地图加载失败", loading: "正在加载地图…" }, en: { failed: "Couldn't load the map", loading: "Loading map…" } });
 
 interface Country {
   readonly code: string | null;

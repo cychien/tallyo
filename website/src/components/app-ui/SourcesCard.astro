@@ -3,17 +3,24 @@
  * The app's source ranking card (src/features/overview/sources-card.tsx) ranked by revenue, drawn
  * in plain HTML with the demo store's numbers for 10/16 to 11/14.
  */
+const locale = localeOf(Astro);
+const SEARCH_ENGINE: Readonly<Record<Locale, string>> = { "zh-TW": "Google", "zh-CN": "百度", en: "Google" };
+const SOCIAL_NETWORK: Readonly<Record<Locale, string>> = { "zh-TW": "Instagram", "zh-CN": "小红书", en: "Instagram" };
 const CHANNEL = { social: "#8E4F72", search: "#2F6B55", paidSocial: "#D19235", email: "#4A78B8", direct: "#A3A098" } as const;
 const t = defineMessages({
   "zh-TW": {
     email: "電子報", direct: "直接造訪", label: "Tallyo 的來源排行：依營收排序", title: "來源排行", revenue: "營收", source: "來源", change: "較前期", share: "佔比",
     others: "其他 15 個來源 · NT$354,508", attribution: "依 {model} 歸因", model: "最近一次非直接來源", details: "詳細成效",
   },
+  "zh-CN": {
+    email: "电子邮件", direct: "直接访问", label: "Tallyo 的来源排行：按收入排序", title: "来源排行", revenue: "收入", source: "来源", change: "环比", share: "占比",
+    others: "其他 15 个来源 · ¥81,031", attribution: "按 {model} 归因", model: "最近一次非直接来源", details: "查看详情",
+  },
   en: {
     email: "Newsletter", direct: "Direct", label: "Tallyo's source ranking, by revenue", title: "Top sources", revenue: "Revenue", source: "Source", change: "vs previous", share: "Share",
-    others: "15 other sources · NT$354,508", attribution: "{model} attribution", model: "Last non-direct source", details: "Details",
+    others: "15 other sources · $10,129", attribution: "{model} attribution", model: "Last non-direct source", details: "Details",
   },
-}).in(localeOf(Astro));
+}).in(locale);
 const [beforeModel, afterModel] = t("attribution").split("{model}");
 const mix = [
   { name: "Organic Social", share: 43, color: CHANNEL.social },
@@ -30,14 +37,15 @@ const rest = [
   { share: 1, color: "#4D6178" },
 ];
 const rows = [
-  { name: "Organic Social", channel: "Organic Social", color: CHANNEL.social, revenue: "NT$358,428", delta: "23.9%", bar: 100 },
-  { name: "Paid Social", channel: "Paid Social", color: CHANNEL.paidSocial, revenue: "NT$132,669", delta: "122.5%", bar: 37 },
-  { name: "Google", channel: "Organic Search", color: CHANNEL.search, revenue: "NT$123,952", delta: "36.3%", bar: 35 },
-  { name: t("email"), channel: "Email", color: CHANNEL.email, revenue: "NT$111,074", delta: "95.9%", bar: 31 },
-  { name: t("direct"), channel: "Direct", color: CHANNEL.direct, revenue: "NT$78,658", delta: "39.4%", bar: 22 },
-  { name: "Instagram", channel: "Organic Social", color: CHANNEL.social, revenue: "NT$59,314", delta: "135.7%", bar: 17 },
+  { name: "Organic Social", channel: "Organic Social", color: CHANNEL.social, revenue: demoMoney(358_428, locale), delta: "23.9%", bar: 100 },
+  { name: "Paid Social", channel: "Paid Social", color: CHANNEL.paidSocial, revenue: demoMoney(132_669, locale), delta: "122.5%", bar: 37 },
+  { name: SEARCH_ENGINE[locale], channel: "Organic Search", color: CHANNEL.search, revenue: demoMoney(123_952, locale), delta: "36.3%", bar: 35 },
+  { name: t("email"), channel: "Email", color: CHANNEL.email, revenue: demoMoney(111_074, locale), delta: "95.9%", bar: 31 },
+  { name: t("direct"), channel: "Direct", color: CHANNEL.direct, revenue: demoMoney(78_658, locale), delta: "39.4%", bar: 22 },
+  { name: SOCIAL_NETWORK[locale], channel: "Organic Social", color: CHANNEL.social, revenue: demoMoney(59_314, locale), delta: "135.7%", bar: 17 },
 ];
-import { defineMessages, localeOf } from "../../lib/i18n";
+import { defineMessages, type Locale, localeOf } from "../../lib/i18n";
+import { demoMoney } from "./demo-money";
 ---
 
 <section class="card" aria-label={t("label")}>

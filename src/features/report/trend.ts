@@ -1,9 +1,10 @@
 import type { Interval, MetricKey, TrendResult } from "../../../analytics/index.js";
 import type { TrendRow } from "../../components/charts/trend-chart.js";
-import { intlLocale, locale, messages } from "../../i18n/index.js";
+import { chinese, intlLocale, messages } from "../../i18n/index.js";
 
 const m = messages({
   "zh-TW": { at: "{month}月{day}日 {time}", week: "{month}月{day}日起的一週", month: "{year}年{month}月", day: "{month}月{day}日 週{weekday}" },
+  "zh-CN": { at: "{month}月{day}日 {time}", week: "{month}月{day}日起的一周", month: "{year}年{month}月", day: "{month}月{day}日 周{weekday}" },
   en: { at: "{date}, {time}", week: "Week of {date}", month: "{date}", day: "{date}" },
 });
 
@@ -53,7 +54,7 @@ export function bucketTick(start: string, interval: Interval, multiDay: boolean)
 export function bucketTitle(start: string, interval: Interval): string {
   const { year, month, day, time } = parts(start);
   const utc = Date.UTC(year, month - 1, day);
-  if (locale !== "zh-TW") {
+  if (!chinese) {
     if (interval === "minute" || interval === "hour") return m("at", { date: enDay.format(utc), time });
     if (interval === "week") return m("week", { date: enDay.format(utc) });
     if (interval === "month") return m("month", { date: enMonth.format(utc) });

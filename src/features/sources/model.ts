@@ -4,7 +4,7 @@ import { changeOf } from "../../lib/format.js";
 import { changeKind, isRate, type MetricLabelContext, metricLabel } from "../report/metrics.js";
 import { customDays, intervalOf, type RangeKey, type ReportSearch } from "../report/search.js";
 
-const m = messages({ "zh-TW": { change: "較前期", share: "佔比" }, en: { change: "vs previous", share: "Share" } });
+const m = messages({ "zh-TW": { change: "較前期", share: "佔比" }, "zh-CN": { change: "较前期", share: "占比" }, en: { change: "vs previous", share: "Share" } });
 
 /** Below this many visitors a source's rates swing on a handful of people. */
 export const FEW_VISITORS = 30;

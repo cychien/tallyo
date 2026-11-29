@@ -89,6 +89,7 @@ export const zhTW = {
   "filters.none": "沒有篩選",
   "goal.conversions": "{name}",
   "goal.rate": "{name} 轉換率",
+  "field.email": "Email",
   "role.owner": "擁有者",
   "role.admin": "管理員",
   "role.viewer": "檢視者",

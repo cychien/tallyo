@@ -10,6 +10,7 @@ import { rankingSortKey, rowLabels } from "./describe.js";
 
 const m = messages({
   "zh-TW": { failed: "這份報表目前無法執行", nobody: "這段期間沒有人進入漏斗", empty: "這段期間沒有資料" },
+  "zh-CN": { failed: "这份报表目前无法运行", nobody: "这段期间没有人进入漏斗", empty: "这段期间没有数据" },
   en: { failed: "This report can't run right now", nobody: "Nobody entered the funnel in this period", empty: "No data for this period" },
 });
 

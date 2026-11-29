@@ -145,6 +145,10 @@ describe("A22 payment gateways and login providers never become the source", () 
     ["Stripe", "https://checkout.stripe.com/c/pay/cs_live_1"],
     ["Google login", "https://accounts.google.com/o/oauth2/v2/auth"],
     ["LINE login", "https://access.line.me/oauth2/v2.1/authorize"],
+    ["Alipay", "https://excashier.alipay.com/standard/auth.htm"],
+    ["WeChat Pay", "https://wx.tenpay.com/cgi-bin/mmpayweb-bin/checkmweb"],
+    ["UnionPay", "https://gateway.95516.com/gateway/api/frontTransReq.do"],
+    ["WeChat login", "https://open.weixin.qq.com/connect/qrconnect"],
     ["a site's own addition", "https://sso.example-idp.com/login"],
   ])("a session that starts on a return from %s is Direct with no referrer", async (_, referrer) => {
     const stamp = await stampOf(referrer, "/thank-you");

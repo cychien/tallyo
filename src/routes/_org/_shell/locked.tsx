@@ -7,7 +7,7 @@ import { messages } from "../../../i18n/index.js";
 import { useCurrentOrg } from "../../../lib/active-org.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
-const m = messages({ "zh-TW": { title: "報表已暫停使用" }, en: { title: "Reports are paused" } });
+const m = messages({ "zh-TW": { title: "報表已暫停使用" }, "zh-CN": { title: "报表已暂停使用" }, en: { title: "Reports are paused" } });
 
 /** Rechecks while it is open, so a payment made elsewhere (or by another owner) brings the reports back. */
 const RECHECK_MS = 15_000;

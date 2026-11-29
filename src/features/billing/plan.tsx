@@ -8,7 +8,7 @@ import { Badge } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";
 import { Card } from "../../components/ui/card.js";
 import { FormError } from "../../components/ui/field.js";
-import { locale, messages } from "../../i18n/index.js";
+import { chinese, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatDate, formatNumber } from "../../lib/format.js";
 import { allowance, planName, usedOf } from "./limits.js";
@@ -49,6 +49,39 @@ const m = messages({
     cancel: "取消訂閱",
     cancelNote: "本期結束後轉為 Free 方案，資料都會保留",
   },
+  "zh-CN": {
+    trialing: "试用中",
+    daysLeft: "还剩 {n} 天",
+    trialUntil: "试用到 {date}",
+    trialBody: "试用期间可采集 {events} 个事件，{allowance}，无需绑卡。到期后会转为永久免费的 Free 方案，数据都会保留；想保留试用的额度，到期前选好方案即可。",
+    dayOf: "第 {today} 天 / 共 {total} 天",
+    free: "免费",
+    freeForGood: "永久免费 · ",
+    renews: "用量在 {date} 重新计算",
+    pastDue: "付款失败",
+    canceling: "本期结束后取消",
+    active: "订阅中",
+    openInPolar: "在 Polar 打开",
+    endsNoCharge: "{date} 结束，不再扣款，之后转为 Free 方案",
+    nextCharge: "下次扣款 {date}",
+    monthlyEvents: "每月事件",
+    retention: "数据保留",
+    history: "可查看",
+    recentMonths: "最近 {n} 个月",
+    goals: "目标",
+    perSite: "每个网站 {n} 个",
+    months: "{n} 个月",
+    sites: "网站",
+    members: "成员",
+    links: "短链接",
+    currentPlan: "当前方案",
+    perMonth: "{price} / 月 · ",
+    manage: "管理订阅",
+    paymentMethod: "付款方式",
+    invoices: "发票与收据",
+    cancel: "取消订阅",
+    cancelNote: "本期结束后转为 Free 方案，数据都会保留",
+  },
   en: {
     trialing: "On trial",
     daysLeft: { one: "{n} day left", other: "{n} days left" },
@@ -66,7 +99,7 @@ const m = messages({
     nextCharge: "Next charge {date}",
     monthlyEvents: "Monthly events",
     retention: "Data retention",
-    history: "Reports reach",
+    history: "Report history",
     recentMonths: { one: "Last {n} month", other: "Last {n} months" },
     goals: "Goals",
     perSite: "{n} per site",
@@ -93,7 +126,7 @@ export function priceOf(plan: Pick<PlanSummary, "monthlyPrice" | "currency">): s
 
 /** A phrase that leads elsewhere, placed mid-sentence: English lowercases its first letter. */
 function inSentence(phrase: string): string {
-  return locale === "zh-TW" ? phrase : `${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`;
+  return chinese ? phrase : `${phrase.charAt(0).toLowerCase()}${phrase.slice(1)}`;
 }
 
 export function retentionMonths(days: number): number {

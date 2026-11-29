@@ -16,6 +16,7 @@ import { lastSite } from "./preferences.js";
 
 const m = messages({
   "zh-TW": { switch: "切換網站或組織", choose: "選擇網站", orgSites: "{org} 的網站", sites: "網站", add: "新增網站", switchOrg: "切換組織", orgSettings: "組織設定" },
+  "zh-CN": { switch: "切换网站或组织", choose: "选择网站", orgSites: "{org} 的网站", sites: "网站", add: "添加网站", switchOrg: "切换组织", orgSettings: "组织设置" },
   en: { switch: "Switch site or organization", choose: "Choose a site", orgSites: "{org} sites", sites: "Sites", add: "Add site", switchOrg: "Switch organization", orgSettings: "Organization settings" },
 });
 

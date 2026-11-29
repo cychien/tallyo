@@ -1,4 +1,4 @@
-export const LOCALES = ["zh-TW", "en"] as const;
+export const LOCALES = ["zh-TW", "zh-CN", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "zh-TW";
 
@@ -12,17 +12,31 @@ export function isLocale(value: unknown): value is Locale {
 }
 
 /** BCP 47 tags for `Intl` and `<html lang>`. */
-export const INTL_LOCALE: Readonly<Record<Locale, string>> = { "zh-TW": "zh-TW", en: "en-US" };
-export const HTML_LANG: Readonly<Record<Locale, string>> = { "zh-TW": "zh-Hant", en: "en" };
+export const INTL_LOCALE: Readonly<Record<Locale, string>> = { "zh-TW": "zh-TW", "zh-CN": "zh-CN", en: "en-US" };
+export const HTML_LANG: Readonly<Record<Locale, string>> = { "zh-TW": "zh-Hant", "zh-CN": "zh-Hans", en: "en" };
+/** Each language in its own words, as a picker lists them. */
+export const LOCALE_NAMES: Readonly<Record<Locale, string>> = { "zh-TW": "繁體中文", "zh-CN": "简体中文", en: "English" };
+
+/** Both Chineses share wording rules English does not: no letter case, no spaces between list items, 萬/万 for 10,000. */
+export function isChinese(locale: Locale): locale is "zh-TW" | "zh-CN" {
+  return locale !== "en";
+}
+
+/** Traditional for Taiwan, Hong Kong, Macao or an explicit Hant; Simplified for every other Chinese, bare `zh` included. */
+function chineseLocale(subtags: readonly string[]): Locale {
+  if (subtags.includes("hant")) return "zh-TW";
+  if (subtags.includes("hans")) return "zh-CN";
+  return subtags.some((subtag) => subtag === "tw" || subtag === "hk" || subtag === "mo") ? "zh-TW" : "zh-CN";
+}
 
 /**
- * The first language tag Tallyo speaks: any Chinese reads Traditional Chinese. A browser that
- * names languages but neither of ours gets English; one that names none gets `fallback`.
+ * The first language tag Tallyo speaks. A browser that names languages but none of ours gets
+ * English; one that names none gets `fallback`.
  */
 export function negotiateLocale(preferred: readonly string[], fallback: Locale = DEFAULT_LOCALE): Locale {
   for (const tag of preferred) {
-    const language = tag.trim().toLowerCase().split("-")[0];
-    if (language === "zh") return "zh-TW";
+    const [language = "", ...subtags] = tag.trim().toLowerCase().split(/[-_]/);
+    if (language === "zh") return chineseLocale(subtags);
     if (language === "en") return "en";
   }
   return preferred.some((tag) => tag.trim() !== "" && tag.trim() !== "*") ? "en" : fallback;

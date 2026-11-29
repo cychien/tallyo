@@ -4,7 +4,7 @@ import { encode } from "uqr";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 
-const m = messages({ "zh-TW": { qr: "{value} 的 QR code" }, en: { qr: "QR code for {value}" } });
+const m = messages({ "zh-TW": { qr: "{value} 的 QR code" }, "zh-CN": { qr: "{value} 的 QR code" }, en: { qr: "QR code for {value}" } });
 
 function qrPath(value: string): { readonly size: number; readonly path: string } {
   const qr = encode(value, { border: 1 });

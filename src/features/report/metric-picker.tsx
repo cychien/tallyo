@@ -6,7 +6,7 @@ import { CHIP_TRIGGER } from "../../components/ui/select.js";
 import { Menu, MenuCheckItem, MenuLabel, MenuSeparator } from "../../components/ui/overlay.js";
 import { messages } from "../../i18n/index.js";
 
-const m = messages({ "zh-TW": { metric: "指標", goals: "目標" }, en: { metric: "Metric", goals: "Goals" } });
+const m = messages({ "zh-TW": { metric: "指標", goals: "目標" }, "zh-CN": { metric: "指标", goals: "目标" }, en: { metric: "Metric", goals: "Goals" } });
 
 export interface MetricChoice {
   readonly key: MetricKey;

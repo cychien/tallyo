@@ -6,6 +6,7 @@ import type { CompareGroup } from "./search.js";
 
 const m = messages({
   "zh-TW": { none: "(無)", conditions: "{n} 個條件" },
+  "zh-CN": { none: "（无）", conditions: "{n} 个条件" },
   en: { none: "(none)", conditions: { one: "{n} condition", other: "{n} conditions" } },
 });
 

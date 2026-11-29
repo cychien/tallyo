@@ -43,6 +43,23 @@ const SOURCE_NAMES: Readonly<Record<string, string>> = {
   "chatgpt.com": "ChatGPT",
   "perplexity.ai": "Perplexity",
   "mail.google.com": "Gmail",
+  "baidu.com": "Baidu",
+  "weixin.qq.com": "WeChat",
+  "weibo.com": "Weibo",
+  "weibo.cn": "Weibo",
+  "xiaohongshu.com": "Xiaohongshu",
+  "xhslink.com": "Xiaohongshu",
+  "zhihu.com": "Zhihu",
+  "bilibili.com": "Bilibili",
+  "b23.tv": "Bilibili",
+  "douyin.com": "Douyin",
+  "douban.com": "Douban",
+};
+
+/** Chinese platforms read in Chinese by Chinese readers. */
+const CHINESE_NAMES: Readonly<Record<"zh-TW" | "zh-CN", Readonly<Record<string, string>>>> = {
+  "zh-TW": { Baidu: "百度", WeChat: "微信", Weibo: "微博", Xiaohongshu: "小紅書", Zhihu: "知乎", Douyin: "抖音", Douban: "豆瓣" },
+  "zh-CN": { Baidu: "百度", WeChat: "微信", Weibo: "微博", Xiaohongshu: "小红书", Zhihu: "知乎", Bilibili: "哔哩哔哩", Douyin: "抖音", Douban: "豆瓣" },
 };
 
 export interface SourceParts {
@@ -57,11 +74,17 @@ export function parseSource(value: string): SourceParts {
 
 const CHANNEL_NAMES: Readonly<Record<Locale, Readonly<Record<string, string>>>> = {
   "zh-TW": { Direct: "直接造訪", Email: "電子報" },
+  "zh-CN": { Direct: "直接访问", Email: "电子邮件" },
   en: { Direct: "Direct", Email: "Newsletter" },
 };
 
 /** The headline of a source row: a friendly name for the domain, 直接造訪 (Direct) for Direct, else the channel. */
 export function sourceName({ domain, channel }: SourceParts, locale: Locale = DEFAULT_LOCALE): string {
-  if (domain) return SOURCE_NAMES[domain.replace(/^www\./, "")] ?? domain.replace(/^www\./, "");
+  if (domain) {
+    const bare = domain.replace(/^www\./, "");
+    const name = SOURCE_NAMES[bare];
+    if (!name) return bare;
+    return locale === "en" ? name : (CHINESE_NAMES[locale][name] ?? name);
+  }
   return CHANNEL_NAMES[locale][channel] ?? channel;
 }

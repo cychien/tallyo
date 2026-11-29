@@ -29,6 +29,11 @@ const m = messages({
     countryRanking: "國家排行", regionRanking: "地區排行", cityRanking: "城市排行",
     metric: "地區的指標", dimension: "地區維度", mapLabel: "各國{metric}地圖",
   },
+  "zh-CN": {
+    map: "地图", country: "国家", region: "地区", city: "城市",
+    countryRanking: "国家排行", regionRanking: "地区排行", cityRanking: "城市排行",
+    metric: "地区的指标", dimension: "地区维度", mapLabel: "各国{metric}地图",
+  },
   en: {
     map: "Map", country: "Country", region: "Region", city: "City",
     countryRanking: "Top countries", regionRanking: "Top regions", cityRanking: "Top cities",

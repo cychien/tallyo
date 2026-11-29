@@ -35,6 +35,13 @@ const inviteMail = defineMessages({
     body: "按下面的按鈕加入 {org} 的 Tallyo 組織，查看它的網站與報表。連結 {days} 天內有效。",
     accept: "接受邀請",
   },
+  "zh-CN": {
+    subject: "你受邀加入 {org} 的 Tallyo 组织",
+    preview: "链接 {days} 天内有效。",
+    heading: "你受邀加入 {org}",
+    body: "点击下方按钮加入 {org} 的 Tallyo 组织，查看它的网站与报表。链接 {days} 天内有效。",
+    accept: "接受邀请",
+  },
   en: {
     subject: "You're invited to join {org} on Tallyo",
     preview: "The link is valid for {days} days.",

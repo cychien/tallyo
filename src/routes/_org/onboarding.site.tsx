@@ -24,6 +24,14 @@ const m = messages({
     firstBody: "在組織內新增一個網站吧。",
     add: "新增網站",
   },
+  "zh-CN": {
+    noSites: "还没有网站",
+    noSitesBody: "{org}还没有网站。管理员添加网站并安装好跟踪代码后，报表就会显示在这里。",
+    thisOrg: "这个组织",
+    first: "添加你的第一个网站",
+    firstBody: "在组织中添加一个网站吧。",
+    add: "添加网站",
+  },
   en: {
     noSites: "No sites yet",
     noSitesBody: "{org} doesn't have any sites yet. Reports show up here once an admin adds a site and installs the snippet.",

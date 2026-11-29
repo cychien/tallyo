@@ -1,7 +1,7 @@
 import type { Database } from "@parlor/data";
 import { and, eq } from "drizzle-orm";
 
-import { type Locale } from "../i18n/index.js";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/index.js";
 import { storedLocales } from "../i18n/preferences.js";
 import { type Email, renderEmail } from "../platform/email.js";
 import type { Mailer } from "../platform/mailer.js";
@@ -34,7 +34,7 @@ export async function ownersByLocale(db: Database, scope: string): Promise<{ rea
   const locales = await storedLocales(db, owners.map((owner) => owner.userId));
   const groups = new Map<Locale, string[]>();
   for (const owner of owners) {
-    const locale = locales.get(owner.userId) ?? "zh-TW";
+    const locale = locales.get(owner.userId) ?? DEFAULT_LOCALE;
     groups.set(locale, [...(groups.get(locale) ?? []), owner.email]);
   }
   return { org: owners[0]!.org, groups };

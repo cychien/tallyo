@@ -1,4 +1,5 @@
 import { renderWidget, WIDGET_CSS, type WidgetLocale } from "../../embeds/render.js";
+import { negotiateLocale } from "../../i18n/index.js";
 import { EDGE_TTL_SECONDS, type WidgetPayload } from "../../embeds/types.js";
 
 /**
@@ -15,7 +16,7 @@ const ORIGIN = script?.src ? new URL(script.src).origin : "https://t.gettallyo.c
 const mounted = new WeakSet<Element>();
 
 function locale(): WidgetLocale {
-  return (navigator.language || "zh-TW").toLowerCase().startsWith("zh") ? "zh-TW" : "en";
+  return negotiateLocale(navigator.languages?.length ? navigator.languages : [navigator.language]);
 }
 
 /** Dark when the first opaque background behind the element is dark. */

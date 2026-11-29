@@ -9,6 +9,7 @@ import { Page, PageHeader } from "../../../shell/app-shell.js";
 
 const m = messages({
   "zh-TW": { settings: "設定", account: "你的帳號", profile: "個人資料", notifications: "通知", org: "組織設定", members: "成員", billing: "方案與帳單", archived: "已封存的網站" },
+  "zh-CN": { settings: "设置", account: "你的账号", profile: "个人资料", notifications: "通知", org: "组织设置", members: "成员", billing: "方案与账单", archived: "已归档的网站" },
   en: { settings: "Settings", account: "Your account", profile: "Profile", notifications: "Notifications", org: "Organization settings", members: "Members", billing: "Plan & billing", archived: "Archived sites" },
 });
 

@@ -8,7 +8,7 @@ import { CHIP_TRIGGER } from "../../components/ui/select.js";
 import { messages } from "../../i18n/index.js";
 import { goalIdOf, labelOf } from "./metrics.js";
 
-const m = messages({ "zh-TW": { metrics: "指標", goals: "目標" }, en: { metrics: "Metrics", goals: "Goals" } });
+const m = messages({ "zh-TW": { metrics: "指標", goals: "目標" }, "zh-CN": { metrics: "指标", goals: "目标" }, en: { metrics: "Metrics", goals: "Goals" } });
 
 /** A card's metric picker (訪客 ⌄), as the overview's: the metrics, then the goals under their own heading. */
 export function MetricMenu({

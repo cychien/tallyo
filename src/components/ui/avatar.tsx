@@ -9,6 +9,7 @@ import { Button } from "./button.js";
 
 const m = messages({
   "zh-TW": { unreadable: "無法讀取這張圖片", uploadPhoto: "上傳照片", uploadImage: "上傳圖片", remove: "移除" },
+  "zh-CN": { unreadable: "无法读取这张图片", uploadPhoto: "上传照片", uploadImage: "上传图片", remove: "移除" },
   en: { unreadable: "Couldn't read this image", uploadPhoto: "Upload photo", uploadImage: "Upload image", remove: "Remove" },
 });
 

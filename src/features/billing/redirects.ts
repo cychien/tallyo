@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { PaidPlanId } from "../../../billing/index.js";
 import { messages } from "../../i18n/index.js";
 
-const m = messages({ "zh-TW": { polarDown: "暫時連不上 Polar，請稍後再試" }, en: { polarDown: "Can't reach Polar right now. Please try again later" } });
+const m = messages({ "zh-TW": { polarDown: "暫時連不上 Polar，請稍後再試" }, "zh-CN": { polarDown: "暂时无法连接 Polar，请稍后再试" }, en: { polarDown: "Can't reach Polar right now. Please try again later" } });
 
 const POLAR_DOWN = new Error(m("polarDown"));
 

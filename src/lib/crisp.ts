@@ -1,7 +1,7 @@
 import type { Locale } from "../../i18n/index.js";
 
 const WEBSITE_ID = "42deecc9-03e4-441e-9503-5bdd3337f462";
-const CRISP_LOCALES: Readonly<Record<Locale, string>> = { "zh-TW": "zh-tw", en: "en" };
+const CRISP_LOCALES: Readonly<Record<Locale, string>> = { "zh-TW": "zh-tw", "zh-CN": "zh", en: "en" };
 
 type CrispCommand = readonly unknown[];
 

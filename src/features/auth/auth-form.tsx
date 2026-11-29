@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/button.js";
 import { Field, Input, PasswordInput } from "../../components/ui/field.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { SplitHeading, SplitNote } from "../../components/split-layout.js";
-import { messages } from "../../i18n/index.js";
+import { messages, t } from "../../i18n/index.js";
 import { GoogleButton, OrDivider } from "./google.js";
 import { type AuthSearch, failureMessage, newPasswordError, resumesAuthorization, safeNext } from "./flow.js";
 import { useEnterApp } from "./enter-app.js";
@@ -36,8 +36,29 @@ const m = messages({
     haveAccount: "已經有帳號了？",
     noAccount: "還沒有帳號？",
   },
+  "zh-CN": {
+    notLinked: "这个邮箱已用密码注册过，请用邮箱和密码登录",
+    denied: "你取消了 Google 登录",
+    googleFailed: "Google 登录没有完成，请再试一次",
+    signUpTitle: "创建 Tallyo 账号",
+    signInTitle: "欢迎回来",
+    signUpBody: "免费开始使用，先试用 Growth 方案 14 天，无需信用卡。",
+    signInBody: "登录以查看你的网站数据。",
+    orEmail: "或使用邮箱",
+    name: "名字",
+    namePlaceholder: "你的名字",
+    password: "密码",
+    forgot: "忘记密码？",
+    setPassword: "设置密码",
+    enterPassword: "输入密码",
+    createAccount: "创建账号",
+    signIn: "登录",
+    consentAction: "创建账号",
+    haveAccount: "已经有账号了？",
+    noAccount: "还没有账号？",
+  },
   en: {
-    notLinked: "This email already signed up with a password. Sign in with your email and password",
+    notLinked: "This email is already registered with a password. Sign in with your email and password",
     denied: "You cancelled Google sign-in",
     googleFailed: "Google sign-in didn't finish. Please try again",
     signUpTitle: "Create your Tallyo account",
@@ -130,7 +151,7 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
               <Input id="auth-name" name="name" size="lg" placeholder={m("namePlaceholder")} autoComplete="name" required maxLength={80} />
             </Field>
           ) : null}
-          <Field label="Email" htmlFor="auth-email">
+          <Field label={t("field.email")} htmlFor="auth-email">
             <Input id="auth-email" name="email" type="email" size="lg" placeholder="you@company.com" autoComplete="email" defaultValue={search.email} required />
           </Field>
           <Field

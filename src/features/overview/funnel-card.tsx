@@ -25,6 +25,16 @@ const m = messages({
     weakest: "整體最弱：{from} → {to}。",
     weakestBody: "{percent} 的人完成「{from}」後，沒有走到「{to}」。",
   },
+  "zh-CN": {
+    title: "总体漏斗",
+    empty: "还没有漏斗",
+    create: "创建漏斗",
+    funnel: "漏斗",
+    nobody: "这段期间没有人进入漏斗",
+    details: "漏斗详情",
+    weakest: "最薄弱环节：{from} → {to}。",
+    weakestBody: "{percent} 的人完成“{from}”后，没有走到“{to}”。",
+  },
   en: {
     title: "Funnel",
     empty: "No funnels yet",

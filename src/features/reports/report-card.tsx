@@ -11,6 +11,7 @@ import { ReportThumbnail } from "./report-thumbnail.js";
 
 const m = messages({
   "zh-TW": { pinned: "已釘選", charts: "{n} 張圖表", apiKey: "API 金鑰" },
+  "zh-CN": { pinned: "已置顶", charts: "{n} 张图表", apiKey: "API 密钥" },
   en: { pinned: "Pinned", charts: "{n} charts", apiKey: "API key" },
 });
 

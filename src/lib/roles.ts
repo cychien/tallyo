@@ -9,6 +9,14 @@ const m = messages({
     adminCan: "另外可以新增網站、改設定、管理目標與報表、邀請成員。",
     ownerCan: "另外可以管理帳單、刪除網站與組織，也只有擁有者能指定擁有者。",
   },
+  "zh-CN": {
+    owner: "所有者",
+    admin: "管理员",
+    viewer: "查看者",
+    viewerCan: "可以查看所有网站的报表与已保存报表，也可以问 Tallyo。",
+    adminCan: "此外还可以添加网站、修改设置、管理目标与报表、邀请成员。",
+    ownerCan: "此外还可以管理账单、删除网站与组织；只有所有者能指定其他所有者。",
+  },
   en: {
     owner: "Owner",
     admin: "Admin",

@@ -11,7 +11,7 @@ import { Button } from "../../components/ui/button.js";
 import { Card } from "../../components/ui/card.js";
 import { Checkbox } from "../../components/ui/choice.js";
 import { Notice } from "../../components/ui/feedback.js";
-import { locale, messages } from "../../i18n/index.js";
+import { chinese, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage, formatNumber, formatRelative } from "../../lib/format.js";
 import { ROLE_LABELS } from "../../lib/roles.js";
@@ -25,6 +25,7 @@ const m = messages({
     capsLine: "{plan} 最多 {caps}。選出要保留的，其餘{rest}。",
     capsLineUnlimited: "選出要保留的，其餘{rest}。",
     archivedRest: "{what}會封存",
+    kindsAnd: "{a}與{b}",
     membersRemoved: "成員會移除並收到通知",
     goalsCap: "每個網站 {n} 個目標",
     goalsTitle: "{site} 的目標",
@@ -65,12 +66,60 @@ const m = messages({
     kept: "保留 {kept} / {room}",
     keeps: "保留",
   },
+  "zh-CN": {
+    subscribed: "你已订阅 {plan} 方案",
+    movedToFree: "已转为 {plan} 方案",
+    capsLine: "{plan} 最多 {caps}。选出要保留的，其余{rest}。",
+    capsLineUnlimited: "选出要保留的，其余{rest}。",
+    archivedRest: "{what}会被归档",
+    kindsAnd: "{a}与{b}",
+    membersRemoved: "成员会被移除并收到通知",
+    goalsCap: "每个网站 {n} 个目标",
+    goalsTitle: "{site} 的目标",
+    goalsDescription: "{count} 个目标，保留 {room} 个。归档的目标不再统计，设置都会保留，可随时恢复。",
+    goal: "目标",
+    pinned: "置顶在概览",
+    archiveGoals: "归档目标",
+    archivedGoals: "归档 {n} 个目标",
+    sites: "网站",
+    sitesDescription: "{count} 个网站，保留 {room} 个。归档的网站不占名额，可随时恢复。",
+    events30d: "近 30 天事件",
+    lastEvent: "最近事件",
+    keepItem: "保留 {name}",
+    noEvents: "没有事件",
+    archive: "归档",
+    membersTitle: "成员与邀请",
+    membersDescription: "{members} 位成员，保留 {room} 个。",
+    membersInvitesDescription: "{members} 位成员和 {invitations} 条待接受的邀请，保留 {room} 个。",
+    member: "成员",
+    role: "角色",
+    lastUsed: "最近使用",
+    you: "{name}（你）",
+    remove: "移除",
+    keepInvite: "保留给 {email} 的邀请",
+    pendingInvite: "待接受的邀请",
+    revoke: "撤回邀请",
+    dontWant: "不想{what}？",
+    archiveSites: "归档网站",
+    removeMembers: "移除成员",
+    upgrade: "升级方案，全部保留",
+    emailed: "被移除的成员会收到邮件通知",
+    confirm: "确认并开始使用",
+    archivedSites: "归档 {n} 个网站",
+    removedMembers: "移除 {n} 位成员",
+    revokedInvites: "撤回 {n} 条邀请",
+    keepAll: "全部保留",
+    now: "现在",
+    kept: "保留 {kept} / {room}",
+    keeps: "保留",
+  },
   en: {
     subscribed: "You're on the {plan} plan",
     movedToFree: "You've moved to the {plan} plan",
     capsLine: "{plan} allows {caps}. Choose what to keep; the rest: {rest}.",
     capsLineUnlimited: "Choose what to keep; the rest: {rest}.",
     archivedRest: "{what} are archived",
+    kindsAnd: "{a} and {b}",
     membersRemoved: "members are removed and notified",
     goalsCap: "{n} goals per site",
     goalsTitle: "{site}'s goals",
@@ -153,7 +202,7 @@ export function FitPlanPage({ fit, org, you, canManageInPortal }: { readonly fit
   const leaving = apply.isPending || apply.isSuccess;
   const archivedKinds = [sitesOver ? m("sites") : null, goalsOver ? m("goal") : null].filter((kind): kind is string => kind !== null);
   const rest = listAnd(
-    [archivedKinds.length > 0 ? m("archivedRest", { what: locale === "zh-TW" ? archivedKinds.join("與") : listAnd(archivedKinds).toLowerCase() }) : null, membersOver ? m("membersRemoved") : null].filter(
+    [archivedKinds.length > 0 ? m("archivedRest", { what: archivedKindsText(archivedKinds) }) : null, membersOver ? m("membersRemoved") : null].filter(
       (part): part is string => part !== null,
     ),
   );
@@ -395,4 +444,10 @@ function Goes({ icon, children }: { readonly icon?: Parameters<typeof Icon>[0]["
       {children}
     </span>
   );
+}
+
+function archivedKindsText(kinds: readonly string[]): string {
+  const [a = "", b] = kinds;
+  const text = b === undefined ? a : m("kindsAnd", { a, b });
+  return chinese ? text : text.toLowerCase();
 }

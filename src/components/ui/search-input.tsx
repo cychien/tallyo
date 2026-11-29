@@ -4,7 +4,7 @@ import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { Icon } from "../icon.js";
 
-const m = messages({ "zh-TW": { clear: "清除搜尋" }, en: { clear: "Clear search" } });
+const m = messages({ "zh-TW": { clear: "清除搜尋" }, "zh-CN": { clear: "清除搜索" }, en: { clear: "Clear search" } });
 
 /** A toolbar search box (32px, like the toolbar selects) with a clear button once it has text. */
 export function SearchInput({

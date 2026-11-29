@@ -8,6 +8,7 @@ import { PASSWORD_MIN, passwordChecks } from "../../../password.js";
 
 const m = messages({
   "zh-TW": { rules: "密碼規則", length: "至少 {min} 個字元", mix: "包含字母，以及數字或符號", met: "(已符合)", unmet: "(未符合)" },
+  "zh-CN": { rules: "密码规则", length: "至少 {min} 个字符", mix: "包含字母，以及数字或符号", met: "（已满足）", unmet: "（未满足）" },
   en: { rules: "Password rules", length: "At least {min} characters", mix: "Letters, plus numbers or symbols", met: "(met)", unmet: "(not met)" },
 });
 

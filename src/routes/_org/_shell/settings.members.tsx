@@ -8,6 +8,7 @@ import { InviteCard, MembersCard, PendingInvitationsCard } from "../../../featur
 
 const m = messages({
   "zh-TW": { title: "成員", description: "{org}的每一位成員都能看到組織裡所有網站的報表。" },
+  "zh-CN": { title: "成员", description: "{org}的每一位成员都能看到组织里所有网站的报表。" },
   en: { title: "Members", description: "Every member of {org} can see the reports of every site in the organization." },
 });
 

@@ -2,8 +2,10 @@ import { HTML_LANG } from "../../../i18n/index.js";
 import type { Locale } from "./i18n";
 import { BILLING_CURRENCIES, PLAN_CARDS } from "./plans";
 
+const SHARE_IMAGES: Readonly<Record<Locale, string>> = { "zh-TW": "/og.png", "zh-CN": "/og-zh-cn.png", en: "/og-en.png" };
+
 export function shareImagePath(locale: Locale): string {
-  return locale === "zh-TW" ? "/og.png" : "/og-en.png";
+  return SHARE_IMAGES[locale];
 }
 
 /** Organization, WebSite and SoftwareApplication for the home page, priced from the plans the page shows. */

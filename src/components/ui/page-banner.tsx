@@ -7,7 +7,7 @@ import { Icon, type IconData } from "../icon.js";
 import { IconButton } from "./button.js";
 import type { NoticeTone } from "./feedback.js";
 
-const m = messages({ "zh-TW": { dismiss: "關閉提示" }, en: { dismiss: "Dismiss" } });
+const m = messages({ "zh-TW": { dismiss: "關閉提示" }, "zh-CN": { dismiss: "关闭提示" }, en: { dismiss: "Dismiss" } });
 
 export const BANNER_TONES: Record<NoticeTone, { readonly bar: string; readonly icon: string; readonly pill: string }> = {
   info: { bar: "border-line-2 bg-[#f6f4ef] text-ink-2", icon: "text-mute-2", pill: "bg-[#f6f4ef] text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line)]" },

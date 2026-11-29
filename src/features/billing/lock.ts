@@ -9,6 +9,7 @@ import { daysUntil } from "./pace.js";
 
 const m = messages({
   "zh-TW": { today: "今天 {time} 之後", tomorrow: "明天 {time} 之後", inDays: "{n} 天後 ({date} {time})" },
+  "zh-CN": { today: "今天 {time} 之后", tomorrow: "明天 {time} 之后", inDays: "{n} 天后（{date} {time}）" },
   en: { today: "after {time} today", tomorrow: "after {time} tomorrow", inDays: { one: "in {n} day ({date} {time})", other: "in {n} days ({date} {time})" } },
 });
 

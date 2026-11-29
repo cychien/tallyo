@@ -25,6 +25,7 @@ import { UserMenu } from "./user-menu.js";
 
 const m = messages({
   "zh-TW": { main: "主要導覽", home: "Tallyo 首頁", expand: "展開側欄", collapse: "收合側欄", settings: "設定", support: "聯絡客服", pinned: "釘選的報表", showPinned: "展開釘選的報表", hidePinned: "收起釘選的報表" },
+  "zh-CN": { main: "主导航", home: "Tallyo 首页", expand: "展开侧边栏", collapse: "收起侧边栏", settings: "设置", support: "联系客服", pinned: "置顶的报表", showPinned: "展开置顶的报表", hidePinned: "收起置顶的报表" },
   en: { main: "Main navigation", home: "Tallyo home", expand: "Expand sidebar", collapse: "Collapse sidebar", settings: "Settings", support: "Contact support", pinned: "Pinned reports", showPinned: "Show pinned reports", hidePinned: "Hide pinned reports" },
 });
 

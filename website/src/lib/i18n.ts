@@ -2,23 +2,24 @@ import { defineMessages, isLocale, type Locale, LOCALE_PARAM } from "../../../i1
 
 export { defineMessages, type Locale };
 
-/** The website reads in English at the root and in Traditional Chinese under /zh-tw; the app keeps its own default. */
+/** The website reads in English at the root, Traditional Chinese under /zh-tw and Simplified under /zh-cn; the app keeps its own default. */
 export const SITE_DEFAULT_LOCALE: Locale = "en";
-export const CHINESE_PREFIX = "/zh-tw";
+export const LOCALE_PREFIXES: Readonly<Record<Exclude<Locale, "en">, string>> = { "zh-TW": "/zh-tw", "zh-CN": "/zh-cn" };
+const PREFIXED = new RegExp(`^(${Object.values(LOCALE_PREFIXES).join("|")})(?=/|$)`);
 
-/** The page's language, from its route: `/zh-tw/...` is Traditional Chinese, everything else English. */
+/** The page's language, from its route: `/zh-tw/...` and `/zh-cn/...` are Chinese, everything else English. */
 export function localeOf(astro: { readonly currentLocale?: string | undefined }): Locale {
   return isLocale(astro.currentLocale) ? astro.currentLocale : SITE_DEFAULT_LOCALE;
 }
 
 /** A path on the site in `locale`. */
 export function localePath(path: string, locale: Locale): string {
-  return locale === SITE_DEFAULT_LOCALE ? path : `${CHINESE_PREFIX}${path}`;
+  return locale === "en" ? path : `${LOCALE_PREFIXES[locale]}${path}`;
 }
 
 /** The same page in another language. */
 export function translatedPath(pathname: string, to: Locale): string {
-  const bare = pathname.replace(new RegExp(`^${CHINESE_PREFIX}(?=/|$)`), "") || "/";
+  const bare = pathname.replace(PREFIXED, "") || "/";
   return localePath(bare, to);
 }
 

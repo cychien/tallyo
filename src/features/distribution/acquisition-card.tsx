@@ -21,6 +21,11 @@ const m = messages({
     ranking: "{name}排行", utmRanking: "{name} 排行",
     metric: "來源排行的指標", dimension: "來源維度", utmField: "UTM 欄位",
   },
+  "zh-CN": {
+    channel: "渠道", referrer: "来源域名", utm: "UTM",
+    ranking: "{name}排行", utmRanking: "{name} 排行",
+    metric: "来源排行的指标", dimension: "来源维度", utmField: "UTM 字段",
+  },
   en: {
     channel: "Channel", referrer: "Referrer", utm: "UTM",
     ranking: "Top {name}", utmRanking: "Top {name}",
@@ -29,6 +34,7 @@ const m = messages({
 });
 const RANKING_NAMES = messages({
   "zh-TW": { channel: "渠道", referrer: "來源網域", utm: "UTM" },
+  "zh-CN": { channel: "渠道", referrer: "来源域名", utm: "UTM" },
   en: { channel: "channels", referrer: "referrers", utm: "UTM" },
 });
 

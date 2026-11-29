@@ -29,6 +29,14 @@ const m = messages({
     who: "看看是哪些訪客",
     whoOnline: "看看現在誰在線上",
   },
+  "zh-CN": {
+    previous: "上一期间",
+    liveHint: "近 {n} 分钟内在网站上的独立访客（全站，不应用筛选），每 10 秒更新",
+    live: "当前在线",
+    minutes: "最近 30 分钟，每分钟的独立访客",
+    who: "看看是哪些访客",
+    whoOnline: "看看现在谁在线",
+  },
   en: {
     previous: "Previous period",
     liveHint: "Unique visitors on the site in the last {n} minutes (whole site, filters not applied), updated every 10 seconds",

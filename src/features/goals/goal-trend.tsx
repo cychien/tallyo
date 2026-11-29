@@ -9,7 +9,7 @@ import { settling, useSettledView } from "../report/settling.js";
 import { bucketTick, bucketTitle, currentBucket } from "../report/trend.js";
 import { conversionsKey } from "./queries.js";
 
-const m = messages({ "zh-TW": { hint: "在下方勾選目標，比較它們的完成人數趨勢。" }, en: { hint: "Check goals below to compare how many people complete them over time." } });
+const m = messages({ "zh-TW": { hint: "在下方勾選目標，比較它們的完成人數趨勢。" }, "zh-CN": { hint: "在下方勾选目标，对比它们的完成人数趋势。" }, en: { hint: "Check goals below to compare how many people complete them over time." } });
 
 export interface CheckedGoal {
   readonly id: string;

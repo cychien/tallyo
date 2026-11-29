@@ -21,6 +21,15 @@ const m = messages({
     nameIs: "名稱是",
     chooseGoal: "選擇目標",
   },
+  "zh-CN": {
+    page: "页面",
+    goal: "目标",
+    event: "事件",
+    urlContains: "网址包含",
+    urlIs: "网址是",
+    nameIs: "名称是",
+    chooseGoal: "选择目标",
+  },
   en: {
     page: "Page",
     goal: "Goal",

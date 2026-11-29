@@ -11,6 +11,7 @@ import { agentPanel } from "./views.js";
 
 const m = messages({
   "zh-TW": { ask: "問 Tallyo", pending: "問 Tallyo，{count} 項待核准", close: "關閉問 Tallyo" },
+  "zh-CN": { ask: "问 Tallyo", pending: "问 Tallyo，{count} 项待批准", close: "关闭问 Tallyo" },
   en: { ask: "Ask Tallyo", pending: { one: "Ask Tallyo, {count} awaiting approval", other: "Ask Tallyo, {count} awaiting approval" }, close: "Close Ask Tallyo" },
 });
 

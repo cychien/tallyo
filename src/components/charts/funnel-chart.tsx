@@ -5,6 +5,7 @@ import { Icon, type IconData } from "../icon.js";
 
 const m = messages({
   "zh-TW": { allVisitors: "全部訪客", entered: "進入漏斗", ofPrevious: "上一步的 {percent}", drop: "流失 {percent}" },
+  "zh-CN": { allVisitors: "全部访客", entered: "进入漏斗", ofPrevious: "上一步的 {percent}", drop: "流失 {percent}" },
   en: { allVisitors: "All visitors", entered: "Entered the funnel", ofPrevious: "{percent} of the previous step", drop: "{percent} dropped" },
 });
 

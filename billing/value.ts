@@ -41,6 +41,17 @@ const m = defineMessages({
     peakDay: "最多人的一天",
     peak: "{date} · {n} 位",
   },
+  "zh-CN": {
+    trial: "{org} 的 {days} 天试用",
+    before_stop: "{org} 停止付费前的 {days} 天",
+    recent: "{org} 最近 {days} 天",
+    lead: "这段时间里，Tallyo 为 {org} 记录了：",
+    caption: "位访客 · {span}",
+    topSource: "主要来源",
+    topPage: "浏览最多的页面",
+    peakDay: "访客最多的一天",
+    peak: "{date} · {n} 位",
+  },
   en: {
     trial: "{org}'s {days}-day trial",
     before_stop: "{org}, {days} days before payment stopped",

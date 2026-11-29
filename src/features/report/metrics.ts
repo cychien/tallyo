@@ -2,7 +2,7 @@ import type { MetricKey, QueryInput } from "../../../analytics/index.js";
 import { messages, t } from "../../i18n/index.js";
 import { formatCompact, formatCompactMoney, formatMoney, formatNumber, formatPercent } from "../../lib/format.js";
 
-const m = messages({ "zh-TW": { deletedGoal: "已刪除的目標" }, en: { deletedGoal: "Deleted goal" } });
+const m = messages({ "zh-TW": { deletedGoal: "已刪除的目標" }, "zh-CN": { deletedGoal: "已删除的目标" }, en: { deletedGoal: "Deleted goal" } });
 
 export interface MetricLabelContext {
   readonly goalNames: ReadonlyMap<string, string>;

@@ -7,6 +7,7 @@ import { SearchConsoleSection } from "../../../features/settings/site/search-con
 
 const m = messages({
   "zh-TW": { title: "串接", description: "把其他服務的資料接進 Tallyo。" },
+  "zh-CN": { title: "集成", description: "把其他服务的数据接入 Tallyo。" },
   en: { title: "Integrations", description: "Bring data from other services into Tallyo." },
 });
 

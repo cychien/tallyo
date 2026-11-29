@@ -13,7 +13,7 @@ import { Notice } from "../../components/ui/feedback.js";
 import { Field, FormError, Input } from "../../components/ui/field.js";
 import { Menu, MenuItem, MenuSeparator, Tooltip } from "../../components/ui/overlay.js";
 import { Select } from "../../components/ui/select.js";
-import { messages } from "../../i18n/index.js";
+import { messages, t } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage, formatDate } from "../../lib/format.js";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "../../lib/roles.js";
@@ -52,6 +52,38 @@ const m = messages({
     waiting: "等待接受 · {by}",
     invitedBy: "邀請人 {name}",
     invitedByKey: "由 API 金鑰邀請",
+    expiresOn: "{date} 到期",
+    revoke: "撤回",
+  },
+  "zh-CN": {
+    alreadyMember: "该邮箱已经是成员",
+    alreadyInvited: "已邀请过该邮箱，如需重新发送，请先撤回原来的邀请",
+    sent: "已发出邀请",
+    invite: "邀请成员",
+    inviteBody: "对方会收到一封邮件，点击邮件中的链接即可加入。链接 7 天后失效。",
+    inviteSeats: "{holder}最多 {n} 位成员，待接受的邀请也计算在内。",
+    role: "角色",
+    send: "发出邀请",
+    ownersOnlyInvite: "只有所有者可以邀请所有者。",
+    ownersOnlyChange: "只有所有者可以更改所有者的角色",
+    lastOwner: "组织至少要留一位所有者",
+    lastOwnerNote: "组织至少要留一位所有者。",
+    membersCount: "成员 · {n}",
+    member: "成员",
+    joined: "加入日期",
+    you: "（你）",
+    roleOf: "{name} 的角色",
+    joinedOn: "{date} 加入",
+    moreFor: "{name} 的更多操作",
+    copyEmail: "复制邮箱",
+    remove: "移出组织",
+    removeTitle: "把{name}移出组织？",
+    removeBody: "{email} 将立即失去该组织下所有网站的访问权限，之后需重新邀请才能加入。",
+    pendingCount: "待接受的邀请 · {n}",
+    expires: "到期",
+    waiting: "等待接受 · {by}",
+    invitedBy: "邀请人 {name}",
+    invitedByKey: "由 API 密钥邀请",
     expiresOn: "{date} 到期",
     revoke: "撤回",
   },
@@ -133,7 +165,7 @@ export function InviteCard() {
       description={`${m("inviteBody")}${seats?.max != null ? m("inviteSeats", { holder: limitHolder(billing.data!.plan), n: seats.max }) : ""}`}
     >
       <form id={formId} onSubmit={submit} className="grid items-end gap-2 @2xl/main:grid-cols-[minmax(0,1fr)_150px_auto]">
-        <Field label="Email" htmlFor={`${formId}-email`}>
+        <Field label={t("field.email")} htmlFor={`${formId}-email`}>
           <Input
             id={`${formId}-email`}
             type="email"

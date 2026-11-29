@@ -16,6 +16,7 @@ import type { DistributionPage } from "./page.js";
 
 const m = messages({
   "zh-TW": { collapse: "收合", more: "再顯示 {n} 筆" },
+  "zh-CN": { collapse: "收起", more: "再显示 {n} 条" },
   en: { collapse: "Show less", more: "Show {n} more" },
 });
 

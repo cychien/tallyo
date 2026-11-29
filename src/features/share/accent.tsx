@@ -6,7 +6,7 @@ import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage } from "../../lib/format.js";
 
-const m = messages({ "zh-TW": { label: "主題色", custom: "自訂顏色" }, en: { label: "Color", custom: "Custom color" } });
+const m = messages({ "zh-TW": { label: "主題色", custom: "自訂顏色" }, "zh-CN": { label: "主题色", custom: "自定义颜色" }, en: { label: "Color", custom: "Custom color" } });
 
 const PRESETS = ["#2F6B55", "#8A5A3B", "#3F6FB5", "#8E4F72", "#1C1B19"] as const;
 

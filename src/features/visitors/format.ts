@@ -1,7 +1,8 @@
-import { intlLocale, locale, messages } from "../../i18n/index.js";
+import { chinese, intlLocale, messages } from "../../i18n/index.js";
 
 const m = messages({
   "zh-TW": { today: "今天 {time}", yesterday: "昨天 {time}" },
+  "zh-CN": { today: "今天 {time}", yesterday: "昨天 {time}" },
   en: { today: "Today {time}", yesterday: "Yesterday {time}" },
 });
 
@@ -36,7 +37,7 @@ export function seenAt(iso: string, now = new Date()): string {
 export function dayLabel(iso: string, now = new Date()): string {
   const date = new Date(iso);
   const day = (date.getFullYear() === now.getFullYear() ? dayFormat : yearDayFormat).format(date);
-  return locale === "zh-TW" ? `${day} ${weekdayFormat.format(date)}` : `${weekdayFormat.format(date)}, ${day}`;
+  return chinese ? `${day} ${weekdayFormat.format(date)}` : `${weekdayFormat.format(date)}, ${day}`;
 }
 
 /** The local day an instant falls on, to group a timeline by. */

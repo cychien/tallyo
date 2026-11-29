@@ -4,7 +4,7 @@ import { and, count, eq, gt, inArray, isNotNull, isNull, max, sql } from "drizzl
 
 import { avatarUrl, userImage } from "../avatars/index.js";
 import type { ClickHouseHttp } from "../clickhouse/http.js";
-import { defineMessages } from "../i18n/index.js";
+import { DEFAULT_LOCALE, defineMessages } from "../i18n/index.js";
 import { storedLocales } from "../i18n/preferences.js";
 import { bold, button, paragraph, renderEmail } from "../platform/email.js";
 import type { Mailer } from "../platform/mailer.js";
@@ -345,7 +345,7 @@ export async function applyFit(
     const [org] = await db.select({ name: orgs.name }).from(orgs).where(eq(orgs.scope, scope)).limit(1);
     const locales = await storedLocales(db, removed.map((member) => member.userId));
     for (const member of removed) {
-      const locale = locales.get(member.userId) ?? "zh-TW";
+      const locale = locales.get(member.userId) ?? DEFAULT_LOCALE;
       const t = mails.in(locale);
       const orgName = org?.name ?? t("thisOrg");
       await deps.mailer.send({
@@ -443,6 +443,42 @@ const mails = defineMessages({
     autoBody: "{days} 天內沒有選出要保留的{what}，Tallyo 依近 30 天的事件數、最近使用時間與目標的釘選自動調整了：",
     autoArchived: "封存的網站停止收集，資料保留，可以在「設定 · 已封存的網站」還原。",
     autoArchivedGoals: "封存的目標不再計算，設定都保留，可以在「事件與目標」還原。",
+    viewPlan: "查看方案",
+  },
+  "zh-CN": {
+    thisOrg: "这个组织",
+    removedSubject: "Tallyo：你已不在 {org}",
+    removedPreview: "如有疑问，请联系组织的所有者。",
+    removedHeading: "你已不在 {org}",
+    removedBody: "{org} 已切换到成员数更少的方案，你将无法再查看它的网站与报表。如有疑问，请联系组织的所有者。",
+    whatSites: "网站",
+    whatMembers: "成员",
+    whatGoals: "目标",
+    and: "与",
+    fitSubject: "Tallyo：请选择 {org} 要保留的{what}",
+    fitPreview: "请在 {deadline} 前完成选择。",
+    fitHeading: "请选择 {org} 要保留的{what}",
+    fitLimits: "{plan} 方案最多 {caps}，目前有 {have}（含待接受的邀请）。",
+    haveSites: "{n} 个网站",
+    haveMembers: "{n} 位成员",
+    haveGoals: "目标最多的网站有 {n} 个目标",
+    fitCaps: "{sites} 个网站、{members} 位成员",
+    fitCapsGoals: "{caps}、每个网站 {goals} 个目标",
+    unlimited: "不限",
+    fitBy: "请在 {deadline} 前选择要保留的内容。选好之前，所有者暂时无法查看报表。",
+    fitButton: "选择要保留的",
+    archivedSites: "已归档的网站",
+    removedMembers: "已移除的成员",
+    revokedInvites: "已撤回的邀请",
+    archivedGoals: "已归档的目标",
+    invites: "{n} 个",
+    separator: "、",
+    autoSubject: "Tallyo：已调整 {org} 的{what}",
+    autoPreview: "{days} 天内未完成选择，Tallyo 已自动调整。",
+    autoHeading: "已调整 {org} 的{what}",
+    autoBody: "{days} 天内没有选择要保留的{what}，Tallyo 根据近 30 天的事件数、最近使用时间和目标是否置顶，自动调整了：",
+    autoArchived: "已归档的网站会停止采集，数据仍会保留，可以在“设置 · 已归档的网站”中恢复。",
+    autoArchivedGoals: "已归档的目标不再计算，设置都会保留，可以在“事件与目标”中恢复。",
     viewPlan: "查看方案",
   },
   en: {

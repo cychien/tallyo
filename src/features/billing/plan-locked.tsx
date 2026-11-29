@@ -9,6 +9,7 @@ import { messages } from "../../i18n/index.js";
 
 const m = messages({
   "zh-TW": { plans: "查看方案", noFunnels: "{plan} 方案不包含漏斗分析", funnelsBody: "升級到付費方案，看關鍵流程卡在哪一步。已建立的漏斗都還在。" },
+  "zh-CN": { plans: "查看方案", noFunnels: "{plan} 方案不包含漏斗分析", funnelsBody: "升级到付费方案，看看关键流程卡在哪一步。已创建的漏斗都会保留。" },
   en: { plans: "See plans", noFunnels: "The {plan} plan has no funnels", funnelsBody: "Move to a paid plan to see where key flows get stuck. Funnels you already made are kept." },
 });
 

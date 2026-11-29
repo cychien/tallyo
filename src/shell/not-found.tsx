@@ -8,6 +8,7 @@ import { Page, PageHeader } from "./app-shell.js";
 
 const m = messages({
   "zh-TW": { title: "找不到這個網站", body: "這個網站已刪除，或不在你所屬的組織裡", back: "回到我的網站" },
+  "zh-CN": { title: "找不到这个网站", body: "这个网站已被删除，或不在你所属的组织中", back: "返回我的网站" },
   en: { title: "Site not found", body: "This site was deleted, or it isn't in an organization you belong to", back: "Back to my sites" },
 });
 

@@ -1,6 +1,6 @@
 import { messages } from "../../i18n/index.js";
 
-const m = messages({ "zh-TW": { loading: "正在載入" }, en: { loading: "Loading" } });
+const m = messages({ "zh-TW": { loading: "正在載入" }, "zh-CN": { loading: "正在加载" }, en: { loading: "Loading" } });
 
 /** The demo's loading ring (website Hero), alone, for a preview whose data is on its way. */
 export function PreviewLoading({ dark = false }: { readonly dark?: boolean }) {

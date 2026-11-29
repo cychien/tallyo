@@ -1,7 +1,14 @@
 import type { MetricKey, TrendResult } from "../../../analytics/index.js";
+import type { Locale } from "../../../i18n/index.js";
 import { locale } from "../../i18n/index.js";
 
-export const WEEKDAY_LABELS: readonly string[] = locale === "zh-TW" ? ["週一", "週二", "週三", "週四", "週五", "週六", "週日"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS: Readonly<Record<Locale, readonly string[]>> = {
+  "zh-TW": ["週一", "週二", "週三", "週四", "週五", "週六", "週日"],
+  "zh-CN": ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+};
+
+export const WEEKDAY_LABELS: readonly string[] = WEEKDAYS[locale];
 
 export interface HourOfWeek {
   /** [weekday Monday-first][hour 0-23]: the metric's mean over that hour's occurrences. */

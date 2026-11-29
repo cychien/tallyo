@@ -23,7 +23,7 @@ import { useCanAdmin } from "../../../lib/active-org.js";
 import { errorMessage } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
-const m = messages({ "zh-TW": { title: "事件與目標", create: "建立目標" }, en: { title: "Events & goals", create: "Create goal" } });
+const m = messages({ "zh-TW": { title: "事件與目標", create: "建立目標" }, "zh-CN": { title: "事件与目标", create: "创建目标" }, en: { title: "Events & goals", create: "Create goal" } });
 
 const goalsView = defineAgentView({
   name: "goals",

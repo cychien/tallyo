@@ -8,7 +8,7 @@ import { SplitHeading, SplitLayout } from "../../components/split-layout.js";
 import { Button } from "../../components/ui/button.js";
 import { Field, Input } from "../../components/ui/field.js";
 import { Notice } from "../../components/ui/feedback.js";
-import { locale, messages } from "../../i18n/index.js";
+import { chinese, locale, messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage } from "../../lib/format.js";
 import { setActiveOrg } from "../../org.js";
@@ -30,9 +30,23 @@ const m = messages({
     sites: "網站",
     members: "成員",
   },
+  "zh-CN": {
+    welcome: "欢迎使用 Tallyo",
+    welcomeBody: "创建组织，和团队一起看数据。",
+    name: "组织名称",
+    nameHint: "通常是公司或品牌名称，之后可以随时修改。",
+    namePlaceholder: "例如：好物生活",
+    create: "创建组织",
+    joinLine1: "要加入同事的组织？请对方给你发送邀请，",
+    joinLine2: "点击邮件里的链接即可直接加入。",
+    yourOrg: "你的组织",
+    orgSummary: "组织 · 3 个网站 · 4 位成员",
+    sites: "网站",
+    members: "成员",
+  },
   en: {
     welcome: "Welcome to Tallyo",
-    welcomeBody: "Create an organization and look at the numbers together with your team.",
+    welcomeBody: "Create an organization to explore your numbers with your team.",
     name: "Organization name",
     nameHint: "Usually your company or brand name. You can change it anytime.",
     namePlaceholder: "e.g. Goodthings",
@@ -92,7 +106,7 @@ export function CreateOrgPage({ onCreatingChange }: { readonly onCreatingChange:
       </form>
       <p className="mt-5 text-center text-12.5 leading-[20px] text-mute-2">
         {m("joinLine1")}
-        {locale === "zh-TW" ? <br /> : " "}
+        {chinese ? <br /> : " "}
         {m("joinLine2")}
       </p>
     </SplitLayout>
@@ -111,7 +125,13 @@ const EN_SAMPLE_SITES = [
   { initial: "J", tone: "bg-tone-slate-bg text-tone-slate-fg", name: "Goodthings Journal", domain: "blog.goodthings.co", visits: "862", spark: "1,9 8,11 15,8 22,10 29,7 36,9 43,6 51,8" },
 ] as const;
 
-const SAMPLE_SITES = locale === "zh-TW" ? ZH_SAMPLE_SITES : EN_SAMPLE_SITES;
+const CN_SAMPLE_SITES = [
+  { initial: "好", tone: "bg-tone-green-bg text-tone-green-fg", name: "好物生活官网", domain: "haowu.cn", visits: "3,420", spark: "1,14 8,12 15,13 22,9 29,10 36,6 43,7 51,3" },
+  { initial: "11", tone: "bg-tone-orange-bg text-tone-orange-fg", name: "双11 活动页", domain: "1111.haowu.cn", visits: "1,904", spark: "1,16 8,15 15,15 22,13 29,11 36,8 43,5 51,2" },
+  { initial: "志", tone: "bg-tone-slate-bg text-tone-slate-fg", name: "好物志博客", domain: "blog.haowu.cn", visits: "862", spark: "1,9 8,11 15,8 22,10 29,7 36,9 43,6 51,8" },
+] as const;
+
+const SAMPLE_SITES = { "zh-TW": ZH_SAMPLE_SITES, "zh-CN": CN_SAMPLE_SITES, en: EN_SAMPLE_SITES }[locale];
 
 const ZH_SAMPLE_MEMBERS = [
   { initial: "陳", tone: "bg-[#faedd9] text-[#9a7448]", name: "陳小明 (你)", email: "ming@haowu.tw", role: "擁有者", owner: true },
@@ -121,13 +141,20 @@ const ZH_SAMPLE_MEMBERS = [
 ] as const;
 
 const EN_SAMPLE_MEMBERS = [
-  { initial: "A", tone: "bg-[#faedd9] text-[#9a7448]", name: "Alex Chen (you)", email: "alex@goodthings.co", role: "Owner", owner: true },
-  { initial: "J", tone: "bg-tone-green-bg text-tone-green-fg", name: "Jamie Lin", email: "jamie@goodthings.co", role: "Admin", owner: false },
-  { initial: "S", tone: "bg-tone-slate-bg text-tone-slate-fg", name: "Sam Wong", email: "sam@goodthings.co", role: "Viewer", owner: false },
-  { initial: "T", tone: "bg-tone-clay-bg text-tone-clay-fg", name: "Taylor Chang", email: "taylor@agency.co", role: "Viewer", owner: false },
+  { initial: "A", tone: "bg-[#faedd9] text-[#9a7448]", name: "Alex Morgan (you)", email: "alex@goodthings.co", role: "Owner", owner: true },
+  { initial: "J", tone: "bg-tone-green-bg text-tone-green-fg", name: "Jamie Rivera", email: "jamie@goodthings.co", role: "Admin", owner: false },
+  { initial: "S", tone: "bg-tone-slate-bg text-tone-slate-fg", name: "Sam Patel", email: "sam@goodthings.co", role: "Viewer", owner: false },
+  { initial: "T", tone: "bg-tone-clay-bg text-tone-clay-fg", name: "Taylor Brooks", email: "taylor@agency.co", role: "Viewer", owner: false },
 ] as const;
 
-const SAMPLE_MEMBERS = locale === "zh-TW" ? ZH_SAMPLE_MEMBERS : EN_SAMPLE_MEMBERS;
+const CN_SAMPLE_MEMBERS = [
+  { initial: "陈", tone: "bg-[#faedd9] text-[#9a7448]", name: "陈晓明（你）", email: "xiaoming@haowu.cn", role: "所有者", owner: true },
+  { initial: "林", tone: "bg-tone-green-bg text-tone-green-fg", name: "林佳怡", email: "jiayi@haowu.cn", role: "管理员", owner: false },
+  { initial: "王", tone: "bg-tone-slate-bg text-tone-slate-fg", name: "王志豪", email: "zhihao@haowu.cn", role: "查看者", owner: false },
+  { initial: "张", tone: "bg-tone-clay-bg text-tone-clay-fg", name: "张雅婷", email: "yating@agency.cn", role: "查看者", owner: false },
+] as const;
+
+const SAMPLE_MEMBERS = { "zh-TW": ZH_SAMPLE_MEMBERS, "zh-CN": CN_SAMPLE_MEMBERS, en: EN_SAMPLE_MEMBERS }[locale];
 
 /** What an organization holds, as an illustration; like the sites and members under it, the name stays a placeholder. */
 function OrgPreview() {

@@ -1,4 +1,4 @@
-import { intlLocale, locale, messages } from "../i18n/index.js";
+import { chinese, intlLocale, locale, messages } from "../i18n/index.js";
 
 const m = messages({
   "zh-TW": {
@@ -10,6 +10,16 @@ const m = messages({
     invalid_input: "內容有誤，請檢查後再試一次",
     failed: "發生錯誤，請再試一次",
     offline: "連不上伺服器，請檢查網路後再試一次",
+  },
+  "zh-CN": {
+    yesterday: "昨天",
+    justNow: "刚刚",
+    unauthenticated: "请先登录",
+    forbidden: "你没有权限执行此操作",
+    not_found: "找不到该内容，可能已被删除",
+    invalid_input: "内容有误，请检查后重试",
+    failed: "出错了，请重试",
+    offline: "无法连接服务器，请检查网络后重试",
   },
   en: {
     yesterday: "Yesterday",
@@ -46,12 +56,12 @@ export function formatMoney(value: number | null | undefined, currency: string):
 
 const compactFormat = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-/** Chart axes: 12,000 → "1.2 萬" or "12K", 100,000,000 → "1 億" or "100M". */
+/** Chart axes: 12,000 → "1.2 萬", "1.2 万" or "12K"; 100,000,000 → "1 億", "1 亿" or "100M". */
 export function formatCompact(value: number): string {
-  if (locale !== "zh-TW") return compactFormat.format(value);
+  if (!chinese) return compactFormat.format(value);
   const abs = Math.abs(value);
-  if (abs >= 1e8) return `${trim(value / 1e8)} 億`;
-  if (abs >= 1e4) return `${trim(value / 1e4)} 萬`;
+  if (abs >= 1e8) return `${trim(value / 1e8)} ${locale === "zh-TW" ? "億" : "亿"}`;
+  if (abs >= 1e4) return `${trim(value / 1e4)} ${locale === "zh-TW" ? "萬" : "万"}`;
   return numberFormat.format(value);
 }
 
@@ -65,7 +75,7 @@ function trim(value: number): string {
 }
 
 export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(intlLocale, { year: "numeric", month: locale === "zh-TW" ? "2-digit" : "short", day: "2-digit" });
+  return new Date(iso).toLocaleDateString(intlLocale, { year: "numeric", month: chinese ? "2-digit" : "short", day: "2-digit" });
 }
 
 /** "11/7" for a YYYY-MM-DD or ISO instant. */
@@ -74,16 +84,16 @@ export function formatShortDate(value: string): string {
   return year && month && day ? `${month}/${day}` : value;
 }
 
-const monthDayFormat = new Intl.DateTimeFormat(intlLocale, { month: locale === "zh-TW" ? "numeric" : "short", day: "numeric", timeZone: "UTC" });
+const monthDayFormat = new Intl.DateTimeFormat(intlLocale, { month: chinese ? "numeric" : "short", day: "numeric", timeZone: "UTC" });
 
 /** "10月9日" or "Oct 9" for a YYYY-MM-DD. */
 export function formatMonthDay(value: string): string {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
   if (!month || !day) return value;
-  return locale === "zh-TW" ? `${month}月${day}日` : monthDayFormat.format(Date.UTC(year ?? 2000, month - 1, day));
+  return chinese ? `${month}月${day}日` : monthDayFormat.format(Date.UTC(year ?? 2000, month - 1, day));
 }
 
-const relativeFormat = new Intl.RelativeTimeFormat(intlLocale, { numeric: "always", style: locale === "zh-TW" ? "long" : "short" });
+const relativeFormat = new Intl.RelativeTimeFormat(intlLocale, { numeric: "always", style: chinese ? "long" : "short" });
 
 /** "剛剛", "3 分鐘前" or "3 min. ago"; past a year, the date. */
 export function formatRelative(iso: string | number, now = Date.now()): string {
@@ -104,7 +114,7 @@ export function formatRelative(iso: string | number, now = Date.now()): string {
 }
 
 function relative(value: number, unit: Intl.RelativeTimeFormatUnit): string {
-  return locale === "zh-TW" ? relativeFormat.format(-value, unit).replace(/(\d)(?=[^\d\s])/, "$1 ") : relativeFormat.format(-value, unit);
+  return chinese ? relativeFormat.format(-value, unit).replace(/(\d)(?=[^\d\s])/, "$1 ") : relativeFormat.format(-value, unit);
 }
 
 const unitFormats = new Map<string, Intl.NumberFormat>();
@@ -112,10 +122,10 @@ const unitFormats = new Map<string, Intl.NumberFormat>();
 function unitAmount(value: number, unit: "second" | "minute" | "hour" | "day"): string {
   let format = unitFormats.get(unit);
   if (!format) {
-    format = new Intl.NumberFormat(intlLocale, { style: "unit", unit, unitDisplay: locale === "zh-TW" ? "long" : "short" });
+    format = new Intl.NumberFormat(intlLocale, { style: "unit", unit, unitDisplay: chinese ? "long" : "short" });
     unitFormats.set(unit, format);
   }
-  return locale === "zh-TW" ? format.format(value).replace(/(\d)(?=[^\d\s])/, "$1 ") : format.format(value);
+  return chinese ? format.format(value).replace(/(\d)(?=[^\d\s])/, "$1 ") : format.format(value);
 }
 
 /** A median step time: "6 分鐘" or "6 min", "3 小時", "2 天". */
@@ -153,12 +163,12 @@ export function errorMessage(error: unknown): string {
   if (error instanceof TypeError) return m("offline");
   const { code, issues } = error as { readonly code?: unknown; readonly issues?: unknown };
   const known = typeof code === "string" && PERSON_CODES.has(code) ? (code as "unauthenticated" | "forbidden" | "not_found" | "invalid_input") : undefined;
-  const readable = locale === "zh-TW" ? HAS_CJK.test(error.message) : known !== undefined && issues === undefined && !HAS_CJK.test(error.message) && error.message !== "";
+  const readable = chinese ? HAS_CJK.test(error.message) : known !== undefined && issues === undefined && !HAS_CJK.test(error.message) && error.message !== "";
   if (readable) return error.message.replace(/[。.]$/, "");
   return known ? m(known) : m("failed");
 }
 
 /** Items side by side: "A、B" or "A, B". */
 export function joinList(items: readonly string[]): string {
-  return items.join(locale === "zh-TW" ? "、" : ", ");
+  return items.join(chinese ? "、" : ", ");
 }

@@ -3,7 +3,7 @@ import { ChartHistogramIcon, FilterIcon, UserCircleIcon } from "@hugeicons/core-
 import type { DashboardSummary, ReportChart, SavedReport } from "../../../actions/reports.js";
 import type { DimensionName, Filter, MetricKey, QueryResult, Range, ReportDefinitionInput } from "../../../analytics/index.js";
 import type { IconData } from "../../components/icon.js";
-import { intlLocale, locale, messages, t } from "../../i18n/index.js";
+import { chinese, intlLocale, messages, t } from "../../i18n/index.js";
 import { parseSource, sourceName } from "../../lib/channels.js";
 import { countryName } from "../../lib/countries.js";
 import { formatMonthDay, formatPercent, formatRelative } from "../../lib/format.js";
@@ -29,6 +29,23 @@ const m = messages({
     lowest: "{metric}最低的{dimension}",
     justNow: "剛剛",
   },
+  "zh-CN": {
+    distribution: "数据分布",
+    sources: "来源分析",
+    funnels: "漏斗分析",
+    last14d: "近 14 天",
+    thisYear: "今年",
+    none: "（无）",
+    steps: "{n} 个步骤",
+    breakdown: "按{dimension}细分",
+    by: "按{dimension}",
+    conversion: "整体转化率",
+    property: "属性 {name}",
+    noData: "没有{dimension}数据",
+    highest: "{metric}最高的{dimension}",
+    lowest: "{metric}最低的{dimension}",
+    justNow: "刚刚",
+  },
   en: {
     distribution: "Breakdown",
     sources: "Sources",
@@ -48,7 +65,7 @@ const m = messages({
   },
 });
 
-const lower = (text: string) => (locale === "zh-TW" ? text : text.toLowerCase());
+const lower = (text: string) => (chinese ? text : text.toLowerCase());
 
 export type { DashboardSummary, SavedReport };
 

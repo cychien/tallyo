@@ -6,7 +6,7 @@ import { cx } from "../../lib/cx.js";
 import { errorMessage } from "../../lib/format.js";
 import { Icon } from "../icon.js";
 
-const m = messages({ "zh-TW": { hide: "隱藏密碼", show: "顯示密碼" }, en: { hide: "Hide password", show: "Show password" } });
+const m = messages({ "zh-TW": { hide: "隱藏密碼", show: "顯示密碼" }, "zh-CN": { hide: "隐藏密码", show: "显示密码" }, en: { hide: "Hide password", show: "Show password" } });
 
 const CONTROL =
   "flex min-w-0 items-center rounded-field bg-white py-px text-13.5 text-ink shadow-field transition-shadow focus-within:shadow-focus has-[input:autofill]:bg-brand-tint has-[:disabled]:bg-sunk has-[:disabled]:text-mute has-[[aria-invalid=true]]:shadow-[inset_0_0_0_1px_var(--color-danger)]";

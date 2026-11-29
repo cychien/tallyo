@@ -4,7 +4,7 @@ import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { channelColor } from "../../lib/channels.js";
 
-const m = messages({ "zh-TW": { soon: "即將推出" }, en: { soon: "Coming soon" } });
+const m = messages({ "zh-TW": { soon: "即將推出" }, "zh-CN": { soon: "即将推出" }, en: { soon: "Coming soon" } });
 
 export type BadgeTone = "neutral" | "green" | "brand" | "amber" | "red" | "outline";
 

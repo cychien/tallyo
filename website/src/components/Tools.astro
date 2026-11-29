@@ -1,9 +1,17 @@
 ---
 import { art } from "../lib/art";
 import linksSrc from "../assets/illustrations/links.webp";
-import { defineMessages, localeOf } from "../lib/i18n";
+import { defineMessages, type Locale, localeOf } from "../lib/i18n";
+import { demoMoney } from "./app-ui/demo-money";
 
 const links = await art(linksSrc, 220);
+const locale = localeOf(Astro);
+const SAMPLE: Readonly<Record<Locale, { readonly slugs: readonly [string, string]; readonly utm: { readonly source: string; readonly campaign: string } }>> = {
+  "zh-TW": { slugs: ["rui-fall", "deer-group"], utm: { source: "instagram", campaign: "winter_sale" } },
+  "zh-CN": { slugs: ["rui-fall", "deer-group"], utm: { source: "xiaohongshu", campaign: "double11" } },
+  en: { slugs: ["rui-fall", "fawn-edit"], utm: { source: "instagram", campaign: "winter_sale" } },
+};
+const sample = SAMPLE[locale];
 const t = defineMessages({
   "zh-TW": {
     kicker: "行銷工具",
@@ -26,18 +34,39 @@ const t = defineMessages({
     campaign: "活動",
     copyAndSave: "複製並儲存",
   },
+  "zh-CN": {
+    kicker: "营销工具",
+    title: "短链接生成器与 UTM 生成器",
+    body: "发给达人、广告投放、微信群和邮件订阅的每条链接，带回的访客和收入都会自动计入来源分析。",
+    links: "短链接生成器",
+    linksTitle: "每位达人、每个团购各一条短链接",
+    linksBody: "在 tallyo.link 创建短链接并附带二维码，用标签记下发给谁、对应哪个活动，订单和收入分开统计。",
+    owner: "合作方",
+    orders: "订单",
+    revenue: "收入",
+    owner1: "芮芮的日常",
+    owner2: "小鹿妈妈团购群",
+    utm: "UTM 生成器",
+    utmTitle: "全团队共用一套 UTM",
+    utmBody: "填写来源、媒介、活动时自动带出常用值，生成的链接直接保存。",
+    destination: "跳转地址",
+    source: "来源",
+    medium: "媒介",
+    campaign: "活动",
+    copyAndSave: "复制并保存",
+  },
   en: {
     kicker: "Marketing tools",
     title: "Short links and a UTM builder",
-    body: "Every link you hand to influencers, ads, LINE and your newsletter is built the same way, and the visitors and revenue it brings back land in your sources.",
+    body: "Every link you hand to influencers, ads, WhatsApp and your newsletter is built the same way, and the visitors and revenue it brings back land in your sources.",
     links: "Short links",
-    linksTitle: "One short link per influencer or group buy",
+    linksTitle: "One short link per influencer or partner",
     linksBody: "Create short links on tallyo.link with a QR code, tag who and which campaign each is for, and count their orders and revenue separately.",
     owner: "Partner",
     orders: "Orders",
     revenue: "Revenue",
     owner1: "Rui's Everyday",
-    owner2: "Fawn Mom Group Buy",
+    owner2: "The Fawn Edit",
     utm: "UTM builder",
     utmTitle: "One set of UTMs for the whole team",
     utmBody: "Fill in source, medium and campaign with the values you already use suggested, and every link you build is saved.",
@@ -47,7 +76,7 @@ const t = defineMessages({
     campaign: "Campaign",
     copyAndSave: "Copy and save",
   },
-}).in(localeOf(Astro));
+}).in(locale);
 ---
 
 <section class="blk" id="tools" data-section="tools">
@@ -55,15 +84,15 @@ const t = defineMessages({
 <div class="tools">
 <div class="bx links"><div><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></i>{t("links")}</span>
 <h3>{t("linksTitle")}</h3><p>{t("linksBody")}</p>
-<div class="minil"><div><span>{t("owner")}</span><span class="r">{t("orders")}</span><span class="r">{t("revenue")}</span></div><div><span>{t("owner1")}<small>tallyo.link/rui-fall</small></span><span class="r">96</span><span class="r m">NT$218,400</span></div><div><span>{t("owner2")}<small>tallyo.link/deer-group</small></span><span class="r">74</span><span class="r m">NT$126,300</span></div></div></div>
+<div class="minil"><div><span>{t("owner")}</span><span class="r">{t("orders")}</span><span class="r">{t("revenue")}</span></div><div><span>{t("owner1")}<small>tallyo.link/{sample.slugs[0]}</small></span><span class="r">96</span><span class="r m">{demoMoney(218_400, locale)}</span></div><div><span>{t("owner2")}<small>tallyo.link/{sample.slugs[1]}</small></span><span class="r">74</span><span class="r m">{demoMoney(126_300, locale)}</span></div></div></div>
 <div class="art"><img loading="lazy" decoding="async" src={links.src} srcset={links.srcset} alt=""></div></div>
 
 <div class="bx utm"><div><span class="k"><i><svg class="i" viewBox="0 0 24 24"><path d="M4 10.5v3a1 1 0 0 0 1 1h2l5 4V5.5l-5 4H5a1 1 0 0 0-1 1z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></i>{t("utm")}</span>
 <h3>{t("utmTitle")}</h3><p>{t("utmBody")}</p></div>
 <div class="form" aria-hidden="true">
 <label><span>{t("destination")}</span><b>/products/linen-apron</b></label>
-<div class="row"><label><span>{t("source")}</span><b>instagram</b></label><label><span>{t("medium")}</span><b>social</b></label><label><span>{t("campaign")}</span><b>winter_sale</b></label></div>
-<div class="out"><code>yourshop.com/products/linen-apron?<wbr><em>utm_source</em>=instagram&amp;<wbr><em>utm_medium</em>=social&amp;<wbr><em>utm_campaign</em>=winter_sale</code><span class="cta">{t("copyAndSave")}</span></div>
+<div class="row"><label><span>{t("source")}</span><b>{sample.utm.source}</b></label><label><span>{t("medium")}</span><b>social</b></label><label><span>{t("campaign")}</span><b>{sample.utm.campaign}</b></label></div>
+<div class="out"><code>yourshop.com/products/linen-apron?<wbr><em>utm_source</em>={sample.utm.source}&amp;<wbr><em>utm_medium</em>=social&amp;<wbr><em>utm_campaign</em>={sample.utm.campaign}</code><span class="cta">{t("copyAndSave")}</span></div>
 </div></div>
 </div>
 </section>

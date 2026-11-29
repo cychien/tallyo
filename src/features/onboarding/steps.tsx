@@ -5,6 +5,7 @@ import { cx } from "../../lib/cx.js";
 
 const m = messages({
   "zh-TW": { step: "第 {step} 步，共 {total} 步", help: "需要協助？", signOut: "登出" },
+  "zh-CN": { step: "第 {step} 步，共 {total} 步", help: "需要帮助？", signOut: "退出登录" },
   en: { step: "Step {step} of {total}", help: "Need help?", signOut: "Sign out" },
 });
 

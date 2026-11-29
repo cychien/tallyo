@@ -11,7 +11,7 @@ export const Route = createFileRoute("/privacy")({
 });
 
 function Privacy() {
-  return locale === "zh-TW" ? <PrivacyZhTW /> : <PrivacyEn />;
+  return { "zh-TW": <PrivacyZhTW />, "zh-CN": <PrivacyZhCN />, en: <PrivacyEn /> }[locale];
 }
 
 function PrivacyZhTW() {
@@ -126,6 +126,118 @@ function PrivacyZhTW() {
   );
 }
 
+function PrivacyZhCN() {
+  return (
+    <LegalPage
+      title="隐私政策"
+      intro={
+        <p>
+          Tallyo（以下简称“我们”）提供网站流量与收入分析服务。本政策说明我们如何收集、使用和保护两类数据：你使用 Tallyo 账号时的数据，以及你在网站上安装 Tallyo
+          跟踪代码后，我们代你处理的网站访客数据。使用 Tallyo 即表示你已阅读并同意本政策及我们的<Link to="/terms" className="text-brand underline decoration-brand-line underline-offset-2">服务条款</Link>。
+        </p>
+      }
+    >
+      <LegalSection title="一、两种角色">
+        <p>
+          对于<b>你的账号数据</b>，我们是数据控制者，依据本政策进行处理。对于<b>你网站访客的数据</b>，你是数据控制者，我们仅按照你的设置和指示代你处理，用于生成你的报表，不会用于其他用途，也不会跨网站关联或出售。
+        </p>
+      </LegalSection>
+
+      <LegalSection title="二、我们收集的账号数据">
+        <LegalList>
+          <li>注册信息：姓名、邮箱、密码（仅保存哈希值，我们无法看到原始密码）以及你上传的头像。</li>
+          <li>使用 Google 登录时，Google 提供的姓名、邮箱和头像。</li>
+          <li>你创建的内容：组织、网站、目标、漏斗、已保存的报表、成员与邀请、API 密钥（仅保存哈希值）。</li>
+          <li>登录会话：浏览器的 User-Agent，用于让你识别其他设备并将其退出登录。我们不会在会话中保存你的 IP 地址。</li>
+          <li>账单：订阅付款由 Polar 处理，我们只保存方案、订阅状态和用量，不保存信用卡号码。</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="三、我们代你处理的网站访客数据">
+        <p>你在网站上安装跟踪代码后，Tallyo 会处理以下数据：</p>
+        <LegalList>
+          <li>匿名访客 ID：首次访问时随机生成，存储在访客浏览器的 localStorage 中。如果你通过同域名代理并开启 cookie 选项，还会设置第一方 cookie（tly_id，最长 400 天）。</li>
+          <li>访问内容：页面网址、来源网站、UTM 参数、搜索关键词、事件名称以及你发送的事件属性。</li>
+          <li>收入：你发送的订单编号、金额和币种。</li>
+          <li>大致位置：由我们的网络服务提供商根据连接推断出的国家、地区和城市。</li>
+          <li>你通过 identify 发送的会员 ID。</li>
+        </LegalList>
+        <p>为了保护访客，我们采取以下措施：</p>
+        <LegalList>
+          <li>IP 地址仅在收到请求时用于推断大致位置、过滤机器人和你设置排除的 IP，<b>不会被存储</b>。</li>
+          <li>User-Agent 仅用于识别机器人和 App 内置浏览器（例如微信），不保存完整内容。</li>
+          <li>事件中的邮箱地址会在收集端先进行哈希处理并删除原文，我们不保存访客的邮箱地址。</li>
+          <li>你可以开启同意模式：在访客同意之前，跟踪代码只将数据保存在内存中，不写入浏览器。</li>
+        </LegalList>
+        <p>
+          依法告知访客并在必要时征得其同意，是网站运营者的责任。请在你网站的隐私政策中说明你使用 Tallyo 进行网站分析。
+        </p>
+      </LegalSection>
+
+      <LegalSection title="四、我们如何使用数据">
+        <LegalList>
+          <li>提供、维护和改进服务，包括生成报表、计算用量和计费。</li>
+          <li>发送与服务相关的通知，例如邀请、用量达到上限和账单提醒。</li>
+          <li>保护账号和服务安全，检测和防止滥用。</li>
+          <li>履行法律义务。</li>
+        </LegalList>
+        <p>我们不会出售你的数据，也不会利用你的数据或你访客的数据投放广告。</p>
+      </LegalSection>
+
+      <LegalSection title="五、协助我们提供服务的第三方服务提供商">
+        <p>我们仅将提供服务所必需的数据交给以下服务提供商处理，并要求其妥善保护：</p>
+        <LegalList>
+          <li>Cloudflare：网站托管、跟踪数据收集和邮件发送。</li>
+          <li>Amazon Web Services：分析数据库托管（新加坡区域）。</li>
+          <li>Neon：账号与设置数据库（新加坡区域）。</li>
+          <li>Polar：订阅付款与发票。</li>
+          <li>Google：当你选择使用 Google 登录时。</li>
+        </LegalList>
+        <p>因此，你的数据可能会在台湾以外的地区存储和处理。</p>
+      </LegalSection>
+
+      <LegalSection title="六、AI 助手">
+        <p>
+          Tallyo 的 AI 助手在你自己的电脑上运行，通过你关联的设备读取你有权查看的数据。我们的服务器不会将你的数据发送给第三方 AI 服务。你在助手中使用的 AI
+          服务，将依据该服务自身的条款和政策处理数据。
+        </p>
+      </LegalSection>
+
+      <LegalSection title="七、数据保留">
+        <LegalList>
+          <li>网站访客数据在所有方案（包括试用和 Free 方案）中均保留 25 个月，超过期限后自动删除。Free 方案的报表只显示最近 6 个月，更早的数据仍在保留期内。</li>
+          <li>试用结束或订阅取消后，组织将转为 Free 方案，数据按上述期限继续保留。扣款失败且持续 90 天既未恢复付费也未结束订阅的，组织、网站及所有访客数据将一并删除，删除前 7 天会发送邮件通知所有者。</li>
+          <li>删除网站或组织后，相关的访客数据也会一并删除。</li>
+          <li>账号数据在你使用服务期间保留。你要求删除账号后，我们会将其删除或去标识化，但依法必须保留的记录（例如交易记录）除外。</li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="八、你的权利">
+        <p>
+          依据台湾《个人资料保护法》，你可以查询、查阅、复制、补充或更正你的个人信息，要求停止收集、处理或利用，以及要求删除。大部分信息可以直接在设置页面中修改。其他请求请发送邮件至 <ContactEmail />
+          ，我们会在合理期限内回复。网站访客如需行使权利，请联系该网站的运营者，我们会协助运营者处理。
+        </p>
+      </LegalSection>
+
+      <LegalSection title="九、安全">
+        <p>
+          我们通过加密连接传输数据，密码和 API 密钥仅保存哈希值，并按组织隔离每位客户的数据。但网络传输无法保证绝对安全，如果发生影响你数据的安全事件，我们会依法通知你。
+        </p>
+      </LegalSection>
+
+      <LegalSection title="十、政策变更">
+        <p>我们可能会更新本政策。重大变更将在生效前通过邮件或服务内公告通知你；页面顶部的“最后更新”日期即为当前版本的日期。</p>
+      </LegalSection>
+
+      <LegalSection title="十一、联系我们">
+        <p>
+          如对本政策有任何疑问，请发送邮件至 <ContactEmail />。
+        </p>
+      </LegalSection>
+    </LegalPage>
+  );
+}
+
 function PrivacyEn() {
   return (
     <LegalPage
@@ -172,7 +284,7 @@ function PrivacyEn() {
           <li>
             Use IP addresses only at the moment a request arrives, to derive approximate location and filter bots and IPs you exclude. <b>IP addresses are never stored.</b>
           </li>
-          <li>Use the User-Agent only to recognize bots and in-app browsers (such as LINE), without storing it in full.</li>
+          <li>Use the User-Agent only to recognize bots and in-app browsers (such as Instagram or Facebook), without storing it in full.</li>
           <li>Hash emails found in events at the collector and drop the original; we never store visitors&rsquo; emails.</li>
           <li>Offer a consent mode: until a visitor consents, the snippet keeps data in memory only and writes nothing to the browser.</li>
         </LegalList>

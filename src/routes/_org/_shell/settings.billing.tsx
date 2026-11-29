@@ -11,6 +11,7 @@ import { useCurrentOrg } from "../../../lib/active-org.js";
 
 const m = messages({
   "zh-TW": { title: "方案與帳單", description: "{org}的訂閱與用量。只有擁有者可以訂閱或變更方案。" },
+  "zh-CN": { title: "方案与账单", description: "{org}的订阅与用量。只有所有者可以订阅或变更方案。" },
   en: { title: "Plan & billing", description: "{org}'s subscription and usage. Only owners can subscribe or change plans." },
 });
 

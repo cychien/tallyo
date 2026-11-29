@@ -30,6 +30,17 @@ const m = messages({
     once: "下面這行整個網站只要放一次；放過了就只要貼上面的 div",
     adminOnly: "只有管理員可以嵌入元件，因為它會公開網站的數字。",
   },
+  "zh-CN": {
+    title: "嵌入{name}",
+    light: "浅色网站",
+    dark: "深色网站",
+    preview: "预览",
+    copy: "复制代码",
+    copied: "已复制代码",
+    copiedHint: "粘贴到网站上想展示的位置即可。",
+    once: "下面这行代码整个网站只需放一次；放过之后只需粘贴上面的 div",
+    adminOnly: "只有管理员可以嵌入组件，因为组件会公开网站的数据。",
+  },
   en: {
     title: "Embed {name}",
     light: "Light site",

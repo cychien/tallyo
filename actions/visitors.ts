@@ -25,6 +25,7 @@ import { analyticsDeps } from "./snapshots.js";
 
 const errors = defineMessages({
   "zh-TW": { notFound: "找不到這位訪客。" },
+  "zh-CN": { notFound: "找不到这位访客。" },
   en: { notFound: "This visitor wasn't found." },
 });
 

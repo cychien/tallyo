@@ -81,6 +81,7 @@ export const en: Readonly<Record<keyof typeof zhTW, Message>> = {
   "filters.none": "No filters",
   "goal.conversions": "{name}",
   "goal.rate": "{name} conversion rate",
+  "field.email": "Email",
   "role.owner": "Owner",
   "role.admin": "Admin",
   "role.viewer": "Viewer",

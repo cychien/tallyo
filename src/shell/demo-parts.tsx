@@ -10,6 +10,7 @@ import { cx } from "../lib/cx.js";
 
 const m = messages({
   "zh-TW": { ask: "問 Tallyo", title: "這是 Demo 資料", body: "數字是模擬的，會持續更新。可以隨意瀏覽，但不能修改。", trial: "免費開始使用" },
+  "zh-CN": { ask: "问 Tallyo", title: "这是 Demo 数据", body: "数据为模拟生成，会持续更新。可以随意浏览，但无法修改。", trial: "免费开始使用" },
   en: { ask: "Ask Tallyo", title: "This is demo data", body: "The numbers are simulated and keep updating. Look around freely; nothing can be changed.", trial: "Start for free" },
 });
 

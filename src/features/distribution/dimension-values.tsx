@@ -7,7 +7,7 @@ import { messages } from "../../i18n/index.js";
 import { ClientIcon, clientValueText, isClientDimension } from "../../lib/clients.js";
 import { countryName, flagEmoji } from "../../lib/countries.js";
 
-const m = messages({ "zh-TW": { unknown: "未知", none: "(無)" }, en: { unknown: "Unknown", none: "(none)" } });
+const m = messages({ "zh-TW": { unknown: "未知", none: "(無)" }, "zh-CN": { unknown: "未知", none: "（无）" }, en: { unknown: "Unknown", none: "(none)" } });
 
 function Flag({ code }: { readonly code: string }) {
   const flag = flagEmoji(code);

@@ -27,6 +27,12 @@ const errors = defineMessages({
     polarScope: "這組 token 少了權限。請在 Polar 重新建立，勾選 webhooks:write 和 organizations:read。",
     teachableInvalid: "Teachable 不認得這組 API key，或學校的方案不含 API（需要 Growth 以上）。",
   },
+  "zh-CN": {
+    unavailable: "当前环境尚未设置应用密钥，无法接入支付。",
+    polarInvalid: "Polar 无法识别这个 token，可能粘贴有误、已过期或已撤销。",
+    polarScope: "这个 token 缺少权限。请在 Polar 重新创建，并勾选 webhooks:write 和 organizations:read。",
+    teachableInvalid: "Teachable 无法识别这个 API key，或学校的方案不包含 API（需要 Growth 及以上）。",
+  },
   en: {
     unavailable: "The app secret isn't set here, so payments can't be connected.",
     polarInvalid: "Polar doesn't recognize this token. It may be mistyped, expired or revoked.",

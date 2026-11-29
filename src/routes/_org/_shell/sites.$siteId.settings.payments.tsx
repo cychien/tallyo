@@ -7,6 +7,7 @@ import { AiPromptSection, PolarSection, TeachableSection } from "../../../featur
 
 const m = messages({
   "zh-TW": { title: "購買追蹤", description: "不同平台、金流的購買追蹤方式。", payments: "金流", platforms: "平台", selfBuilt: "自架" },
+  "zh-CN": { title: "购买跟踪", description: "不同平台、支付服务的购买跟踪方式。", payments: "支付", platforms: "平台", selfBuilt: "自建" },
   en: { title: "Purchase tracking", description: "How to track purchases on each platform and payment provider.", payments: "Payment providers", platforms: "Platforms", selfBuilt: "Self-built" },
 });
 

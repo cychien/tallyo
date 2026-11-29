@@ -7,6 +7,7 @@ import { formatRelative } from "../../../lib/format.js";
 
 const m = messages({
   "zh-TW": { none: "還沒收到事件", live: "{ago}收到事件", last: "{ago}收到最後一筆事件" },
+  "zh-CN": { none: "尚未收到事件", live: "{ago}收到事件", last: "{ago}收到最近一条事件" },
   en: { none: "No events yet", live: "Event received {ago}", last: "Last event received {ago}" },
 });
 

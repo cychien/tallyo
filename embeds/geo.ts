@@ -89,26 +89,26 @@ export const COUNTRY_CENTROIDS: Readonly<Record<string, readonly [number, number
 };
 
 /** Taiwan's cities as ClickHouse names them, with their Chinese name and [lon, lat]. */
-export const TAIWAN_CITIES: Readonly<Record<string, { readonly zh: string; readonly at: readonly [number, number] }>> = {
-  Taipei: { zh: "台北", at: [121.56, 25.04] },
-  "New Taipei": { zh: "新北", at: [121.46, 25.01] },
-  Keelung: { zh: "基隆", at: [121.74, 25.13] },
-  Taoyuan: { zh: "桃園", at: [121.3, 24.99] },
-  Hsinchu: { zh: "新竹", at: [120.97, 24.8] },
-  Zhubei: { zh: "竹北", at: [121.0, 24.84] },
-  Miaoli: { zh: "苗栗", at: [120.82, 24.56] },
-  Taichung: { zh: "台中", at: [120.68, 24.15] },
-  Changhua: { zh: "彰化", at: [120.54, 24.08] },
-  Nantou: { zh: "南投", at: [120.68, 23.91] },
-  Douliu: { zh: "斗六", at: [120.54, 23.71] },
-  Chiayi: { zh: "嘉義", at: [120.45, 23.48] },
-  Tainan: { zh: "台南", at: [120.2, 22.99] },
-  Kaohsiung: { zh: "高雄", at: [120.31, 22.63] },
-  Pingtung: { zh: "屏東", at: [120.49, 22.67] },
-  Yilan: { zh: "宜蘭", at: [121.75, 24.75] },
-  Hualien: { zh: "花蓮", at: [121.6, 23.98] },
-  Taitung: { zh: "台東", at: [121.15, 22.76] },
-  Magong: { zh: "澎湖", at: [119.58, 23.57] },
+export const TAIWAN_CITIES: Readonly<Record<string, { readonly zh: string; readonly zhHans: string; readonly at: readonly [number, number] }>> = {
+  Taipei: { zh: "台北", zhHans: "台北", at: [121.56, 25.04] },
+  "New Taipei": { zh: "新北", zhHans: "新北", at: [121.46, 25.01] },
+  Keelung: { zh: "基隆", zhHans: "基隆", at: [121.74, 25.13] },
+  Taoyuan: { zh: "桃園", zhHans: "桃园", at: [121.3, 24.99] },
+  Hsinchu: { zh: "新竹", zhHans: "新竹", at: [120.97, 24.8] },
+  Zhubei: { zh: "竹北", zhHans: "竹北", at: [121.0, 24.84] },
+  Miaoli: { zh: "苗栗", zhHans: "苗栗", at: [120.82, 24.56] },
+  Taichung: { zh: "台中", zhHans: "台中", at: [120.68, 24.15] },
+  Changhua: { zh: "彰化", zhHans: "彰化", at: [120.54, 24.08] },
+  Nantou: { zh: "南投", zhHans: "南投", at: [120.68, 23.91] },
+  Douliu: { zh: "斗六", zhHans: "斗六", at: [120.54, 23.71] },
+  Chiayi: { zh: "嘉義", zhHans: "嘉义", at: [120.45, 23.48] },
+  Tainan: { zh: "台南", zhHans: "台南", at: [120.2, 22.99] },
+  Kaohsiung: { zh: "高雄", zhHans: "高雄", at: [120.31, 22.63] },
+  Pingtung: { zh: "屏東", zhHans: "屏东", at: [120.49, 22.67] },
+  Yilan: { zh: "宜蘭", zhHans: "宜兰", at: [121.75, 24.75] },
+  Hualien: { zh: "花蓮", zhHans: "花莲", at: [121.6, 23.98] },
+  Taitung: { zh: "台東", zhHans: "台东", at: [121.15, 22.76] },
+  Magong: { zh: "澎湖", zhHans: "澎湖", at: [119.58, 23.57] },
 };
 
 /** Taiwan's outline in a 100x160 box, north up, for the Taiwan-only map. */

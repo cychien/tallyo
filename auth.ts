@@ -199,6 +199,18 @@ const mails = defineMessages({
     codeBody: "輸入這組驗證碼，確認是你本人在登入 {email}：",
     codeIgnore: "驗證碼 10 分鐘內有效。如果不是你本人在登入 Tallyo，可以忽略這封信。",
   },
+  "zh-CN": {
+    resetSubject: "重置你的 Tallyo 密码",
+    resetPreview: "链接 1 小时内有效。",
+    resetBody: "有人请求重置 {email} 在 Tallyo 的密码。点击下方按钮设置新密码，链接 1 小时内有效。",
+    resetButton: "设置新密码",
+    resetIgnore: "如果这不是你本人的操作，可以忽略这封邮件，你的密码不会改变。",
+    codeSubject: "你的 Tallyo 验证码：{code}",
+    codePreview: "10 分钟内有效。",
+    codeHeading: "你的 Tallyo 验证码",
+    codeBody: "输入以下验证码，确认是你本人在登录 {email}：",
+    codeIgnore: "验证码 10 分钟内有效。如果不是你本人在登录 Tallyo，可以忽略这封邮件。",
+  },
   en: {
     resetSubject: "Reset your Tallyo password",
     resetPreview: "The link is valid for 1 hour.",

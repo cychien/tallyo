@@ -42,8 +42,8 @@ export const PLAN_CARDS: readonly PlanCard[] = (["free", ...PAID_PLAN_IDS] as co
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-/** 30,000 reads 3 萬 or 30K; 2,000,000 reads 200 萬 or 2M. */
+/** 30,000 reads 3 萬, 3 万 or 30K; 2,000,000 reads 200 萬, 200 万 or 2M. */
 export function eventsLabel(events: number, locale: Locale): string {
-  if (locale !== "zh-TW") return compact.format(events);
-  return events >= 10_000 ? `${(events / 10_000).toLocaleString("zh-TW")} 萬` : events.toLocaleString("zh-TW");
+  if (locale === "en") return compact.format(events);
+  return events >= 10_000 ? `${(events / 10_000).toLocaleString(locale)} ${locale === "zh-TW" ? "萬" : "万"}` : events.toLocaleString(locale);
 }

@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, HTML_LANG, type Locale } from "../i18n/index.js";
+import { DEFAULT_LOCALE, HTML_LANG, isChinese, type Locale } from "../i18n/index.js";
 
 /**
  * Every email Tallyo sends, as content: a heading and blocks, rendered once to HTML (D-style: white,
@@ -52,7 +52,7 @@ export function renderEmail(email: Email, origin: string): RenderedEmail {
 }
 
 function renderText(email: Email, origin: string): string {
-  const colon = (email.locale ?? DEFAULT_LOCALE) === "zh-TW" ? "：" : ": ";
+  const colon = isChinese(email.locale ?? DEFAULT_LOCALE) ? "：" : ": ";
   const blocks = email.blocks.map((block) => {
     if ("paragraph" in block) return plain(block.paragraph);
     if ("code" in block) return block.code;
@@ -70,7 +70,12 @@ function plain(runs: readonly Run[]): string {
   return runs.map((run) => (typeof run === "string" ? run : run.bold)).join("");
 }
 
-const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang TC','Noto Sans TC','Microsoft JhengHei',Helvetica,Arial,sans-serif`;
+const CJK_FONTS: Readonly<Record<Locale, string>> = {
+  "zh-TW": "'PingFang TC','Noto Sans TC','Microsoft JhengHei'",
+  "zh-CN": "'PingFang SC','Noto Sans SC','Microsoft YaHei'",
+  en: "'PingFang TC','Noto Sans TC','Microsoft JhengHei'",
+};
+const font = (locale: Locale) => `-apple-system,BlinkMacSystemFont,'Segoe UI',${CJK_FONTS[locale]},Helvetica,Arial,sans-serif`;
 const MONO = `'SF Mono',ui-monospace,Menlo,Consolas,monospace`;
 const INK = "#171717";
 const BODY = "#262626";
@@ -98,7 +103,7 @@ function renderHtml(email: Email, origin: string): string {
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${escape(email.preview)}${"&#8199;&#65279;&#847;".repeat(40)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff">
 <tr><td align="center" style="padding:40px 20px 48px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;font-family:${FONT};font-size:15px;line-height:1.7;color:${BODY}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;font-family:${font(email.locale ?? DEFAULT_LOCALE)};font-size:15px;line-height:1.7;color:${BODY}">
 <tr><td><img src="${escape(origin)}/brand/mark-192.png" width="32" height="32" alt="Tallyo" style="display:block;border:0;outline:none"></td></tr>
 <tr><td style="padding-top:40px;font-size:17px;line-height:1.5;font-weight:700;color:${INK}">${escape(email.heading)}</td></tr>
 ${rows}

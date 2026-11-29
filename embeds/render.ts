@@ -7,7 +7,11 @@ import type { FeedItem, WidgetPayload } from "./types.js";
  * the page behind the widget (`theme`), and the language from the reader (`locale`).
  */
 
-export type WidgetLocale = "zh-TW" | "en";
+export type WidgetLocale = "zh-TW" | "zh-CN" | "en";
+
+const INTL: Readonly<Record<WidgetLocale, string>> = { "zh-TW": "zh-TW", "zh-CN": "zh-CN", en: "en-US" };
+const REGION_NAMES: Readonly<Record<WidgetLocale, string>> = { "zh-TW": "zh-Hant-TW", "zh-CN": "zh-Hans-CN", en: "en" };
+const LANG: Readonly<Record<WidgetLocale, string>> = { "zh-TW": "zh-Hant", "zh-CN": "zh-Hans", en: "en" };
 
 export interface RenderOptions {
   readonly locale: WidgetLocale;
@@ -76,6 +80,69 @@ const TEXT = {
     peakWeek: "最熱的一週：{date}",
     less: "少",
     more: "多",
+    browsingNow: "名訪客正在逛",
+    lead1y: "過去一年，有",
+    leadYear: "今年，有",
+    lead26w: "過去 26 週，有",
+  },
+  "zh-CN": {
+    online: "{n} 人正在看这个网站",
+    last30m: "过去 30 分钟",
+    last24h: "过去 24 小时",
+    views: "次浏览",
+    visitors: "位访客",
+    mapToday: "今天的访客来自 {n} 个国家",
+    map7d: "近 7 天的访客来自 {n} 个国家",
+    map30d: "近 30 天的访客来自 {n} 个国家",
+    taiwanToday: "今天的访客在",
+    taiwan7d: "近 7 天的访客在",
+    taiwan30d: "近 30 天的访客在",
+    range7d: "近 7 天",
+    range30d: "近 30 天",
+    range90d: "近 90 天",
+    rangeYear: "今年",
+    metricVisitors: "访客",
+    metricOrders: "订单",
+    metricRevenue: "收入",
+    metricConversion: "转化率",
+    metricPageviews: "浏览量",
+    feedTitle: "刚刚发生",
+    feedPurchase: "{city}的顾客买了 {product}",
+    feedPurchaseNoProduct: "{city}的顾客下了一笔订单",
+    feedTotal: "过去 24 小时有 {n} 人买了这个",
+    feedGoal: "{city}的访客完成了 {goal}",
+    feedPageview: "{city}的访客正在看 {path}",
+    feedPageviewTitle: "{city}的访客正在看 {title}",
+    someone: "有顾客",
+    someoneVisitor: "有访客",
+    justNow: "刚刚",
+    minutesAgo: "{n} 分钟前",
+    hoursAgo: "{n} 小时前",
+    daysAgo: "{n} 天前",
+    feedEmpty: "还没有新的动态",
+    noData: "该时间段内还没有数据",
+    noDataHint: "网站有人访问后，这里就会显示数据",
+    summaryVisitors: "人来过这个网站",
+    summaryPageviews: "次浏览",
+    summaryOrders: "笔订单",
+    topCity: "最多人来",
+    topSource: "增长最快",
+    topHour: "高峰时段",
+    topPage: "浏览最多",
+    hourValue: "{h} 点",
+    heatYear: "过去一年，{site}有 {n} 次{metric}",
+    heatThisYear: "今年，{site}有 {n} 次{metric}",
+    heat26w: "过去 26 周，{site}有 {n} 次{metric}",
+    heatVisits: "访问",
+    heatVisitors: "访客",
+    heatOrders: "订单",
+    peakWeek: "最热的一周：{date}",
+    less: "少",
+    more: "多",
+    browsingNow: "位访客正在浏览",
+    lead1y: "过去一年，有",
+    leadYear: "今年，有",
+    lead26w: "过去 26 周，有",
   },
   en: {
     online: "{n} people are viewing this site",
@@ -131,6 +198,10 @@ const TEXT = {
     peakWeek: "Busiest week: {date}",
     less: "Less",
     more: "More",
+    browsingNow: "visitors browsing now",
+    lead1y: "In the past year",
+    leadYear: "This year",
+    lead26w: "In 26 weeks",
   },
 } as const;
 
@@ -147,12 +218,12 @@ export function escapeHtml(value: string): string {
 }
 
 export function number(locale: WidgetLocale, value: number): string {
-  return new Intl.NumberFormat(locale === "zh-TW" ? "zh-TW" : "en-US").format(Math.round(value));
+  return new Intl.NumberFormat(INTL[locale]).format(Math.round(value));
 }
 
 export function compactMoney(locale: WidgetLocale, value: number, currency: string): string {
   try {
-    return new Intl.NumberFormat(locale === "zh-TW" ? "zh-TW" : "en-US", { style: "currency", currency, notation: value >= 100_000 ? "compact" : "standard", maximumFractionDigits: value >= 100_000 ? 1 : 0 }).format(value);
+    return new Intl.NumberFormat(INTL[locale], { style: "currency", currency, notation: value >= 100_000 ? "compact" : "standard", maximumFractionDigits: value >= 100_000 ? 1 : 0 }).format(value);
   } catch {
     return number(locale, value);
   }
@@ -162,21 +233,23 @@ export function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
 }
 
-const SHORT_COUNTRY: Readonly<Record<WidgetLocale, Readonly<Record<string, string>>>> = { "zh-TW": { HK: "香港", MO: "澳門", TW: "台灣" }, en: { HK: "Hong Kong", MO: "Macao", TW: "Taiwan" } };
+const SHORT_COUNTRY: Readonly<Record<WidgetLocale, Readonly<Record<string, string>>>> = { "zh-TW": { HK: "香港", MO: "澳門", TW: "台灣" }, "zh-CN": { HK: "香港", MO: "澳门", TW: "台湾" }, en: { HK: "Hong Kong", MO: "Macao", TW: "Taiwan" } };
 
 export function countryLabel(locale: WidgetLocale, code: string): string {
   const upper = code.toUpperCase();
   const short = SHORT_COUNTRY[locale][upper];
   if (short) return short;
   try {
-    return new Intl.DisplayNames([locale === "zh-TW" ? "zh-Hant-TW" : "en"], { type: "region" }).of(upper) ?? code;
+    return new Intl.DisplayNames([REGION_NAMES[locale]], { type: "region" }).of(upper) ?? code;
   } catch {
     return code;
   }
 }
 
 export function cityLabel(locale: WidgetLocale, city: string): string {
-  return locale === "zh-TW" ? (TAIWAN_CITIES[city]?.zh ?? city) : city;
+  const known = TAIWAN_CITIES[city];
+  if (!known || locale === "en") return city;
+  return locale === "zh-TW" ? known.zh : known.zhHans;
 }
 
 export function ago(locale: WidgetLocale, at: string, now: Date): string {
@@ -226,7 +299,7 @@ export function isEmptyPayload(payload: WidgetPayload): boolean {
 export function renderWidget(payload: WidgetPayload, options: RenderOptions): string {
   const body = renderBody(payload, { ...options, marked: payload.mark !== false });
   if (body === "") return "";
-  return `<div class="tly ${options.theme}${options.bare ? " bare" : ""}" style="--accent:${escapeHtml(payload.accent)}">${body}</div>`;
+  return `<div class="tly ${options.theme}${options.bare ? " bare" : ""}" lang="${LANG[options.locale]}" style="--accent:${escapeHtml(payload.accent)}">${body}</div>`;
 }
 
 function renderBody(payload: WidgetPayload, options: Drawing): string {
@@ -406,7 +479,7 @@ function feedRow(item: FeedItem, showCity: boolean, site: WidgetPayload["site"],
  */
 function withWho(sentence: string, who: string, hasCity: boolean, locale: WidgetLocale): string {
   if (hasCity) return sentence.replace("\u0000", who);
-  if (locale === "zh-TW") return sentence.replace(/^\u0000的(顧客|訪客)/, who);
+  if (locale !== "en") return sentence.replace(/^\u0000的(顧客|訪客|顾客|访客)/, who);
   return sentence.replace(/^Someone in \u0000/, who);
 }
 
@@ -489,13 +562,13 @@ export function heatLevels(days: readonly number[]): (value: number) => number {
 
 export function formatDay(locale: WidgetLocale, date: string): string {
   const [, month, day] = date.split("-").map(Number);
-  return locale === "zh-TW" ? `${month} 月 ${day} 日` : new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return locale !== "en" ? `${month} 月 ${day} 日` : new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 /** The widget styles, for the shadow root. `--accent` comes from the payload; `.dark` follows the page. */
 export const WIDGET_CSS = `
 :host{all:initial;display:block}
-.tly{--bg:#fff;--ink:#1c1b19;--ink2:#3a3833;--mute:#5f5c55;--faint:#8c8981;--line:#eceae5;--well:#eeece7;--shadow:0 0 0 1px rgba(28,27,25,.08),0 6px 18px -8px rgba(28,27,25,.16);--acc:var(--accent);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.tly{--bg:#fff;--ink:#1c1b19;--ink2:#3a3833;--mute:#5f5c55;--faint:#8c8981;--line:#eceae5;--well:#eeece7;--shadow:0 0 0 1px rgba(28,27,25,.08),0 6px 18px -8px rgba(28,27,25,.16);--acc:var(--accent);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}.tly:lang(zh-Hans){font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif}
 .tly.dark{--bg:#25272b;--ink:#f4f2ee;--ink2:#e4e1da;--mute:#c2bfb7;--faint:#9a978f;--line:#393b40;--well:#34363b;--shadow:0 0 0 1px rgba(255,255,255,.08),0 6px 18px -8px rgba(0,0,0,.5);--acc:color-mix(in srgb,var(--accent) 62%,#fff)}
 .tly *{box-sizing:border-box}
 .card{background:var(--bg);border-radius:12px;box-shadow:var(--shadow);padding:14px 16px 12px;max-width:100%}

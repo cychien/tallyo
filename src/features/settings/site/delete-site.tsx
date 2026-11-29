@@ -21,6 +21,15 @@ const m = messages({
     confirmBody: "{domain} 會在一分鐘內停止收集，目標、已存報表與所有資料一併刪除，無法復原。",
     confirm: "永久刪除網站",
   },
+  "zh-CN": {
+    title: "删除网站",
+    body: "一分钟内停止采集，该网站的目标、已保存报表与所有数据将一并删除，且无法恢复。",
+    ownersOnly: "只有所有者可以删除",
+    delete: "删除{name}",
+    confirmTitle: "删除{name}？",
+    confirmBody: "{domain} 将在一分钟内停止采集，目标、已保存报表与所有数据将一并删除，且无法恢复。",
+    confirm: "永久删除网站",
+  },
   en: {
     title: "Delete site",
     body: "Collection stops within a minute, and this site's goals, saved reports and all its data are deleted. This can't be undone.",

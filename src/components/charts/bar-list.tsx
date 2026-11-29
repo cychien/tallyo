@@ -5,7 +5,7 @@ import { cx } from "../../lib/cx.js";
 import { Skeleton } from "../ui/feedback.js";
 import { useHoverTip } from "./hover-tip.js";
 
-const m = messages({ "zh-TW": { empty: "這段期間沒有資料" }, en: { empty: "No data for this period" } });
+const m = messages({ "zh-TW": { empty: "這段期間沒有資料" }, "zh-CN": { empty: "该时间段内没有数据" }, en: { empty: "No data for this period" } });
 
 export interface BarListRow {
   readonly key: string;

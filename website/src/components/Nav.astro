@@ -2,14 +2,14 @@
 import mark from "../../../src/assets/brand/mark.webp";
 import wordmark from "../../../src/assets/brand/wordmark.svg";
 import { linksFor, type PageLink } from "../lib/links";
-import { HTML_LANG, LOCALES } from "../../../i18n/index.js";
+import { HTML_LANG, LOCALE_NAMES, LOCALES } from "../../../i18n/index.js";
 import { defineMessages, localeOf, translatedPath } from "../lib/i18n";
 
 const locale = localeOf(Astro);
 const links = linksFor(locale);
-const LOCALE_NAMES = { "zh-TW": "繁體中文", en: "English" } as const;
 const t = defineMessages({
   "zh-TW": { home: "Tallyo 首頁", main: "主要", signIn: "登入", trial: "免費開始使用", language: "語言 · Language", menu: "選單" },
+  "zh-CN": { home: "Tallyo 首页", main: "主导航", signIn: "登录", trial: "免费开始使用", language: "语言 · Language", menu: "菜单" },
   en: { home: "Tallyo home", main: "Main", signIn: "Sign in", trial: "Start for free", language: "Language · 語言", menu: "Menu" },
 }).in(locale);
 const here = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;

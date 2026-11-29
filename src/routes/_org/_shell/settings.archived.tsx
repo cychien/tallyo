@@ -8,6 +8,7 @@ import { useCurrentOrg } from "../../../lib/active-org.js";
 
 const m = messages({
   "zh-TW": { title: "已封存的網站", description: "{org}封存的網站。期限內的數據資料仍會保留。" },
+  "zh-CN": { title: "已归档的网站", description: "{org}归档的网站。数据在保留期内不会删除。" },
   en: { title: "Archived sites", description: "Sites {org} archived. Their data is kept for the retention period." },
 });
 

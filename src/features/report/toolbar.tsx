@@ -11,7 +11,7 @@ import { Calendar } from "../../components/ui/calendar.js";
 import { Popover, PopoverClose } from "../../components/ui/overlay.js";
 import { Select } from "../../components/ui/select.js";
 import { sourceText } from "../../components/ui/source-label.js";
-import { locale, messages, t } from "../../i18n/index.js";
+import { chinese, messages, t } from "../../i18n/index.js";
 import { clientValueText, isClientDimension } from "../../lib/clients.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
@@ -39,6 +39,26 @@ const m = messages({
     blank: "(空白)",
     cancel: "取消",
     add: "加入篩選",
+  },
+  "zh-CN": {
+    range: "期间",
+    custom: "自定义",
+    pickDates: "选择开始和结束日期",
+    limited: "{plan} 方案可查看最近 {months} 个月的数据。",
+    seeAll: "升级查看完整历史",
+    apply: "应用",
+    property: "属性 {name}",
+    removeFilter: "移除筛选 {filter}",
+    addFilter: "添加筛选",
+    filter: "筛选",
+    dimension: "维度",
+    op: "条件",
+    regexPlaceholder: "例如 ^/products/",
+    valuePlaceholder: "输入或选择一个值",
+    anyTraffic: "{what}的流量",
+    blank: "（空白）",
+    cancel: "取消",
+    add: "加入筛选",
   },
   en: {
     range: "Period",
@@ -338,7 +358,7 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
             }}
             className="-mx-1 flex h-[30px] items-center gap-2 rounded-[7px] px-2 text-left text-13 font-medium text-brand-ink hover:bg-well"
           >
-            {m("anyTraffic", { what: locale === "zh-TW" ? ANY_LINK_VALUE[linkDimension] : ANY_LINK_VALUE[linkDimension].toLowerCase() })}
+            {m("anyTraffic", { what: chinese ? ANY_LINK_VALUE[linkDimension] : ANY_LINK_VALUE[linkDimension].toLowerCase() })}
           </button>
         ) : null}
         {op !== "regex" && (suggestions.data?.length ?? 0) > 0 ? (

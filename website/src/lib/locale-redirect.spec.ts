@@ -17,6 +17,12 @@ describe("the home page's language", () => {
     expect(home({ "accept-language": "en", cookie: "tallyo_locale=zh-TW" })?.headers.get("location")).toBe("/zh-tw/?ref=x");
   });
 
+  it("sends Simplified Chinese readers, and those who chose it, to /zh-cn/", () => {
+    expect(home({ "accept-language": "zh-CN,zh;q=0.9" })?.headers.get("location")).toBe("/zh-cn/?ref=x");
+    expect(home({ "accept-language": "zh-HK" })?.headers.get("location")).toBe("/zh-tw/?ref=x");
+    expect(home({ "accept-language": "zh-TW", cookie: "tallyo_locale=zh-CN" })?.headers.get("location")).toBe("/zh-cn/?ref=x");
+  });
+
   it("keeps a Chinese browser on English once English was chosen", () => {
     expect(home({ "accept-language": "zh-TW", cookie: "tallyo_locale=en" })).toBeNull();
   });
@@ -39,11 +45,16 @@ describe("old /en addresses", () => {
 });
 
 describe("paths per language", () => {
-  it("puts English at the root and Chinese under /zh-tw", () => {
+  it("puts English at the root and Chinese under /zh-tw and /zh-cn", () => {
     expect(localePath("/#pricing", "en")).toBe("/#pricing");
     expect(localePath("/#pricing", "zh-TW")).toBe("/zh-tw/#pricing");
     expect(translatedPath("/zh-tw/features/trends", "en")).toBe("/features/trends");
     expect(translatedPath("/features/trends", "zh-TW")).toBe("/zh-tw/features/trends");
     expect(translatedPath("/zh-tw", "en")).toBe("/");
+    expect(localePath("/pricing/", "zh-CN")).toBe("/zh-cn/pricing/");
+    expect(translatedPath("/zh-tw/blog/x/", "zh-CN")).toBe("/zh-cn/blog/x/");
+    expect(translatedPath("/zh-cn/features/", "zh-TW")).toBe("/zh-tw/features/");
+    expect(translatedPath("/zh-cn", "en")).toBe("/");
+    expect(translatedPath("/zh-cnx", "en")).toBe("/zh-cnx");
   });
 });

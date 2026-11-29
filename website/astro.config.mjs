@@ -5,7 +5,7 @@ import { defineConfig } from "astro/config";
 import { loadEnv } from "vite";
 
 import { handleDemoApi, isDemoApi } from "./src/lib/demo-proxy";
-import { CHINESE_PREFIX } from "./src/lib/i18n";
+import { LOCALE_PREFIXES } from "./src/lib/i18n";
 import { homeRedirect, legacyEnglishRedirect } from "./src/lib/locale-redirect";
 
 const env = loadEnv(process.env.NODE_ENV ?? "development", process.cwd(), "");
@@ -44,23 +44,25 @@ const edge = {
 
 /**
  * Cloudflare answers a missing page with the nearest 404.html (wrangler.jsonc not_found_handling), but Astro
- * writes only the root's as 404.html and the Chinese one as zh-tw/404/index.html.
+ * writes only the root's as 404.html and the Chinese ones as zh-tw/404/index.html and zh-cn/404/index.html.
  */
 const chineseNotFound = {
   name: "tallyo-chinese-404",
   hooks: {
     "astro:build:done": async ({ dir }) => {
-      const page = new URL(`.${CHINESE_PREFIX}/404/`, dir);
-      await rename(new URL("index.html", page), new URL(`.${CHINESE_PREFIX}/404.html`, dir));
-      await rm(page, { recursive: true });
+      for (const prefix of Object.values(LOCALE_PREFIXES)) {
+        const page = new URL(`.${prefix}/404/`, dir);
+        await rename(new URL("index.html", page), new URL(`.${prefix}/404.html`, dir));
+        await rm(page, { recursive: true });
+      }
     },
   },
 };
 
 export default defineConfig({
   site: "https://gettallyo.com",
-  // English at the root, Traditional Chinese under /zh-tw (src/lib/i18n.ts).
-  i18n: { locales: ["en", { path: "zh-tw", codes: ["zh-TW"] }], defaultLocale: "en", routing: { prefixDefaultLocale: false } },
+  // English at the root, Traditional Chinese under /zh-tw and Simplified under /zh-cn (src/lib/i18n.ts).
+  i18n: { locales: ["en", { path: "zh-tw", codes: ["zh-TW"] }, { path: "zh-cn", codes: ["zh-CN"] }], defaultLocale: "en", routing: { prefixDefaultLocale: false } },
   integrations: [mdx(), chineseNotFound],
   devToolbar: { enabled: false },
   build: { inlineStylesheets: "auto" },

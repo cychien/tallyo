@@ -26,6 +26,18 @@ const m = messages({
     emptyTitle: "還沒有短連結",
     emptyBody: "給網紅、媒體或你自己的 LINE、電子報各一條短連結，用標籤記下是給誰、哪個活動，之後到來源分析比較成效。",
   },
+  "zh-CN": {
+    link: "短链接",
+    destination: "跳转到",
+    tags: "标签",
+    created: "创建于",
+    actions: "操作",
+    blocked: "已禁用",
+    more: "更多",
+    summary: "第 {first}–{last} 条，共 {n} 条",
+    emptyTitle: "还没有短链接",
+    emptyBody: "给达人、媒体，或你自己的公众号、邮件订阅各建一条短链接，用标签记下是给谁的、用于哪个活动，之后到来源分析中对比效果。",
+  },
   en: {
     link: "Short link",
     destination: "Goes to",
@@ -36,7 +48,7 @@ const m = messages({
     more: "More",
     summary: "{first}–{last} of {n}",
     emptyTitle: "No short links yet",
-    emptyBody: "Give each influencer, publication, or your own LINE and newsletter a short link, tag who it is for and the campaign, then compare them in Sources.",
+    emptyBody: "Give each influencer, publication, or your own Instagram bio and newsletter a short link, tag who it's for and the campaign, then compare them in Sources.",
   },
 });
 

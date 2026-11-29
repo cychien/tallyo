@@ -1,16 +1,17 @@
 import { requestLocale } from "../../../i18n/index.js";
-import { CHINESE_PREFIX, SITE_DEFAULT_LOCALE } from "./i18n";
+import { LOCALE_PREFIXES, SITE_DEFAULT_LOCALE } from "./i18n";
 
 /**
  * The home page in the visitor's language: someone who chose Chinese, or whose browser asks for it,
- * goes to /zh-tw/; everyone else, crawlers included (they send no language), gets the English page.
+ * goes to /zh-tw/ or /zh-cn/; everyone else, crawlers included (they send no language), gets the English page.
  * Only the root is negotiated; any other address is served in the language it names.
  */
 export function homeRedirect(request: Request): Response | null {
   const url = new URL(request.url);
   if (url.pathname !== "/" || request.method !== "GET") return null;
-  if (requestLocale(request, SITE_DEFAULT_LOCALE) === SITE_DEFAULT_LOCALE) return null;
-  return new Response(null, { status: 302, headers: { location: `${CHINESE_PREFIX}/${url.search}`, vary: VARY, "cache-control": "private, no-store" } });
+  const locale = requestLocale(request, SITE_DEFAULT_LOCALE);
+  if (locale === "en") return null;
+  return new Response(null, { status: 302, headers: { location: `${LOCALE_PREFIXES[locale]}/${url.search}`, vary: VARY, "cache-control": "private, no-store" } });
 }
 
 /** English pages lived under /en before English became the root; old links land on the same page. */

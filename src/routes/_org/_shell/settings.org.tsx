@@ -8,6 +8,7 @@ import { DeleteOrgCard, OrgProfileCard } from "../../../features/settings/org.js
 
 const m = messages({
   "zh-TW": { title: "組織設定", description: "{org}的頭像、名稱，以及刪除組織。" },
+  "zh-CN": { title: "组织设置", description: "{org}的头像、名称，以及删除组织。" },
   en: { title: "Organization settings", description: "{org}'s avatar and name, and deleting the organization." },
 });
 
