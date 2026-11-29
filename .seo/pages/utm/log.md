@@ -8,3 +8,4 @@
 - 2026-11-29T15:45:11+00:00 review fail
 - 2026-11-29T15:50:13+00:00 review pass
 - 2026-11-29T15:55:53+00:00 review pass
+- 2026-11-29T16:01:48+00:00 published with `git -C /Users/justin/cychien/tallyo push origin main && cd /private/tmp/claude-501/-Users-justin-cychien-tallyo/1a194310-e7ae-4779-8c41-80a926b03103/scratchpad/deploy-wt && pnpm website:deploy`

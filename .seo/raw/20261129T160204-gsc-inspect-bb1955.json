@@ -1,0 +1,36 @@
+{
+ "source": "gsc",
+ "operation": "inspect",
+ "fetched_at": "2026-11-29T16:02:04+00:00",
+ "market": null,
+ "budget": "20261129T122911",
+ "meta": {
+  "property": "sc-domain:gettallyo.com"
+ },
+ "calls": [
+  {
+   "endpoint": "urlInspection.index.inspect",
+   "request": {
+    "inspectionUrl": "https://gettallyo.com/zh-tw/growth/utm/",
+    "siteUrl": "sc-domain:gettallyo.com",
+    "languageCode": "zh-TW"
+   },
+   "response": {
+    "inspectionResult": {
+     "inspectionResultLink": "https://search.google.com/search-console/inspect?resource_id=sc-domain:gettallyo.com&id=C5ScwfTRAKL8z_RSaa7yVg&utm_medium=link&utm_source=api",
+     "indexStatusResult": {
+      "verdict": "NEUTRAL",
+      "coverageState": "Google 無法辨識的網址",
+      "robotsTxtState": "ROBOTS_TXT_STATE_UNSPECIFIED",
+      "indexingState": "INDEXING_STATE_UNSPECIFIED",
+      "pageFetchState": "PAGE_FETCH_STATE_UNSPECIFIED"
+     },
+     "mobileUsabilityResult": {
+      "verdict": "VERDICT_UNSPECIFIED"
+     }
+    }
+   },
+   "cost_usd": 0.0
+  }
+ ]
+}
