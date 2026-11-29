@@ -104,6 +104,7 @@ describe("without a key", () => {
   test("nothing is sent and nothing fails, so development runs without one", async () => {
     const tallyo = client(undefined);
     expect(tallyo.enabled).toBe(false);
+    expect(tallyo.site).toBeUndefined();
     expect(await tallyo.track({ event: "sign_up", distinctId: "user_42" })).toEqual({ ok: true, accepted: 0, rejected: [] });
     expect(tallyo.browser(`tly_pk_abcdef=${ANON}.${SESSION}`)).toEqual({});
     expect(bodies).toEqual([]);

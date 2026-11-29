@@ -77,6 +77,8 @@ export class TallyoError extends Error {
 export interface Tallyo {
   /** False without a key: every call resolves at once without sending. */
   readonly enabled: boolean;
+  /** The public key of the site the server key belongs to. */
+  readonly site: string | undefined;
   track(input: TrackInput): Promise<SendResult>;
   revenue(input: RevenueInput): Promise<SendResult>;
   /** The browser `anonId` is `userId` from now on; its anonymous history joins that person. */
@@ -181,6 +183,7 @@ export function createTallyo(options: TallyoOptions): Tallyo {
 
   return {
     enabled,
+    site: publicKey,
     track: (input) => send(events(input)),
     revenue: ({ orderId, amount, currency, event, ...input }) =>
       send(events({ ...input, event: event ?? "purchase" }, { revenue: { order_id: orderId, amount, currency: currency.toUpperCase() } })),

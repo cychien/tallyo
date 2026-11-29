@@ -194,3 +194,15 @@ resource "cloudflare_custom_hostname_fallback_origin" "link" {
   zone_id = data.cloudflare_zone.link[0].zone_id
   origin  = cloudflare_dns_record.link_domains_target[0].name
 }
+
+# Tallyo's own short links (go.gettallyo.com), set on the website's site like any customer's domain.
+# DNS only: Cloudflare advises against proxying a hostname that a SaaS zone serves.
+resource "cloudflare_dns_record" "own_link_domain" {
+  count   = var.environment == "production" ? 1 : 0
+  zone_id = data.cloudflare_zone.zone.zone_id
+  name    = "go.${var.zone_name}"
+  type    = "CNAME"
+  content = cloudflare_dns_record.link_domains_target[0].name
+  proxied = false
+  ttl     = 1
+}

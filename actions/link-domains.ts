@@ -19,7 +19,7 @@ import {
   viewOf,
 } from "../links/index.js";
 import { platform } from "../platform/index.js";
-import { billingAccounts, linkDomains } from "../schema/index.js";
+import { billingAccounts, linkDomains, sites } from "../schema/index.js";
 import { formatScope, siteIdSchema } from "../tenancy/index.js";
 import { type SiteContext, siteAction } from "./define.js";
 
@@ -95,7 +95,7 @@ export const linkDomainActions = {
       const scope = formatScope(ctx.org);
       await requireLinkDomain(ctx.db, scope);
       const t = errorsFor(ctx);
-      const parsed = parseLinkDomain(input, ctx.site.domain);
+      const parsed = parseLinkDomain(input, ctx.site.domain, { ownSite: await isTallyosOwnSite(ctx) });
       if ("problem" in parsed) throw new ActionError("invalid_input", t(parsed.problem, { domain: ctx.site.domain.replace(/^www\./, "") }));
       const existing = await linkDomainOf(ctx.db, ctx.site.id);
       if (existing?.hostname === parsed.hostname) return stateOf(ctx);
@@ -138,3 +138,11 @@ export const linkDomainActions = {
     },
   }),
 };
+
+/** The site Tallyo tracks itself on (SELF_TRACKING_KEY), which alone may put its short links on Tallyo's main domain. */
+async function isTallyosOwnSite(ctx: SiteContext): Promise<boolean> {
+  const own = platform().selfTracking.site;
+  if (!own) return false;
+  const [row] = await ctx.db.select({ publicKey: sites.publicKey }).from(sites).where(eq(sites.id, ctx.site.id));
+  return row?.publicKey === own;
+}

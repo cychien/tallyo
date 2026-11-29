@@ -35,7 +35,7 @@ export function shortUrl(siteCode: string, code: string, activeDomain: string | 
   return `${shortBase(siteCode, activeDomain)}/${code}`;
 }
 
-/** Tallyo's own domains, which no site may claim. */
+/** Tallyo's own domains: no site may claim the short domain, and only Tallyo's own site may use the main one. */
 const OWN_DOMAINS = [SHORT_DOMAIN, "gettallyo.com"];
 
 export type LinkDomainProblem = "invalid" | "reserved" | "siteDomain";
@@ -44,9 +44,13 @@ export type LinkDomainProblem = "invalid" | "reserved" | "siteDomain";
  * A domain as entered (`go.brand.com`, `https://Brand.com/`, `例子.tw`), as the lowercase ASCII
  * hostname a request carries, and whether it is an apex (a registrable domain itself, which needs
  * an ALIAS-style record rather than a CNAME). Refused: anything not a public hostname, Tallyo's own
- * domains, and the site's own domain, which would take the site itself off the air.
+ * domains (outside Tallyo's own site, `ownSite`), and the site's own domain, which would take the site itself off the air.
  */
-export function parseLinkDomain(input: string, siteDomain: string): { readonly hostname: string; readonly apex: boolean } | { readonly problem: LinkDomainProblem } {
+export function parseLinkDomain(
+  input: string,
+  siteDomain: string,
+  { ownSite = false }: { readonly ownSite?: boolean } = {},
+): { readonly hostname: string; readonly apex: boolean } | { readonly problem: LinkDomainProblem } {
   const text = input.trim().replace(/^https?:\/\//i, "").replace(/[/?#].*$/, "").replace(/\.$/, "");
   if (text === "" || /[\s:@]/.test(text)) return { problem: "invalid" };
   let hostname: string;
@@ -61,7 +65,8 @@ export function parseLinkDomain(input: string, siteDomain: string): { readonly h
   }
   const registrable = getDomain(hostname, { allowPrivateDomains: false });
   if (!registrable) return { problem: "invalid" };
-  if (OWN_DOMAINS.some((own) => hostname === own || hostname.endsWith(`.${own}`))) return { problem: "reserved" };
+  const under = (domain: string) => hostname === domain || hostname.endsWith(`.${domain}`);
+  if (under(SHORT_DOMAIN) || (!ownSite && OWN_DOMAINS.some(under))) return { problem: "reserved" };
   const site = bareDomain(siteDomain).split("/")[0]!.toLowerCase().replace(/^www\./, "");
   if (hostname === site || hostname === `www.${site}`) return { problem: "siteDomain" };
   return { hostname, apex: hostname === registrable };

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import type { LinkHost } from "../ingest/index.js";
 import { type CustomHostname, type CustomHostnames, HostnameRefused, sweepLinkDomains } from "../links/index.js";
 import { platform } from "../platform/index.js";
+import { createTallyo } from "../sdk/server.js";
 import { billingAccounts, linkDomains, sites } from "../schema/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
 
@@ -37,6 +38,8 @@ const fakeHostnames: CustomHostnames = {
   },
 };
 
+const tallyo = { site: undefined as string | undefined };
+
 let app: TestApp;
 let orgId: string;
 let siteId: string;
@@ -44,7 +47,17 @@ let otherSiteId: string;
 const scope = () => `org:${orgId}`;
 
 beforeAll(async () => {
-  app = await startApp({ analytics: { run: async () => [] }, linkSafety: { check: async () => ({ safe: true }) }, linkHostnames: fakeHostnames });
+  app = await startApp({
+    analytics: { run: async () => [] },
+    linkSafety: { check: async () => ({ safe: true }) },
+    linkHostnames: fakeHostnames,
+    selfTracking: {
+      ...createTallyo({ key: undefined }),
+      get site() {
+        return tallyo.site;
+      },
+    },
+  });
   await addUsers(app.db, { id: "olivia", email: "olivia@shop.test", name: "Olivia" });
   orgId = (await app.as("olivia").call("createOrg", { name: "Shop Co" })).id;
   const owner = app.as("olivia", orgId);
@@ -118,7 +131,7 @@ describe("link domains", () => {
     await owner.call("removeLinkDomain", { siteId: otherSiteId });
   });
 
-  test("a domain is refused when malformed, the site's own, held by another site, or refused by Cloudflare; a viewer's key cannot even see the action", async () => {
+  test("a domain is refused when malformed, the site's own, Tallyo's (outside Tallyo's own site), held by another site, or refused by Cloudflare; a viewer's key cannot even see the action", async () => {
     const owner = app.as("olivia", orgId);
     await expect(owner.call("setLinkDomain", { siteId, hostname: "not a domain" })).rejects.toMatchObject({ code: "invalid_input" });
     await expect(owner.call("setLinkDomain", { siteId, hostname: "senshop.tw" })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("go.senshop.tw") });
@@ -127,6 +140,14 @@ describe("link domains", () => {
     await owner.call("setLinkDomain", { siteId: otherSiteId, hostname: "go.blog.test" });
     await expect(owner.call("setLinkDomain", { siteId, hostname: "go.blog.test" })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("另一個網站") });
     await owner.call("removeLinkDomain", { siteId: otherSiteId });
+
+    await expect(owner.call("setLinkDomain", { siteId: otherSiteId, hostname: "go.gettallyo.com" })).rejects.toMatchObject({ code: "invalid_input" });
+    tallyo.site = (await owner.call("getSite", { siteId: otherSiteId })).publicKey;
+    expect((await owner.call("setLinkDomain", { siteId: otherSiteId, hostname: "go.gettallyo.com" })).domain).toMatchObject({ hostname: "go.gettallyo.com" });
+    await expect(owner.call("setLinkDomain", { siteId, hostname: "links.gettallyo.com" })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(owner.call("setLinkDomain", { siteId: otherSiteId, hostname: "go.tallyo.link" })).rejects.toMatchObject({ code: "invalid_input" });
+    await owner.call("removeLinkDomain", { siteId: otherSiteId });
+    tallyo.site = undefined;
 
     cloudflare.refuse = "Custom hostname does not resolve";
     await expect(owner.call("setLinkDomain", { siteId, hostname: "go.example.com" })).rejects.toMatchObject({ code: "invalid_input", message: expect.stringContaining("Custom hostname does not resolve") });
