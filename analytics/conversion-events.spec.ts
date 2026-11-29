@@ -119,7 +119,7 @@ const DAILY: ReportDefinitionInput = {
 };
 const BY_CHANNEL: ReportDefinitionInput = {
   range: OCTOBER,
-  report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "orders", "revenue", { goal: PRO_PURCHASE, measure: "conversions" }], sort: "revenue" },
+  report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "orders", "revenue", { goal: PRO_PURCHASE, measure: "conversions" }], sort: "visitors" },
 };
 const BY_PLAN_ON_PRICING: ReportDefinitionInput = {
   range: OCTOBER,
@@ -169,16 +169,12 @@ const EXPECTED = {
     { start: "2026-10-14", values: { visitors: 1, orders: 2, revenue: 1490, paying_visitors: 1, [signups]: 0, [proRate]: 1 } },
   ],
   channel: [
-    { value: "Paid Search", values: { visitors: 1, orders: 1, revenue: 2000, [proPurchases]: 0 } },
-    { value: "Organic Social", values: { visitors: 1, orders: 2, revenue: 1490, [proPurchases]: 1 } },
-    { value: "Email", values: { visitors: 1, orders: 1, revenue: 320, [proPurchases]: 0 } },
     { value: "Direct", values: { visitors: 3, orders: 0, revenue: 0, [proPurchases]: 0 } },
+    { value: "Email", values: { visitors: 1, orders: 1, revenue: 320, [proPurchases]: 0 } },
+    { value: "Organic Social", values: { visitors: 1, orders: 2, revenue: 1490, [proPurchases]: 1 } },
+    { value: "Paid Search", values: { visitors: 1, orders: 1, revenue: 2000, [proPurchases]: 0 } },
   ],
-  plan: [
-    { value: "", values: { visitors: 0, revenue: 1490, [proSignups]: 1 } },
-    { value: "pro", values: { visitors: 2, revenue: 0, [proSignups]: 0 } },
-    { value: "pro-annual", values: { visitors: 1, revenue: 0, [proSignups]: 0 } },
-  ],
+  plan: [{ value: "", values: { visitors: 0, revenue: 1490, [proSignups]: 1 } }],
   campaign: [
     { value: "", values: { visitors: 2, revenue: 1810, [signups]: 1 } },
     { value: "autumn", values: { visitors: 1, revenue: 2000, [signups]: 1 } },

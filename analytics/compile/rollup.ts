@@ -33,7 +33,8 @@ export function rollupVisitSide(query: ResolvedQuery, plan: RollupVisits, shape:
   }
   if (plan.decode !== "shown_rows") return sql`SELECT k AS value, ${counted} FROM (${rows}) AS u GROUP BY k`;
   const sums = sql`SELECT k, ${additive} FROM (${join(parts.map((part) => withoutSets(part, plan.events)), "\nUNION ALL\n")}) GROUP BY k`;
-  const shown = sql`SELECT k FROM (${sums}) ORDER BY ${raw(shape.sort === "events" ? "events" : "pageviews")} ${raw(shape.order === "asc" ? "ASC" : "DESC")}, k ASC LIMIT ${p.uint32(shape.limit! + 1)}`;
+  const shownSort = raw(shape.sort === "events" ? "events" : "pageviews");
+  const shown = sql`SELECT k FROM (${sums}) WHERE ${shownSort} != 0 ORDER BY ${shownSort} ${raw(shape.order === "asc" ? "ASC" : "DESC")}, k ASC LIMIT ${p.uint32(shape.limit! + 1)}`;
   const decoded = sql`SELECT k, ${sets}
 FROM (${join(
     parts.map((part) => sql`SELECT * FROM (${part}) WHERE k IN (${shown})`),

@@ -2,7 +2,7 @@ import { PAGEVIEW_EVENT } from "../../ingest/index.js";
 import { type Interval, isSubDay } from "../intervals.js";
 import { METRICS, type MetricName, ROWS_MAX_DAYS } from "../catalog.js";
 import { cannotMatchPageview } from "../matcher.js";
-import type { MetricKey } from "../model.js";
+import { type MetricKey, ranksOnlyNonZero } from "../model.js";
 import {
   addDays,
   type FilterGroup,
@@ -135,10 +135,13 @@ export function compileRanking(query: Query<"ranking">, plan: VisitPlan = planVi
   const joined = conversionAggregate ? sql`(${visitSide}) AS v FULL OUTER JOIN (${conversionAggregate}) AS c USING (value)` : sql`(${visitSide}) AS v`;
   const from = onceTotals ? sql`${joined} CROSS JOIN (${onceTotals}) AS d` : joined;
   const sortExpr = raw(`\`${report.sort}\``);
+  const ranked = sql`SELECT value, ${select}, ${totals}
+FROM ${from}`;
+  // The window totals are taken before the zero rows go, so the Direct share line still counts every conversion.
+  const kept = ranksOnlyNonZero(report.sort) ? sql`SELECT * FROM (${ranked}) WHERE ifNull(${sortExpr}, 0) != 0` : ranked;
   return tenantQuery(
     query.site,
-    sql`SELECT value, ${select}, ${totals}
-FROM ${from}
+    sql`${kept}
 ORDER BY ${sortExpr} ${raw(report.order === "asc" ? "ASC" : "DESC")} NULLS LAST, value ASC
 LIMIT ${p.uint32(report.limit + 1)}`,
     shared,

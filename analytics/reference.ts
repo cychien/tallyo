@@ -24,6 +24,7 @@ import {
   type MetricKey,
   metricKey,
   type MetricRef,
+  ranksOnlyNonZero,
   type MetricValues,
   type QueryResult,
   type RankingResult,
@@ -352,6 +353,7 @@ export function evaluateReference(data: ReferenceData, definition: ReportDefinit
     const sortKey = metricKey(report.sort ?? report.metrics[0]!);
     const rows = values
       .map((value) => ({ value, values: valuesOf(visitGroups.get(value) ?? [], conversionGroups.get(value) ?? [], personGroups.get(value) ?? new Set()) }))
+      .filter((row) => !ranksOnlyNonZero(sortKey) || (row.values[sortKey] ?? 0) !== 0)
       .sort((a, b) => compareMetric(a.values[sortKey], b.values[sortKey], report.order) || compareText(a.value, b.value));
     const direct =
       attribution === "last_non_direct"

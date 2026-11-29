@@ -11,6 +11,7 @@ import {
   GOAL_MEASURES,
   type GoalMeasure,
   METRIC_NAMES,
+  METRICS,
   MAX_FUNNEL_WINDOW_DAYS,
   type MetricName,
   OPERATORS,
@@ -235,6 +236,11 @@ export type MetricKey = MetricName | `goal:${GoalId}:${GoalMeasure}`;
 
 export function metricKey(ref: MetricRef): MetricKey {
   return typeof ref === "string" ? ref : `goal:${ref.goal}:${ref.measure}`;
+}
+
+/** A ranking by a count leaves out the values it counts none of; a rate of 0 is a measurement and stays. */
+export function ranksOnlyNonZero(sort: MetricKey): boolean {
+  return sort.startsWith("goal:") ? sort.endsWith(":conversions") : !METRICS[sort as MetricName].rate;
 }
 
 export function dimensionKey(ref: DimensionRef): DimensionName | `property:${string}` {

@@ -309,9 +309,23 @@ describe("A8 rankings", () => {
       if (actual.kind !== "ranking") throw new Error("ranking expected");
       return Object.fromEntries(actual.rows.map((row) => [row.value, row.values.revenue]));
     };
-    expect(await cityRevenue("converting_session")).toEqual({ Kaohsiung: 800, Taipei: 0 });
-    expect(await cityRevenue("last_non_direct")).toEqual({ Taipei: 800, Kaohsiung: 0 });
+    expect(await cityRevenue("converting_session")).toEqual({ Kaohsiung: 800 });
+    expect(await cityRevenue("last_non_direct")).toEqual({ Taipei: 800 });
     expect(await cityRevenue("first_touch")).toEqual({ Taipei: 800 });
+  });
+
+  test("a ranking by a count leaves out the values it counts none of, while a rate of 0 still ranks", async () => {
+    const channels = async (sort: "visitors" | "revenue" | "bounce_rate") => {
+      const { actual } = await both({ range: OCTOBER, report: { kind: "ranking", dimension: "channel", metrics: ["visitors", "revenue", "bounce_rate"], sort } });
+      if (actual.kind !== "ranking") throw new Error("ranking expected");
+      return actual.rows;
+    };
+    const byVisitors = await channels("visitors");
+    const byRevenue = await channels("revenue");
+    expect(byRevenue.length).toBeGreaterThan(0);
+    expect(byRevenue.length).toBeLessThan(byVisitors.length);
+    expect(byRevenue.every((row) => (row.values.revenue ?? 0) > 0)).toBe(true);
+    expect((await channels("bounce_rate")).map((row) => row.value).sort()).toEqual(byVisitors.map((row) => row.value).sort());
   });
 });
 
