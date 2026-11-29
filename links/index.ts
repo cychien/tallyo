@@ -17,7 +17,7 @@ export {
   sweepLinkDomains,
   viewOf,
 } from "./domains.js";
-export { publishLinks, publishPendingLinks, publishSiteCodes, routeOf } from "./edge.js";
+export { publishLinks, publishPendingLinks, publishSiteCodes, routeOf, unpublishLink } from "./edge.js";
 export {
   allowedHost,
   cleanTags,

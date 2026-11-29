@@ -38,8 +38,9 @@ export const siteLinkCodes = pgTable(
  * A link a site shares: its destination with `utm`. A short link also has a `code` and a `name`:
  * `tallyo.link/<site code>/<code>` redirects to the destination with `utm` and `_tl=<id>` added, and
  * the visit it starts carries the id as its `link` (ingest). A link without a code is a UTM URL saved
- * from UTM 產生器, shared as is. Links are archived, never deleted, because a deleted one would break
- * wherever it was already shared.
+ * from UTM 產生器, shared as is. Archiving keeps a short link redirecting wherever it was already
+ * shared; deleting removes the row, its route and its place in UTM 產生器's list, and frees its code
+ * and its room in the plan. The visits it brought stay in reports, under a deleted link.
  */
 export const links = pgTable(
   "links",

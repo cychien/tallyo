@@ -129,6 +129,26 @@ describe("links", () => {
     await owner.call("restoreLink", { siteId, linkId: link!.id });
   });
 
+  test("deleting a link removes its route, its UTM entry and its code, and leaves other links alone", async () => {
+    const owner = app.as("olivia", orgId);
+    const doomed = await owner.call("createLink", { siteId, name: "Doomed", destination: "/products/tea", code: "doomed", utm: { source: "wechat", medium: "mp", campaign: "spring" } });
+    const kept = await owner.call("saveUtmLink", { siteId, destination: "/products/tea", utm: { source: "xhs", medium: "social", campaign: "spring" } });
+    expect(route("doomed").linkId).toBe(doomed.id);
+
+    expect(await owner.call("deleteLink", { siteId, linkId: doomed.id })).toEqual({ deleted: doomed.id });
+    expect(app.kv.get(`lnk:${siteId}/doomed`)).toBeUndefined();
+    const after = await owner.call("listLinks", { siteId });
+    expect(after.links.map((item) => item.id)).not.toContain(doomed.id);
+    expect(after.links.map((item) => item.id)).toContain(kept.id);
+    expect(after.utmValues.source).not.toContain("wechat");
+    expect((await owner.call("listLinks", { siteId, archived: true })).links.map((item) => item.id)).not.toContain(doomed.id);
+    expect(await owner.call("checkLinkCode", { siteId, code: "doomed" })).toEqual({ available: true, reason: null });
+    await expect(owner.call("deleteLink", { siteId, linkId: doomed.id })).rejects.toMatchObject({ code: "not_found" });
+
+    expect(await owner.call("deleteLink", { siteId, linkId: kept.id })).toEqual({ deleted: kept.id });
+    expect((await owner.call("listLinks", { siteId })).links.map((item) => item.id)).not.toContain(kept.id);
+  });
+
   test("renaming the site's code keeps every earlier code as an alias; reserved, malformed and taken codes are refused", async () => {
     const owner = app.as("olivia", orgId);
     expect(await owner.call("updateSiteLinkCode", { siteId, code: "sen" })).toEqual({ code: "sen" });

@@ -1,5 +1,5 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { Cancel01Icon, ChartHistogramIcon, Megaphone01Icon, QrCodeIcon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, ChartHistogramIcon, Delete02Icon, Megaphone01Icon, QrCodeIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
@@ -15,6 +15,7 @@ import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { formatNumber, formatRelative } from "../../lib/format.js";
 import { CopyBadge, readableUrl } from "../links/copy.js";
+import { DeleteLinkDialog } from "../links/delete-link.js";
 import { RowMenuTrigger } from "../links/links-card.js";
 import { downloadQr } from "../links/qr.js";
 import { utmComparison, withoutDimension } from "../sources/search.js";
@@ -34,6 +35,7 @@ const m = messages({
     actions: "動作",
     downloadQr: "下載 QR code",
     inSources: "在來源分析查看",
+    delete: "刪除",
     source: "來源",
     medium: "媒介",
     campaign: "活動",
@@ -45,6 +47,31 @@ const m = messages({
     emptyBody: "按「複製並儲存」或建立短連結，網址就會留在這裡，用過的 UTM 值下次輸入時也會出現在選項裡。",
     noMatch: "沒有符合搜尋的網址。",
     summary: "第 {first}–{last} 條，共 {n} 條",
+  },
+  "zh-CN": {
+    title: "已保存的网址",
+    search: "搜索，或输入 campaign: 筛选",
+    clear: "清除搜索",
+    destination: "目标网址",
+    utm: "UTM",
+    tags: "标签",
+    links: "链接",
+    created: "创建于",
+    actions: "操作",
+    downloadQr: "下载 QR code",
+    inSources: "在来源分析中查看",
+    delete: "删除",
+    source: "来源",
+    medium: "媒介",
+    campaign: "活动",
+    content: "内容",
+    term: "关键词",
+    tag: "标签",
+    filters: "筛选",
+    emptyTitle: "还没有保存的网址",
+    emptyBody: "点击“复制并保存”或创建短链接后，网址会保存在这里，用过的 UTM 值下次输入时也会出现在选项中。",
+    noMatch: "没有符合搜索条件的网址。",
+    summary: "第 {first}–{last} 条，共 {n} 条",
   },
   en: {
     title: "Saved URLs",
@@ -58,6 +85,7 @@ const m = messages({
     actions: "Actions",
     downloadQr: "Download QR code",
     inSources: "View in Sources",
+    delete: "Delete",
     source: "Source",
     medium: "Medium",
     campaign: "Campaign",
@@ -77,7 +105,7 @@ function hasUtm(link: LinkSummary): boolean {
 }
 
 /** The site's links that carry UTM, last saved first, narrowed by a search that reads `key:value`. */
-export function SavedLinks({ siteId, list }: { readonly siteId: string; readonly list: LinkList }) {
+export function SavedLinks({ siteId, list, canAdmin }: { readonly siteId: string; readonly list: LinkList; readonly canAdmin: boolean }) {
   const navigate = useNavigate();
   const inSources = (link: LinkSummary) => {
     const comparison = utmComparison(link.utm);
@@ -90,6 +118,7 @@ export function SavedLinks({ siteId, list }: { readonly siteId: string; readonly
   };
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [deleting, setDeleting] = useState<LinkSummary | null>(null);
   const saved = list.links.filter(hasUtm);
   const rows = saved.filter((link) => matchesSearch(link, parseSearch(query)));
   const shown = pageOf(rows, page);
@@ -162,6 +191,11 @@ export function SavedLinks({ siteId, list }: { readonly siteId: string; readonly
                       <MenuItem icon={ChartHistogramIcon} onSelect={() => inSources(link)}>
                         {m("inSources")}
                       </MenuItem>
+                      {canAdmin ? (
+                        <MenuItem icon={Delete02Icon} tone="danger" onSelect={() => setDeleting(link)}>
+                          {m("delete")}
+                        </MenuItem>
+                      ) : null}
                     </RowMenuTrigger>
                   </Td>
                 </Tr>
@@ -171,6 +205,7 @@ export function SavedLinks({ siteId, list }: { readonly siteId: string; readonly
           <Pagination page={shown.current} pages={shown.pages} onPage={setPage} summary={m("summary", { first: shown.first, last: shown.last, n: formatNumber(rows.length) })} />
         </>
       )}
+      <DeleteLinkDialog siteId={siteId} link={deleting} onClose={() => setDeleting(null)} />
     </Card>
   );
 }

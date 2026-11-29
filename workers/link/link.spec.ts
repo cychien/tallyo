@@ -105,7 +105,10 @@ describe("link Worker", () => {
     expect(root.headers.get("location")).toBe("https://www.senshop.tw/");
     expect((await own("/senshop/mia")).status).toBe(404);
     expect((await own("/nope")).status).toBe(404);
-    expect(await (await own("/robots.txt")).text()).toBe("User-agent: *\nDisallow: /\n");
+    expect(await (await own("/robots.txt")).text()).toBe("User-agent: *\nAllow: /\n");
+    const icon = await own("/favicon.ico");
+    expect(icon.status).toBe(302);
+    expect(icon.headers.get("location")).toBe("https://www.senshop.tw/favicon.ico");
     expect(reads).toEqual([linkHostKey("go.senshop.tw"), linkRouteKey(SITE, "mia"), linkRouteKey(SITE, "nope")]);
   });
 
@@ -115,6 +118,8 @@ describe("link Worker", () => {
     expect((await get("/senshop/mia", { "user-agent": SAFARI }, "GET", 3462, "localhost")).status).toBe(302);
     expect(reads).not.toContain(linkHostKey("tallyo.link"));
     expect(reads).not.toContain(linkHostKey("localhost"));
+    expect(await (await get("/robots.txt")).text()).toBe("User-agent: *\nAllow: /\n");
+    expect((await get("/favicon.ico")).headers.get("location")).toBe("https://gettallyo.com/favicon.ico");
     const unproven = (path: string) => get(path, { "user-agent": SAFARI }, "GET", 3462, "go.brand.com");
     expect((await unproven("/senshop/mia")).status).toBe(404);
     expect((await unproven("/mia")).status).toBe(404);

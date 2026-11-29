@@ -20,6 +20,7 @@ import {
   shortUrl,
   SITE_CODE,
   siteCodeCandidates,
+  unpublishLink,
   type UtmField,
   utmUrl,
 } from "../links/index.js";
@@ -48,6 +49,17 @@ const errors = defineMessages({
     reserved: "「{code}」是保留字，請換一個。",
     siteCodeTaken: "「{code}」已經被使用了，請換一個。",
     siteCodes: "這個網站已經用過 {n} 個代碼，只能換回用過的代碼。如需更多，請聯絡我們。",
+  },
+  "zh-CN": {
+    orgCodes: "这个组织已经用了 {n} 个短链接代码，无法再添加。如需更多，请联系我们。",
+    destination: "目标地址需要是网站上的路径，或以 http(s) 开头的网址。",
+    offSite: "链接只能跳转到这个网站：{domain}、它的子域名，或跟踪代码近 90 天上报过的域名。",
+    unsafe: "这个目标地址被标记为不安全网站（{threats}），无法创建链接。",
+    codeTaken: "短链接 /{code} 已被占用，请换一个。",
+    siteCode: "代码需为 3 到 32 位小写字母、数字或 -，且首尾不能是 -。",
+    reserved: "“{code}”是保留字，请换一个。",
+    siteCodeTaken: "“{code}”已被使用，请换一个。",
+    siteCodes: "这个网站已经用过 {n} 个代码，只能换回用过的代码。如需更多，请联系我们。",
   },
   en: {
     orgCodes: "This organization already uses {n} short link codes and can't add more. Contact us if you need more.",
@@ -452,6 +464,21 @@ export const linkActions = {
       const row = await linkRow(ctx, linkId);
       await ctx.db.update(links).set({ archivedAt: null }).where(eq(links.id, row.id));
       return summaryById(ctx, linkId);
+    },
+  }),
+
+  deleteLink: siteAction({
+    description:
+      "Delete a link for good: a short link stops redirecting wherever it was shared, and the link leaves both lists, with its UTM entry in UTM 產生器. " +
+      "Its code and its room in the plan are freed. The visits and orders it brought stay in reports, under a deleted link. archiveLink keeps a short link working instead.",
+    role: "admin",
+    input: z.object({ siteId: siteIdSchema, linkId: linkIdSchema }),
+    writes: [links],
+    run: async ({ linkId }, ctx): Promise<{ readonly deleted: LinkId }> => {
+      const row = await linkRow(ctx, linkId);
+      await ctx.db.delete(links).where(eq(links.id, row.id));
+      await unpublishLink(platform(), row);
+      return { deleted: linkId };
     },
   }),
 

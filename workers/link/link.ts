@@ -20,6 +20,10 @@ import {
  * (tallyo-clicks): it never delays the redirect, and a failed send loses one click, never a visit.
  * A changed link reaches every isolate within KV's minute plus MEMO_MS.
  *
+ * Crawlers may follow every path: a link preview (LINE, Facebook, X, Slack) is drawn from the
+ * destination the redirect leads to, and a robots.txt Disallow keeps those that honor it from
+ * starting. `X-Robots-Tag: noindex` keeps the short addresses themselves out of search results.
+ *
  * A click is counted unless it is a link preview or crawler (social apps fetch a link when it is
  * pasted), comes from a hosting network (mail link scanners), is a prefetch or a HEAD, or is the same
  * browser's repeat within REPEAT_WINDOW_S (a cookie scoped to the link's path). The visit itself is
@@ -55,6 +59,8 @@ export function clearLinkMemo(): void {
   memo.clear();
 }
 
+const TALLYO_HOME = "https://gettallyo.com";
+
 /** Where tallyo.link's own paths are served: the short domain, and the Worker run locally. */
 const SHORT_HOSTS = new Set([SHORT_DOMAIN, "localhost", "127.0.0.1"]);
 
@@ -63,13 +69,14 @@ export const link = {
     if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter((part) => part !== "");
-    if (parts.length === 1 && parts[0] === "robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "content-type": "text/plain" } });
+    if (parts.length === 1 && parts[0] === "robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
     const custom = !SHORT_HOSTS.has(url.hostname);
     const host = custom ? await lookup<LinkHost>(env, linkHostKey(url.hostname)) : null;
     // A hostname with no entry is one whose owner has not proven it yet: it serves nothing, never tallyo.link's links.
     if (custom && !host) return page(request, 404, "notFound");
+    if (parts.length === 1 && parts[0] === "favicon.ico") return Response.redirect(new URL("/favicon.ico", host ? host.home : TALLYO_HOME).toString(), 302);
     if (host && parts.length === 0) return Response.redirect(host.home, 302);
-    if (parts.length === 0) return Response.redirect("https://gettallyo.com", 302);
+    if (parts.length === 0) return Response.redirect(TALLYO_HOME, 302);
     if (parts.length !== (host ? 1 : 2)) return page(request, 404, "notFound");
     const siteId = host ? host.siteId : (await lookup<LinkNamespace>(env, linkNamespaceKey(parts[0]!.toLowerCase())))?.siteId;
     if (!siteId) return page(request, 404, "notFound");
@@ -107,6 +114,12 @@ const pages = defineMessages({
     notFoundBody: "這個連結不存在，或網址打錯了。請向分享連結的人確認。",
     blockedTitle: "這個連結已停用",
     blockedBody: "這個連結的目的地被列為不安全的網站，為了保護你，Tallyo 已停止轉址。",
+  },
+  "zh-CN": {
+    notFoundTitle: "找不到这个链接",
+    notFoundBody: "这个链接不存在，或网址输入有误。请向分享链接的人确认。",
+    blockedTitle: "这个链接已被停用",
+    blockedBody: "这个链接的目标地址被标记为不安全网站。为了保护你，Tallyo 已停止跳转。",
   },
   en: {
     notFoundTitle: "Link not found",

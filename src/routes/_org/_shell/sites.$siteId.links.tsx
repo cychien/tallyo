@@ -1,7 +1,7 @@
 import { defineAgentView } from "@parlor/client";
 import { ensureActionQueryData, useActionMutation, useActionQuery, useActionSuspenseQuery, useAgentView } from "@parlor/client/react";
 import { routeActionErrors } from "@parlor/client/router";
-import { Archive02Icon, ChartHistogramIcon, PencilEdit02Icon, PlusIcon, QrCodeIcon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, ChartHistogramIcon, Delete02Icon, PencilEdit02Icon, PlusIcon, QrCodeIcon } from "@hugeicons/core-free-icons";
 import { keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -16,6 +16,7 @@ import { SearchInput } from "../../../components/ui/search-input.js";
 import { toast } from "../../../components/ui/toast.js";
 import { isFull } from "../../../features/billing/limits.js";
 import { UpgradeDialog } from "../../../features/billing/upgrade-dialog.js";
+import { DeleteLinkDialog } from "../../../features/links/delete-link.js";
 import { LinkDialog } from "../../../features/links/link-dialog.js";
 import { LinksCard, NoLinks, RowMenuTrigger } from "../../../features/links/links-card.js";
 import { downloadQr } from "../../../features/links/qr.js";
@@ -39,10 +40,30 @@ const m = messages({
     archivedHint: "已經分享出去的短網址仍會轉址。",
     undo: "復原",
     archive: "封存",
+    delete: "刪除",
     create: "建立短連結",
     search: "搜尋短連結",
     noArchived: "沒有封存的短連結。",
     noMatch: "沒有符合搜尋的短連結。",
+  },
+  "zh-CN": {
+    title: "短链接生成器",
+    view: "查看",
+    live: "短链接",
+    inSources: "在来源分析中查看",
+    downloadQr: "下载二维码",
+    edit: "编辑",
+    restored: "已恢复链接",
+    restore: "恢复",
+    archived: "已归档",
+    archivedHint: "已经分享出去的短链接仍会正常跳转。",
+    undo: "撤销",
+    archive: "归档",
+    delete: "删除",
+    create: "创建短链接",
+    search: "搜索短链接",
+    noArchived: "没有已归档的短链接。",
+    noMatch: "没有匹配的短链接。",
   },
   en: {
     title: "Short links",
@@ -57,6 +78,7 @@ const m = messages({
     archivedHint: "Short links already shared keep redirecting.",
     undo: "Undo",
     archive: "Archive",
+    delete: "Delete",
     create: "Create short link",
     search: "Search short links",
     noArchived: "No archived short links.",
@@ -75,7 +97,7 @@ export const Route = createFileRoute("/_org/_shell/sites/$siteId/links")({
   staticData: {
     description:
       "短連結產生器: the site's short links on tallyo.link, each made for an influencer, a medium or one of the site's own channels, listed with their tags, where they go and who made them. " +
-      "建立短連結 makes one (destination on the site, name, tags, optional UTM, short code, QR code); a row's menu downloads its QR code, edits, archives it or opens it in 來源分析.",
+      "建立短連結 makes one (destination on the site, name, tags, optional UTM, short code, QR code); a row's menu downloads its QR code, edits, archives or deletes it, or opens it in 來源分析.",
     views: [linksView],
   },
   loader: ({ context, params }) =>
@@ -113,6 +135,7 @@ function LinksPage() {
   const outOfLinks = !dialog.editing && billing.data !== undefined && isFull(billing.data.limits.links);
   const archive = useActionMutation("archiveLink");
   const restore = useActionMutation("restoreLink");
+  const [deleting, setDeleting] = useState<LinkSummary | null>(null);
 
   const shortLinks = list.links.filter(isShort);
   const rows = shortLinks.filter((link) => matches(link, text));
@@ -165,6 +188,11 @@ function LinksPage() {
             {m("archive")}
           </MenuItem>
         )
+      ) : null}
+      {canAdmin ? (
+        <MenuItem icon={Delete02Icon} tone="danger" onSelect={() => setDeleting(link)}>
+          {m("delete")}
+        </MenuItem>
       ) : null}
     </RowMenuTrigger>
   );
@@ -222,6 +250,7 @@ function LinksPage() {
       ) : (
         <LinkDialog siteId={siteId} siteDomain={site.domain} list={live} open={dialog.open} onOpenChange={(open) => setDialog((current) => ({ ...current, open }))} editing={dialog.editing} />
       )}
+      <DeleteLinkDialog siteId={siteId} link={deleting} onClose={() => setDeleting(null)} />
     </Page>
   );
 }

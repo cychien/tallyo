@@ -11,7 +11,7 @@ import { messages } from "../../../i18n/index.js";
 import { useCanAdmin } from "../../../lib/active-org.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
-const m = messages({ "zh-TW": { title: "UTM 產生器" }, en: { title: "UTM builder" } });
+const m = messages({ "zh-TW": { title: "UTM 產生器" }, "zh-CN": { title: "UTM 生成器" }, en: { title: "UTM builder" } });
 
 const utmView = defineAgentView({
   name: "utm",
@@ -92,7 +92,7 @@ function UtmPage() {
           />
           <UtmResult siteId={siteId} siteDomain={site.domain} list={list} draft={draft} output={output} onOutput={setOutput} canAdmin={canAdmin} onInvalid={() => setShowErrors(true)} />
         </div>
-        <SavedLinks siteId={siteId} list={list} />
+        <SavedLinks siteId={siteId} list={list} canAdmin={canAdmin} />
       </div>
     </Page>
   );

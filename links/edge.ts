@@ -28,6 +28,11 @@ export async function publishLinks(db: Database, platform: Platform, ids: readon
   await writeRoutes(db, platform, rows);
 }
 
+/** A deleted short link stops redirecting: its route goes, so the Worker answers 404 within its cache. */
+export async function unpublishLink(platform: Platform, link: { readonly siteId: string; readonly code: string | null }): Promise<void> {
+  if (link.code) await platform.edge.delete(linkRouteKey(link.siteId, link.code));
+}
+
 const SWEEP_LIMIT = 500;
 
 export async function publishPendingLinks(db: Database, platform: Platform): Promise<{ readonly written: number }> {
