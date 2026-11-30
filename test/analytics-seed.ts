@@ -198,7 +198,7 @@ export function siteHandle(
   chId: number,
   timezone = "Asia/Taipei",
   currency: Currency = "TWD",
-  data: Partial<Pick<SiteHandle, "history" | "rollups">> = {},
+  data: Partial<Pick<SiteHandle, "history" | "rollups" | "excludedPersons">> = {},
 ): SiteHandle {
   return {
     id: `site_test${chId}` as SiteId,
@@ -210,6 +210,7 @@ export function siteHandle(
     currency,
     pinnedGoals: [],
     history: data.history ?? { firstEventAt: undefined, retentionDays: 1125 },
+    excludedPersons: data.excludedPersons ?? [],
     rollups: data.rollups ?? { ready: false },
   } as unknown as SiteHandle;
 }

@@ -22,7 +22,6 @@ import { MAX_COMPARED } from "./search.js";
 
 const m = messages({
   "zh-TW": {
-    few: "樣本少",
     fewHint: "訪客少於 {n} 位，比率容易大幅波動",
     title: "來源排行",
     noun: "來源",
@@ -47,7 +46,6 @@ const m = messages({
     hidden: "，隱藏 {n} 個樣本少的來源",
   },
   "zh-CN": {
-    few: "样本少",
     fewHint: "访客少于 {n} 位，比率容易大幅波动",
     title: "来源排行",
     noun: "来源",
@@ -72,7 +70,6 @@ const m = messages({
     hidden: "，隐藏 {n} 个样本少的来源",
   },
   en: {
-    few: "Few visits",
     fewHint: "Fewer than {n} visitors, so the rate can swing widely",
     title: "Top sources",
     noun: "sources",
@@ -98,15 +95,10 @@ const m = messages({
   },
 });
 
-function FewTag() {
-  return <small className="rounded-[4px] bg-well px-[5px] py-px text-10.5 text-mute-2">{m("few")}</small>;
-}
-
 function RateValue({ text, few }: { readonly text: string; readonly few: boolean }) {
   return (
-    <span className={cx("inline-flex items-baseline gap-1.5", few && "text-mute-2")} title={few ? m("fewHint", { n: FEW_VISITORS }) : undefined}>
+    <span className={cx(few && "text-mute-2")} title={few ? m("fewHint", { n: FEW_VISITORS }) : undefined}>
       {text}
-      {few ? <FewTag /> : null}
     </span>
   );
 }

@@ -13,3 +13,4 @@ export * from "./reports.js";
 export * from "./revenue.js";
 export * from "./search-console.js";
 export * from "./sites.js";
+export * from "./visitor-exclusions.js";

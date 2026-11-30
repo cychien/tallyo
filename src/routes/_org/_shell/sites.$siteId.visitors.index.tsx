@@ -1,12 +1,13 @@
 import { defineAgentView } from "@parlor/client";
 import { useActionQuery, useAgentView } from "@parlor/client/react";
-import { UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { BanIcon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { keepPreviousData } from "@tanstack/react-query";
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import * as z from "zod/mini";
 
 import { VISITOR_KINDS, type VisitorKind, type VisitorList } from "../../../../analytics/index.js";
+import { Icon } from "../../../components/icon.js";
 import { Card } from "../../../components/ui/card.js";
 import { Segmented } from "../../../components/ui/choice.js";
 import { EmptyState, Notice, Skeleton } from "../../../components/ui/feedback.js";
@@ -14,14 +15,17 @@ import { Pagination } from "../../../components/ui/pagination.js";
 import { SearchInput } from "../../../components/ui/search-input.js";
 import { SourceLabel } from "../../../components/ui/source-label.js";
 import { Table, Td, Th, Tr } from "../../../components/ui/table.js";
+import { fetchedAt, Freshness } from "../../../features/report/freshness.js";
 import { type ReportSearch, rangeOf } from "../../../features/report/search.js";
 import { settling } from "../../../features/report/settling.js";
 import { RemovableChip, ReportToolbar } from "../../../features/report/toolbar.js";
+import { EXCLUDE_LABEL, ExcludeVisitorDialog } from "../../../features/visitors/exclude.js";
 import { seenAt } from "../../../features/visitors/format.js";
 import { ActionLabel, KIND_LABELS, ClientMeta, OnlineDot, OnlineLabel, VisitorAvatar, VisitorLink, visitorName } from "../../../features/visitors/parts.js";
 import { VISITOR_LIST_REFRESH } from "../../../features/visitors/refresh.js";
 import { type SegmentSearch, segmentLabel, segmentSearchSchema } from "../../../features/visitors/segment.js";
 import { messages } from "../../../i18n/index.js";
+import { canAdmin, useCurrentOrg } from "../../../lib/active-org.js";
 import { cx } from "../../../lib/cx.js";
 import { errorMessage, formatMoney, formatNumber, formatRelative } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
@@ -180,12 +184,15 @@ function Visitors({ siteId }: { readonly siteId: string }) {
       <PageHeader
         title={m("title")}
         status={
-          live.data && live.data.visitors > 0 ? (
-            <span className="inline-flex items-center gap-[7px]">
-              <OnlineDot />
-              {m("online", { n: formatNumber(live.data.visitors) })}
-            </span>
-          ) : null
+          <span className="inline-flex items-center gap-3">
+            {live.data && live.data.visitors > 0 ? (
+              <span className="inline-flex items-center gap-[7px]">
+                <OnlineDot />
+                {m("online", { n: formatNumber(live.data.visitors) })}
+              </span>
+            ) : null}
+            <Freshness siteId={siteId} results={[fetchedAt(list)]} />
+          </span>
         }
       />
       <div ref={ref} className="grid gap-4">
@@ -230,12 +237,15 @@ function Visitors({ siteId }: { readonly siteId: string }) {
 
 function VisitorTable({ siteId, list }: { readonly siteId: string; readonly list: VisitorList }) {
   const navigate = useNavigate();
+  const admin = canAdmin(useCurrentOrg().role);
+  const [excluding, setExcluding] = useState<VisitorList["visitors"][number] | null>(null);
   return (
-    <Table className="min-w-[960px] table-fixed">
+    <>
+    <Table className="min-w-[780px] table-fixed">
       <colgroup>
-        <col className="w-[27%]" />
-        <col className="w-[21%]" />
-        <col className="w-[20%]" />
+        <col className="w-[25%]" />
+        <col className="w-[19%]" />
+        <col className="w-[24%]" />
         <col className="w-[9%]" />
         <col className="w-[11%]" />
         <col className="w-[12%]" />
@@ -256,15 +266,29 @@ function VisitorTable({ siteId, list }: { readonly siteId: string; readonly list
             key={visitor.id}
             className="cursor-pointer"
             onClick={(event) => {
-              if ((event.target as HTMLElement).closest("a")) return;
+              const target = event.target as HTMLElement;
+              if (target.closest("a, button") || !event.currentTarget.contains(target)) return;
               void navigate({ to: "/sites/$siteId/visitors/$visitorId", params: { siteId, visitorId: visitor.id }, search: (previous) => previous });
             }}
           >
             <Td align="left" className="py-2.5">
-              <span className="flex min-w-0 items-center gap-3">
+              <span className="group/name flex min-w-0 items-center gap-3">
                 <VisitorAvatar visitor={visitor} size={36} online={visitor.online} />
                 <span className="grid min-w-0">
-                  <VisitorLink siteId={siteId} visitor={visitor} className="text-13.5 leading-5" />
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <VisitorLink siteId={siteId} visitor={visitor} className="text-13.5 leading-5" />
+                    {admin ? (
+                      <button
+                        type="button"
+                        aria-label={EXCLUDE_LABEL}
+                        title={EXCLUDE_LABEL}
+                        onClick={() => setExcluding(visitor)}
+                        className="grid shrink-0 place-items-center rounded-sm text-mute-2 opacity-0 outline-none transition-[color,opacity] group-hover/name:opacity-100 hover:text-ink focus-visible:opacity-100 focus-visible:shadow-focus"
+                      >
+                        <Icon icon={BanIcon} size={14} />
+                      </button>
+                    ) : null}
+                  </span>
                   <ClientMeta client={visitor} className="h-[18px]" />
                 </span>
               </span>
@@ -287,6 +311,8 @@ function VisitorTable({ siteId, list }: { readonly siteId: string; readonly list
         ))}
       </tbody>
     </Table>
+    <ExcludeVisitorDialog siteId={siteId} visitor={excluding} onClose={() => setExcluding(null)} />
+    </>
   );
 }
 

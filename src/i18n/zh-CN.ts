@@ -72,6 +72,7 @@ export const zhCN: Readonly<Record<keyof typeof zhTW, Message>> = {
   "freshness.hours": "更新于 {n} 小时前",
   "freshness.date": "更新于 {date}",
   "freshness.refreshing": "正在更新",
+  "freshness.refresh": "刷新",
   "op.is": "是",
   "op.is_not": "不是",
   "op.contains": "包含",

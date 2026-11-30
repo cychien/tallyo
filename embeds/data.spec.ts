@@ -47,7 +47,7 @@ describe("page titles in widget data", () => {
           },
         },
       },
-      site: { chId: 7, timezone: "Asia/Taipei" },
+      site: { chId: 7, timezone: "Asia/Taipei", excludedPersons: [] },
       goals: async () => [],
       path: null,
     }) as never;

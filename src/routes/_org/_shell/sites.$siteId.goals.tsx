@@ -95,7 +95,7 @@ function GoalsPage() {
   return (
     <Page>
       <div ref={ref}>
-        <PageHeader title={m("title")} status={<Freshness results={[...trends.results, events.result]} />} />
+        <PageHeader title={m("title")} status={<Freshness siteId={siteId} results={[...trends.results, events.result]} />} />
         <ReportToolbar
           siteId={siteId}
           search={search}

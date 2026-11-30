@@ -1,8 +1,8 @@
 import { type ActionQueryContext, actionQueryOptions, useActionClient, useActionSuspenseQuery } from "@parlor/client/react";
 import { routeActionErrors } from "@parlor/client/router";
-import { ArrowRight01Icon, Login03Icon, ServerStack01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, BanIcon, Login03Icon, ServerStack01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { VisitorEvent, VisitorProfile, VisitorTimeline } from "../../../../analytics/index.js";
@@ -12,12 +12,15 @@ import { Card } from "../../../components/ui/card.js";
 import { EmptyState, Notice, Skeleton } from "../../../components/ui/feedback.js";
 import { sourceText } from "../../../components/ui/source-label.js";
 import { parseSource, sourceName } from "../../../lib/channels.js";
+import { fetchedAt, Freshness } from "../../../features/report/freshness.js";
 import { liveRefresh } from "../../../features/report/search.js";
 import { EventIcon, EventParams, propertyEntries } from "../../../features/visitors/event-parts.js";
+import { EXCLUDE_LABEL, ExcludeVisitorDialog } from "../../../features/visitors/exclude.js";
 import { clockTime, dayLabel, fullDateTime, localDayOf, seenAt } from "../../../features/visitors/format.js";
 import { ACTION_ICONS, OnlineDot, UserBadge, VisitorAvatar, visitorName } from "../../../features/visitors/parts.js";
 import { messages } from "../../../i18n/index.js";
 import { ClientIcon, clientValueText } from "../../../lib/clients.js";
+import { canAdmin, useCurrentOrg } from "../../../lib/active-org.js";
 import { countryName, flagEmoji } from "../../../lib/countries.js";
 import { cx } from "../../../lib/cx.js";
 import { errorMessage, formatMoney, formatNumber } from "../../../lib/format.js";
@@ -180,12 +183,25 @@ function VisitorNotFound({ error }: { readonly error: unknown }) {
 
 function VisitorPage() {
   const { siteId, visitorId } = Route.useParams();
-  const { data: profile } = useActionSuspenseQuery("getVisitor", { siteId, visitorId }, liveVisitor(true));
+  const visitor = useActionSuspenseQuery("getVisitor", { siteId, visitorId }, liveVisitor(true));
+  const profile = visitor.data;
+  const admin = canAdmin(useCurrentOrg().role);
+  const navigate = useNavigate();
+  const [excluding, setExcluding] = useState(false);
   return (
     <Page>
-      <PageHeader title={<><Crumb siteId={siteId} /><h1>{visitorName(profile)}</h1></>} />
+      <PageHeader
+        title={<><Crumb siteId={siteId} /><h1>{visitorName(profile)}</h1></>}
+        status={<Freshness siteId={siteId} results={[fetchedAt(visitor)]} />}
+      />
+      <ExcludeVisitorDialog
+        siteId={siteId}
+        visitor={excluding ? profile : null}
+        onClose={() => setExcluding(false)}
+        onExcluded={() => void navigate({ to: "/sites/$siteId/visitors", params: { siteId }, search: (previous) => previous, replace: true })}
+      />
       <div className="grid items-start gap-4 @4xl/main:grid-cols-[284px_minmax(0,1fr)]">
-        <ProfileCard profile={profile} />
+        <ProfileCard profile={profile} onExclude={admin ? () => setExcluding(true) : undefined} />
         <Timeline key={visitorId} siteId={siteId} profile={profile} />
       </div>
     </Page>
@@ -210,7 +226,7 @@ function Row({ label, children }: { readonly label: string; readonly children: R
   );
 }
 
-function ProfileCard({ profile }: { readonly profile: VisitorProfile }) {
+function ProfileCard({ profile, onExclude }: { readonly profile: VisitorProfile; readonly onExclude?: (() => void) | undefined }) {
   const { latest } = profile;
   const place = [latest.country ? countryName(latest.country) : "", latest.city].filter(Boolean).join(" · ");
   return (
@@ -277,6 +293,13 @@ function ProfileCard({ profile }: { readonly profile: VisitorProfile }) {
           ) : null}
         </dl>
       </Section>
+      {onExclude ? (
+        <div className="border-t border-line-2 px-5 py-3.5">
+          <Button variant="secondary" size="sm" icon={BanIcon} onClick={onExclude}>
+            {EXCLUDE_LABEL}
+          </Button>
+        </div>
+      ) : null}
       {profile.browsers.length > 0 ? (
         <Section title={m("browsers")}>
           <ul className="grid gap-1 pb-1">

@@ -1,12 +1,13 @@
-import { CheckIcon, PlusIcon } from "@hugeicons/core-free-icons";
+import { BanIcon, CheckIcon, PlusIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
 import { cx } from "../lib/cx.js";
 
 export type IconData = IconSvgElement;
 
-/** Icons that read too thin at the shared stroke: a lone plus or check is a couple of short lines. */
+/** Icons that read too thin at the shared stroke: a lone plus, check or ban sign is a few short lines. */
 const OWN_STROKE = new Map<IconData, number>([
+  [BanIcon, 1.9],
   [PlusIcon, 2],
   [CheckIcon, 2.4],
 ]);

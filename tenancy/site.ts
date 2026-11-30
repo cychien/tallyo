@@ -1,11 +1,12 @@
 import { ActionError } from "@parlor/core";
 import type { Database } from "@parlor/data";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { type PlanId, PLANS } from "../billing/plans.js";
 import { billingAccounts } from "../schema/billing.js";
 import { edgePublications } from "../schema/edge.js";
 import { sites } from "../schema/sites.js";
+import { visitorExclusions } from "../schema/visitor-exclusions.js";
 import type { Currency } from "../ingest/index.js";
 import type { ChSiteId, GoalId, OrgId, SiteId } from "./ids.js";
 import { formatScope, type OrgScope, parseScope } from "./scope.js";
@@ -30,6 +31,11 @@ export interface SiteHandle {
   /** The goals the overview pins, in order (D9). */
   readonly pinnedGoals: readonly GoalId[];
   readonly history: SiteHistory;
+  /**
+   * Excluded visitors' person ids (UInt64 in decimal), ascending: no query of the site reads their
+   * events (`tenantQuery`), and the rollups, which cannot leave a person out, are not read.
+   */
+  readonly excludedPersons: readonly string[];
   readonly rollups: RollupReadiness;
   readonly [resolved]: true;
 }
@@ -57,7 +63,12 @@ export async function resolveSite(
   options: { readonly archived?: boolean } = {},
 ): Promise<SiteHandle> {
   const [found] = await db
-    .select({ site: sites, publication: edgePublications, planId: billingAccounts.planId })
+    .select({
+      site: sites,
+      publication: edgePublications,
+      planId: billingAccounts.planId,
+      excludedPersons: sql<string[]>`coalesce((SELECT array_agg(${visitorExclusions.personId} ORDER BY ${visitorExclusions.personId}::numeric) FROM ${visitorExclusions} WHERE ${visitorExclusions.scope} = ${sites.scope} AND ${visitorExclusions.siteId} = ${sites.id}), '{}')`,
+    })
     .from(sites)
     .leftJoin(edgePublications, eq(edgePublications.siteId, sites.id))
     .leftJoin(billingAccounts, eq(billingAccounts.scope, sites.scope))
@@ -67,12 +78,12 @@ export async function resolveSite(
   if (found.site.archivedAt !== null && !options.archived) {
     throw new ActionError("not_found", `Site ${siteId} is archived: its reports are hidden until an admin restores it (restoreSite).`);
   }
-  return siteHandleOf(found.site, found.publication, found.planId);
+  return siteHandleOf(found.site, found.publication, found.planId, found.excludedPersons);
 }
 
 /** Internal to tenancy: the handle of a row `resolveSite` just loaded for the caller's org. */
-function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePublications.$inferSelect | null, planId: PlanId | null): SiteHandle {
-  const ready = publication?.rollupGen != null && publication.rollupBuild != null && publication.rollupGen === row.calendarGen;
+function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePublications.$inferSelect | null, planId: PlanId | null, excludedPersons: readonly string[]): SiteHandle {
+  const ready = excludedPersons.length === 0 && publication?.rollupGen != null && publication.rollupBuild != null && publication.rollupGen === row.calendarGen;
   return {
     id: row.id as SiteId,
     orgId: (parseScope(row.scope) as OrgScope).orgId,
@@ -87,6 +98,7 @@ function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePu
       retentionDays: publication?.retentionDays ?? 395,
       visibleDays: (planId ? PLANS[planId].historyDays : null) ?? undefined,
     },
+    excludedPersons,
     rollups: ready ? { ready: true, gen: publication.rollupGen!, build: publication.rollupBuild!, timezone: row.timezone } : { ready: false },
   } as unknown as SiteHandle;
 }

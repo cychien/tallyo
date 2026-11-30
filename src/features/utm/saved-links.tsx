@@ -46,6 +46,7 @@ const m = messages({
     emptyTitle: "還沒有儲存的網址",
     emptyBody: "按「複製並儲存」或建立短連結，網址就會留在這裡，用過的 UTM 值下次輸入時也會出現在選項裡。",
     noMatch: "沒有符合搜尋的網址。",
+    count: "{n} 條",
     summary: "第 {first}–{last} 條，共 {n} 條",
   },
   "zh-CN": {
@@ -71,6 +72,7 @@ const m = messages({
     emptyTitle: "还没有保存的网址",
     emptyBody: "点击“复制并保存”或创建短链接后，网址会保存在这里，用过的 UTM 值下次输入时也会出现在选项中。",
     noMatch: "没有符合搜索条件的网址。",
+    count: "{n} 条",
     summary: "第 {first}–{last} 条，共 {n} 条",
   },
   en: {
@@ -96,6 +98,7 @@ const m = messages({
     emptyTitle: "No saved URLs yet",
     emptyBody: "Copy and save a URL or create a short link and it stays here; the UTM values you used are offered again next time.",
     noMatch: "No URLs match the search.",
+    count: "{n} saved",
     summary: "{first}–{last} of {n}",
   },
 });
@@ -120,7 +123,9 @@ export function SavedLinks({ siteId, list, canAdmin }: { readonly siteId: string
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState<LinkSummary | null>(null);
   const saved = list.links.filter(hasUtm);
-  const rows = saved.filter((link) => matchesSearch(link, parseSearch(query)));
+  const tokens = parseSearch(query);
+  const idle = tokens.length === 0;
+  const rows = saved.filter((link) => matchesSearch(link, tokens));
   const shown = pageOf(rows, page);
   useEffect(() => setPage(1), [query]);
 
@@ -128,6 +133,7 @@ export function SavedLinks({ siteId, list, canAdmin }: { readonly siteId: string
     <Card className="mt-5">
       <header className="flex min-h-[52px] flex-wrap items-center gap-x-2.5 gap-y-1 px-[18px] py-2">
         <h2 className="text-14 font-semibold text-ink">{m("title")}</h2>
+        {saved.length > 0 ? <span className="text-12.5 text-mute-2">{m("count", { n: formatNumber(saved.length) })}</span> : null}
         {saved.length > 0 ? <SavedSearch value={query} onChange={setQuery} list={list} className="ml-auto w-[340px] max-w-full" /> : null}
       </header>
       {saved.length === 0 ? (
@@ -136,7 +142,7 @@ export function SavedLinks({ siteId, list, canAdmin }: { readonly siteId: string
             {m("emptyBody")}
           </EmptyState>
         </div>
-      ) : rows.length === 0 ? (
+      ) : idle ? null : rows.length === 0 ? (
         <p className="border-t border-line-2 px-[18px] py-10 text-center text-13 text-mute">{m("noMatch")}</p>
       ) : (
         <>

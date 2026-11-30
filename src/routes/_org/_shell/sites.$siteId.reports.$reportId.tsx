@@ -162,7 +162,7 @@ function ReportDetail({ siteId, report }: { readonly siteId: string; readonly re
             <h1>{report.name}</h1>
           </>
         }
-        status={<Freshness results={[run.data as Computed | undefined]} />}
+        status={<Freshness siteId={siteId} results={[run.data as Computed | undefined]} />}
         actions={
           <>
             <ButtonLink to={category.page} params={{ siteId }} search={(previous) => ({ ...previous, ...searchPatchOf(report.definition), ...(category.page === CATEGORIES.funnels.page ? { funnel: report.funnelId ?? report.id } : {}) })} iconEnd={ArrowRight01Icon}>

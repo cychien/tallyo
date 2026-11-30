@@ -16,6 +16,7 @@ import { reportActions } from "./reports.js";
 import { revenueActions } from "./revenue.js";
 import { searchConsoleActions } from "./search-console.js";
 import { siteActions } from "./sites.js";
+import { visitorExclusionActions } from "./visitor-exclusions.js";
 import { visitorActions } from "./visitors.js";
 
 /**
@@ -34,6 +35,7 @@ export const registry = createRegistry({
   ...queryActions,
   ...activityActions,
   ...visitorActions,
+  ...visitorExclusionActions,
   ...reportActions,
   ...searchConsoleActions,
   ...revenueActions,

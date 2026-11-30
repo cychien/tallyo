@@ -55,6 +55,7 @@ import { Route as OrgShellSitesSiteIdSettingsInstallRouteImport } from "./routes
 import { Route as OrgShellSitesSiteIdSettingsIntegrationsRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.integrations";
 import { Route as OrgShellSitesSiteIdSettingsPaymentsRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.payments";
 import { Route as OrgShellSitesSiteIdSettingsTrafficRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.traffic";
+import { Route as OrgShellSitesSiteIdSettingsVisitorsRouteImport } from "./routes/_org/_shell/sites.$siteId.settings.visitors";
 import { Route as OrgShellSitesSiteIdVisitorsIndexRouteImport } from "./routes/_org/_shell/sites.$siteId.visitors.index";
 import { Route as OrgShellSitesSiteIdVisitorsVisitorIdRouteImport } from "./routes/_org/_shell/sites.$siteId.visitors.$visitorId";
 
@@ -304,6 +305,12 @@ const OrgShellSitesSiteIdSettingsTrafficRoute =
     path: "/traffic",
     getParentRoute: () => OrgShellSitesSiteIdSettingsRoute,
   } as any);
+const OrgShellSitesSiteIdSettingsVisitorsRoute =
+  OrgShellSitesSiteIdSettingsVisitorsRouteImport.update({
+    id: "/visitors",
+    path: "/visitors",
+    getParentRoute: () => OrgShellSitesSiteIdSettingsRoute,
+  } as any);
 const OrgShellSitesSiteIdVisitorsIndexRoute =
   OrgShellSitesSiteIdVisitorsIndexRouteImport.update({
     id: "/visitors/",
@@ -360,6 +367,7 @@ export interface FileRoutesByFullPath {
   "/sites/$siteId/settings/integrations": typeof OrgShellSitesSiteIdSettingsIntegrationsRoute;
   "/sites/$siteId/settings/payments": typeof OrgShellSitesSiteIdSettingsPaymentsRoute;
   "/sites/$siteId/settings/traffic": typeof OrgShellSitesSiteIdSettingsTrafficRoute;
+  "/sites/$siteId/settings/visitors": typeof OrgShellSitesSiteIdSettingsVisitorsRoute;
   "/sites/$siteId/visitors/$visitorId": typeof OrgShellSitesSiteIdVisitorsVisitorIdRoute;
   "/sites/$siteId/reports/": typeof OrgShellSitesSiteIdReportsIndexRoute;
   "/sites/$siteId/settings/": typeof OrgShellSitesSiteIdSettingsIndexRoute;
@@ -405,6 +413,7 @@ export interface FileRoutesByTo {
   "/sites/$siteId/settings/integrations": typeof OrgShellSitesSiteIdSettingsIntegrationsRoute;
   "/sites/$siteId/settings/payments": typeof OrgShellSitesSiteIdSettingsPaymentsRoute;
   "/sites/$siteId/settings/traffic": typeof OrgShellSitesSiteIdSettingsTrafficRoute;
+  "/sites/$siteId/settings/visitors": typeof OrgShellSitesSiteIdSettingsVisitorsRoute;
   "/sites/$siteId/visitors/$visitorId": typeof OrgShellSitesSiteIdVisitorsVisitorIdRoute;
   "/sites/$siteId/reports": typeof OrgShellSitesSiteIdReportsIndexRoute;
   "/sites/$siteId/settings": typeof OrgShellSitesSiteIdSettingsIndexRoute;
@@ -456,6 +465,7 @@ export interface FileRoutesById {
   "/_org/_shell/sites/$siteId/settings/integrations": typeof OrgShellSitesSiteIdSettingsIntegrationsRoute;
   "/_org/_shell/sites/$siteId/settings/payments": typeof OrgShellSitesSiteIdSettingsPaymentsRoute;
   "/_org/_shell/sites/$siteId/settings/traffic": typeof OrgShellSitesSiteIdSettingsTrafficRoute;
+  "/_org/_shell/sites/$siteId/settings/visitors": typeof OrgShellSitesSiteIdSettingsVisitorsRoute;
   "/_org/_shell/sites/$siteId/visitors/$visitorId": typeof OrgShellSitesSiteIdVisitorsVisitorIdRoute;
   "/_org/_shell/sites/$siteId/reports/": typeof OrgShellSitesSiteIdReportsIndexRoute;
   "/_org/_shell/sites/$siteId/settings/": typeof OrgShellSitesSiteIdSettingsIndexRoute;
@@ -506,6 +516,7 @@ export interface FileRouteTypes {
     | "/sites/$siteId/settings/integrations"
     | "/sites/$siteId/settings/payments"
     | "/sites/$siteId/settings/traffic"
+    | "/sites/$siteId/settings/visitors"
     | "/sites/$siteId/visitors/$visitorId"
     | "/sites/$siteId/reports/"
     | "/sites/$siteId/settings/"
@@ -551,6 +562,7 @@ export interface FileRouteTypes {
     | "/sites/$siteId/settings/integrations"
     | "/sites/$siteId/settings/payments"
     | "/sites/$siteId/settings/traffic"
+    | "/sites/$siteId/settings/visitors"
     | "/sites/$siteId/visitors/$visitorId"
     | "/sites/$siteId/reports"
     | "/sites/$siteId/settings"
@@ -601,6 +613,7 @@ export interface FileRouteTypes {
     | "/_org/_shell/sites/$siteId/settings/integrations"
     | "/_org/_shell/sites/$siteId/settings/payments"
     | "/_org/_shell/sites/$siteId/settings/traffic"
+    | "/_org/_shell/sites/$siteId/settings/visitors"
     | "/_org/_shell/sites/$siteId/visitors/$visitorId"
     | "/_org/_shell/sites/$siteId/reports/"
     | "/_org/_shell/sites/$siteId/settings/"
@@ -945,6 +958,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof OrgShellSitesSiteIdSettingsTrafficRouteImport;
       parentRoute: typeof OrgShellSitesSiteIdSettingsRoute;
     };
+    "/_org/_shell/sites/$siteId/settings/visitors": {
+      id: "/_org/_shell/sites/$siteId/settings/visitors";
+      path: "/visitors";
+      fullPath: "/sites/$siteId/settings/visitors";
+      preLoaderRoute: typeof OrgShellSitesSiteIdSettingsVisitorsRouteImport;
+      parentRoute: typeof OrgShellSitesSiteIdSettingsRoute;
+    };
     "/_org/_shell/sites/$siteId/visitors/": {
       id: "/_org/_shell/sites/$siteId/visitors/";
       path: "/visitors";
@@ -991,6 +1011,7 @@ interface OrgShellSitesSiteIdSettingsRouteChildren {
   OrgShellSitesSiteIdSettingsIntegrationsRoute: typeof OrgShellSitesSiteIdSettingsIntegrationsRoute;
   OrgShellSitesSiteIdSettingsPaymentsRoute: typeof OrgShellSitesSiteIdSettingsPaymentsRoute;
   OrgShellSitesSiteIdSettingsTrafficRoute: typeof OrgShellSitesSiteIdSettingsTrafficRoute;
+  OrgShellSitesSiteIdSettingsVisitorsRoute: typeof OrgShellSitesSiteIdSettingsVisitorsRoute;
   OrgShellSitesSiteIdSettingsIndexRoute: typeof OrgShellSitesSiteIdSettingsIndexRoute;
 }
 
@@ -1006,6 +1027,8 @@ const OrgShellSitesSiteIdSettingsRouteChildren: OrgShellSitesSiteIdSettingsRoute
       OrgShellSitesSiteIdSettingsPaymentsRoute,
     OrgShellSitesSiteIdSettingsTrafficRoute:
       OrgShellSitesSiteIdSettingsTrafficRoute,
+    OrgShellSitesSiteIdSettingsVisitorsRoute:
+      OrgShellSitesSiteIdSettingsVisitorsRoute,
     OrgShellSitesSiteIdSettingsIndexRoute:
       OrgShellSitesSiteIdSettingsIndexRoute,
   };

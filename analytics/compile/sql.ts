@@ -185,7 +185,8 @@ export function tenantQuery<Row>(site: SiteHandle, body: Sql, shared = new Share
   const statement = shared.prefix(body);
   const names = new Map<string, string>();
   const params = new Map<string, Param>();
-  const text = statement.text.replace(SLOT, (_, slot: string) => {
+  const excluded = site.excludedPersons;
+  const text = withoutExcluded(statement.text, excluded.length > 0).replace(SLOT, (_, slot: string) => {
     let name = names.get(slot);
     if (name === undefined) {
       name = `p${names.size}`;
@@ -201,7 +202,58 @@ export function tenantQuery<Row>(site: SiteHandle, body: Sql, shared = new Share
     if (BASE_TABLES.has(table!)) throw new Error(`Compiled SQL reads the base table ${table}`);
   }
   params.set("site_id", { type: "UInt32", value: site.chId });
+  if (excluded.length > 0) params.set(EXCLUDED_PERSONS, p.uint64s(excluded));
   return { text, params, site: site.chId } as unknown as TenantQuery<Row>;
+}
+
+const EXCLUDED_PERSONS = "excluded_persons";
+const EXCLUDED = `{${EXCLUDED_PERSONS}:Array(UInt64)}`;
+const SITE_VIEW = /\b(site_[a-z0-9_]+)\(site_id = \{site_id:UInt32\}\)/g;
+/** Devices merged into an excluded person whose rows the squash has not restamped yet. */
+const PENDING_EXCLUDED = `SELECT distinct_id_hash FROM site_overrides_pending(site_id = {site_id:UInt32}) WHERE has(${EXCLUDED}, person_id)`;
+const PERSON_ROWS = `NOT has(${EXCLUDED}, person_id) AND distinct_id_hash NOT IN (${PENDING_EXCLUDED})`;
+
+/**
+ * Each site view's rows without the excluded visitors' (`SiteHandle.excludedPersons`), or null for
+ * a view that holds no one's rows. A view missing here fails the statement, so a new view decides.
+ */
+export const EXCLUSION_FILTERS: Readonly<Record<string, string | null>> = {
+  site_events: PERSON_ROWS,
+  site_events_v2: PERSON_ROWS,
+  site_session_entries: PERSON_ROWS,
+  site_session_hours: PERSON_ROWS,
+  site_conversion_events: PERSON_ROWS,
+  site_geo_mixed_rows: PERSON_ROWS,
+  site_device_touches: PERSON_ROWS,
+  site_credit_pending: `NOT has(${EXCLUDED}, person_id)`,
+  site_first_touch: `NOT has(${EXCLUDED}, distinct_id_hash) AND distinct_id_hash NOT IN (${PENDING_EXCLUDED}) AND distinct_id_hash NOT IN (SELECT distinct_id_hash FROM site_overrides_all(site_id = {site_id:UInt32}) WHERE has(${EXCLUDED}, person_id))`,
+  // Identity, which resolves whom a row belongs to.
+  site_overrides_pending: null,
+  site_overrides_all: null,
+  site_visitor_numbers: null,
+  site_number_aliases: null,
+  site_number_tombstones: null,
+  // No person in them: links' clicks precede any visit, the rest are names and ledgers.
+  site_link_clicks: null,
+  site_page_titles: null,
+  site_search_console: null,
+  site_order_index: null,
+  site_order_events: null,
+  site_conversion_coverage: null,
+  site_conversion_months: null,
+  // Aggregates that cannot leave a person out; a site with exclusions is never `rollups.ready`, so none count from them.
+  site_visit_rollups: null,
+  site_credit_rollups: null,
+};
+
+/** The statement with every read of a site view narrowed to the rows of visitors not excluded. */
+function withoutExcluded(text: string, excluding: boolean): string {
+  if (!excluding) return text;
+  return text.replace(SITE_VIEW, (call, view: string) => {
+    const filter = EXCLUSION_FILTERS[view];
+    if (filter === undefined) throw new Error(`${view} has no visitor exclusion rule`);
+    return filter === null ? call : `(SELECT * FROM ${call} WHERE ${filter})`;
+  });
 }
 
 const BASE_TABLES = new Set([

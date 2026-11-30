@@ -18,7 +18,7 @@ import {
   visitorTimeline,
 } from "../analytics/index.js";
 import { defineMessages, requestLocale } from "../i18n/index.js";
-import { goals } from "../schema/index.js";
+import { goals, visitorExclusions } from "../schema/index.js";
 import { formatScope, goalIdSchema, siteIdSchema } from "../tenancy/index.js";
 import { type SiteContext, siteAction } from "./define.js";
 import { analyticsDeps } from "./snapshots.js";
@@ -69,7 +69,7 @@ export const visitorActions = {
       limit: z.number().int().min(1).max(MAX_VISITORS).default(50),
       offset: z.number().int().min(0).max(1_000_000).default(0).describe("People to skip, for a later page"),
     }),
-    reads: [goals],
+    reads: [goals, visitorExclusions],
     run: async ({ range, filters, kind, search, segment, limit, offset }, ctx): Promise<VisitorList> => {
       const goals = await siteGoals(ctx);
       return listVisitors(analyticsDeps(ctx.db), ctx.site, { range, filters, kind, search, segment: segmentOf(segment, goals), limit, offset, goals });
@@ -82,6 +82,7 @@ export const visitorActions = {
       "and revenue, where and on what they were last seen, and where they first came from. Their events come from visitorEvents.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema, visitorId: visitorIdSchema }),
+    reads: [visitorExclusions],
     run: async ({ visitorId }, ctx): Promise<VisitorProfile> => {
       const profile = await visitorProfile(analyticsDeps(ctx.db), ctx.site, visitorId);
       if (!profile) throw new ActionError("not_found", errors.in(requestLocale(ctx.request))("notFound"));
@@ -99,7 +100,7 @@ export const visitorActions = {
       visitorId: visitorIdSchema,
       before: z.iso.datetime().optional().describe("The `next` of the previous page; omit for the newest events"),
     }),
-    reads: [goals],
+    reads: [goals, visitorExclusions],
     run: async ({ visitorId, before }, ctx): Promise<VisitorTimeline> =>
       visitorTimeline(analyticsDeps(ctx.db), ctx.site, visitorId, { before: before ? new Date(before) : undefined, goals: await siteGoals(ctx) }),
   }),

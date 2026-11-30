@@ -183,6 +183,15 @@ async function store(db: Database, { scope, siteId, prepared }: Target, { result
   });
 }
 
+/** Refresh pressed twice, or by two people at once, recomputes once. */
+const EXPIRE_GRACE_MS = 5_000;
+
+/** Drops the site's stored results, so each report computes anew the next time it is opened. */
+export async function expireSiteSnapshots(db: Database, scope: string, siteId: SiteId): Promise<void> {
+  const before = new Date(platform().now().getTime() - EXPIRE_GRACE_MS);
+  await db.delete(reportSnapshots).where(and(eq(reportSnapshots.scope, scope), eq(reportSnapshots.siteId, siteId), lt(reportSnapshots.computedAt, before)));
+}
+
 /** A site's snapshots go with the site; call inside the deleting action's transaction. */
 export async function deleteSiteSnapshots(db: Database, scope: string, siteId: SiteId): Promise<void> {
   await db.delete(reportSnapshots).where(and(eq(reportSnapshots.scope, scope), eq(reportSnapshots.siteId, siteId)));

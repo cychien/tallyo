@@ -122,7 +122,7 @@ function Overview() {
   return (
     <Page>
       <div ref={ref}>
-        <PageHeader title={m("title")} status={<Freshness results={[trend.data, sources.data, funnelResult.data]} />} />
+        <PageHeader title={m("title")} status={<Freshness siteId={siteId} results={[trend.data, sources.data, funnelResult.data]} />} />
         <ReportToolbar
           siteId={siteId}
           search={search}

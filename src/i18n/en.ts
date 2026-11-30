@@ -73,6 +73,7 @@ export const en: Readonly<Record<keyof typeof zhTW, Message>> = {
   "freshness.hours": { one: "Updated {n} hour ago", other: "Updated {n} hours ago" },
   "freshness.date": "Updated {date}",
   "freshness.refreshing": "Updating",
+  "freshness.refresh": "Refresh",
   "op.is": "is",
   "op.is_not": "is not",
   "op.contains": "contains",

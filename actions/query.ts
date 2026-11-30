@@ -14,10 +14,10 @@ import {
   rangeSchema,
   suggestValues,
 } from "../analytics/index.js";
-import { goals, links, sites } from "../schema/index.js";
-import { siteIdSchema } from "../tenancy/index.js";
+import { goals, links, reportSnapshots, sites, visitorExclusions } from "../schema/index.js";
+import { formatScope, siteIdSchema } from "../tenancy/index.js";
 import { siteAction, userAction } from "./define.js";
-import { analyticsDeps, type SnapshotResult, snapshotQuery, snapshotTags } from "./snapshots.js";
+import { analyticsDeps, expireSiteSnapshots, type SnapshotResult, snapshotQuery, snapshotTags } from "./snapshots.js";
 
 /** What `query` and `runReport` tell a caller about how old the numbers may be. */
 export const FRESHNESS_NOTE =
@@ -47,8 +47,19 @@ export const queryActions = {
     role: "viewer",
     input: queryInputSchema,
     // Reads, never writes: a stored result is a cache, announced by its refresh, not a change to refetch on.
-    reads: ({ siteId }) => [[getTableName(goals)], [getTableName(sites)], [getTableName(links)], ...snapshotTags(siteId)],
+    reads: ({ siteId }) => [[getTableName(goals)], [getTableName(sites)], [getTableName(links)], [getTableName(visitorExclusions)], ...snapshotTags(siteId)],
     run: ({ siteId: _siteId, ...definition }, { db, site }): Promise<SnapshotResult> => snapshotQuery(db, site, definition),
+  }),
+
+  refreshReports: siteAction({
+    description:
+      "Recompute a site's reports now instead of answering their stored results: every open page " +
+      "of the site asks again and gets numbers computed after this call. Only for a person who asked " +
+      "for fresh numbers; `query` is already at most 10 seconds old on a range reaching today.",
+    role: "viewer",
+    input: z.object({ siteId: siteIdSchema }),
+    writes: [reportSnapshots],
+    run: async ({ siteId }, { db, org }): Promise<void> => expireSiteSnapshots(db, formatScope(org), siteId),
   }),
 
   listEventNames: siteAction({

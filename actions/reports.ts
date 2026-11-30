@@ -12,7 +12,7 @@ import {
 } from "../analytics/index.js";
 import { platform } from "../platform/index.js";
 import { requireFunnels } from "../billing/index.js";
-import { CHART_VIEWS, type ChartView, dashboards, goals, reports, sites, type StoredChart, user } from "../schema/index.js";
+import { CHART_VIEWS, type ChartView, dashboards, goals, reports, sites, type StoredChart, user, visitorExclusions } from "../schema/index.js";
 import {
   type DashboardId,
   dashboardIdSchema,
@@ -327,7 +327,7 @@ export const reportActions = {
       chart: z.number().int().min(0).max(MAX_REPORT_CHARTS - 1).optional().describe("Which of its `charts`, from 0; default the first"),
       range: rangeSchema.optional(),
     }),
-    reads: ({ siteId }) => [[getTableName(reports)], [getTableName(goals)], [getTableName(sites)], ...snapshotTags(siteId)],
+    reads: ({ siteId }) => [[getTableName(reports)], [getTableName(goals)], [getTableName(sites)], [getTableName(visitorExclusions)], ...snapshotTags(siteId)],
     run: async ({ siteId, reportId, chart = 0, range }, { db, org, site }): Promise<SnapshotResult> => {
       const [row] = await withLinkedFunnels(db, [await reportRow(db, formatScope(org), siteId, reportId)]);
       if (!row) throw new ActionError("not_found", `No saved report ${reportId} on this site.`);

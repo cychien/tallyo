@@ -396,7 +396,7 @@ function Sources() {
   return (
     <Page>
       <div ref={ref}>
-        <PageHeader title={m("title")} status={<Freshness results={[grouping ? ranking.data : undefined, totals.data]} />} />
+        <PageHeader title={m("title")} status={<Freshness siteId={siteId} results={[grouping ? ranking.data : undefined, totals.data]} />} />
         <div className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-3">
           <Segmented
             label={m("mode")}

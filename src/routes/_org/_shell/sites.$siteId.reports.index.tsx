@@ -163,7 +163,7 @@ function SavedReports() {
 
   return (
     <Page>
-      <PageHeader title={m("title")} status={<Freshness results={results.map((result) => result.data as Computed | undefined)} />} />
+      <PageHeader title={m("title")} status={<Freshness siteId={siteId} results={results.map((result) => result.data as Computed | undefined)} />} />
       {reports.length === 0 ? (
         <Card>
           <EmptyState

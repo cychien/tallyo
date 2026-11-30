@@ -81,6 +81,7 @@ export const zhTW = {
   "freshness.hours": "更新於 {n} 小時前",
   "freshness.date": "更新於 {date}",
   "freshness.refreshing": "正在更新",
+  "freshness.refresh": "重新整理",
   "op.is": "是",
   "op.is_not": "不是",
   "op.contains": "包含",

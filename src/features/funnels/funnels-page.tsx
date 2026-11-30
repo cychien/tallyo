@@ -260,7 +260,7 @@ function FunnelView({
 
   return (
     <>
-      <PageHeader title={m("title")} status={<Freshness results={[result, comparison]} />} />
+      <PageHeader title={m("title")} status={<Freshness siteId={siteId} results={[result, comparison]} />} />
       <div className="mb-2.5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-13.5 font-medium text-ink">
           <Highlight>{m("funnel")}</Highlight>

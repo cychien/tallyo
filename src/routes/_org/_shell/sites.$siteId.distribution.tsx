@@ -115,7 +115,7 @@ function Distribution() {
 
   return (
     <Page>
-      <PageHeader title={m("title")} status={<Freshness results={[totals.data]} />} />
+      <PageHeader title={m("title")} status={<Freshness siteId={siteId} results={[totals.data]} />} />
       <div ref={ref}>
         <ReportToolbar
           siteId={siteId}
