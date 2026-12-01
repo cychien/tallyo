@@ -169,6 +169,20 @@ resource "cloudflare_workers_kv_namespace" "edge_config" {
   title      = "tallyo-edge-config${local.suffix}"
 }
 
+# --- Tallyo's monthly spend for other projects to read (workers/costs): production only ---
+
+resource "cloudflare_workers_kv_namespace" "costs" {
+  count      = var.environment == "production" ? 1 : 0
+  account_id = var.cloudflare_account_id
+  title      = "tallyo-costs"
+}
+
+resource "random_password" "costs_api_key" {
+  count   = var.environment == "production" ? 1 : 0
+  length  = 48
+  special = false
+}
+
 # --- Sites' own short-link domains: Cloudflare for SaaS custom hostnames on tallyo.link ---
 # Production only, like the link Worker. Cloudflare for SaaS must be enabled on the zone first
 # (dashboard: tallyo.link > SSL/TLS > Custom Hostnames); the app creates the hostnames itself.

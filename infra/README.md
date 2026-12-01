@@ -12,7 +12,23 @@ terraform plan -var environment=staging -var-file=staging.tfvars -out plan.out
 ```
 
 Credentials: `AWS_PROFILE` (or keys) for AWS, `CLOUDFLARE_API_TOKEN` with Zone DNS edit, Zone SSL
-edit, Workers Routes edit, Workers Scripts edit, Workers KV edit and Queues edit, and `NEON_API_KEY`.
+edit, Workers Routes edit, Workers Scripts edit, Workers KV edit, Queues edit, Hyperdrive edit and Tag
+edit, and `NEON_API_KEY`.
+
+Costs: `pnpm costs [YYYY-MM]` prints what Tallyo cost in a month, per provider and item. The AWS account
+holds only Tallyo; the Cloudflare account and the Neon organization are shared with other projects, so
+it counts the Cloudflare resources tagged `service=tallyo` (`pnpm cf:tags`, run by `deploy.sh`) and the
+Neon projects named `tallyo*`, and splits shared fees by usage. It also needs Billing read and Account
+Analytics read on the Cloudflare token, and `ce:GetCostAndUsage` on the AWS user
+(Cost Explorer charges $0.01 a call).
+
+Other projects read the monthly totals per provider from the costs Worker (`workers/costs`):
+`curl -H "Authorization: Bearer $(tofu output -raw costs_api_key)" https://ops.gettallyo.com/costs`. Its
+crons record the previous month on the 1st, while Cloudflare's analytics still hold the whole month
+(they keep 32 days), and on the 4th, after AWS posts the month's tax. It reads with its own keys, which
+`deploy.sh` puts from `COSTS_CLOUDFLARE_API_TOKEN` (Billing, Account Analytics, Tag and Zone Read),
+`COSTS_AWS_ACCESS_KEY_ID` and `COSTS_AWS_SECRET_ACCESS_KEY` (an IAM user allowed only
+`ce:GetCostAndUsage`). `pnpm costs YYYY-MM --publish` records a month by hand.
 
 A small host (`clickhouse_bundle = "medium_3_0"`, 4 GB) sets `clickhouse_query_memory_bytes` to about a
 third of its RAM; a bigger bundle later is a variable change, and the data disk carries over. Neon's

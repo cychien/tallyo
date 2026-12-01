@@ -12,6 +12,7 @@ every page goes through actions, so an agent can do everything the UI does.
 | `tallyo-collect` | `workers/collect/` | Cloudflare edge: `t.js`, `POST /e`, `POST /v1/events` |
 | `tallyo-pipeline` | `workers/pipeline/` | Queue consumer and crons, the only writer of ClickHouse event data |
 | `tallyo-link` | `workers/link/` | Cloudflare edge on `tallyo.link`: tracking links' redirects, clicks onto their own queue (`tallyo-clicks`) |
+| `tallyo-costs` | `workers/costs/` | Cloudflare on `ops.gettallyo.com`: Tallyo's monthly spend per provider, behind an API key, for other projects |
 | `t.js` | `script/src/` | Customers' pages |
 | `tallyo-website` | `website/` | Cloudflare static assets on `gettallyo.com`: the landing page, placeholders for pages not yet written |
 

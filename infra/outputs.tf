@@ -42,3 +42,14 @@ output "link_zone_id" {
   description = "tallyo.link's zone, where the app creates sites' own short-link domains (LINK_ZONE_ID); null outside production"
   value       = var.environment == "production" ? data.cloudflare_zone.link[0].zone_id : null
 }
+
+output "costs_kv_id" {
+  description = "Written into workers/costs/wrangler.jsonc by deploy.sh; null outside production"
+  value       = var.environment == "production" ? cloudflare_workers_kv_namespace.costs[0].id : null
+}
+
+output "costs_api_key" {
+  description = "The bearer key other projects send to the costs Worker; null outside production"
+  value       = var.environment == "production" ? random_password.costs_api_key[0].result : null
+  sensitive   = true
+}

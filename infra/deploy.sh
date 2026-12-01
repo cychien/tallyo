@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Deploys one environment end to end after OpenTofu (or Terraform) has applied infra/ (infra/README.md):
 #   infra/deploy.sh <staging|production>
-# Needs: terraform state access, CLOUDFLARE_API_TOKEN (Workers, KV, Queues), and in the environment
+# Needs: terraform state access, CLOUDFLARE_API_TOKEN (Workers, KV, Queues, Tags) with CLOUDFLARE_ACCOUNT_ID, and in the environment
 # BETTER_AUTH_SECRET, POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_STARTER|GROWTH|SCALE,
-# and optionally FX_API_KEY, POLAR_SERVER (sandbox or production; default follows the environment) and
+# and optionally FX_API_KEY, the costs Worker's COSTS_CLOUDFLARE_API_TOKEN (Billing, Account Analytics,
+# Tag and Zone Read), COSTS_AWS_ACCESS_KEY_ID and COSTS_AWS_SECRET_ACCESS_KEY (ce:GetCostAndUsage only),
+# POLAR_SERVER (sandbox or production; default follows the environment) and
 # LINK_DOMAINS_TOKEN (production: a token with Zone > SSL and Certificates > Edit on tallyo.link, for
 # sites' own short-link domains; without it no site can add one).
 # Mail goes out through Cloudflare Email Sending from MAIL_FROM (default noreply@<zone>), whose domain
@@ -72,6 +74,17 @@ npx wrangler deploy -c workers/pipeline/wrangler.jsonc --var "CLICKHOUSE_URL:$CL
 echo "== link Worker (production only: tallyo.link has no staging twin)"
 if [ "$ENVIRONMENT" = production ]; then npx wrangler deploy -c workers/link/wrangler.jsonc; fi
 
+echo "== costs Worker (production only: Tallyo's monthly spend on ops.gettallyo.com)"
+if [ "$ENVIRONMENT" = production ]; then
+  sed -i.bak -E "s#\"id\": \"[^\"]*\"#\"id\": \"$(out .costs_kv_id.value)\"#" workers/costs/wrangler.jsonc && rm -f workers/costs/wrangler.jsonc.bak
+  npx wrangler deploy -c workers/costs/wrangler.jsonc
+  put COSTS_API_KEY "$(out .costs_api_key.value)" workers/costs/wrangler.jsonc
+  if [ -n "${NEON_API_KEY:-}" ]; then put NEON_API_KEY "$NEON_API_KEY" workers/costs/wrangler.jsonc; fi
+  if [ -n "${COSTS_CLOUDFLARE_API_TOKEN:-}" ]; then put CLOUDFLARE_API_TOKEN "$COSTS_CLOUDFLARE_API_TOKEN" workers/costs/wrangler.jsonc; fi
+  if [ -n "${COSTS_AWS_ACCESS_KEY_ID:-}" ]; then put AWS_ACCESS_KEY_ID "$COSTS_AWS_ACCESS_KEY_ID" workers/costs/wrangler.jsonc; fi
+  if [ -n "${COSTS_AWS_SECRET_ACCESS_KEY:-}" ]; then put AWS_SECRET_ACCESS_KEY "$COSTS_AWS_SECRET_ACCESS_KEY" workers/costs/wrangler.jsonc; fi
+fi
+
 echo "== app"
 APP_HOST="$APP_HOST" HYPERDRIVE_ID="$HYPERDRIVE_ID" pnpm -s parlor deploy
 APP_WORKER="${APP_WORKER:-app-tallyo}"
@@ -99,6 +112,9 @@ if [ -n "${LINK_DOMAINS_TOKEN:-}" ] && [ "$(out .link_zone_id.value)" != null ];
 fi
 # Tallyo's own sign_up events (auth.ts): the website site's server key; without it the app sends none.
 if [ -n "${SELF_TRACKING_KEY:-}" ]; then app_secret SELF_TRACKING_KEY "$SELF_TRACKING_KEY"; fi
+
+echo "== Cloudflare tags: service=tallyo on every Tallyo resource, which pnpm costs reads"
+pnpm -s cf:tags
 
 echo "== done: https://$APP_HOST (collector https://$COLLECT_HOST); commit the KV id written into the configs"
 echo "   Share pages need the same EMBED_TOKEN on the website Worker: printf %s \"\$EMBED_TOKEN\" | (cd website && npx wrangler secret put EMBED_TOKEN)"

@@ -17,6 +17,10 @@ terraform {
 
 provider "aws" {
   region = var.aws_region
+  # The same tags `pnpm cf:tags` puts on Cloudflare resources.
+  default_tags {
+    tags = { service = "tallyo", environment = var.environment }
+  }
 }
 
 provider "cloudflare" {}

@@ -47,7 +47,8 @@ resource "cloudflare_hyperdrive_config" "app" {
     user     = neon_project.app.database_user
     password = neon_project.app.database_password
   }
-  caching = { disabled = true }
+  caching                 = { disabled = true }
+  origin_connection_limit = 60
 }
 
 output "hyperdrive_id" {

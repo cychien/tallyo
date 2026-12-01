@@ -1,0 +1,13 @@
+{
+  "name": "tallyo-costs",
+  "main": "index.ts",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "ops.gettallyo.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // The 1st, while Cloudflare's analytics still hold the whole month; the 4th, after AWS posts its tax.
+  "triggers": { "crons": ["0 6 1 * *", "0 6 4 * *"] },
+  "kv_namespaces": [{ "binding": "COSTS", "id": "ebdf39258f214797b73cc2b5259edc5c" }],
+  "vars": { "CLOUDFLARE_ACCOUNT_ID": "1d9f8227c30be47cffd33b6222ff11fc", "NEON_ORG_ID": "org-odd-lab-73631381" },
+  "observability": { "enabled": true }
+}
