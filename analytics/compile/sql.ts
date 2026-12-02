@@ -185,8 +185,7 @@ export function tenantQuery<Row>(site: SiteHandle, body: Sql, shared = new Share
   const statement = shared.prefix(body);
   const names = new Map<string, string>();
   const params = new Map<string, Param>();
-  const excluded = site.excludedPersons;
-  const text = withoutExcluded(statement.text, excluded.length > 0).replace(SLOT, (_, slot: string) => {
+  const text = withoutExcluded(statement.text, site.excludedVisitors > 0).replace(SLOT, (_, slot: string) => {
     let name = names.get(slot);
     if (name === undefined) {
       name = `p${names.size}`;
@@ -202,19 +201,18 @@ export function tenantQuery<Row>(site: SiteHandle, body: Sql, shared = new Share
     if (BASE_TABLES.has(table!)) throw new Error(`Compiled SQL reads the base table ${table}`);
   }
   params.set("site_id", { type: "UInt32", value: site.chId });
-  if (excluded.length > 0) params.set(EXCLUDED_PERSONS, p.uint64s(excluded));
   return { text, params, site: site.chId } as unknown as TenantQuery<Row>;
 }
 
-const EXCLUDED_PERSONS = "excluded_persons";
-const EXCLUDED = `{${EXCLUDED_PERSONS}:Array(UInt64)}`;
+/** The site's excluded people, read from ClickHouse so a statement stays the same size however many there are. */
+const EXCLUDED = "(SELECT person_id FROM site_visitor_exclusions(site_id = {site_id:UInt32}))";
 const SITE_VIEW = /\b(site_[a-z0-9_]+)\(site_id = \{site_id:UInt32\}\)/g;
 /** Devices merged into an excluded person whose rows the squash has not restamped yet. */
-const PENDING_EXCLUDED = `SELECT distinct_id_hash FROM site_overrides_pending(site_id = {site_id:UInt32}) WHERE has(${EXCLUDED}, person_id)`;
-const PERSON_ROWS = `NOT has(${EXCLUDED}, person_id) AND distinct_id_hash NOT IN (${PENDING_EXCLUDED})`;
+const PENDING_EXCLUDED = `SELECT distinct_id_hash FROM site_overrides_pending(site_id = {site_id:UInt32}) WHERE person_id IN ${EXCLUDED}`;
+const PERSON_ROWS = `person_id NOT IN ${EXCLUDED} AND distinct_id_hash NOT IN (${PENDING_EXCLUDED})`;
 
 /**
- * Each site view's rows without the excluded visitors' (`SiteHandle.excludedPersons`), or null for
+ * Each site view's rows without the excluded visitors' (`site_visitor_exclusions`), or null for
  * a view that holds no one's rows. A view missing here fails the statement, so a new view decides.
  */
 export const EXCLUSION_FILTERS: Readonly<Record<string, string | null>> = {
@@ -225,8 +223,8 @@ export const EXCLUSION_FILTERS: Readonly<Record<string, string | null>> = {
   site_conversion_events: PERSON_ROWS,
   site_geo_mixed_rows: PERSON_ROWS,
   site_device_touches: PERSON_ROWS,
-  site_credit_pending: `NOT has(${EXCLUDED}, person_id)`,
-  site_first_touch: `NOT has(${EXCLUDED}, distinct_id_hash) AND distinct_id_hash NOT IN (${PENDING_EXCLUDED}) AND distinct_id_hash NOT IN (SELECT distinct_id_hash FROM site_overrides_all(site_id = {site_id:UInt32}) WHERE has(${EXCLUDED}, person_id))`,
+  site_credit_pending: `person_id NOT IN ${EXCLUDED}`,
+  site_first_touch: `distinct_id_hash NOT IN ${EXCLUDED} AND distinct_id_hash NOT IN (${PENDING_EXCLUDED}) AND distinct_id_hash NOT IN (SELECT distinct_id_hash FROM site_overrides_all(site_id = {site_id:UInt32}) WHERE person_id IN ${EXCLUDED})`,
   // Identity, which resolves whom a row belongs to.
   site_overrides_pending: null,
   site_overrides_all: null,
@@ -238,6 +236,9 @@ export const EXCLUSION_FILTERS: Readonly<Record<string, string | null>> = {
   site_page_titles: null,
   // When an event name first arrived, a fact about the site, not about who sent it.
   site_event_extents: null,
+  // The exclusions themselves, and the excluded people's own rows that rollup reads subtract.
+  site_visitor_exclusions: null,
+  site_excluded_events: null,
   site_search_console: null,
   site_order_index: null,
   site_order_events: null,
@@ -278,6 +279,8 @@ const BASE_TABLES = new Set([
   "link_clicks",
   "page_titles",
   "event_extents",
+  "visitor_exclusions",
+  "excluded_events",
 ]);
 
 /** A parameter as the HTTP interface takes it (`param_<name>`): arrays in ClickHouse literal syntax. */
@@ -326,8 +329,13 @@ const sessionAliases = scalar("session_aliases", raw(`SELECT (CAST(groupArray(fr
 const sessionAliasFrom = sql`${sessionAliases}.1`;
 const sessionAliasTo = sql`${sessionAliases}.2`;
 
+/** A bitmap of visitor numbers as each person's current one: aliases and pending merges relabelled, tombstoned numbers dropped. */
+export function canonicalVisitors(bitmap: Sql): Sql {
+  return sql`bitmapAndnot(bitmapTransform(bitmapTransform(${bitmap}, ${visitorAliasFrom}, ${visitorAliasTo}), ${visitorPendingFrom}, ${visitorPendingTo}), ${visitorTombstones})`;
+}
+
 export function visitorsOf(bitmap: Sql): Sql {
-  return sql`bitmapCardinality(bitmapAndnot(bitmapTransform(bitmapTransform(${bitmap}, ${visitorAliasFrom}, ${visitorAliasTo}), ${visitorPendingFrom}, ${visitorPendingTo}), ${visitorTombstones}))`;
+  return sql`bitmapCardinality(${canonicalVisitors(bitmap)})`;
 }
 
 export function canonicalSessions(bitmap: Sql): Sql {

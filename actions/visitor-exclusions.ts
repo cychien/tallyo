@@ -5,6 +5,7 @@ import { z } from "zod";
 import { visitorProfile } from "../analytics/index.js";
 import { defineMessages, requestLocale } from "../i18n/index.js";
 import { user, visitorExclusions } from "../schema/index.js";
+import { platform } from "../platform/index.js";
 import { formatScope, siteIdSchema } from "../tenancy/index.js";
 import { siteAction } from "./define.js";
 import { analyticsDeps } from "./snapshots.js";
@@ -66,7 +67,7 @@ export const visitorExclusionActions = {
     run: async ({ visitorId }, ctx): Promise<void> => {
       const profile = await visitorProfile(analyticsDeps(ctx.db), ctx.site, visitorId);
       if (!profile) throw new ActionError("not_found", errors.in(requestLocale(ctx.request))("notFound"));
-      await ctx.db
+      const [added] = await ctx.db
         .insert(visitorExclusions)
         .values({
           scope: formatScope(ctx.org),
@@ -78,7 +79,9 @@ export const visitorExclusionActions = {
           city: profile.latest.city,
           excludedBy: ctx.access.caller.kind === "member" ? ctx.access.caller.userId : `key:${ctx.access.caller.keyId}`,
         })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ excludedAt: visitorExclusions.excludedAt });
+      if (added) await writeExclusion(ctx.site.chId, profile.id, added.excludedAt.getTime(), true);
     },
   }),
 
@@ -88,9 +91,16 @@ export const visitorExclusionActions = {
     input: z.object({ siteId: siteIdSchema, visitorId: visitorIdSchema }),
     writes: [visitorExclusions],
     run: async ({ visitorId }, { db, org, site }): Promise<void> => {
-      await db
+      const [removed] = await db
         .delete(visitorExclusions)
-        .where(and(eq(visitorExclusions.scope, formatScope(org)), eq(visitorExclusions.siteId, site.id), eq(visitorExclusions.personId, visitorId)));
+        .where(and(eq(visitorExclusions.scope, formatScope(org)), eq(visitorExclusions.siteId, site.id), eq(visitorExclusions.personId, visitorId)))
+        .returning({ personId: visitorExclusions.personId });
+      if (removed) await writeExclusion(site.chId, removed.personId, platform().now().getTime(), false);
     },
   }),
 };
+
+/** ClickHouse's copy of one exclusion change; the minute sweep (`syncExclusions`) writes any this misses. */
+async function writeExclusion(chId: number, personId: string, version: number, excluded: boolean): Promise<void> {
+  await platform().control.insert("visitor_exclusions", [{ site_id: chId, person_id: personId, version, excluded: excluded ? 1 : 0 }]);
+}

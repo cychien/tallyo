@@ -1,6 +1,7 @@
 import type { ClickHouseHttp } from "../../clickhouse/http.js";
 import { EVENT_TABLES, FOLDED, REWRITTEN } from "./derived.js";
 import { markChangedDays } from "./conversions.js";
+import { copyExcludedRows } from "./exclusions.js";
 import { visitRollupSelect } from "./rollups.js";
 
 /**
@@ -82,6 +83,8 @@ export async function squash(ch: ClickHouseHttp, now: Date): Promise<SquashRepor
 
   const restamped = await restamp(ch, cutoff);
   await markChangedDays(ch, STALE_PERSONS(cutoff), new Date());
+  // A device merged into an excluded person brings its history: their rollup corrections take it in.
+  await copyExcludedRows(ch, `SELECT site_id, person_id FROM (${STALE_PERSONS(cutoff)}) WHERE dictHas('excluded_persons_dict', (toUInt64(site_id), person_id))`);
 
   if (merges > 0) {
     await ch.command(

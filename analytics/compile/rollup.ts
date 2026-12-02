@@ -3,7 +3,7 @@ import { type ColumnDimensionName, CONTINUED_SLICE, DIMENSIONS, type RollupDimen
 import type { FineDaysSegment, LocalSegment, RollupVisits } from "../plan.js";
 import type { FilterGroup, ResolvedQuery } from "../resolve.js";
 import { and, groupPredicate } from "./predicates.js";
-import { canonicalSession, canonicalSessions, join, p, raw, scalar, SITE_PARAM, type Sql, sql, sessionsOf, visitorsOf } from "./sql.js";
+import { canonicalSession, canonicalSessions, canonicalVisitors, join, p, raw, scalar, SITE_PARAM, type Sql, sql } from "./sql.js";
 
 export interface RollupShape {
   readonly kind: "trend" | "ranking";
@@ -16,23 +16,31 @@ export interface RollupShape {
 export function rollupVisitSide(query: ResolvedQuery, plan: RollupVisits, shape: RollupShape): Sql {
   const local = plan.segments.filter((segment): segment is LocalSegment => segment.kind !== "fine_days");
   const fine = plan.segments.filter((segment): segment is FineDaysSegment => segment.kind === "fine_days");
-  const parts = [
+  const read = [
     ...(local.length > 0 ? [sliceRows(plan, local, shape)] : []),
     ...fine.map((segment) => fineRows(plan, segment, shape)),
     ...(plan.geoContainment ? [geoContainment(query, plan, shape)] : []),
   ];
+  // The rollups count everyone: an excluded visitor's own rows, copied, are taken back out of their buckets.
+  const correcting = query.site.excludedVisitors > 0 && local.length > 0;
+  const parts = correcting ? [...read.map((part) => withNoCorrection(part, plan.events)), correctionRows(plan, local, shape)] : read;
   const rows = join(parts, "\nUNION ALL\n");
-  const additive = raw(plan.events ? "sum(pageviews) AS pageviews, sum(events) AS events" : "sum(pageviews) AS pageviews");
-  const sets = sql`${visitorsOf(raw("groupBitmapMergeState(visitors)"))} AS visitors, ${sessionsOf(raw("groupBitmapMergeState(sessions)"))} AS sessions${
-    // `u.sessions` is the rows' bitmap: unqualified, the name is the count aliased just before.
-    plan.bounces ? sql`, bitmapAndnotCardinality(${canonicalSessions(raw("groupBitmapMergeState(u.sessions)"))}, ${continuedSessions(plan)}) AS bounces` : raw("")
+  const additive = additiveOf(plan.events, correcting);
+  const visitorSet = correcting
+    ? sql`bitmapAndnot(${canonicalVisitors(raw("groupBitmapMergeState(u.visitors)"))}, ${canonicalVisitors(raw("groupBitmapMergeState(u.minus_visitors)"))})`
+    : canonicalVisitors(raw("groupBitmapMergeState(u.visitors)"));
+  const sessionSet = correcting
+    ? sql`bitmapAndnot(${canonicalSessions(raw("groupBitmapMergeState(u.sessions)"))}, ${canonicalSessions(raw("groupBitmapMergeState(u.minus_sessions)"))})`
+    : canonicalSessions(raw("groupBitmapMergeState(u.sessions)"));
+  const sets = sql`bitmapCardinality(${visitorSet}) AS visitors, bitmapCardinality(${sessionSet}) AS sessions${
+    plan.bounces ? sql`, bitmapAndnotCardinality(${sessionSet}, ${continuedSessions(plan)}) AS bounces` : raw("")
   }`;
   const counted = sql`${sets}, ${additive}`;
   if (shape.kind === "trend") {
     return sql`SELECT k AS bucket, ${counted} FROM (${rows}) AS u GROUP BY GROUPING SETS ((k), ())`;
   }
   if (plan.decode !== "shown_rows") return sql`SELECT k AS value, ${counted} FROM (${rows}) AS u GROUP BY k`;
-  const sums = sql`SELECT k, ${additive} FROM (${join(parts.map((part) => withoutSets(part, plan.events)), "\nUNION ALL\n")}) GROUP BY k`;
+  const sums = sql`SELECT k, ${additive} FROM (${join(parts.map((part) => withoutSets(part, plan.events, correcting)), "\nUNION ALL\n")}) AS u GROUP BY k`;
   const shownSort = raw(shape.sort === "events" ? "events" : "pageviews");
   const shown = sql`SELECT k FROM (${sums}) WHERE ${shownSort} != 0 ORDER BY ${shownSort} ${raw(shape.order === "asc" ? "ASC" : "DESC")}, k ASC LIMIT ${p.uint32(shape.limit! + 1)}`;
   const decoded = sql`SELECT k, ${sets}
@@ -42,6 +50,48 @@ FROM (${join(
   )}) AS u GROUP BY k`;
   return sql`SELECT a.k AS value, d.visitors AS visitors, d.sessions AS sessions, a.pageviews AS pageviews${raw(plan.events ? ", a.events AS events" : "")}${raw(plan.bounces ? ", d.bounces AS bounces" : "")}
 FROM (${sums}) AS a LEFT JOIN (${decoded}) AS d ON d.k = a.k`;
+}
+
+function additiveOf(events: boolean, correcting: boolean): Sql {
+  if (!correcting) return raw(events ? "sum(u.pageviews) AS pageviews, sum(u.events) AS events" : "sum(u.pageviews) AS pageviews");
+  return raw(
+    events
+      ? "sum(u.pageviews) - sum(u.minus_pageviews) AS pageviews, sum(u.events) - sum(u.minus_events) AS events"
+      : "sum(u.pageviews) - sum(u.minus_pageviews) AS pageviews",
+  );
+}
+
+const EMPTY_BITMAP = raw("bitmapBuild(CAST([], 'Array(UInt32)'))");
+
+/** A part read without exclusions to take out: its columns, then the correction's, empty. */
+function withNoCorrection(part: Sql, events: boolean): Sql {
+  return sql`SELECT *, ${EMPTY_BITMAP} AS minus_visitors, ${EMPTY_BITMAP} AS minus_sessions, toUInt64(0) AS minus_pageviews${raw(events ? ", toUInt64(0) AS minus_events" : "")} FROM (${part})`;
+}
+
+/**
+ * What the excluded visitors add to the rollup buckets the plan reads, from their copied rows
+ * (`site_excluded_events`): the same slice, filters and local days as `sliceRows`, as the
+ * correction columns of a part, so `rollupVisitSide` subtracts their counts and their numbers.
+ */
+function correctionRows(plan: RollupVisits, segments: readonly LocalSegment[], shape: RollupShape): Sql {
+  const day = raw(LOCAL_DAY("e.timestamp"));
+  const covered = join(
+    segments.map((segment) =>
+      segment.kind === "local_month"
+        ? sql`toStartOfMonth(${day}) = toDate(${p.string(segment.month)})`
+        : sql`${day} BETWEEN toDate(${p.string(segment.from)}) AND toDate(${p.string(segment.to)})`,
+    ),
+    " OR ",
+  );
+  const filters = [plan.values, plan.pair?.values].filter((group): group is FilterGroup => group !== undefined);
+  const predicates = filters.map((group) => groupPredicate(group, raw(`toString(e.${DIMENSIONS[group.dimension.key as ColumnDimensionName].column})`)));
+  const k = shape.kind === "trend" ? bucketKey(day, shape.interval) : sliceValue(plan.slice);
+  return sql`SELECT ${k} AS k, ${EMPTY_BITMAP} AS visitors, ${EMPTY_BITMAP} AS sessions, toUInt64(0) AS pageviews${raw(plan.events ? ", toUInt64(0) AS events" : "")},
+  groupBitmapStateIf(e.visitor_no, e.visitor_no != 0) AS minus_visitors, groupBitmapStateIf(e.session_no, e.session_no != 0) AS minus_sessions,
+  countIf(e.event = ${p.string(PAGEVIEW_EVENT)}) AS minus_pageviews${raw(plan.events ? ", count() AS minus_events" : "")}
+FROM site_excluded_events(site_id = ${SITE_PARAM}) AS e
+WHERE ${and([plan.slice === "page" ? sql`e.event = ${p.string(PAGEVIEW_EVENT)}` : undefined, sql`(${covered})`, ...predicates])}
+GROUP BY k`;
 }
 
 /**
@@ -65,8 +115,10 @@ WHERE r.dim = ${p.string(CONTINUED_SLICE)} AND r.fdim = '' AND r.tz_gen = ${p.ui
   );
 }
 
-function withoutSets(part: Sql, events: boolean): Sql {
-  return sql`SELECT k, pageviews${raw(events ? ", events" : "")} FROM (${part})`;
+function withoutSets(part: Sql, events: boolean, correcting: boolean): Sql {
+  const counts = events ? ["pageviews", "events"] : ["pageviews"];
+  const columns = correcting ? [...counts, ...counts.map((column) => `minus_${column}`)] : counts;
+  return sql`SELECT k, ${raw(columns.join(", "))} FROM (${part})`;
 }
 
 function sliceValue(slice: RollupDimension, alias = "e"): Sql {

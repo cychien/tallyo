@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 
-import { Seed, siteHandle, writeFxRates } from "../test/analytics-seed.js";
+import { excludePersons, Seed, siteHandle, writeFxRates } from "../test/analytics-seed.js";
 import { createRoleUser, roleCredentials, testClickHouse } from "../test/clickhouse.js";
 import { analyticsClickHouse } from "./clickhouse.js";
 import type { AnalyticsDeps } from "./engine.js";
@@ -77,9 +77,10 @@ beforeAll(async () => {
   const staff = (await listVisitors(deps, siteHandle(WITH), request({ kind: "users" }))).visitors[0]!;
   expect(staff.userId).toBe("u_staff");
   excluded = staff.id;
+  await excludePersons(ch.owner, WITH, [excluded]);
 }, 60_000);
 
-const excluding = () => siteHandle(WITH, "Asia/Taipei", "TWD", { excludedPersons: [excluded] });
+const excluding = () => siteHandle(WITH, "Asia/Taipei", "TWD", { excludedVisitors: 1 });
 
 describe("an excluded visitor", () => {
   test("leaves every report, as if the site never saw them", async () => {

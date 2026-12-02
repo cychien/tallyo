@@ -25,17 +25,19 @@ test("a statement without scalars has no WITH clause", () => {
   expect(new SharedSubqueries().prefix(raw("SELECT 1")).text).toBe("SELECT 1");
 });
 
-test("a site with excluded visitors reads every view holding people through their exclusion, and binds them", () => {
-  const site = siteHandle(9, "Asia/Taipei", "TWD", { excludedPersons: ["12345678901234567890"] });
+test("a site with excluded visitors reads every view holding people through the exclusions table, binding no list however long", () => {
+  const site = siteHandle(9, "Asia/Taipei", "TWD", { excludedVisitors: 50_000 });
   const query = tenantQuery(site, raw("SELECT count() FROM site_events(site_id = {site_id:UInt32}) AS e JOIN site_overrides_all(site_id = {site_id:UInt32}) AS o ON 1"));
-  expect(query.text).toContain("FROM (SELECT * FROM site_events(site_id = {site_id:UInt32}) WHERE NOT has({excluded_persons:Array(UInt64)}, person_id)");
+  expect(query.text).toContain(
+    "FROM (SELECT * FROM site_events(site_id = {site_id:UInt32}) WHERE person_id NOT IN (SELECT person_id FROM site_visitor_exclusions(site_id = {site_id:UInt32}))",
+  );
   expect(query.text).toContain("JOIN site_overrides_all(site_id = {site_id:UInt32}) AS o");
-  expect(query.params.get("excluded_persons")).toEqual({ type: "Array(UInt64)", value: ["12345678901234567890"] });
+  expect([...query.params.keys()]).toEqual(["site_id"]);
   expect(tenantQuery(siteHandle(9), raw("SELECT count() FROM site_events(site_id = {site_id:UInt32})")).text).toBe("SELECT count() FROM site_events(site_id = {site_id:UInt32})");
 });
 
 test("a view without an exclusion rule cannot be read on a site with exclusions", () => {
-  const site = siteHandle(9, "Asia/Taipei", "TWD", { excludedPersons: ["1"] });
+  const site = siteHandle(9, "Asia/Taipei", "TWD", { excludedVisitors: 1 });
   expect(() => tenantQuery(site, raw("SELECT * FROM site_new_view(site_id = {site_id:UInt32})"))).toThrow("site_new_view has no visitor exclusion rule");
 });
 

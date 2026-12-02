@@ -43,7 +43,7 @@ const handle = (ready: boolean) =>
     timezone: calendar!.timezone,
     currency: env("CURRENCY", "TWD"),
     history: { firstEventAt: new Date(extent!.first.replace(/(\.\d{3})\d*Z$/, "$1Z")), retentionDays: Number(policy?.retention_days ?? 395) },
-    excludedPersons: [],
+    excludedVisitors: 0,
     rollups: ready ? { ready: true, gen: calendar!.gen, build: Number(build.build), timezone: calendar!.timezone } : { ready: false },
   }) as unknown as SiteHandle;
 

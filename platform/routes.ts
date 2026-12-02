@@ -11,7 +11,7 @@ import { importSearchConsoleNow } from "../actions/search-console.js";
 import { autoFit, deletedNotices, handlePolarWebhook, runUsageCycle } from "../billing/index.js";
 import { ensureDemo } from "../demo/setup.js";
 import { bearerMatches, EMBED_DATA_ROUTE, serveEmbedData, serveShare, SHARE_IMAGE_ROUTE, SHARE_ROUTE } from "../embeds/public.js";
-import { parseRollupGate, publishChanged, publishOrg, syncDataPlane } from "../edge/index.js";
+import { parseRollupGate, publishChanged, publishOrg, syncDataPlane, syncExclusions } from "../edge/index.js";
 import { publishPendingLinks, sweepLinkDomains } from "../links/index.js";
 import { flushClosed, minute as notificationMinute, nudge, pruneSignals } from "../notifications/index.js";
 import { handlePolarWebhook as handlePolarRevenueWebhook, POLAR_WEBHOOK_PATH, syncTeachable } from "../revenue/index.js";
@@ -37,7 +37,7 @@ import { liveAnnouncer, sitesByChId } from "./live.js";
  *   `scheduled()` is inert. minute = billing.runUsageCycle -> edge.publishOrg for each changed
  *   org -> orgs.removeOrg for each org unpaid past its deletion date -> billing.autoFit for each org
  *   whose owners did not choose what fits its plan in time -> demo.ensureDemo (when DEMO_TOKEN is set) -> edge.publishChanged (D37) ->
- *   links.publishPendingLinks -> links.sweepLinkDomains -> edge.syncDataPlane -> pruneSnapshots; and, in the background, notifications' window checks
+ *   links.publishPendingLinks -> links.sweepLinkDomains -> edge.syncExclusions -> edge.syncDataPlane -> pruneSnapshots; and, in the background, notifications' window checks
  *   and summaries (notifications.minute -> flushClosed -> pruneSignals), a Search Console import step (search-console.syncSearchConsole)
  *   and a read of the Teachable schools due (revenue.syncTeachable).
  * - `GET /_parlor/tallyo/embeds/:id`, `/shares/:id` and `/shares/:id/image` (public routes, `Authorization: Bearer $EMBED_TOKEN`):
@@ -100,12 +100,13 @@ export function tallyoRoutes(): ServerPlugin {
                 const { written } = await publishChanged(db, outside);
                 const { written: linksPublished } = await publishPendingLinks(db, outside);
                 const linkDomains = await sweepLinkDomains(db, outside);
+                const { written: exclusionsSynced } = await syncExclusions(db, outside);
                 const { changed } = await syncDataPlane(db, outside, parseRollupGate(process.env.ALL_TIME_ROLLUPS));
                 const prunedSnapshots = await pruneSnapshots(db, outside.now());
                 outside.background(notificationsMinute(db));
                 outside.background(searchConsoleMinute(db, outside));
                 outside.background(revenueMinute(db, outside));
-                return Response.json({ changedOrgs: changedOrgs.length, deletedOrgs, fittedOrgs, demoCreated, published: written, linksPublished, linkDomains, synced: changed, prunedSnapshots });
+                return Response.json({ changedOrgs: changedOrgs.length, deletedOrgs, fittedOrgs, demoCreated, published: written, linksPublished, linkDomains, exclusionsSynced, synced: changed, prunedSnapshots });
               } catch (error) {
                 console.error(JSON.stringify({ event: "job_failed", job: "minute", error: String(error) }));
                 return new Response(null, { status: 500 });

@@ -236,3 +236,4 @@ export async function seedControlPlane(db: Database, control: ClickHouseHttp, no
 }
 
 export { parseRollupGate, type RollupGate, syncDataPlane } from "./data-plane.js";
+export { syncExclusions } from "./exclusions.js";

@@ -49,6 +49,10 @@ export const DERIVED_TABLES = [
   { table: "order_events", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "site_extents", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "event_extents", time: { kind: "site_state" }, identity: { kind: "none" } },
+  // Re-copied for an excluded person after a merge (squash), so not rewritten in place.
+  { table: "excluded_events", time: { kind: "event_time", column: "timestamp" }, identity: { kind: "none" } },
+  { table: "visitor_exclusions", time: { kind: "site_state" }, identity: { kind: "none" } },
+  { table: "exclusion_states", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "site_calendars", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "person_overrides", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "person_overrides_pending", time: { kind: "site_state" }, identity: { kind: "none" } },

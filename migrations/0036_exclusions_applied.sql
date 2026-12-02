@@ -1,0 +1,1 @@
+ALTER TABLE "edge_publications" ADD COLUMN "exclusions_applied" text DEFAULT '' NOT NULL;

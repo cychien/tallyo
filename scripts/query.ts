@@ -28,7 +28,7 @@ const site = {
   currency: flag("currency", "TWD") as Currency,
   pinnedGoals: [],
   history: { firstEventAt: undefined, retentionDays: 1125 },
-  excludedPersons: [],
+  excludedVisitors: 0,
   rollups: { ready: false },
 } as unknown as SiteHandle;
 

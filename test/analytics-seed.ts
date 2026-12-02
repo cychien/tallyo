@@ -160,6 +160,16 @@ export async function writeFxRates(owner: ClickHouseHttp, rates: readonly FxRate
   await owner.command("SYSTEM RELOAD DICTIONARY fx_dict");
 }
 
+/** Records people as excluded (or restored, with `excluded: false`) in ClickHouse, as the app's control writes do. */
+export async function excludePersons(owner: ClickHouseHttp, site: number, persons: readonly string[], options: { readonly excluded?: boolean; readonly version?: number } = {}): Promise<void> {
+  const version = options.version ?? Date.now();
+  await owner.insert(
+    "visitor_exclusions",
+    persons.map((person) => ({ site_id: site, person_id: person, version, excluded: options.excluded === false ? 0 : 1 })),
+  );
+  await owner.command("SYSTEM RELOAD DICTIONARY excluded_persons_dict");
+}
+
 /** The stored rows and the final identity map of one site, as the reference reads them. */
 export async function referenceData(
   owner: ClickHouseHttp,
@@ -198,7 +208,7 @@ export function siteHandle(
   chId: number,
   timezone = "Asia/Taipei",
   currency: Currency = "TWD",
-  data: Partial<Pick<SiteHandle, "history" | "rollups" | "excludedPersons">> = {},
+  data: Partial<Pick<SiteHandle, "history" | "rollups" | "excludedVisitors">> = {},
 ): SiteHandle {
   return {
     id: `site_test${chId}` as SiteId,
@@ -210,7 +220,7 @@ export function siteHandle(
     currency,
     pinnedGoals: [],
     history: data.history ?? { firstEventAt: undefined, retentionDays: 1125 },
-    excludedPersons: data.excludedPersons ?? [],
+    excludedVisitors: data.excludedVisitors ?? 0,
     rollups: data.rollups ?? { ready: false },
   } as unknown as SiteHandle;
 }

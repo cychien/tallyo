@@ -109,6 +109,12 @@ export async function buildConversionMonth(ch: ClickHouseHttp, site: { readonly 
   if (Number(stale?.n ?? 0) > 0) await ch.command(`DELETE FROM credit_rollups WHERE ${replaced}`);
 }
 
+/** An excluded person's rows (排除訪客), devices merged into them but not yet restamped included: conversion rollups leave them out. */
+function excludedRows(site: number): string {
+  return `(dictHas('excluded_persons_dict', (toUInt64(site_id), person_id)) OR distinct_id_hash IN (
+    SELECT distinct_id_hash FROM person_overrides_pending WHERE site_id = ${site} AND dictHas('excluded_persons_dict', (toUInt64(site_id), person_id))))`;
+}
+
 export async function buildConversionDay(ch: ClickHouseHttp, site: { readonly siteId: number; readonly gen: number; readonly timezone: string }, day: string): Promise<void> {
   const version = BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000));
   const start = instant(localMidnight(day, site.timezone));
@@ -116,7 +122,7 @@ export async function buildConversionDay(ch: ClickHouseHttp, site: { readonly si
   const common = { site: String(site.siteId), start, end, days: `day = toDate('${day}')`, gen: String(site.gen), version: String(version) };
   const builtAt = new Date().toISOString().replace("T", " ").replace("Z", "");
   await ch.command(
-    `INSERT INTO credit_rollups ${creditDaysSelect({ ...common, events: `(${conversionRows("events_v2", `site_id = ${site.siteId} AND timestamp >= ${start} AND timestamp < ${end}`)})`, orderIndex: `(SELECT * FROM order_index FINAL WHERE site_id = ${site.siteId})`, slices: CREDIT_SLICES })}`,
+    `INSERT INTO credit_rollups ${creditDaysSelect({ ...common, events: `(${conversionRows("events_v2", `site_id = ${site.siteId} AND timestamp >= ${start} AND timestamp < ${end} AND NOT ${excludedRows(site.siteId)}`)})`, orderIndex: `(SELECT * FROM order_index FINAL WHERE site_id = ${site.siteId})`, slices: CREDIT_SLICES })}`,
     { settings: { max_execution_time: 0 } },
   );
   await ch.insert("conversion_rollup_days", [{ site_id: site.siteId, tz_gen: site.gen, tier: "day", bucket: day, version: version.toString(), reason: "build", built_at: builtAt }]);
@@ -143,12 +149,17 @@ async function markRekeyedDays(ch: ClickHouseHttp, siteId: number, gen: number):
 }
 
 export async function markChangedDays(ch: ClickHouseHttp, persons: string, now: Date): Promise<void> {
+  await markConversionDays(ch, `(site_id, person_id) IN (${persons})`, "squash", now);
+}
+
+/** Marks for rebuilding the local days that hold a conversion row matching `where`. */
+export async function markConversionDays(ch: ClickHouseHttp, where: string, reason: string, now: Date): Promise<void> {
   await ch.command(
     `INSERT INTO conversion_rollup_dirty
      SELECT site_id, dictGetOrDefault('site_calendar_dict', 'gen', toUInt64(site_id), toDateTime(timestamp, 'UTC'), toUInt32(0)) AS tz_gen,
        toDate(toDateTime(timestamp, 'UTC') + toIntervalSecond(dictGetOrDefault('site_calendar_dict', 'offset_s', toUInt64(site_id), toDateTime(timestamp, 'UTC'), toInt32(0))), 'UTC') AS day,
-       'squash' AS reason, ${instant(now)} AS marked_at
-     FROM (${conversionRows("events_v2", `(site_id, person_id) IN (${persons})`)})
+       '${reason}' AS reason, ${instant(now)} AS marked_at
+     FROM (${conversionRows("events_v2", where)})
      GROUP BY site_id, tz_gen, day`,
   );
 }

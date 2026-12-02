@@ -5,6 +5,7 @@ import { type JobName, jobsFor } from "./schedule.js";
 import { pruneGenerations, rebuildRollups } from "./calendar.js";
 import { BUILD_BUDGET_MS, buildConversionRollups } from "./conversions.js";
 import { runDemoTraffic } from "./demo.js";
+import { applyExclusions } from "./exclusions.js";
 import { squash } from "./squash.js";
 
 /**
@@ -62,6 +63,11 @@ async function run(job: JobName, env: PipelineEnv): Promise<void> {
   switch (job) {
     case "appMinute":
       return callApp(env, "minute");
+    case "exclusions": {
+      const { applied, merging } = await applyExclusions(ch, new Date());
+      if (applied + merging > 0) console.log(JSON.stringify({ event: "exclusions_applied", applied, merging }));
+      return;
+    }
     case "squash":
       await squash(ch, new Date());
       return;

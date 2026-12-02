@@ -32,10 +32,10 @@ export interface SiteHandle {
   readonly pinnedGoals: readonly GoalId[];
   readonly history: SiteHistory;
   /**
-   * Excluded visitors' person ids (UInt64 in decimal), ascending: no query of the site reads their
-   * events (`tenantQuery`), and the rollups, which cannot leave a person out, are not read.
+   * How many visitors the site excludes: while any are, every read leaves them out (`tenantQuery`,
+   * through ClickHouse's copy of the exclusions), and rollup reads subtract their rows.
    */
-  readonly excludedPersons: readonly string[];
+  readonly excludedVisitors: number;
   readonly rollups: RollupReadiness;
   readonly [resolved]: true;
 }
@@ -67,7 +67,7 @@ export async function resolveSite(
       site: sites,
       publication: edgePublications,
       planId: billingAccounts.planId,
-      excludedPersons: sql<string[]>`coalesce((SELECT array_agg(${visitorExclusions.personId} ORDER BY ${visitorExclusions.personId}::numeric) FROM ${visitorExclusions} WHERE ${visitorExclusions.scope} = ${sites.scope} AND ${visitorExclusions.siteId} = ${sites.id}), '{}')`,
+      exclusions: sql<{ count: number; key: string }>`(SELECT json_build_object('count', count(*), 'key', ${EXCLUSIONS_KEY}) FROM ${visitorExclusions} WHERE ${visitorExclusions.scope} = ${sites.scope} AND ${visitorExclusions.siteId} = ${sites.id})`,
     })
     .from(sites)
     .leftJoin(edgePublications, eq(edgePublications.siteId, sites.id))
@@ -78,12 +78,25 @@ export async function resolveSite(
   if (found.site.archivedAt !== null && !options.archived) {
     throw new ActionError("not_found", `Site ${siteId} is archived: its reports are hidden until an admin restores it (restoreSite).`);
   }
-  return siteHandleOf(found.site, found.publication, found.planId, found.excludedPersons);
+  return siteHandleOf(found.site, found.publication, found.planId, found.exclusions);
 }
 
+/**
+ * The site's exclusions as one value: the md5 of `person@version,...` by person, each version the
+ * exclusion's start in ms, "" for none. ClickHouse writes the same of what it has applied
+ * (`syncDataPlane`), so the two match only once every exclusion and restore has taken effect there.
+ */
+const EXCLUSIONS_KEY = sql`coalesce(md5(string_agg(${visitorExclusions.personId} || '@' || floor(extract(epoch from ${visitorExclusions.excludedAt}) * 1000)::bigint, ',' ORDER BY ${visitorExclusions.personId}::numeric)), '')`;
+
 /** Internal to tenancy: the handle of a row `resolveSite` just loaded for the caller's org. */
-function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePublications.$inferSelect | null, planId: PlanId | null, excludedPersons: readonly string[]): SiteHandle {
-  const ready = excludedPersons.length === 0 && publication?.rollupGen != null && publication.rollupBuild != null && publication.rollupGen === row.calendarGen;
+function siteHandleOf(
+  row: typeof sites.$inferSelect,
+  publication: typeof edgePublications.$inferSelect | null,
+  planId: PlanId | null,
+  exclusions: { readonly count: number; readonly key: string },
+): SiteHandle {
+  const ready =
+    publication?.rollupGen != null && publication.rollupBuild != null && publication.rollupGen === row.calendarGen && publication.exclusionsApplied === exclusions.key;
   return {
     id: row.id as SiteId,
     orgId: (parseScope(row.scope) as OrgScope).orgId,
@@ -98,7 +111,7 @@ function siteHandleOf(row: typeof sites.$inferSelect, publication: typeof edgePu
       retentionDays: publication?.retentionDays ?? 395,
       visibleDays: (planId ? PLANS[planId].historyDays : null) ?? undefined,
     },
-    excludedPersons,
+    excludedVisitors: exclusions.count,
     rollups: ready ? { ready: true, gen: publication.rollupGen!, build: publication.rollupBuild!, timezone: row.timezone } : { ready: false },
   } as unknown as SiteHandle;
 }

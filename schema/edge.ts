@@ -18,6 +18,8 @@ export const edgePublications = pgTable(
     firstEventAt: timestamp("first_event_at", { withTimezone: true }),
     rollupGen: integer("rollup_gen"),
     rollupBuild: bigint("rollup_build", { mode: "number" }),
+    /** `exclusionsKey` of the visitor exclusions the pipeline has applied in ClickHouse, "pending" while one is not; rollups are read only when it matches the site's. */
+    exclusionsApplied: text("exclusions_applied").notNull().default(""),
   },
   (table) => [orgScopeFk([table.scope], "edge_publications_scope_fk")],
 );

@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 
 import type { Platform } from "../platform/index.js";
 import { edgePublications, sites } from "../schema/index.js";
+import { appliedExclusions } from "./exclusions.js";
 
 export type RollupGate =
   | { readonly kind: "closed" }
@@ -31,6 +32,7 @@ export async function syncDataPlane(db: Database, platform: Platform, gate: Roll
         firstEventAt: edgePublications.firstEventAt,
         rollupGen: edgePublications.rollupGen,
         rollupBuild: edgePublications.rollupBuild,
+        exclusionsApplied: edgePublications.exclusionsApplied,
       })
       .from(edgePublications)
       .innerJoin(sites, eq(sites.id, edgePublications.siteId)),
@@ -43,6 +45,7 @@ export async function syncDataPlane(db: Database, platform: Platform, gate: Roll
       new Map(),
     ),
   ]);
+  const applied = await appliedExclusions(platform.control);
   const firstOf = new Map(extents.map((row) => [Number(row.site_id), new Date(row.first.replace(/(\.\d{3})\d*Z$/, "$1Z"))]));
   const buildOf = new Map(builds.map((row) => [`${row.site_id}:${row.gen}`, Number(row.build)]));
   let changed = 0;
@@ -51,8 +54,16 @@ export async function syncDataPlane(db: Database, platform: Platform, gate: Roll
     const build = admits(gate, row.siteId) ? buildOf.get(`${row.chId}:${row.calendarGen}`) : undefined;
     const rollupGen = build === undefined ? null : row.calendarGen;
     const rollupBuild = build ?? null;
-    if (row.firstEventAt?.getTime() === firstEventAt?.getTime() && row.rollupGen === rollupGen && row.rollupBuild === rollupBuild) continue;
-    await db.update(edgePublications).set({ firstEventAt, rollupGen, rollupBuild }).where(eq(edgePublications.siteId, row.siteId));
+    const exclusionsApplied = applied.get(row.chId) ?? "";
+    if (
+      row.firstEventAt?.getTime() === firstEventAt?.getTime() &&
+      row.rollupGen === rollupGen &&
+      row.rollupBuild === rollupBuild &&
+      row.exclusionsApplied === exclusionsApplied
+    ) {
+      continue;
+    }
+    await db.update(edgePublications).set({ firstEventAt, rollupGen, rollupBuild, exclusionsApplied }).where(eq(edgePublications.siteId, row.siteId));
     changed++;
   }
   return { changed };

@@ -171,7 +171,7 @@ async function readySite(): Promise<SiteHandle> {
   const history = { firstEventAt: new Date(extent!.first.replace(/(\.\d{3})\d*Z$/, "$1Z")), retentionDays: 1125 };
   const [calendar] = await inDb.select<{ gen: number }>(`SELECT max(gen) AS gen FROM site_calendars WHERE site_id = ${SITE}`, new Map());
   const rollups = Number(built!.n) > 0 ? { ready: true, gen: Number(calendar!.gen), build: Number(built!.build), timezone: site.timezone } : { ready: false };
-  return { ...site, history, rollups, excludedPersons: [] } as unknown as SiteHandle;
+  return { ...site, history, rollups, excludedVisitors: 0 } as unknown as SiteHandle;
 }
 
 async function moveHistory(): Promise<void> {
@@ -202,7 +202,7 @@ let site = {
   currency: "TWD",
   pinnedGoals: [],
   history: { firstEventAt: undefined, retentionDays: 1125 },
-  excludedPersons: [],
+  excludedVisitors: 0,
   rollups: { ready: false },
 } as unknown as SiteHandle;
 
