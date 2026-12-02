@@ -97,12 +97,14 @@ function createEmitter(config: Config, store: StateStore) {
   };
 }
 
+type Emit = ReturnType<typeof createEmitter>;
+
 /**
  * The visitor a cross-domain link brought becomes this browser's visitor on this origin. A browser
  * already signed in here keeps its user and claims the linked anonymous history with `$identify`;
  * one signed in as someone else ignores the link.
  */
-function adopt(store: StateStore, linked: VisitorState, emit: ReturnType<typeof createEmitter>): void {
+function adopt(store: StateStore, linked: VisitorState, emit: Emit): void {
   const current = store.read();
   if (current.userId === undefined) {
     store.write(linked);
@@ -130,25 +132,40 @@ function watchLinks(decorateHref: (href: string) => string): void {
   for (const type of ["pointerdown", "click", "auxclick"]) document.addEventListener(type, onActivate, true);
 }
 
-/** A browser driven by WebDriver, Puppeteer, Playwright, PhantomJS, Nightmare or Cypress says so. */
+/** A browser driven by WebDriver, Puppeteer, Playwright, PhantomJS, Nightmare, Cypress or ChromeDriver says so. */
 function isAutomated(): boolean {
-  const scope = globalThis as typeof globalThis & { _phantom?: unknown; __nightmare?: unknown; Cypress?: unknown };
+  const scope = globalThis as typeof globalThis & Partial<Record<"_phantom" | "callPhantom" | "__nightmare" | "Cypress" | "domAutomation" | "domAutomationController", unknown>>;
   return (
     scope.navigator?.webdriver === true ||
     scope._phantom !== undefined ||
+    scope.callPhantom !== undefined ||
     scope.__nightmare !== undefined ||
-    scope.Cypress !== undefined
+    scope.Cypress !== undefined ||
+    scope.domAutomation !== undefined ||
+    scope.domAutomationController !== undefined
   );
 }
 
-const ignore: ReturnType<typeof createEmitter> = () => Promise.resolve();
+const ignore: Emit = () => Promise.resolve();
+
+/**
+ * A page the browser prerenders (speculation rules, the address bar's guess) may never be opened:
+ * its events wait until a person activates it, and are dropped with it otherwise.
+ */
+function whenShown(emit: Emit): Emit {
+  const page = globalThis.document as (Document & { prerendering?: boolean }) | undefined;
+  if (!page?.prerendering) return emit;
+  const waiting: (() => void)[] = [];
+  page.addEventListener("prerenderingchange", () => waiting.splice(0).forEach((send) => send()), { once: true });
+  return (name, extra) => (page.prerendering ? new Promise((resolve) => waiting.push(() => void emit(name, extra).then(resolve, resolve))) : emit(name, extra));
+}
 
 export function install(script: HTMLScriptElement | null): Tallyo | undefined {
   const config = readConfig(script);
   if (!config) return undefined;
   const store = createStore(config.site, config.consentRequired);
   const automated = isAutomated();
-  const emit = automated ? ignore : createEmitter(config, store);
+  const emit = automated ? ignore : whenShown(createEmitter(config, store));
   const reset = () => store.write(fresh());
   const decorateHref = (href: string) => tagCheckout(decorate(href, store.read(), Date.now(), config.ownHosts, location), store.read(), location);
   const link = takeLink(location, history);

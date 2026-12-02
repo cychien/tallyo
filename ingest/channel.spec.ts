@@ -55,6 +55,9 @@ describe("classifyChannel (D17, D52)", () => {
     ["sms", utm("sms", "text"), "SMS"],
     ["push", utm("app", "web_push"), "Mobile Push"],
     ["tagged LINE OA broadcast is social by source name", utm("line", "message"), "Organic Social"],
+    ["tagged Jike post", utm("jike", "organic_social", "posts"), "Organic Social"],
+    ["Jike", { referrer: "https://web.okjike.com/originalPost/1" }, "Organic Social"],
+    ["an unknown source on a social medium", utm("partner", "organic_social"), "Organic Social"],
     ["tagged unknown", utm("partner", "whatever"), "Unassigned"],
   ])("%s", (_, overrides, expected) => {
     expect(classifyChannel(entry(overrides)).channel).toBe(expected);
@@ -74,6 +77,7 @@ describe("classifyChannel (D17, D52)", () => {
     ["a utm_source that is a hostname names its domain", utm("news.example.co.uk", "referral"), { channel: "Referral", referrerDomain: "example.co.uk" }],
     ["the referrer wins over utm_source", { referrer: "https://www.ptt.cc/bbs/x.html", ...utm("reddit", "social") }, { channel: "Organic Social", referrerDomain: "ptt.cc" }],
     ["a tagged Xiaohongshu visit names its platform", utm("xhs", "social"), { channel: "Organic Social", referrerDomain: "xiaohongshu.com" }],
+    ["a tagged Jike post names Jike", utm("jike", "organic_social"), { channel: "Organic Social", referrerDomain: "okjike.com" }],
     ["a tagged WeChat push names WeChat, not all of qq.com", utm("wechat", "mp"), { channel: "Organic Social", referrerDomain: "weixin.qq.com" }],
     ["an unknown utm_source names no domain", utm("tallyo", "link"), { channel: "Referral", referrerDomain: "" }],
   ])("%s", (_, overrides, expected) => {

@@ -1,3 +1,5 @@
+import { isbot } from "isbot";
+
 import { DATACENTER_ASNS } from "./datacenter-asns.js";
 import type { EdgeSiteConfig } from "./edge-config.js";
 
@@ -47,7 +49,8 @@ const BOT_PATTERN = new RegExp(
     "applebot", "bingpreview", "google-inspectiontool", "googleother", "mediapartners", "adsbot", "feedfetcher",
     "chrome-lighthouse", "gptbot", "chatgpt-user", "oai-searchbot", "claudebot", "claude-web", "anthropic-ai",
     "perplexitybot", "bytespider", "petalbot", "ccbot", "amazonbot", "yandex", "baiduspider", "semrush",
-    "ahrefs", "mj12bot", "dotbot", "screaming frog", "statuscake", "datadog", "newrelic",
+    "ahrefs", "mj12bot", "dotbot", "screaming frog", "statuscake", "datadog", "newrelic", "gtmetrix", "sitebulb",
+    "screenshot", "scrapy",
   ].join("|"),
   "i",
 );
@@ -57,10 +60,10 @@ export function isBotRequest(userAgent: string, asn: number | undefined): boolea
   return isBot(userAgent) || (asn !== undefined && DATACENTER_ASNS.has(asn));
 }
 
-/** UA test against the isbot pattern list plus headless markers (HeadlessChrome, PhantomJS...). */
+/** The isbot library's maintained list, plus tools and monitors it leaves out (GTmetrix, Sitebulb, Scrapy...). */
 export function isBot(userAgent: string): boolean {
   const ua = userAgent.trim();
-  return ua.length < 10 || !ua.includes("/") || BOT_PATTERN.test(ua);
+  return ua.length < 10 || !ua.includes("/") || isbot(ua) || BOT_PATTERN.test(ua);
 }
 
 

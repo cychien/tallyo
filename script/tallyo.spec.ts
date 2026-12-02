@@ -174,6 +174,8 @@ describe("automated browsers", () => {
     ["PhantomJS", () => vi.stubGlobal("_phantom", {})],
     ["Nightmare", () => vi.stubGlobal("__nightmare", {})],
     ["Cypress", () => vi.stubGlobal("Cypress", {})],
+    ["PhantomJS's callPhantom", () => vi.stubGlobal("callPhantom", () => {})],
+    ["ChromeDriver", () => vi.stubGlobal("domAutomationController", {})],
   ])("%s sends nothing, while the page's own calls still work", async (_name, automate) => {
     automate();
     const tallyo = install(script({ site: "pk_abcdef" }))!;
@@ -189,6 +191,35 @@ describe("automated browsers", () => {
     vi.stubGlobal("navigator", { webdriver: false });
     install(script({ site: "pk_abcdef" }));
     await vi.waitFor(() => expect(sent).toHaveLength(1));
+  });
+});
+
+describe("prerendered pages", () => {
+  function prerendering() {
+    const listeners: (() => void)[] = [];
+    const doc = { referrer: "", cookie: "", title: "", currentScript: null, prerendering: true, addEventListener: (type: string, listener: () => void) => type === "prerenderingchange" && listeners.push(listener) };
+    vi.stubGlobal("document", doc);
+    return () => {
+      doc.prerendering = false;
+      listeners.forEach((listener) => listener());
+    };
+  }
+
+  test("a page prerendered and never opened sends nothing", async () => {
+    prerendering();
+    install(script({ site: "pk_abcdef" }))!.track("signup");
+    await flush();
+    expect(sent).toHaveLength(0);
+  });
+
+  test("a prerendered page sends its pageview and events once a person opens it, in order", async () => {
+    const activate = prerendering();
+    install(script({ site: "pk_abcdef" }))!.track("signup");
+    await flush();
+    expect(sent).toHaveLength(0);
+    activate();
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect([eventsOf(0)[0]!.name, eventsOf(1)[0]!.name]).toEqual(["$pageview", "signup"]);
   });
 });
 

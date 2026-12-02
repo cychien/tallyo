@@ -115,6 +115,7 @@ export const SOURCE_NAME_DOMAINS: Readonly<Record<string, string>> = {
   zhihu: "zhihu.com",
   bilibili: "bilibili.com",
   douyin: "douyin.com",
+  jike: "okjike.com",
 };
 
 export type SourceCategory = "search" | "social" | "video" | "shopping" | "ai" | "email";
@@ -136,7 +137,7 @@ export const SOURCE_HOSTS: Readonly<Record<SourceCategory, readonly string[]>> =
     "bsky.app", "news.ycombinator.com", "snapchat.com", "weibo.com", "weibo.cn", "plurk.com", "t.me",
     "telegram.org", "whatsapp.com", "discord.com", "quora.com", "tumblr.com", "medium.com", "vk.com",
     "dcard.tw", "ptt.cc", "mobile01.com", "line.me", "lin.ee", "mastodon.social", "xiaohongshu.com", "xhslink.com",
-    "weixin.qq.com", "zhihu.com", "douban.com",
+    "weixin.qq.com", "zhihu.com", "douban.com", "okjike.com",
   ],
   video: ["youtube.com", "youtu.be", "vimeo.com", "twitch.tv", "bilibili.com", "b23.tv", "douyin.com", "dailymotion.com", "netflix.com"],
   shopping: [
@@ -162,7 +163,7 @@ export const SOURCE_NAMES: Readonly<Record<SourceCategory, readonly string[]>> =
   social: [
     "facebook", "fb", "meta", "instagram", "ig", "line", "threads", "twitter", "x", "linkedin", "pinterest",
     "reddit", "hackernews", "hn", "tiktok", "dcard", "ptt", "mobile01", "bsky", "bluesky", "snapchat", "weibo", "plurk", "telegram",
-    "whatsapp", "messenger", "discord", "wechat", "weixin", "kakaotalk", "vk", "quora", "tumblr", "medium", "xiaohongshu", "xhs", "zhihu", "douban",
+    "whatsapp", "messenger", "discord", "wechat", "weixin", "kakaotalk", "vk", "quora", "tumblr", "medium", "xiaohongshu", "xhs", "zhihu", "douban", "jike",
   ],
   video: ["youtube", "yt", "vimeo", "twitch", "bilibili", "douyin", "dailymotion", "netflix"],
   shopping: ["shopee", "momo", "pchome", "ruten", "amazon", "ebay", "etsy", "aliexpress", "taobao", "tmall", "rakuten"],

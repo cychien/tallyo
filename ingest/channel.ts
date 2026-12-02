@@ -64,7 +64,6 @@ function domainOfSourceName(utmSource: string): string {
 const PAID_MEDIUM = /^(.*cp.*|ppc|retargeting|paid.*)$/;
 const SHOP_CAMPAIGN = /^(.*(([^a-df-z]|^)shop|shopping).*)$/;
 const DISPLAY_MEDIUMS = new Set(["display", "banner", "expandable", "interstitial", "cpm"]);
-const SOCIAL_MEDIUMS = new Set(["social", "social-network", "social-media", "sm", "social network", "social media"]);
 const PAID_SEARCH_CLICK_IDS = ["gclid", "gbraid", "wbraid", "msclkid", "yclid"];
 const PAID_SOCIAL_CLICK_IDS = ["ttclid", "twclid", "li_fat_id"];
 
@@ -96,7 +95,7 @@ function channelOf(entry: EntryAttribution): Channel {
   }
   if (category === "shopping" || SHOP_CAMPAIGN.test(campaign)) return "Organic Shopping";
   if (category === "search" || medium === "organic") return "Organic Search";
-  if (category === "social" || SOCIAL_MEDIUMS.has(medium)) return "Organic Social";
+  if (category === "social" || medium === "sm" || medium.includes("social")) return "Organic Social";
   if (category === "video" || medium.includes("video")) return "Organic Video";
   if (category === "ai") return "AI";
   if (category === "email" || SOURCE_NAMES.email.includes(medium)) return "Email";
