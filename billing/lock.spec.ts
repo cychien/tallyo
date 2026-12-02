@@ -154,7 +154,8 @@ describe("locking an unpaid org", () => {
   });
 
   test("90 days unpaid and a week after the notice, the org is deleted (softly: its sites and data are kept) and the owners told", async () => {
-    await setAccount({ status: "past_due", unpaidSince: ago(91), lockNoticeFor: ago(84), lockNotice: "deleting", lockNoticeAt: ago(8) });
+    const unpaidSince = ago(91);
+    await setAccount({ status: "past_due", unpaidSince, lockNoticeFor: new Date(unpaidSince.getTime() + 7 * DAY), lockNotice: "deleting", lockNoticeAt: ago(8) });
     const response = await minute();
     expect(await response.json()).toMatchObject({ deletedOrgs: 1 });
     expect((await app.db.select().from(orgs).where(eq(orgs.id, orgId)))[0]?.deletedAt).toBeInstanceOf(Date);
