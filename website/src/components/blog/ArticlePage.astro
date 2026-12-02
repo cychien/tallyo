@@ -119,7 +119,7 @@ const contents = headings.filter((heading) => heading.depth === 2);
       <Content components={{ table: Table, AskTallyo, ChooserFlow, Facts, Note, PositioningMap, Shot, TallyoEvents, TallyoPrice, UtmAnatomy, UtmBuilder }} />
     </div>
   </main>
-  <Cta />
+  <Cta location={`${article.section}_footer`} />
   <Footer translations={translations} />
 </Base>
 
