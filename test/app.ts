@@ -7,6 +7,8 @@ import { createDatabase, type Database } from "@parlor/data";
 import { AuthFailure, type AuthProvider, createServer } from "@parlor/server";
 
 import { registry } from "../actions/index.js";
+import { polarUnconfigured } from "../billing/index.js";
+import { unconfiguredSafety } from "../links/index.js";
 import { type EdgeStore, overridePlatform, type Platform } from "../platform/index.js";
 import { tallyoRoutes } from "../platform/routes.js";
 import * as schema from "../schema/index.js";
@@ -93,6 +95,8 @@ export async function startApp(platform: Partial<Platform> = {}): Promise<TestAp
       command: async () => {},
     },
     mailer: { send: async (message) => void mail.push({ ...message }) },
+    polar: polarUnconfigured(),
+    linkSafety: unconfiguredSafety,
     now: () => new Date(),
     origin: "http://app.test",
     background: (work) => void background.push(work),
