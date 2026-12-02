@@ -47,7 +47,7 @@ export function DevicesCard({
   readonly page: DistributionPage;
   readonly tab: DeviceTab;
   readonly metric: MetricKey;
-  readonly onChange: (patch: { readonly devices?: DeviceTab; readonly devicesMetric?: MetricKey }) => void;
+  readonly onChange: (patch: { readonly devices?: DeviceTab; readonly metric?: MetricKey }) => void;
   readonly onSave?: (() => void) | undefined;
 }) {
   const spec = devicesRanking(tab);
@@ -61,7 +61,7 @@ export function DevicesCard({
         end={
           <>
             {onSave ? <SaveChartButton chart={spec.label} onClick={onSave} /> : null}
-            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ devicesMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ metric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
           </>
         }
       >

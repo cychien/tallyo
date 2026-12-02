@@ -67,11 +67,18 @@ describe("site activity", () => {
 });
 
 describe("event names", () => {
-  test("each name with its count and the instant it was last seen in the range", async () => {
+  test("each name with its count, the instant it first arrived and the instant it was last seen in the range", async () => {
     expect(await listEventNames(deps, siteHandle(QUIET), { last: "90d" })).toEqual([
-      { name: "$pageview", events: 3, lastSeenAt: "2026-11-01T10:01:00.000Z" },
-      { name: "signup", events: 2, lastSeenAt: "2026-09-01T02:02:00.000Z" },
-      { name: "purchase", events: 1, lastSeenAt: "2026-11-01T10:05:00.000Z" },
+      { name: "$pageview", events: 3, firstSeenAt: "2026-09-01T02:00:00.000Z", lastSeenAt: "2026-11-01T10:01:00.000Z" },
+      { name: "signup", events: 2, firstSeenAt: "2026-08-31T22:00:00.000Z", lastSeenAt: "2026-09-01T02:02:00.000Z" },
+      { name: "purchase", events: 1, firstSeenAt: "2026-11-01T10:05:00.000Z", lastSeenAt: "2026-11-01T10:05:00.000Z" },
+    ]);
+  });
+
+  test("a name first arrived before the range keeps that first instant", async () => {
+    expect(await listEventNames(deps, siteHandle(QUIET), { last: "7d" })).toEqual([
+      { name: "$pageview", events: 2, firstSeenAt: "2026-09-01T02:00:00.000Z", lastSeenAt: "2026-11-01T10:01:00.000Z" },
+      { name: "purchase", events: 1, firstSeenAt: "2026-11-01T10:05:00.000Z", lastSeenAt: "2026-11-01T10:05:00.000Z" },
     ]);
   });
 });

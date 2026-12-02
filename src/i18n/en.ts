@@ -15,7 +15,7 @@ export const en: Readonly<Record<keyof typeof zhTW, Message>> = {
     "This period's events reached the plan's limit, so data collection is paused until the next period starts. It resumes within a minute of upgrading; reports are still available.",
   "nav.billing": "Billing",
   "metric.visitors": "Visitors",
-  "metric.sessions": "Sessions",
+  "metric.sessions": "Visits",
   "metric.pageviews": "Pageviews",
   "metric.orders": "Orders",
   "metric.revenue": "Revenue",

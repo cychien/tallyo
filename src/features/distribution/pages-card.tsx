@@ -34,7 +34,7 @@ export function PagesCard({
   readonly page: DistributionPage;
   readonly tab: PageTab;
   readonly metric: MetricKey;
-  readonly onChange: (patch: { readonly pages?: PageTab; readonly pagesMetric?: MetricKey }) => void;
+  readonly onChange: (patch: { readonly pages?: PageTab; readonly metric?: MetricKey }) => void;
   readonly onSave?: (() => void) | undefined;
 }) {
   const spec = pagesRanking(tab);
@@ -48,7 +48,7 @@ export function PagesCard({
         end={
           <>
             {onSave ? <SaveChartButton chart={spec.label} onClick={onSave} /> : null}
-            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ pagesMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ metric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
           </>
         }
       >

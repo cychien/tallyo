@@ -58,7 +58,7 @@ export function AcquisitionCard({
   readonly tab: AcquisitionTab;
   readonly utm: UtmDimension;
   readonly metric: MetricKey;
-  readonly onChange: (patch: { readonly acquisition?: AcquisitionTab; readonly utm?: UtmDimension; readonly acquisitionMetric?: MetricKey }) => void;
+  readonly onChange: (patch: { readonly acquisition?: AcquisitionTab; readonly utm?: UtmDimension; readonly metric?: MetricKey }) => void;
   readonly onSave?: (() => void) | undefined;
 }) {
   const spec = acquisitionRanking(tab, utm);
@@ -74,7 +74,7 @@ export function AcquisitionCard({
         end={
           <>
             {onSave ? <SaveChartButton chart={spec.label} onClick={onSave} /> : null}
-            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ acquisitionMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ metric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
           </>
         }
       >

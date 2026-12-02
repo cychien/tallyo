@@ -58,7 +58,7 @@ const m = messages({
     conversation: "對話",
     showOlder: "顯示更早的訊息",
     suggestion1: "比較這週和上週的訪客",
-    suggestion2: "哪個管道帶來最多營收？",
+    suggestion2: "哪個渠道帶來最多營收？",
     suggestion3: "最近 30 天最熱門的頁面是哪些？",
     emptyTitle: "需要幫忙嗎？",
     emptyBody: "Tallyo 看得到你目前的頁面，可以幫你查數據、建立目標或報表。",

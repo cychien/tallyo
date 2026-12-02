@@ -97,6 +97,8 @@ export {
   type QueryResult,
   type QuerySpec,
   type RankingResult,
+  NAMED_RANGES,
+  type NamedRange,
   rangeSchema,
   type Range,
   type ResolvedRange,

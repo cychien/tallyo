@@ -67,6 +67,7 @@ const OLD_TABLE_READERS: Readonly<Record<string, string>> = {
   "clickhouse/migrations/0019_tracking_links.sql": "adds the link to the old table's materialized views and to site_events, which still read it",
   "clickhouse/migrations/0020_bounce.sql": "adds the continued flag to the old table's session_hours view and copies it for the rows still there",
   "clickhouse/migrations/0021_client.sql": "adds the browser, OS and device to the old table's materialized views and to site_events, which still read it",
+  "clickhouse/migrations/0024_event_extents.sql": "an event name's first arrival may be a row still in the old table, as site_extents' is",
 };
 
 test("no code or later migration reads the old events table outside the cut-over rule", () => {

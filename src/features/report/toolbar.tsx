@@ -1,10 +1,11 @@
-import { useActionQuery } from "@parlor/client/react";
+import { useActionMutation, useActionQuery } from "@parlor/client/react";
 import { PlusIcon, ArrowDown01Icon, Calendar03Icon, Cancel01Icon, CheckIcon } from "@hugeicons/core-free-icons";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { DIMENSIONS, type DimensionName, type Operator, OPERATORS } from "../../../analytics/index.js";
 import { Icon } from "../../components/icon.js";
+import { IN_DEMO } from "../../demo.js";
 import { Button } from "../../components/ui/button.js";
 import { Field, Input } from "../../components/ui/field.js";
 import { Calendar } from "../../components/ui/calendar.js";
@@ -16,8 +17,9 @@ import { clientValueText, isClientDimension } from "../../lib/clients.js";
 import { countryName } from "../../lib/countries.js";
 import { cx } from "../../lib/cx.js";
 import { formatMonthDay, formatNumber } from "../../lib/format.js";
+import { keptRange } from "../../shell/preferences.js";
 import { ANY_LINK_VALUE, isLinkFilterDimension, useLinkLabels } from "../links/labels.js";
-import { customDates, customRange, type FilterSearch, RANGE_KEYS, RANGE_LABELS, rangeLabel, rangeOf, type RangeValue, type ReportSearch } from "./search.js";
+import { customDates, customRange, type FilterSearch, RANGE_KEYS, RANGE_LABELS, type RangeKey, rangeLabel, rangeOf, type RangeValue, type ReportSearch } from "./search.js";
 
 const m = messages({
   "zh-TW": {
@@ -384,6 +386,17 @@ export function AddFilter({ siteId, range, onAdd }: { readonly siteId: string; r
   );
 }
 
+/** A named range picked here becomes the one site pages open on, on every device; picked dates stay with the page. */
+function useKeepRange(): (range: RangeValue) => void {
+  const keep = useActionMutation("setDefaultRange");
+  const kept = useActionQuery("getProfile", {}).data?.range;
+  return (range) => {
+    if (IN_DEMO || customDates(range) || range === kept) return;
+    keptRange.set(range);
+    keep.mutate({ range: range as RangeKey });
+  };
+}
+
 /**
  * The row under a page header: range, filters, then page-specific controls.
  * `onChange` patches the URL search.
@@ -410,10 +423,18 @@ export function ReportToolbar({
   readonly className?: string | undefined;
 }) {
   const labelOf = useLinkLabels(siteId, search.filters.some((filter) => isLinkFilterDimension(filter.dimension)));
+  const keepRange = useKeepRange();
   return (
     <div className={cx("grid gap-2", className)}>
       <div className="flex flex-wrap items-center gap-2">
-        <RangePicker value={search.range} onChange={(range) => onChange({ range })} resolved={resolved} />
+        <RangePicker
+          value={search.range}
+          onChange={(range) => {
+            onChange({ range });
+            keepRange(range);
+          }}
+          resolved={resolved}
+        />
         {afterRange}
         <AddFilter siteId={siteId} range={search.range} onAdd={(filter) => onChange({ filters: [...search.filters, filter] })} />
         {end ? (

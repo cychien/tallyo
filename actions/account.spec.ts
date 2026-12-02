@@ -194,3 +194,18 @@ test("once the account proves itself, the Google identity it was found by joins 
   const stolen = await pendingLinkToken({ userId: lin!.id, googleAccountId: "google-sub-mei", googleVerified: true }, SECRET);
   await expect(as(await signIn("maple-tide-73", "lin@shop.test")).call("linkPendingGoogle", { token: stolen })).rejects.toMatchObject({ code: "invalid_input" });
 });
+
+test("the range site pages open on is kept on the account, named ranges only", async () => {
+  await authCall("/sign-up/email", { name: "Kai", email: "kai@shop.test", password: "cedar-wind-58" });
+  const kai = as(await signIn("cedar-wind-58", "kai@shop.test"));
+  expect(await kai.call("getProfile", {})).toMatchObject({ range: null });
+
+  expect(await kai.call("setDefaultRange", { range: "today" })).toEqual({ range: "today" });
+  expect(await kai.call("getProfile", {})).toMatchObject({ range: "today" });
+  expect(await as(await signIn("cedar-wind-58", "kai@shop.test")).call("getProfile", {})).toMatchObject({ range: "today" });
+
+  await kai.call("updateProfile", { locale: "en" });
+  expect(await kai.call("setDefaultRange", { range: "7d" })).toEqual({ range: "7d" });
+  expect(await kai.call("getProfile", {})).toMatchObject({ range: "7d", locale: "en" });
+  await expect(kai.call("setDefaultRange", { range: "2026-11-01..2026-11-30" as never })).rejects.toMatchObject({ code: "invalid_input" });
+});

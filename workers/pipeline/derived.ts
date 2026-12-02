@@ -48,6 +48,7 @@ export const DERIVED_TABLES = [
   { table: "credit_pending", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "order_events", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "site_extents", time: { kind: "site_state" }, identity: { kind: "none" } },
+  { table: "event_extents", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "site_calendars", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "person_overrides", time: { kind: "site_state" }, identity: { kind: "none" } },
   { table: "person_overrides_pending", time: { kind: "site_state" }, identity: { kind: "none" } },

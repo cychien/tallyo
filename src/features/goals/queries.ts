@@ -129,6 +129,8 @@ export interface EventRow {
   readonly events: number;
   readonly visitors: number;
   readonly previousVisitors: number | null | undefined;
+  /** The site's first event of this name ever, before the range too. */
+  readonly firstSeenAt: string | null;
   readonly lastSeenAt: string | null;
 }
 
@@ -136,7 +138,7 @@ const EVENT_REPORT = { kind: "ranking", dimension: "event", metrics: ["visitors"
 
 /**
  * Every custom event the site received in the range: times fired and persons, under the page's
- * filters, against the previous period, with when each was last seen.
+ * filters, against the previous period, with when each first arrived and was last seen.
  */
 export function useEventStats(siteId: string, search: ReportSearch) {
   const current = useSiteReport(siteId, search, EVENT_REPORT);
@@ -148,7 +150,7 @@ export function useEventStats(siteId: string, search: ReportSearch) {
 
   const previousRows = previous.data?.rows;
   const previousByName = new Map(previousRows?.map((row) => [row.value, row.values.visitors ?? 0]));
-  const lastSeen = new Map(seen.data?.map((item) => [item.name, item.lastSeenAt]));
+  const seenByName = new Map(seen.data?.map((item) => [item.name, item]));
   const rows: EventRow[] = (result?.rows ?? [])
     .filter((row) => !row.value.startsWith("$"))
     .map((row) => ({
@@ -156,7 +158,8 @@ export function useEventStats(siteId: string, search: ReportSearch) {
       events: row.values.events ?? 0,
       visitors: row.values.visitors ?? 0,
       previousVisitors: !comparing ? undefined : previousRows ? (previousByName.get(row.value) ?? 0) : null,
-      lastSeenAt: lastSeen.get(row.value) ?? null,
+      firstSeenAt: seenByName.get(row.value)?.firstSeenAt ?? null,
+      lastSeenAt: seenByName.get(row.value)?.lastSeenAt ?? null,
     }));
   const stale = isSettling(current) || (comparing && isSettling(previous)) || isSettling(seen);
   return { rows, result, comparing, truncated: result?.truncated ?? false, loading: current.isPending, stale, error: current.error };

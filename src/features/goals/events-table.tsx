@@ -8,7 +8,7 @@ import { Delta, EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { pageOf, Pagination } from "../../components/ui/pagination.js";
 import { SortTh, Table, Td, Th, Tr } from "../../components/ui/table.js";
 import { intlLocale, messages } from "../../i18n/index.js";
-import { changeOf, formatNumber, formatRelative, joinList } from "../../lib/format.js";
+import { changeOf, formatDate, formatNumber, formatRelative, joinList } from "../../lib/format.js";
 import { settling } from "../report/settling.js";
 import type { EventRow, Goal } from "./queries.js";
 
@@ -21,6 +21,7 @@ const m = messages({
     events: "觸發次數",
     visitors: "觸發人數",
     change: "較前期",
+    firstSeen: "首次收到",
     lastSeen: "最近一次",
     goal: "目標",
     goalOf: "目標：{name}",
@@ -36,6 +37,7 @@ const m = messages({
     events: "触发次数",
     visitors: "触发人数",
     change: "较上期",
+    firstSeen: "首次收到",
     lastSeen: "最近一次",
     goal: "目标",
     goalOf: "目标：{name}",
@@ -51,6 +53,7 @@ const m = messages({
     events: "Times triggered",
     visitors: "People",
     change: "vs previous",
+    firstSeen: "First seen",
     lastSeen: "Last seen",
     goal: "Goal",
     goalOf: "Goal: {name}",
@@ -60,7 +63,7 @@ const m = messages({
   },
 });
 
-type SortKey = "events" | "visitors" | "change" | "lastSeenAt";
+type SortKey = "events" | "visitors" | "change" | "firstSeenAt" | "lastSeenAt";
 
 /**
  * Every custom event the site sent in the range. An event a goal already counts names that goal;
@@ -99,7 +102,10 @@ export function EventsTable({
   const valueOf = (row: EventRow): number | null => {
     if (sort.key === "events") return row.events;
     if (sort.key === "visitors") return row.visitors;
-    if (sort.key === "lastSeenAt") return row.lastSeenAt ? Date.parse(row.lastSeenAt) : null;
+    if (sort.key === "firstSeenAt" || sort.key === "lastSeenAt") {
+      const at = row[sort.key];
+      return at ? Date.parse(at) : null;
+    }
     return changeOf(row.visitors, row.previousVisitors);
   };
   const sorted = [...rows].sort((a, b) => {
@@ -144,6 +150,9 @@ export function EventsTable({
                     {m("change")}
                   </SortTh>
                 ) : null}
+                <SortTh active={sort.key === "firstSeenAt"} order={sort.order} onSort={() => sortBy("firstSeenAt")}>
+                  {m("firstSeen")}
+                </SortTh>
                 <SortTh active={sort.key === "lastSeenAt"} order={sort.order} onSort={() => sortBy("lastSeenAt")}>
                   {m("lastSeen")}
                 </SortTh>
@@ -170,7 +179,10 @@ export function EventsTable({
                       </Td>
                     ) : null}
                     <Td className="text-mute-2">
-                      {row.lastSeenAt ? <span title={new Date(row.lastSeenAt).toLocaleString(intlLocale)}>{formatRelative(row.lastSeenAt, now)}</span> : "–"}
+                      <SeenAt at={row.firstSeenAt} format={formatDate} />
+                    </Td>
+                    <Td className="text-mute-2">
+                      <SeenAt at={row.lastSeenAt} format={(at) => formatRelative(at, now)} />
                     </Td>
                     <Td>
                       {usedBy.length > 0 ? (
@@ -201,4 +213,8 @@ export function EventsTable({
       )}
     </Card>
   );
+}
+
+function SeenAt({ at, format }: { readonly at: string | null; readonly format: (at: string) => string }) {
+  return at ? <span title={new Date(at).toLocaleString(intlLocale)}>{format(at)}</span> : "–";
 }

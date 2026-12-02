@@ -23,7 +23,7 @@ import type { LiveVisitors } from "./live.js";
 const m = messages({
   "zh-TW": {
     previous: "前一期間",
-    liveHint: "近 {n} 分鐘內在網站上的不重複訪客 (全站，不套用篩選)，每 10 秒更新",
+    liveHint: "近 {n} 分鐘內在網站上有活動的不重複訪客，同一人登入後跨裝置只算一位；看全站，不套用篩選，每 10 秒更新",
     live: "當前線上",
     minutes: "最近 30 分鐘，每分鐘的不重複訪客",
     who: "看看是哪些訪客",
@@ -31,7 +31,7 @@ const m = messages({
   },
   "zh-CN": {
     previous: "上一期间",
-    liveHint: "近 {n} 分钟内在网站上的独立访客（全站，不应用筛选），每 10 秒更新",
+    liveHint: "近 {n} 分钟内在网站上有活动的独立访客，同一人登录后跨设备只算一位；看全站，不应用筛选，每 10 秒更新",
     live: "当前在线",
     minutes: "最近 30 分钟，每分钟的独立访客",
     who: "看看是哪些访客",
@@ -39,7 +39,7 @@ const m = messages({
   },
   en: {
     previous: "Previous period",
-    liveHint: "Unique visitors on the site in the last {n} minutes (whole site, filters not applied), updated every 10 seconds",
+    liveHint: "Unique visitors active on the site in the last {n} minutes, a signed-in person counted once across devices; whole site, filters not applied, updated every 10 seconds",
     live: "Online now",
     minutes: "Unique visitors per minute, last 30 minutes",
     who: "See who they are",
@@ -111,7 +111,7 @@ export function TrendCard({
       <KpiTile
         key={key}
         label={label}
-        title={hint}
+        hint={hint}
         selected={metric === key}
         onSelect={() => onMetric(key)}
         value={
@@ -187,7 +187,7 @@ export function TrendCard({
 function LiveTile({ siteId, search, live }: { readonly siteId: string; readonly search: ReportSearch; readonly live: LiveVisitors | undefined }) {
   return (
     <KpiTile
-      title={m("liveHint", { n: live?.windowMinutes ?? 5 })}
+      hint={m("liveHint", { n: live?.windowMinutes ?? 5 })}
       label={
         <span className="flex items-center gap-[7px]">
           <i className="relative size-[7px] rounded-full bg-brand after:absolute after:-inset-1 after:animate-ping-soft after:rounded-full after:bg-brand" />

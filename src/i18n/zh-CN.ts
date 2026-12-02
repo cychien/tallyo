@@ -14,7 +14,7 @@ export const zhCN: Readonly<Record<keyof typeof zhTW, Message>> = {
   "billing.stop.over_quota": "本期的事件数已达方案上限，数据收集暂停到下一期开始。升级方案后一分钟内恢复；报表仍可查看。",
   "nav.billing": "账单",
   "metric.visitors": "访客",
-  "metric.sessions": "会话",
+  "metric.sessions": "访问次数",
   "metric.pageviews": "浏览量",
   "metric.orders": "订单",
   "metric.revenue": "收入",

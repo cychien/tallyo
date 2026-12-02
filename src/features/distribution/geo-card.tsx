@@ -61,7 +61,7 @@ export function GeoCard({
   readonly page: DistributionPage;
   readonly tab: GeoTab;
   readonly metric: MetricKey;
-  readonly onChange: (patch: { readonly geo?: GeoTab; readonly geoMetric?: MetricKey }) => void;
+  readonly onChange: (patch: { readonly geo?: GeoTab; readonly metric?: MetricKey }) => void;
   readonly onSave?: (() => void) | undefined;
 }) {
   const spec = geoRanking(tab);
@@ -81,7 +81,7 @@ export function GeoCard({
         end={
           <>
             {onSave ? <SaveChartButton chart={spec.label} onClick={onSave} /> : null}
-            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ geoMetric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
+            <MetricMenu label={m("metric")} value={metric} onChange={(next) => onChange({ metric: next })} choices={metricChoices(RANKING_METRICS, page.goals, true)} goals={page.goals} />
           </>
         }
       >

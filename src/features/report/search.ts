@@ -5,6 +5,8 @@ import {
   DIMENSIONS,
   type DimensionName,
   type Interval,
+  NAMED_RANGES,
+  type NamedRange,
   OPERATORS,
   type Range,
 } from "../../../analytics/index.js";
@@ -22,8 +24,8 @@ const m = messages({
  * agent: the range, the attribution model and the filters. Numbers always compare against the
  * period just before, except over all time.
  */
-export const RANGE_KEYS = ["today", "yesterday", "7d", "30d", "90d", "this_month", "last_month", "12mo", "all_time"] as const;
-export type RangeKey = (typeof RANGE_KEYS)[number];
+export const RANGE_KEYS = NAMED_RANGES;
+export type RangeKey = NamedRange;
 
 export const RANGE_LABELS: Readonly<Record<RangeKey, string>> = {
   today: t("range.today"),

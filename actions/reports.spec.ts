@@ -164,8 +164,8 @@ test("dashboards list saved reports in order; a deleted report leaves an empty s
 test("discovery lists event names and suggests values for filters", async () => {
   const owner = app.as("owner", orgId);
   expect(await owner.call("listEventNames", { siteId })).toEqual([
-    { name: "$pageview", events: 2, lastSeenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) },
-    { name: "signup", events: 1, lastSeenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) },
+    { name: "$pageview", events: 2, firstSeenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/), lastSeenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) },
+    { name: "signup", events: 1, firstSeenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/), lastSeenAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) },
   ]);
   expect(await owner.call("getSiteActivity", { siteId })).toMatchObject({ lastEventAt: expect.any(String), firstVisit: { country: "TW", page: "/" } });
   expect(await owner.call("suggestValues", { siteId, dimension: "channel", prefix: "paid s" })).toEqual([

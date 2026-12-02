@@ -10,7 +10,7 @@ import { resolveDimension, resolveRange } from "./resolve.js";
 
 /**
  * What a site's data contains, so the UI's pickers and an agent can build valid filters, goals
- * and steps without guessing: event names (with when each was last seen), property keys, and the
+ * and steps without guessing: event names (with when each was first and last seen), property keys, and the
  * top values of a dimension.
  * Each is one cheap tenant query over the range, ordered by frequency.
  */
@@ -31,19 +31,26 @@ async function names(deps: AnalyticsDeps, site: SiteHandle, range: Range, body: 
 }
 
 export interface EventNameStats extends NameCount {
+  /** The name's first event ever, in or before the range, as an ISO 8601 instant. */
+  readonly firstSeenAt: string;
   /** The name's last event in the range, as an ISO 8601 instant. */
   readonly lastSeenAt: string;
 }
 
 export async function listEventNames(deps: AnalyticsDeps, site: SiteHandle, range: Range): Promise<readonly EventNameStats[]> {
-  const rows = await inRange<{ name: string; events: string; last: string }>(
+  const rows = await inRange<{ name: string; events: string; first: string; last: string }>(
     deps,
     site,
     range,
-    (window) => sql`SELECT toString(e.event) AS name, count() AS events, max(e.timestamp) AS last FROM site_events(site_id = ${SITE_PARAM}) AS e
-WHERE ${window} GROUP BY name ORDER BY events DESC, name LIMIT 200`,
+    (window) => sql`SELECT n.name AS name, n.events AS events, least(if(f.event = n.name, f.first_event_at, n.first), n.first) AS first, n.last AS last
+FROM (
+  SELECT toString(e.event) AS name, count() AS events, min(e.timestamp) AS first, max(e.timestamp) AS last FROM site_events(site_id = ${SITE_PARAM}) AS e
+  WHERE ${window} GROUP BY name ORDER BY events DESC, name LIMIT 200
+) AS n
+LEFT JOIN site_event_extents(site_id = ${SITE_PARAM}) AS f ON f.event = n.name
+ORDER BY events DESC, name`,
   );
-  return rows.map((row) => ({ name: row.name, events: Number(row.events), lastSeenAt: isoInstant(row.last) }));
+  return rows.map((row) => ({ name: row.name, events: Number(row.events), firstSeenAt: isoInstant(row.first), lastSeenAt: isoInstant(row.last) }));
 }
 
 /** A DateTime64 as ClickHouse writes it in JSON (`2026-10-31 04:00:00.000`, UTC), as ISO 8601. */

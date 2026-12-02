@@ -15,7 +15,7 @@ import { type DistributionPage, useDistributionTotals, withValueFilter } from ".
 import { PagesCard, pagesRanking } from "../../../features/distribution/pages-card.js";
 import { type CardRanking, rankingDefinition } from "../../../features/distribution/ranking.js";
 import { announceConnectOutcome, CONNECT_OUTCOMES, KeywordsCard } from "../../../features/distribution/search-keywords.js";
-import { type DistributionState, distributionView, INITIAL_STATE } from "../../../features/distribution/view.js";
+import { type DistributionState, distributionView, INITIAL_STATE, patchState } from "../../../features/distribution/view.js";
 import { VisitorsCard } from "../../../features/distribution/visitors-card.js";
 import { Freshness } from "../../../features/report/freshness.js";
 import { formatMetric } from "../../../features/report/metrics.js";
@@ -30,9 +30,9 @@ import { errorMessage } from "../../../lib/format.js";
 import { Page, PageHeader } from "../../../shell/app-shell.js";
 
 const m = messages({
-  "zh-TW": { title: "數據分佈", totals: "{pageviews} 瀏覽次數 · {visitors} 位不重複訪客 · {revenue} 營收" },
-  "zh-CN": { title: "数据分布", totals: "{pageviews} 浏览量 · {visitors} 位独立访客 · {revenue} 收入" },
-  en: { title: "Breakdown", totals: "{pageviews} pageviews · {visitors} unique visitors · {revenue} revenue" },
+  "zh-TW": { title: "數據分佈", totals: "{sessions} 次造訪 · {visitors} 位不重複訪客 · {revenue} 營收" },
+  "zh-CN": { title: "数据分布", totals: "{sessions} 次访问 · {visitors} 位独立访客 · {revenue} 收入" },
+  en: { title: "Breakdown", totals: "{sessions} visits · {visitors} unique visitors · {revenue} revenue" },
 });
 
 export const Route = createFileRoute("/_org/_shell/sites/$siteId/distribution")({
@@ -69,24 +69,21 @@ function Distribution() {
     void navigate({ search: (previous) => ({ ...previous, searchConsole: undefined }), replace: true });
   }, [connectOutcome, navigate]);
   const [saving, setSaving] = useState<ChartKey | "page" | null>(null);
-  const patch = (next: Partial<DistributionState>) => setState((previous) => ({ ...previous, ...next }));
+  const patch = (next: Partial<DistributionState>) => setState((previous) => patchState(previous, next));
 
   const rankingChoices = metricChoices(RANKING_METRICS, goals, true);
-  const acquisitionMetric = validMetric(state.acquisitionMetric, rankingChoices);
-  const geoMetric = validMetric(state.geoMetric, rankingChoices);
-  const pagesMetric = validMetric(state.pagesMetric, rankingChoices);
-  const devicesMetric = validMetric(state.devicesMetric, rankingChoices);
+  const metric = validMetric(state.metric, rankingChoices);
   const heatmapMetric = validMetric(state.heatmapMetric, metricChoices(HEATMAP_METRICS, goals, true));
 
   const { ref } = useAgentView(distributionView, {
     get: () => {
       const { eventsMetric: _, ...cards } = state;
-      return { ...cards, acquisitionMetric, geoMetric, pagesMetric, devicesMetric, heatmapMetric };
+      return { ...cards, metric, heatmapMetric };
     },
-    set: (next) => setState((previous) => ({ ...previous, ...next })),
+    set: patch,
   });
 
-  const totals = useDistributionTotals(siteId, search, [acquisitionMetric, geoMetric, pagesMetric, devicesMetric]);
+  const totals = useDistributionTotals(siteId, search, [metric]);
   const page: DistributionPage = {
     siteId,
     search,
@@ -105,11 +102,11 @@ function Distribution() {
   });
   const heatmap = heatmapChart(search, heatmapMetric);
   const charts: SaveableChart[] = [
-    ranked("acquisition", acquisitionRanking(state.acquisition, state.utm), acquisitionMetric),
-    ranked("geo", geoRanking(state.geo), geoMetric, state.geo === "map" ? "map" : "geo"),
+    ranked("acquisition", acquisitionRanking(state.acquisition, state.utm), metric),
+    ranked("geo", geoRanking(state.geo), metric, state.geo === "map" ? "map" : "geo"),
     { key: "heatmap", view: "heatmap", label: HEATMAP_LABEL, hint: labelOf(heatmapMetric, goals), definition: heatmap.definition, note: heatmap.note, defaultChecked: saving === "page" || saving === "heatmap" },
-    ranked("pages", pagesRanking(state.pages), pagesMetric),
-    ranked("devices", devicesRanking(state.devices), devicesMetric),
+    ranked("pages", pagesRanking(state.pages), metric),
+    ranked("devices", devicesRanking(state.devices), metric),
   ];
   const saveChart = (key: ChartKey) => (canAdmin ? () => setSaving(key) : undefined);
 
@@ -137,17 +134,17 @@ function Distribution() {
         ) : null}
         <div className="grid gap-4">
           <div className="grid items-stretch gap-4 @3xl/main:grid-cols-2">
-            <AcquisitionCard page={page} tab={state.acquisition} utm={state.utm} metric={acquisitionMetric} onChange={patch} onSave={saveChart("acquisition")} />
-            <GeoCard page={page} tab={state.geo} metric={geoMetric} onChange={patch} onSave={saveChart("geo")} />
+            <AcquisitionCard page={page} tab={state.acquisition} utm={state.utm} metric={metric} onChange={patch} onSave={saveChart("acquisition")} />
+            <GeoCard page={page} tab={state.geo} metric={metric} onChange={patch} onSave={saveChart("geo")} />
           </div>
           <div className="grid items-stretch gap-4 @3xl/main:grid-cols-2">
             <KeywordsCard page={page} sort={state.keywordSort} onSort={(next) => patch({ keywordSort: next })} />
             <VisitorsCard page={page} kind={state.visitors} onKind={(next) => patch({ visitors: next })} />
           </div>
-          <HeatmapCard page={page} metric={heatmapMetric} onChange={(next: MetricKey) => patch({ heatmapMetric: next })} onSave={saveChart("heatmap")} />
+          <HeatmapCard page={page} metric={heatmapMetric} onChange={(next: MetricKey) => patch({ metric: next })} onSave={saveChart("heatmap")} />
           <div className="grid items-stretch gap-4 @3xl/main:grid-cols-2">
-            <PagesCard page={page} tab={state.pages} metric={pagesMetric} onChange={patch} onSave={saveChart("pages")} />
-            <DevicesCard page={page} tab={state.devices} metric={devicesMetric} onChange={patch} onSave={saveChart("devices")} />
+            <PagesCard page={page} tab={state.pages} metric={metric} onChange={patch} onSave={saveChart("pages")} />
+            <DevicesCard page={page} tab={state.devices} metric={metric} onChange={patch} onSave={saveChart("devices")} />
           </div>
         </div>
       </div>
@@ -172,7 +169,7 @@ function TotalsLine({ totals, stale }: { readonly totals: DistributionPage["tota
   const currency = totals.meta.currency;
   return (
     <span aria-busy={stale || undefined} className={cx("text-12.5 text-mute-2 [&_b]:font-medium [&_b]:text-ink-2", settling(stale))}>
-      {m.rich("totals", { pageviews: <b>{formatMetric("pageviews", totals.totals.pageviews, currency)}</b>, visitors: <b>{formatMetric("visitors", totals.totals.visitors, currency)}</b>, revenue: <b>{formatMetric("revenue", totals.totals.revenue, currency)}</b> })}
+      {m.rich("totals", { sessions: <b>{formatMetric("sessions", totals.totals.sessions, currency)}</b>, visitors: <b>{formatMetric("visitors", totals.totals.visitors, currency)}</b>, revenue: <b>{formatMetric("revenue", totals.totals.revenue, currency)}</b> })}
     </span>
   );
 }

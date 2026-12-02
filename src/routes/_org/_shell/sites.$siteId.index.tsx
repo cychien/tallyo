@@ -5,18 +5,18 @@ import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router"
 import { useState } from "react";
 import * as z from "zod/mini";
 
-import { ATTRIBUTION_MODELS, type FunnelResult, type MetricKey, type QueryInput, type TrendResult } from "../../../../analytics/index.js";
+import { ATTRIBUTION_MODELS, type FunnelResult, type MetricKey, type QueryInput } from "../../../../analytics/index.js";
 import { Button } from "../../../components/ui/button.js";
 import { Notice } from "../../../components/ui/feedback.js";
 import { GoalDialog } from "../../../features/goals/goal-dialog.js";
 import { useFunnelsLockedOn } from "../../../features/billing/plan-locked.js";
 import { FunnelCard } from "../../../features/overview/funnel-card.js";
 import { useLiveVisitors } from "../../../features/overview/live.js";
-import { goalMetric, KPI_METRICS, shareBasis } from "../../../features/overview/metrics.js";
+import { goalMetric, KPI_METRICS, shareBasis, sourceQueryMetrics } from "../../../features/overview/metrics.js";
 import { SourcesCard } from "../../../features/overview/sources-card.js";
 import { TrendCard } from "../../../features/overview/trend-card.js";
 import { Freshness } from "../../../features/report/freshness.js";
-import { isRate, metricRefOf } from "../../../features/report/metrics.js";
+import { metricRefOf } from "../../../features/report/metrics.js";
 import { usePreviousReport, useSiteReport, useWideTrend } from "../../../features/report/queries.js";
 import { isSettling } from "../../../features/report/settling.js";
 import { comparesPrevious, intervalOf, parseRange, RANGE_DOC, rangeLabel, type ReportSearch } from "../../../features/report/search.js";
@@ -73,8 +73,8 @@ function Overview() {
   const goalNames = new Map(goals.map((goal) => [goal.id as string, goal.name]));
   const pinned = site.pinnedGoals.map((id) => goalMetric(id));
   const tiles = new Set<MetricKey>([...KPI_METRICS, ...pinned]);
-  const [chosenMetric, setMetric] = useState<MetricKey>("pageviews");
-  const metric = tiles.has(chosenMetric) ? chosenMetric : "pageviews";
+  const [chosenMetric, setMetric] = useState<MetricKey>("sessions");
+  const metric = tiles.has(chosenMetric) ? chosenMetric : "sessions";
   const [sourceMetric, setSourceMetric] = useState<MetricKey>("visitors");
   const funnels = reports.filter(isFunnel);
   const funnelsLockedOn = useFunnelsLockedOn();
@@ -99,17 +99,13 @@ function Overview() {
   const sourceReport = {
     kind: "ranking",
     dimension: "source",
-    metrics: [...new Set<MetricKey>(["pageviews", "visitors", sourceMetric])].map(metricRefOf),
+    metrics: sourceQueryMetrics(sourceMetric, site.pinnedGoals[0]).map(metricRefOf),
     sort: metricRefOf(sourceMetric),
     limit: 500,
   } as const;
   const sources = useSiteReport(siteId, search, sourceReport);
   const previousSources = usePreviousReport(siteId, search, sourceReport, sources.data);
   const channels = useSiteReport(siteId, search, { kind: "ranking", dimension: "channel", metrics: [metricRefOf(shareBasis(sourceMetric))], limit: 30 });
-  // A source's share is of the site's total: a tile's, or asked for when the sources rank by a goal that is not pinned.
-  const ownTotal = !tiles.has(sourceMetric) && !isRate(sourceMetric);
-  const sourceTotals = useSiteReport(siteId, search, { kind: "trend", interval: "month", metrics: [metricRefOf(sourceMetric)] }, { enabled: ownTotal });
-  const sourceTotal = ownTotal ? (sourceTotals.data as TrendResult | undefined)?.totals[sourceMetric] : trend.data?.totals[sourceMetric];
 
   const { breakdown: _breakdown, breakdownLimit: _limit, ...funnelReport } = (funnel?.definition.report ?? { kind: "funnel", steps: [] }) as FunnelReport;
   const funnelResult = useSiteReport(siteId, search, funnelReport, {
@@ -159,7 +155,7 @@ function Overview() {
               sources={sources.data}
               previous={previousSources.data}
               channels={channels.data}
-              total={sourceTotal}
+              goalId={site.pinnedGoals[0]}
               comparing={comparing}
               metric={sourceMetric}
               onMetric={setSourceMetric}

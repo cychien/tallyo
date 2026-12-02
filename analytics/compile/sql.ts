@@ -236,6 +236,8 @@ export const EXCLUSION_FILTERS: Readonly<Record<string, string | null>> = {
   // No person in them: links' clicks precede any visit, the rest are names and ledgers.
   site_link_clicks: null,
   site_page_titles: null,
+  // When an event name first arrived, a fact about the site, not about who sent it.
+  site_event_extents: null,
   site_search_console: null,
   site_order_index: null,
   site_order_events: null,
@@ -275,6 +277,7 @@ const BASE_TABLES = new Set([
   "site_usage_hourly",
   "link_clicks",
   "page_titles",
+  "event_extents",
 ]);
 
 /** A parameter as the HTTP interface takes it (`param_<name>`): arrays in ClickHouse literal syntax. */

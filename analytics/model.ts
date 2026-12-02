@@ -29,6 +29,10 @@ import { matcherSchema, propertyKeySchema } from "./matcher.js";
 
 const isoDate = z.iso.date().describe("YYYY-MM-DD in the site's timezone");
 
+/** The ranges the app offers by name, each a `rangeSchema` `last` or `preset`: what a person can keep as the range their site pages open on. */
+export const NAMED_RANGES = ["today", "yesterday", "7d", "30d", "90d", "this_month", "last_month", "12mo", "all_time"] as const;
+export type NamedRange = (typeof NAMED_RANGES)[number];
+
 export const rangeSchema = z
   .union([
     z.object({ last: z.enum(["7d", "14d", "30d", "90d", "12mo"]) }),

@@ -180,8 +180,8 @@ export function SourceRankingCard({
   const current = Math.min(page, pages);
   const shown = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const full = compared.size >= MAX_COMPARED;
-  // Pageviews and visitors lead, before the ranked metric; every other column follows it.
-  const leads = (column: ColumnKey) => column === "pageviews" || column === "visitors";
+  // Visits and visitors lead, before the ranked metric; every other column follows it.
+  const leads = (column: ColumnKey) => column === "sessions" || column === "visitors";
   const lead = columns.filter(leads);
   const after = columns.filter((column) => !leads(column));
   const sortHeader = (key: SortKey, label: string) => (

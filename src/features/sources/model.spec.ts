@@ -20,9 +20,9 @@ describe("leadingText", () => {
   });
 });
 
-describe("columns with pageviews", () => {
-  test("pageviews lead the default columns, before visitors, and drop out when they are the ranked metric", () => {
-    expect(columnsFor("revenue", DEFAULT_COLUMNS, true)).toEqual(["pageviews", "visitors", "change", "share", "revenue_rate", "bounce_rate"]);
-    expect(columnsFor("pageviews", DEFAULT_COLUMNS, false)).toEqual(["visitors", "share", "revenue_rate", "bounce_rate"]);
+describe("columns with sessions", () => {
+  test("sessions lead the default columns, before visitors, and drop out when they are the ranked metric", () => {
+    expect(columnsFor("revenue", DEFAULT_COLUMNS, true)).toEqual(["sessions", "visitors", "change", "share", "revenue_rate", "bounce_rate"]);
+    expect(columnsFor("sessions", DEFAULT_COLUMNS, false)).toEqual(["visitors", "share", "revenue_rate", "bounce_rate"]);
   });
 });

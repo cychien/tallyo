@@ -42,6 +42,8 @@ function persist(key: string, value: string | null): void {
 }
 
 export const lastSite = stored<string>("tallyo:site", null);
+/** This browser's copy of the range the person keeps on their account (`getProfile`), readable before it loads. */
+export const keptRange = stored<string>("tallyo:range", null);
 export const sidebarMode = stored<"expanded" | "collapsed">("tallyo:sidebar", "expanded");
 
 /** Whether the pinned reports under 已存報表 are shown; closed until opened once. */

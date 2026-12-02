@@ -5,17 +5,17 @@ import { ATTRIBUTION_MODELS, type AttributionModel, type MetricKey, type Ranking
 import { MixBar, type MixPart } from "../../components/charts/small-charts.js";
 import { Icon } from "../../components/icon.js";
 import { Card, CardFooter, CardHeader } from "../../components/ui/card.js";
-import { Delta, EmptyState, ShareBar, Skeleton } from "../../components/ui/feedback.js";
+import { Delta, EmptyState, Skeleton } from "../../components/ui/feedback.js";
 import { Menu, MenuCheckItem } from "../../components/ui/overlay.js";
 import { SourceLabel } from "../../components/ui/source-label.js";
 import { Rank, Table, Td, Th, Tr } from "../../components/ui/table.js";
 import { messages, t } from "../../i18n/index.js";
-import { channelColor, parseSource } from "../../lib/channels.js";
-import { changeOf, formatNumber, formatPercent } from "../../lib/format.js";
+import { channelColor } from "../../lib/channels.js";
+import { changeOf, formatNumber } from "../../lib/format.js";
 import { MetricPicker } from "../report/metric-picker.js";
-import { changeKind, formatMetric, isRate } from "../report/metrics.js";
+import { changeKind, formatMetric, isRate, metricLabel } from "../report/metrics.js";
 import { settling, useSettledView } from "../report/settling.js";
-import { goalMetric, overviewLabel, SOURCE_METRICS } from "./metrics.js";
+import { goalMetric, overviewLabel, SOURCE_METRICS, sourceColumns } from "./metrics.js";
 
 const m = messages({
   "zh-TW": {
@@ -23,10 +23,8 @@ const m = messages({
     empty: "這段期間沒有來源資料",
     details: "詳細成效",
     source: "來源",
-    pageviews: "瀏覽次數",
     visitors: "訪客",
     change: "較前期",
-    share: "佔比",
     others: "其他 {n} 個來源",
     perVisit: "計入每次造訪的來源",
     by: "依",
@@ -38,10 +36,8 @@ const m = messages({
     empty: "这段期间没有来源数据",
     details: "详细效果",
     source: "来源",
-    pageviews: "浏览量",
     visitors: "访客",
     change: "较上期",
-    share: "占比",
     others: "其他 {n} 个来源",
     perVisit: "计入每次访问的来源",
     by: "按",
@@ -53,10 +49,8 @@ const m = messages({
     empty: "No source data for this period",
     details: "Details",
     source: "Source",
-    pageviews: "Pageviews",
     visitors: "Visitors",
     change: "vs previous",
-    share: "Share",
     others: "{n} other sources",
     perVisit: "Credited to each visit's source",
     by: "",
@@ -72,7 +66,7 @@ export function SourcesCard({
   sources,
   previous,
   channels,
-  total,
+  goalId,
   comparing,
   metric,
   onMetric,
@@ -85,8 +79,8 @@ export function SourcesCard({
   readonly sources: RankingResult | undefined;
   readonly previous: RankingResult | undefined;
   readonly channels: RankingResult | undefined;
-  /** The site's total of `metric` under the page's range and filters, which each source's share is of. */
-  readonly total: number | null | undefined;
+  /** The goal the columns show when the site has no revenue: its first pinned one. */
+  readonly goalId: string | undefined;
   readonly comparing: boolean;
   readonly metric: MetricKey;
   readonly onMetric: (metric: MetricKey) => void;
@@ -97,7 +91,9 @@ export function SourcesCard({
   readonly stale: boolean;
 }) {
   const shownMetric = useSettledView(metric, !stale);
-  const label = SOURCE_METRICS.find((choice) => choice.key === shownMetric)?.label ?? overviewLabel(shownMetric, goalNames);
+  const label = (key: MetricKey) => (key === "visitors" ? m("visitors") : SOURCE_METRICS.find((choice) => choice.key === key)?.label ?? (key.endsWith(":conversions") ? overviewLabel(key, goalNames) : metricLabel(key, { goalNames })));
+  const hasRevenue = sources?.rows.some((row) => (row.values.revenue ?? 0) > 0) ?? false;
+  const columns = sourceColumns(shownMetric, { hasRevenue, goalId });
   return (
     <Card className="flex flex-col">
       <CardHeader
@@ -110,7 +106,7 @@ export function SourcesCard({
         ) : (
           <div aria-busy={stale || undefined} className={settling(stale)}>
             <ChannelMix channels={channels} />
-            <SourceTable sources={sources} previous={previous} total={total} comparing={comparing} metric={shownMetric} label={label} />
+            <SourceTable sources={sources} previous={previous} comparing={comparing} metric={shownMetric} columns={columns} label={label} />
             <OtherSources sources={sources} metric={shownMetric} />
           </div>
         )
@@ -124,10 +120,7 @@ export function SourcesCard({
       )}
       <CardFooter className="mt-auto items-start">
         <Icon icon={InformationCircleIcon} size={13} className="mt-px text-faint" />
-        <div className="grid min-w-0 gap-1">
-          <span>{sources ? <AttributionCaption result={sources} onChange={onAttribution} /> : " "}</span>
-          {sources ? <DirectShareLine result={sources} /> : null}
-        </div>
+        <span className="min-w-0">{sources ? <AttributionCaption result={sources} onChange={onAttribution} /> : " "}</span>
         <Link
           to="/sites/$siteId/sources"
           params={{ siteId }}
@@ -153,44 +146,44 @@ function ChannelMix({ channels }: { readonly channels: RankingResult | undefined
 function SourceTable({
   sources,
   previous,
-  total,
   comparing,
   metric,
+  columns,
   label,
 }: {
   readonly sources: RankingResult;
   readonly previous: RankingResult | undefined;
-  readonly total: number | null | undefined;
   readonly comparing: boolean;
+  /** The column the rows rank by, the one 較前期 compares. */
   readonly metric: MetricKey;
-  readonly label: string;
+  readonly columns: readonly MetricKey[];
+  readonly label: (key: MetricKey) => string;
 }) {
   const currency = sources.meta.currency;
   const rows = sources.rows.slice(0, TOP_SOURCES);
-  const showShare = !isRate(metric);
   const before = new Map(previous?.rows.map((row) => [row.value, row.values[metric]]));
-  const showPageviews = metric !== "pageviews";
-  const showVisitors = metric !== "visitors";
   return (
     <Table>
       <thead>
         <tr>
           <Th align="left">{m("source")}</Th>
-          {showPageviews ? <Th>{m("pageviews")}</Th> : null}
-          {showVisitors ? <Th>{m("visitors")}</Th> : null}
-          <Th aria-sort="descending" className="font-medium text-ink">
-            <span className="inline-flex items-center gap-0.5">
-              {label}
-              <Icon icon={ArrowDown02Icon} size={11} strokeWidth={2} />
-            </span>
-          </Th>
+          {columns.map((key) =>
+            key === metric ? (
+              <Th key={key} aria-sort="descending" className="font-medium text-ink">
+                <span className="inline-flex items-center gap-0.5">
+                  {label(key)}
+                  <Icon icon={ArrowDown02Icon} size={11} strokeWidth={2} />
+                </span>
+              </Th>
+            ) : (
+              <Th key={key}>{label(key)}</Th>
+            ),
+          )}
           {comparing ? <Th>{m("change")}</Th> : null}
-          {showShare ? <Th>{m("share")}</Th> : null}
         </tr>
       </thead>
       <tbody>
         {rows.map((row, index) => {
-          const { channel } = parseSource(row.value);
           const value = row.values[metric];
           return (
             <Tr key={row.value}>
@@ -200,21 +193,17 @@ function SourceTable({
                   <SourceLabel value={row.value} />
                 </span>
               </Td>
-              {showPageviews ? <Td>{formatMetric("pageviews", row.values.pageviews, currency)}</Td> : null}
-              {showVisitors ? <Td>{formatMetric("visitors", row.values.visitors, currency)}</Td> : null}
-              <Td className="font-medium">{formatMetric(metric, value, currency)}</Td>
+              {columns.map((key) => (
+                <Td key={key} className={key === metric ? "font-medium" : undefined}>
+                  {formatMetric(key, row.values[key], currency)}
+                </Td>
+              ))}
               {comparing ? (
-                <Td>{previous ? <Delta value={changeOf(value, before.get(row.value), changeKind(metric))} kind={changeKind(metric)} /> : <Skeleton className="ml-auto h-3 w-10" />}</Td>
-              ) : null}
-              {showShare ? (
                 <Td>
-                  {total === undefined ? (
-                    <Skeleton className="ml-auto h-3 w-24" />
+                  {previous ? (
+                    <Delta value={changeOf(value, before.get(row.value), changeKind(metric))} kind={changeKind(metric)} />
                   ) : (
-                    <span className="flex items-center justify-end gap-2">
-                      <ShareBar value={total ? (value ?? 0) / total : 0} color={channelColor(channel)} className="w-12" />
-                      <span className="w-11 text-right">{formatPercent(total ? (value ?? 0) / total : null)}</span>
-                    </span>
+                    <Skeleton className="ml-auto h-3 w-10" />
                   )}
                 </Td>
               ) : null}
@@ -259,16 +248,5 @@ function AttributionCaption({ result, onChange }: { readonly result: RankingResu
       </Menu>
       <span title={lookbackDays !== undefined ? t("attribution.lookback", { days: lookbackDays }) : undefined}>{m("attribution")}</span>
     </>
-  );
-}
-
-function DirectShareLine({ result }: { readonly result: RankingResult }) {
-  if (!result.meta.direct || result.meta.lookbackDays === undefined) return null;
-  const { onlyDirect, fromEarlierSource } = result.meta.direct;
-  if (onlyDirect === null || fromEarlierSource === null) return null;
-  return (
-    <span className="leading-relaxed text-faint">
-      {t("attribution.direct_share", { days: result.meta.lookbackDays, onlyDirect: formatPercent(onlyDirect), fromEarlierSource: formatPercent(fromEarlierSource) })}
-    </span>
   );
 }

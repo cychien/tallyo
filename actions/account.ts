@@ -7,8 +7,9 @@ import { z } from "zod";
 
 import { authApi, authSecret, googleCredentials, joinGoogleIdentity } from "../auth.js";
 import { avatarSchema, setUserAvatar, userImage } from "../avatars/index.js";
+import { NAMED_RANGES, type NamedRange } from "../analytics/index.js";
 import { isLocale, type Locale, LOCALES } from "../i18n/index.js";
-import { storeLocale } from "../i18n/preferences.js";
+import { callerLocale, storeLocale } from "../i18n/preferences.js";
 import { readPendingLink } from "../linking.js";
 import { PASSWORD_ERROR_CODES, PASSWORD_MAX, PASSWORD_MIN, passwordProblem } from "../password.js";
 import { platform } from "../platform/index.js";
@@ -30,6 +31,8 @@ export interface Profile {
   readonly hasPassword: boolean;
   /** The language Tallyo last ran in for this person, which their emails and push notifications use; null before the app first reports it. */
   readonly locale: Locale | null;
+  /** The named range site pages open on, the one last picked; null before the first pick. */
+  readonly range: NamedRange | null;
 }
 
 function personOf(ctx: ActionContext): string {
@@ -41,7 +44,7 @@ function personOf(ctx: ActionContext): string {
 
 async function profileOf(db: Database, userId: string): Promise<Profile> {
   const [row] = await db
-    .select({ id: user.id, name: user.name, email: user.email, providerImage: user.image, avatarHash: userAvatars.hash, createdAt: user.createdAt, locale: userPreferences.locale })
+    .select({ id: user.id, name: user.name, email: user.email, providerImage: user.image, avatarHash: userAvatars.hash, createdAt: user.createdAt, locale: userPreferences.locale, range: userPreferences.range })
     .from(user)
     .leftJoin(userAvatars, eq(userAvatars.userId, user.id))
     .leftJoin(userPreferences, eq(userPreferences.userId, user.id))
@@ -61,6 +64,7 @@ async function profileOf(db: Database, userId: string): Promise<Profile> {
     createdAt: row.createdAt.toISOString(),
     hasPassword: credential !== undefined,
     locale: isLocale(row.locale) ? row.locale : null,
+    range: (NAMED_RANGES as readonly (string | null)[]).includes(row.range) ? (row.range as NamedRange) : null,
   };
 }
 
@@ -122,7 +126,9 @@ export const accountActions = {
   }),
 
   getProfile: userAction({
-    description: "Your own account: name, email, the avatar image's URL, when you joined, and the language Tallyo uses for your emails and notifications.",
+    description:
+      "Your own account: name, email, the avatar image's URL, when you joined, the language Tallyo uses for your emails and notifications, " +
+      "and the range your site pages open on.",
     input: z.object({}),
     reads: [user, userAvatars, userPreferences],
     run: (_input, ctx): Promise<Profile> => profileOf(ctx.db, personOf(ctx)),
@@ -147,6 +153,22 @@ export const accountActions = {
           .where(eq(user.id, userId));
       }
       return profileOf(ctx.db, userId);
+    },
+  }),
+
+  setDefaultRange: userAction({
+    description:
+      "Keep the range your site pages open on, in every browser and device: today, yesterday, 7d, 30d, 90d, this_month, last_month, 12mo or all_time. " +
+      "Picking a named range in the app keeps it; picked dates are never kept.",
+    input: z.object({ range: z.enum(NAMED_RANGES) }),
+    writes: [userPreferences],
+    run: async ({ range }, ctx): Promise<{ readonly range: NamedRange }> => {
+      const userId = personOf(ctx);
+      await ctx.db
+        .insert(userPreferences)
+        .values({ userId, scope: `user:${userId}`, locale: await callerLocale(ctx.db, ctx.request, userId), range })
+        .onConflictDoUpdate({ target: userPreferences.userId, set: { range } });
+      return { range };
     },
   }),
 

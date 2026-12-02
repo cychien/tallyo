@@ -1,7 +1,8 @@
 import { defineAgentView } from "@parlor/client";
 import * as z from "zod/mini";
 
-import { KEYWORD_SORTS, VISITOR_KINDS } from "../../../analytics/index.js";
+import { KEYWORD_SORTS, type MetricKey, VISITOR_KINDS } from "../../../analytics/index.js";
+import { isRate } from "../report/metrics.js";
 
 export const ACQUISITION_TABS = ["channel", "referrer", "utm"] as const;
 /** `campaign` is the utm_campaign field. */
@@ -25,22 +26,19 @@ export const distributionView = defineAgentView({
     "the keywords card lists Google searches from the site's Search Console, sorted by keywordSort: clicks, impressions or revenue (see searchKeywords); " +
     "the visitors card lists the latest people under the page's range and filters, visitors picking all, anonymous visitors or signed-in users (see listVisitors); " +
     "pages ranks page, landing_page or hostname; devices ranks browser, os or device (Desktop, Mobile, Tablet); the heatmap averages each weekday and local hour over an hourly trend (the last 31 days when the range is longer). " +
-    "acquisitionMetric, geoMetric, pagesMetric and devicesMetric are visitors, pageviews, revenue, " +
-    "paying_visitors, revenue_rate, bounce_rate or goal:<goalId>:conversions; heatmapMetric is any of those but the two rates. The range and filters are the page's URL search; " +
+    "metric, which every card ranks by, is sessions (造訪次數), visitors, revenue, paying_visitors, revenue_rate, bounce_rate or goal:<goalId>:conversions; " +
+    "the heatmap follows it but cannot draw the two rates, so heatmapMetric keeps the last other metric then. The range and filters are the page's URL search; " +
     "clicking a row adds an `is` filter on that value.",
   schema: z.object({
     acquisition: z.enum(ACQUISITION_TABS),
     utm: z.enum(UTM_DIMENSIONS),
-    acquisitionMetric: z.string(),
+    metric: z.string(),
     keywordSort: z.enum(KEYWORD_SORTS),
     visitors: z.enum(VISITOR_KINDS),
     geo: z.enum(GEO_TABS),
-    geoMetric: z.string(),
     heatmapMetric: z.string(),
     pages: z.enum(PAGE_TABS),
-    pagesMetric: z.string(),
     devices: z.enum(DEVICE_TABS),
-    devicesMetric: z.string(),
   }),
   writable: true,
 });
@@ -51,15 +49,18 @@ export type DistributionState = z.output<typeof distributionView.schema> & { rea
 export const INITIAL_STATE: DistributionState = {
   acquisition: "channel",
   utm: "utm_source",
-  acquisitionMetric: "visitors",
+  metric: "visitors",
   keywordSort: "clicks",
   visitors: "all",
   geo: "map",
-  geoMetric: "visitors",
   heatmapMetric: "visitors",
   pages: "page",
-  pagesMetric: "visitors",
   devices: "browser",
-  devicesMetric: "visitors",
   eventsMetric: "visitors",
 };
+
+/** Applies a change; a new metric moves every card, and the heatmap too unless it is a rate. */
+export function patchState(state: DistributionState, patch: Partial<DistributionState>): DistributionState {
+  const next = { ...state, ...patch };
+  return patch.metric !== undefined && !isRate(patch.metric as MetricKey) ? { ...next, heatmapMetric: patch.metric } : next;
+}

@@ -63,7 +63,7 @@ export const queryActions = {
   }),
 
   listEventNames: siteAction({
-    description: "The event names a site received in a range, most frequent first, each with its count and when it was last seen.",
+    description: "The event names a site received in a range, most frequent first, each with its count, when the site first received it (ever, even before the range) and when it was last seen in the range.",
     role: "viewer",
     input: z.object({ siteId: siteIdSchema, range: rangeSchema.default({ last: "30d" }) }),
     run: ({ range }, { db, site }): Promise<readonly EventNameStats[]> =>
