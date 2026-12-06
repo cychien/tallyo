@@ -55,9 +55,14 @@ const BOT_PATTERN = new RegExp(
   "i",
 );
 
+/** Networks the datacenter list misses whose crawlers render pages in Chrome with an ordinary user agent. */
+const CRAWLER_ASNS: ReadonlySet<number> = new Set([
+  32934, // Meta Platforms
+]);
+
 /** A crawler, preview fetcher or script by its user agent, or a hosting network no person browses from. */
 export function isBotRequest(userAgent: string, asn: number | undefined): boolean {
-  return isBot(userAgent) || (asn !== undefined && DATACENTER_ASNS.has(asn));
+  return isBot(userAgent) || (asn !== undefined && (DATACENTER_ASNS.has(asn) || CRAWLER_ASNS.has(asn)));
 }
 
 /** The isbot library's maintained list, plus tools and monitors it leaves out (GTmetrix, Sitebulb, Scrapy...). */
