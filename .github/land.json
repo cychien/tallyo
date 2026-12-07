@@ -23,5 +23,6 @@
   "reviewers": [
     "cychien"
   ],
-  "preview": null
+  "preview": "cd website && pnpm install --frozen-lockfile && pnpm run build && npx wrangler preview --name \"pr-$LAND_PR\" --json",
+  "preview_cleanup": "cd website && npx wrangler preview delete --name \"pr-$LAND_PR\" --skip-confirmation 2>&1 | grep -E 'deleted successfully|code: 10025'"
 }
