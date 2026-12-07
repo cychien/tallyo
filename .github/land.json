@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "mode": "gated",
+  "design": [
+    "public/**",
+    "**/*.css",
+    "src/assets/**",
+    "src/components/**",
+    "src/styles/**",
+    "website/public/**",
+    "website/src/assets/**",
+    "website/src/components/**",
+    "website/src/layouts/**",
+    "website/src/styles/**"
+  ],
+  "content": [
+    "website/src/content/**",
+    "website/src/pages/blog/**",
+    "website/src/pages/zh-cn/blog/**",
+    "website/src/pages/zh-tw/blog/**"
+  ],
+  "checks": [],
+  "reviewers": [
+    "cychien"
+  ],
+  "preview": null
+}
