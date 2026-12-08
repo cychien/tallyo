@@ -111,7 +111,7 @@ const t = defineMessages({
 </div>
 <div class="shot" data-demo data-expand={t("expand")} data-collapse={t("collapse")} data-expand-label={t("expandDemo")} data-collapse-label={t("collapseDemo")}>
 <button class="scrim" type="button" tabindex="-1" aria-label={t("closeDemo")} data-demo-close></button>
-<div class="winwrap"><button class="zoom" type="button" aria-expanded="false" data-demo-toggle><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>{t("expand")}</span></button><div class="win" role="region" aria-label="Tallyo Demo">
+<div class="winwrap">{PREVIEW ? null : <button class="zoom" type="button" aria-expanded="false" data-demo-toggle><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>{t("expand")}</span></button>}<div class="win" role="region" aria-label="Tallyo Demo">
 {PREVIEW ? <div class="screen"><div class="loading">{t("demoOff")}</div></div> : <div class="screen"><div class="loading" aria-hidden="true"><i></i>{t("loading")}</div><iframe src={demo} title={t("frameTitle")} data-demo-frame></iframe><button class="tap" type="button" aria-label={t("expandDemo")} data-demo-open></button></div>}
 </div></div>
 </div>
@@ -129,10 +129,10 @@ const t = defineMessages({
   const shot = document.querySelector<HTMLElement>("[data-demo]")!;
   const screen = shot.querySelector<HTMLElement>(".screen")!;
   const frame = shot.querySelector<HTMLIFrameElement>("[data-demo-frame]");
-  const toggle = shot.querySelector<HTMLButtonElement>("[data-demo-toggle]")!;
 
   // A preview build leaves the demo out (lib/preview.ts).
   if (frame) {
+    const toggle = shot.querySelector<HTMLButtonElement>("[data-demo-toggle]")!;
     // The hero shows the desktop app shrunk to fit; open, the app lays itself out for the space it has.
     const fit = () => {
       const width = screen.clientWidth;
