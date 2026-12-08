@@ -22,8 +22,6 @@
       "health_path": "/__preview/health",
       "sign_in_path": "/__preview/sign-in",
       "environment": {
-        "PREVIEW": { "value": "1" },
-        "PORT": { "value": "8080" },
         "PARLOR_GENERATED_DIR": { "value": "/var/lib/tallyo-preview" },
         "COLLECT_ORIGIN": { "value": "https://collect.preview.invalid" },
         "CLICKHOUSE_URL": { "value": "http://127.0.0.1:8123" },
