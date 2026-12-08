@@ -5,6 +5,7 @@ import { Fragment, type ReactNode, useEffect } from "react";
 
 import { Mark, Wordmark } from "../components/brand.js";
 import { Icon, type IconData } from "../components/icon.js";
+import { Badge } from "../components/ui/badge.js";
 import { IconButton } from "../components/ui/button.js";
 import { Tooltip } from "../components/ui/overlay.js";
 import { useLocked } from "../features/billing/lock.js";
@@ -16,6 +17,7 @@ import { useIntents } from "../lib/latest-intent.js";
 import { useCanAdmin } from "../lib/active-org.js";
 import { openSupportChat } from "../lib/crisp.js";
 import { cx } from "../lib/cx.js";
+import { PREVIEW, previewOff } from "../lib/preview.js";
 import { demoAllows, IN_DEMO } from "../demo.js";
 import { DemoCard, DemoLockedItem } from "./demo-parts.js";
 import { NAV_GROUPS, REPORTS_PAGE } from "./nav.js";
@@ -168,6 +170,23 @@ function Hint({ label, collapsed, children }: { readonly label: string; readonly
 function ContactSupport({ collapsed, onNavigate }: { readonly collapsed: boolean; readonly onNavigate?: (() => void) | undefined }) {
   const session = useSession();
   const visitor = session.status === "signed-in" ? { email: session.user.email, name: session.user.name } : null;
+  if (PREVIEW) {
+    return (
+      <Hint label={previewOff("support")} collapsed={collapsed}>
+        <button type="button" disabled title={previewOff("support")} className={cx(ITEM, "w-full cursor-default text-left opacity-70", collapsed && "justify-center px-0")}>
+          <Icon icon={CustomerService01Icon} size={18} />
+          {collapsed ? null : (
+            <>
+              <span className="truncate">{m("support")}</span>
+              <Badge size="sm" className="ml-auto">
+                {previewOff("badge")}
+              </Badge>
+            </>
+          )}
+        </button>
+      </Hint>
+    );
+  }
   return (
     <Hint label={m("support")} collapsed={collapsed}>
       <button
