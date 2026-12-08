@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import { PREVIEW } from "../lib/preview";
 import Nav from "./Nav.astro";
 import Hero from "./Hero.astro";
 import Pain from "./Pain.astro";
@@ -50,7 +51,7 @@ const structuredData = homeStructuredData({ site: Astro.site!, url: new URL(Astr
   <Faq />
   <Cta />
   <Footer>
-    <div data-tallyo="emb_qdPpbSSy0ZOdQ5Me"></div>
-    <script is:inline async src="https://t.gettallyo.com/w.js"></script>
+    {PREVIEW ? null : <div data-tallyo="emb_qdPpbSSy0ZOdQ5Me"></div>}
+    {PREVIEW ? null : <script is:inline async src="https://t.gettallyo.com/w.js"></script>}
   </Footer>
 </Base>

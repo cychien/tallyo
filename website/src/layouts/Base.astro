@@ -9,6 +9,7 @@ import { localeOf, pageTranslations, SITE_DEFAULT_LOCALE, type Translations } fr
 import { marketOf, SHOW_ONE_MARKET } from "../lib/market";
 import { BILLING_CURRENCIES, currencyOf } from "../lib/plans";
 import { shareImagePath } from "../lib/seo";
+import { PREVIEW } from "../lib/preview";
 
 interface Props {
   title: string;
@@ -67,7 +68,7 @@ const TRACKED_SITE = import.meta.env.PUBLIC_SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1
     <meta name="twitter:card" content="summary_large_image" />
     <slot name="head" />
     <style is:inline set:html={SHOW_ONE_CURRENCY + SHOW_ONE_MARKET}></style>
-    <script defer src={TRACKER} data-site={TRACKED_SITE} data-domains="gettallyo.com,app.gettallyo.com"></script>
+    {PREVIEW ? null : <script defer src={TRACKER} data-site={TRACKED_SITE} data-domains="gettallyo.com,app.gettallyo.com"></script>}
   </head>
   <body>
     <slot />

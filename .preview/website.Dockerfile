@@ -12,7 +12,7 @@ RUN pnpm install --frozen-lockfile
 
 FROM dependencies AS source
 COPY . .
-RUN pnpm website:build
+RUN PUBLIC_PREVIEW=true pnpm website:build
 
 FROM caddy:2-alpine
 COPY .preview/website.Caddyfile /etc/caddy/Caddyfile
