@@ -32,8 +32,15 @@ describe("without cloudflare:workers", () => {
     expect((await workerRuntime()).kind).toBe("node");
   });
 
+  test("a module runner that cannot find cloudflare:workers gets the node adapters too", async () => {
+    const notFound = Object.assign(new Error("Cannot find package 'cloudflare:workers' imported from /app/platform/runtime.ts"), { code: "ERR_MODULE_NOT_FOUND" });
+    expect((await loadWorkerRuntime(() => Promise.reject(notFound))).kind).toBe("node");
+  });
+
   test("any other failure to load is not taken for an absent module", async () => {
     await expect(loadWorkerRuntime(() => Promise.reject(new Error("workerd crashed")))).rejects.toThrow("workerd crashed");
+    const otherPackage = Object.assign(new Error("Cannot find package 'kv-polyfill' imported from /app/node_modules/x.js"), { code: "ERR_MODULE_NOT_FOUND" });
+    await expect(loadWorkerRuntime(() => Promise.reject(otherPackage))).rejects.toThrow("kv-polyfill");
   });
 });
 

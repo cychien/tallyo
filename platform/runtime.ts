@@ -62,7 +62,7 @@ export function nodeRuntime(store: Map<string, string> = new Map()): WorkerRunti
 
 /** Node refuses the `cloudflare:` scheme; Vite's module runner, which runs the specs, cannot find it. */
 function moduleAbsent(error: unknown): boolean {
-  const code = (error as { code?: unknown } | null)?.code;
-  if (code === "ERR_UNSUPPORTED_ESM_URL_SCHEME" || code === "ERR_MODULE_NOT_FOUND") return true;
-  return error instanceof Error && /cloudflare:workers/.test(error.message) && /(Cannot find|Failed to load|not supported|Only URLs)/i.test(error.message);
+  if (!(error instanceof Error)) return false;
+  const { code } = error as { code?: unknown };
+  return code === "ERR_UNSUPPORTED_ESM_URL_SCHEME" || (code === "ERR_MODULE_NOT_FOUND" && error.message.includes("cloudflare:workers"));
 }
