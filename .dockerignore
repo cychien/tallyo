@@ -1,0 +1,15 @@
+.git
+**/node_modules
+.parlor
+.local
+.wrangler
+.claude
+.ezdesign
+.seo
+website/dist
+website/.astro
+sdk/dist
+infra/.terraform
+**/.env
+**/.env.*
+**/.dev.vars

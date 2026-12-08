@@ -45,7 +45,8 @@ export async function ensureDemo(db: Database, platform: Platform): Promise<bool
   return created;
 }
 
-async function ensureStore(db: Database, platform: Platform, store: DemoStore): Promise<boolean> {
+/** One store's rows, created when any is missing; also the preview's review store (preview/seed.ts). */
+export async function ensureStore(db: Database, platform: Platform, store: DemoStore): Promise<boolean> {
   const org = { kind: "org", orgId: store.orgId as OrgId } as const;
   const scope = formatScope(org);
   const funnels = funnelsOf(store);

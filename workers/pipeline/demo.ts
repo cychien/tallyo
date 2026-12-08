@@ -64,6 +64,11 @@ export async function runStoreTraffic(ch: ClickHouseHttp, store: DemoStore, now:
   return { written, backfilled: true };
 }
 
+/** A store's traffic in `(from, to]` at once, for a seed that cannot wait for the hourly runs (preview/seed.ts). */
+export async function writeStoreTraffic(ch: ClickHouseHttp, store: DemoStore, from: Date, to: Date): Promise<number> {
+  return write(ch, store, demoRequests(store, from, to), "oldest-first");
+}
+
 /**
  * Batches in time order toward the side already stored, so a run that fails partway leaves stored
  * events contiguous and the next run's bounds still find the gap.
