@@ -30,6 +30,12 @@ crons record the previous month on the 1st, while Cloudflare's analytics still h
 `COSTS_AWS_ACCESS_KEY_ID` and `COSTS_AWS_SECRET_ACCESS_KEY` (an IAM user allowed only
 `ce:GetCostAndUsage`). `pnpm costs YYYY-MM --publish` records a month by hand.
 
+The same Worker serves Tallyo's monthly revenue at `/revenue`: Polar's `revenue` (paid orders before tax
+and fees), `net_revenue` (after Polar's and the processor's fees) and `orders`, which Polar converts to USD
+at each day's rate. The same crons record it, and `POST /revenue/YYYY-MM` recomputes any finished month
+for free, since Polar keeps every order. It reads with `COSTS_POLAR_ACCESS_TOKEN`, a Polar production
+organization token allowed only `metrics:read`.
+
 A small host (`clickhouse_bundle = "medium_3_0"`, 4 GB) sets `clickhouse_query_memory_bytes` to about a
 third of its RAM; a bigger bundle later is a variable change, and the data disk carries over. Neon's
 free plan needs `neon_history_retention_seconds = 21600`. `neon_org_id` names the Neon organization that owns the project.

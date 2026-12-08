@@ -5,6 +5,7 @@
 # BETTER_AUTH_SECRET, POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_STARTER|GROWTH|SCALE,
 # and optionally FX_API_KEY, the costs Worker's COSTS_CLOUDFLARE_API_TOKEN (Billing, Account Analytics,
 # Tag and Zone Read), COSTS_AWS_ACCESS_KEY_ID and COSTS_AWS_SECRET_ACCESS_KEY (ce:GetCostAndUsage only),
+# COSTS_POLAR_ACCESS_TOKEN (a Polar production organization token with metrics:read only),
 # POLAR_SERVER (sandbox or production; default follows the environment) and
 # LINK_DOMAINS_TOKEN (production: a token with Zone > SSL and Certificates > Edit on tallyo.link, for
 # sites' own short-link domains; without it no site can add one).
@@ -74,7 +75,7 @@ npx wrangler deploy -c workers/pipeline/wrangler.jsonc --var "CLICKHOUSE_URL:$CL
 echo "== link Worker (production only: tallyo.link has no staging twin)"
 if [ "$ENVIRONMENT" = production ]; then npx wrangler deploy -c workers/link/wrangler.jsonc; fi
 
-echo "== costs Worker (production only: Tallyo's monthly spend on ops.gettallyo.com)"
+echo "== costs Worker (production only: Tallyo's monthly spend and revenue on ops.gettallyo.com)"
 if [ "$ENVIRONMENT" = production ]; then
   sed -i.bak -E "s#\"id\": \"[^\"]*\"#\"id\": \"$(out .costs_kv_id.value)\"#" workers/costs/wrangler.jsonc && rm -f workers/costs/wrangler.jsonc.bak
   npx wrangler deploy -c workers/costs/wrangler.jsonc
@@ -83,6 +84,7 @@ if [ "$ENVIRONMENT" = production ]; then
   if [ -n "${COSTS_CLOUDFLARE_API_TOKEN:-}" ]; then put CLOUDFLARE_API_TOKEN "$COSTS_CLOUDFLARE_API_TOKEN" workers/costs/wrangler.jsonc; fi
   if [ -n "${COSTS_AWS_ACCESS_KEY_ID:-}" ]; then put AWS_ACCESS_KEY_ID "$COSTS_AWS_ACCESS_KEY_ID" workers/costs/wrangler.jsonc; fi
   if [ -n "${COSTS_AWS_SECRET_ACCESS_KEY:-}" ]; then put AWS_SECRET_ACCESS_KEY "$COSTS_AWS_SECRET_ACCESS_KEY" workers/costs/wrangler.jsonc; fi
+  if [ -n "${COSTS_POLAR_ACCESS_TOKEN:-}" ]; then put POLAR_ACCESS_TOKEN "$COSTS_POLAR_ACCESS_TOKEN" workers/costs/wrangler.jsonc; fi
 fi
 
 echo "== app"
