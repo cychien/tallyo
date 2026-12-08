@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { platform, settleBackground } from "./index.js";
+import { workerRuntime } from "./runtime.js";
 
 describe("work handed to background", () => {
   test("is waited for by settle, including the work it starts and work that fails", async () => {
@@ -21,7 +22,8 @@ describe("work handed to background", () => {
     finish();
     await settling;
     expect(ended).toEqual(["first", "started by first"]);
-    // Outside Workers each hand-off logs that `waitUntil` is missing, from a failed import that can outlast the test.
-    await vi.waitFor(() => expect(logged).toHaveBeenCalledTimes(3));
+    // Outside Workers the node runtime takes each hand-off (platform/runtime.ts), so nothing reports `waitUntil` missing.
+    await workerRuntime();
+    expect(logged).not.toHaveBeenCalled();
   });
 });
