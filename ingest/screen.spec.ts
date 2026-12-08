@@ -56,6 +56,7 @@ describe("A17 screening", () => {
     [45090, "Tencent Cloud"],
     [136907, "Huawei Cloud"],
     [7506, "GMO Internet"],
+    [32934, "Meta Platforms"],
   ])("datacenter ASN %i (%s) is dropped as a bot", (asn) => {
     expect(screen(CONFIG, browser({ asn }))).toEqual({ keep: false, reason: "bot" });
   });

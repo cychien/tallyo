@@ -11,6 +11,14 @@ data "cloudflare_zone" "zone" {
 
 data "cloudflare_ip_ranges" "cloudflare" {}
 
+# Staging shares the zone, so production alone owns its settings.
+resource "cloudflare_zone_setting" "always_use_https" {
+  count      = var.environment == "production" ? 1 : 0
+  zone_id    = data.cloudflare_zone.zone.zone_id
+  setting_id = "always_use_https"
+  value      = "on"
+}
+
 # --- Generated secrets: the ClickHouse host and the Workers need the same values ---
 
 resource "random_password" "clickhouse_owner" {
