@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "tallyo",
-  "preview_org": "cychien-previews",
+  "preview_org": "preview-230",
   "region": "sin",
   "limits": {
     "targets": 3,
