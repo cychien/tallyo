@@ -2,10 +2,10 @@ const MAX_LENGTH = 2048;
 const PROBE_ORIGIN = "http://preview.invalid";
 
 /**
- * Where the preview sign-in may send the reviewer: a canonical path on this origin, or `/` when
- * none is given. Undefined for anything else, so no link can turn the route into an open
- * redirect: no scheme or host, no `//` in the path, no backslash, no control characters, no encoded slash,
- * backslash, dot or control character, and no `.` or `..` segment.
+ * Where the preview sign-in may send the reviewer: a path on this origin, as the URL parser
+ * writes it, or `/` when none is given. Undefined for anything else, so no link can turn the
+ * route into an open redirect: no scheme or host, no `//` in the path, no backslash, no control
+ * characters, no encoded slash, backslash, dot or control character, and no `.` or `..` segment.
  */
 export function sameOriginPath(next: string | null): string | undefined {
   if (next === null || next === "") return "/";
@@ -21,6 +21,5 @@ export function sameOriginPath(next: string | null): string | undefined {
     return undefined;
   }
   if (url.origin !== PROBE_ORIGIN) return undefined;
-  const canonical = `${url.pathname}${url.search}${url.hash}`;
-  return canonical === next ? next : undefined;
+  return `${url.pathname}${url.search}${url.hash}`;
 }

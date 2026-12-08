@@ -11,6 +11,8 @@ test.each([
   ["/settings/archived", "/settings/archived"],
   ["/sites/caf%C3%A9", "/sites/caf%C3%A9"],
   ["/settings?return=https://example.test/", "/settings?return=https://example.test/"],
+  ["/settings?q=hello world", "/settings?q=hello%20world"],
+  ["/sites/a b", "/sites/a%20b"],
 ])("%j is a path on this origin: %j", (next, expected) => {
   expect(sameOriginPath(next)).toBe(expected);
 });
@@ -31,7 +33,6 @@ test.each([
   "/sites\u0000",
   "/sites\n",
   "/sites/%zz",
-  "/sites/a b",
   `/${"a".repeat(2048)}`,
 ])("%j is refused", (next) => {
   expect(sameOriginPath(next)).toBeUndefined();

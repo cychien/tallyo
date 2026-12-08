@@ -128,77 +128,80 @@ const t = defineMessages({
 
   const shot = document.querySelector<HTMLElement>("[data-demo]")!;
   const screen = shot.querySelector<HTMLElement>(".screen")!;
-  const frame = shot.querySelector<HTMLIFrameElement>("[data-demo-frame]")!;
+  const frame = shot.querySelector<HTMLIFrameElement>("[data-demo-frame]");
   const toggle = shot.querySelector<HTMLButtonElement>("[data-demo-toggle]")!;
 
-  // The hero shows the desktop app shrunk to fit; open, the app lays itself out for the space it has.
-  const fit = () => {
-    const width = screen.clientWidth;
-    const height = screen.clientHeight;
-    const open = shot.classList.contains("open");
-    const logical = open ? width : Math.max(width, width < 700 ? PHONE_WIDTH : DESKTOP_WIDTH);
-    const scale = width / logical;
-    frame.style.setProperty("--s", String(scale));
-    frame.style.setProperty("--w", `${logical}px`);
-    frame.style.setProperty("--h", `${height / scale}px`);
-  };
-  new ResizeObserver(fit).observe(screen);
+  // A preview build leaves the demo out (lib/preview.ts).
+  if (frame) {
+    // The hero shows the desktop app shrunk to fit; open, the app lays itself out for the space it has.
+    const fit = () => {
+      const width = screen.clientWidth;
+      const height = screen.clientHeight;
+      const open = shot.classList.contains("open");
+      const logical = open ? width : Math.max(width, width < 700 ? PHONE_WIDTH : DESKTOP_WIDTH);
+      const scale = width / logical;
+      frame.style.setProperty("--s", String(scale));
+      frame.style.setProperty("--w", `${logical}px`);
+      frame.style.setProperty("--h", `${height / scale}px`);
+    };
+    new ResizeObserver(fit).observe(screen);
 
-  // The demo says when its first page is drawn; an app that never says so is shown a while after it loads.
-  const reveal = () => screen.classList.add("ready");
-  window.addEventListener("message", (event) => {
-    if (event.source === frame.contentWindow && (event.data as { type?: unknown } | null)?.type === DEMO_READY_MESSAGE) reveal();
-  });
-  frame.addEventListener("load", () => setTimeout(reveal, 8000), { once: true });
+    // The demo says when its first page is drawn; an app that never says so is shown a while after it loads.
+    const reveal = () => screen.classList.add("ready");
+    window.addEventListener("message", (event) => {
+      if (event.source === frame.contentWindow && (event.data as { type?: unknown } | null)?.type === DEMO_READY_MESSAGE) reveal();
+    });
+    frame.addEventListener("load", () => setTimeout(reveal, 8000), { once: true });
 
-  // iOS scrolls the page behind an overflow-hidden root, so the body is pinned in place while the demo is open.
-  let pinnedAt = 0;
-  const lockScroll = (locked: boolean) => {
-    const body = document.body.style;
-    if (locked) {
-      pinnedAt = window.scrollY;
-      Object.assign(body, { position: "fixed", top: `-${pinnedAt}px`, left: "0", right: "0", overflow: "hidden" });
-    } else {
-      Object.assign(body, { position: "", top: "", left: "", right: "", overflow: "" });
-      window.scrollTo({ top: pinnedAt, behavior: "instant" });
+    // iOS scrolls the page behind an overflow-hidden root, so the body is pinned in place while the demo is open.
+    let pinnedAt = 0;
+    const lockScroll = (locked: boolean) => {
+      const body = document.body.style;
+      if (locked) {
+        pinnedAt = window.scrollY;
+        Object.assign(body, { position: "fixed", top: `-${pinnedAt}px`, left: "0", right: "0", overflow: "hidden" });
+      } else {
+        Object.assign(body, { position: "", top: "", left: "", right: "", overflow: "" });
+        window.scrollTo({ top: pinnedAt, behavior: "instant" });
+      }
+    };
+
+    // Focus moving into the demo means the visitor clicked into it, unless the page just put it there on opening.
+    let focusedByPage = 0;
+    const onBlur = () => {
+      if (document.activeElement !== frame || performance.now() - focusedByPage < 500) return;
+      track("demo_interact");
+      window.removeEventListener("blur", onBlur);
+    };
+    window.addEventListener("blur", onBlur);
+
+    const setOpen = (open: boolean, via?: string) => {
+      if (open === shot.classList.contains("open")) return;
+      if (open && via) track("demo_open", { via });
+      shot.classList.toggle("open", open);
+      lockScroll(open);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.querySelector("span")!.textContent = (open ? shot.dataset["collapse"] : shot.dataset["expand"]) ?? "";
+      toggle.setAttribute("aria-label", (open ? shot.dataset["collapseLabel"] : shot.dataset["expandLabel"]) ?? "");
+      fit();
+      if (open) {
+        focusedByPage = performance.now();
+        frame.focus();
+      }
+    };
+
+    toggle.addEventListener("click", () => setOpen(!shot.classList.contains("open"), "expand"));
+    shot.querySelector("[data-demo-close]")!.addEventListener("click", () => setOpen(false));
+    for (const opener of document.querySelectorAll<HTMLElement>("[data-demo-open]")) {
+      opener.addEventListener("click", (event) => {
+        event.preventDefault();
+        setOpen(true, "tap");
+      });
     }
-  };
-
-  // Focus moving into the demo means the visitor clicked into it, unless the page just put it there on opening.
-  let focusedByPage = 0;
-  const onBlur = () => {
-    if (document.activeElement !== frame || performance.now() - focusedByPage < 500) return;
-    track("demo_interact");
-    window.removeEventListener("blur", onBlur);
-  };
-  window.addEventListener("blur", onBlur);
-
-  const setOpen = (open: boolean, via?: string) => {
-    if (open === shot.classList.contains("open")) return;
-    if (open && via) track("demo_open", { via });
-    shot.classList.toggle("open", open);
-    lockScroll(open);
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.querySelector("span")!.textContent = (open ? shot.dataset["collapse"] : shot.dataset["expand"]) ?? "";
-    toggle.setAttribute("aria-label", (open ? shot.dataset["collapseLabel"] : shot.dataset["expandLabel"]) ?? "");
-    fit();
-    if (open) {
-      focusedByPage = performance.now();
-      frame.focus();
-    }
-  };
-
-  toggle.addEventListener("click", () => setOpen(!shot.classList.contains("open"), "expand"));
-  shot.querySelector("[data-demo-close]")!.addEventListener("click", () => setOpen(false));
-  for (const opener of document.querySelectorAll<HTMLElement>("[data-demo-open]")) {
-    opener.addEventListener("click", (event) => {
-      event.preventDefault();
-      setOpen(true, "tap");
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && shot.classList.contains("open")) setOpen(false);
     });
   }
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && shot.classList.contains("open")) setOpen(false);
-  });
 </script>
 
 <style>
