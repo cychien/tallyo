@@ -31,7 +31,7 @@ export interface Platform {
   readonly linkHostnames: CustomHostnames;
   /** Google Search Console, through the sign-in Google client; undefined while Google sign-in is not configured. */
   readonly searchConsole: SearchConsoleKit | undefined;
-  /** Polar and Teachable orders as sites' revenue (revenue/); undefined without the app secret. */
+  /** Polar and Teachable orders as sites' revenue (revenue/); undefined without the app secret, and in a preview. */
   readonly revenue: RevenueKit | undefined;
   /** The collector's public origin: the snippet's script, the server API, and where the app sends platform orders. */
   readonly collectOrigin: string;
@@ -164,9 +164,9 @@ function searchConsoleKit(origin: string): SearchConsoleKit | undefined {
   };
 }
 
-function revenueKit(origin: string, collectOrigin: string): RevenueKit | undefined {
-  const secret = process.env.BETTER_AUTH_SECRET;
-  if (!secret) return undefined;
+export function revenueKit(origin: string, collectOrigin: string, env: NodeJS.ProcessEnv = process.env): RevenueKit | undefined {
+  const secret = env.BETTER_AUTH_SECRET;
+  if (!secret || env.PREVIEW === "1") return undefined;
   return { appSecret: secret, sealer: sealerFor(secret, "tallyo/revenue/credential"), polar: polarClient(), teachable: teachableClient(), origin, collectOrigin };
 }
 

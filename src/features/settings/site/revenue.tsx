@@ -14,6 +14,7 @@ import { Segmented } from "../../../components/ui/choice.js";
 import { Field, PasswordInput } from "../../../components/ui/field.js";
 import { messages } from "../../../i18n/index.js";
 import { errorMessage } from "../../../lib/format.js";
+import { PREVIEW, previewOff } from "../../../lib/preview.js";
 import { SaveStatus } from "../save-status.js";
 
 const m = messages({
@@ -219,7 +220,7 @@ function Step({ n, title, children }: { readonly n?: number | undefined; readonl
 function CredentialForm({ form, formId, label, placeholder, hint, button, available }: { readonly form: ReturnType<typeof useCredentialForm>; readonly formId: string; readonly label: string; readonly placeholder?: string; readonly hint: ReactNode; readonly button: string; readonly available: boolean }) {
   return (
     <form id={formId} onSubmit={form.submit}>
-      <Field label={label} hint={available ? hint : m("unavailable")} error={form.error ? errorMessage(form.error) : undefined} htmlFor={`${formId}-secret`}>
+      <Field label={label} hint={available ? hint : PREVIEW ? previewOff("revenue") : m("unavailable")} error={form.error ? errorMessage(form.error) : undefined} htmlFor={`${formId}-secret`}>
         <div className="flex gap-2">
           <PasswordInput id={`${formId}-secret`} value={form.secret} onChange={(event) => form.setSecret(event.target.value)} placeholder={placeholder} autoComplete="off" spellCheck={false} disabled={!available} className="flex-1" />
           <Button type="submit" variant="primary" disabled={!available || form.secret.trim().length === 0} loading={form.busy}>
