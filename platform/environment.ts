@@ -83,6 +83,9 @@ export function readEnvironment(env: Variables, runtime: { readonly onWorkers: b
     for (const [name, reason] of Object.entries(REFUSED_IN_PREVIEW)) {
       if (env[name]) problems.push(`PREVIEW=1 refuses ${name}: ${reason}`);
     }
+    if (environment.clickhouse.url && !LOOPBACK.has(hostOf(environment.clickhouse.url))) {
+      problems.push("PREVIEW=1 refuses a CLICKHOUSE_URL off this machine: a preview runs its own ClickHouse");
+    }
     if (env.POLAR_SERVER === "production") problems.push("PREVIEW=1 refuses POLAR_SERVER=production: Polar runs in its sandbox or not at all");
     const required = (name: string): string => {
       const value = env[name];
@@ -99,6 +102,16 @@ export function readEnvironment(env: Variables, runtime: { readonly onWorkers: b
 
   if (problems.length > 0) throw new EnvironmentError(problems);
   return { ...environment, preview: previewSettings };
+}
+
+const LOOPBACK: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
 }
 
 function previewRequested(env: Variables, problems: string[]): boolean {

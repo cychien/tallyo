@@ -61,6 +61,13 @@ describe("PREVIEW=1", () => {
     });
   });
 
+  test("refuses a ClickHouse off the preview's own machine", () => {
+    expect(problemsOf({ ...PREVIEW_ENV, CLICKHOUSE_URL: "https://ch.gettallyo.com:8443" })).toEqual([
+      "PREVIEW=1 refuses a CLICKHOUSE_URL off this machine: a preview runs its own ClickHouse",
+    ]);
+    expect(problemsOf({ ...PREVIEW_ENV, CLICKHOUSE_URL: "http://localhost:8123" })).toEqual([]);
+  });
+
   test("takes no local default: every missing variable is listed at once", () => {
     expect(problemsOf({ PREVIEW: "1" })).toEqual([
       "Set CLICKHOUSE_URL: PREVIEW=1 takes no local default",

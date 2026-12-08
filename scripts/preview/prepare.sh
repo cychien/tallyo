@@ -13,7 +13,11 @@ source scripts/preview/origin.sh
 
 DATA="${PARLOR_GENERATED_DIR:?Set PARLOR_GENERATED_DIR to the preview data directory}"
 CH="${CLICKHOUSE_BIN:-clickhouse}"
-HTTP_PORT="$(node -e 'console.log(new URL(process.argv[1]).port || 8123)' "${CLICKHOUSE_URL:?Set CLICKHOUSE_URL}")"
+read -r CH_HOST HTTP_PORT < <(node -e 'const u = new URL(process.argv[1]); console.log(u.hostname, u.port || 8123)' "${CLICKHOUSE_URL:?Set CLICKHOUSE_URL}")
+case "$CH_HOST" in
+  127.0.0.1 | localhost | "[::1]") ;;
+  *) echo "CLICKHOUSE_URL must be this machine's own ClickHouse, not $CH_HOST: prepare migrates it" >&2; exit 1 ;;
+esac
 TCP_PORT="${CLICKHOUSE_TCP_PORT:-9000}"
 STORE="$DATA/clickhouse"
 
