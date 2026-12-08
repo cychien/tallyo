@@ -32,7 +32,7 @@ describe(".preview/app.json keeps up with the code", () => {
 
   test("its environment, with what the workflow and the boot scripts add, boots a preview", () => {
     const declared = Object.fromEntries(Object.entries(appTarget.environment).flatMap(([name, entry]) => (entry.value === undefined ? [] : [[name, entry.value]])));
-    const environment = readEnvironment({ ...declared, PREVIEW_REVISION: "3f2c9e1/41-1", PARLOR_ORIGIN: "https://tallyo-pr-12.fly.dev" }, { onWorkers: false });
+    const environment = readEnvironment({ ...declared, PREVIEW: "1", PREVIEW_REVISION: "3f2c9e1/41-1", PORT: "8080", PARLOR_ORIGIN: "https://tallyo-pr-12.fly.dev" }, { onWorkers: false });
     expect(environment.preview).toEqual({ revision: "3f2c9e1/41-1", pipelinePassword: "preview-pipeline", seedMarker: "/var/lib/tallyo-preview/preview-seed.json" });
   });
 
