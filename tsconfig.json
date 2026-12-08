@@ -4,5 +4,5 @@
     "noEmit": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["*.ts", "actions", "i18n", "analytics", "avatars", "billing", "clickhouse", "costs", "demo", "edge", "embeds", "ingest", "platform", "schema", "search-console", "src", "tenancy", "test", "types", "workers/types", "workers/**/*.spec.ts", "script/*.spec.ts", "sdk/*.ts", "scripts"]
+  "include": ["*.ts", "actions", "i18n", "analytics", "avatars", "billing", "clickhouse", "costs", "demo", "edge", "embeds", "ingest", "platform", "preview", "schema", "search-console", "src", "tenancy", "test", "types", "workers/types", "workers/**/*.spec.ts", "script/*.spec.ts", "sdk/*.ts", "scripts"]
 }
