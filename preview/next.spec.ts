@@ -10,6 +10,7 @@ test.each([
   ["/sites/site_preview/reports?range=30d#top", "/sites/site_preview/reports?range=30d#top"],
   ["/settings/archived", "/settings/archived"],
   ["/sites/caf%C3%A9", "/sites/caf%C3%A9"],
+  ["/settings?return=https://example.test/", "/settings?return=https://example.test/"],
 ])("%j is a path on this origin: %j", (next, expected) => {
   expect(sameOriginPath(next)).toBe(expected);
 });
