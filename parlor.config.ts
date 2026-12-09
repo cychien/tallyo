@@ -4,9 +4,12 @@ import tailwindcss from "@tailwindcss/vite";
 /** The website, which frames the public demo and serves the caching proxy it reads through (demo/identity.ts). */
 const WEBSITE_ORIGIN = process.env.WEBSITE_ORIGIN ?? "https://gettallyo.com";
 
-/** Tallyo's own analytics (src/lib/tracking.ts): the website's site, whose domains are the website and this app. */
+/** A pull request's preview build (.preview/, src/lib/preview.ts): the browser reaches no live third party (D6). */
+const PREVIEW = process.env.PREVIEW === "1";
+
+/** Tallyo's own analytics (src/lib/tracking.ts): the website's site, whose domains are the website and this app. Off in a preview. */
 const SELF_TRACKING = {
-  site: process.env.SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1vR3Hsi",
+  site: PREVIEW ? "" : (process.env.SELF_TRACKING_SITE ?? "pk_WLbPmz6qb1vR3Hsi"),
   script: process.env.SELF_TRACKING_SCRIPT ?? "https://t.gettallyo.com/t.js",
   domains: "gettallyo.com,app.gettallyo.com",
 };
@@ -74,6 +77,7 @@ export default defineConfig({
       "import.meta.env.VITE_SELF_TRACKING_SCRIPT": JSON.stringify(SELF_TRACKING.script),
       "import.meta.env.VITE_SELF_TRACKING_DOMAINS": JSON.stringify(SELF_TRACKING.domains),
       "import.meta.env.VITE_SELF_TRACKING_IN_DEV": JSON.stringify(process.env.SELF_TRACKING_SITE ? "true" : "false"),
+      "import.meta.env.VITE_PREVIEW": JSON.stringify(PREVIEW ? "true" : "false"),
     },
     // The CSP's font-src is 'self', which refuses a font Vite would inline as a data: URL.
     build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },

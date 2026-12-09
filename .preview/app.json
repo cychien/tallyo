@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "name": "app",
+      "dockerfile": ".preview/app.Dockerfile",
+      "context": ".",
+      "port": 8080,
+      "memory_mb": 2048,
+      "pins": [
+        {
+          "arg": "CLICKHOUSE_VERSION",
+          "file": "infra/variables.tf",
+          "pattern": "variable \"clickhouse_version\" \\{[^}]*?default\\s*=\\s*\"([^\"]+)\""
+        }
+      ],
+      "boot": {
+        "prepare": "scripts/preview/prepare.sh",
+        "seed": "scripts/preview/seed.sh",
+        "serve": "scripts/preview/serve.sh"
+      },
+      "health_path": "/__preview/health",
+      "sign_in_path": "/__preview/sign-in",
+      "environment": {
+        "PARLOR_GENERATED_DIR": { "value": "/var/lib/tallyo-preview" },
+        "COLLECT_ORIGIN": { "value": "https://collect.preview.invalid" },
+        "CLICKHOUSE_URL": { "value": "http://127.0.0.1:8123" },
+        "CLICKHOUSE_ANALYTICS_PASSWORD": { "value": "preview-analytics" },
+        "CLICKHOUSE_CONTROL_PASSWORD": { "value": "preview-control" },
+        "CLICKHOUSE_PIPELINE_PASSWORD": { "value": "preview-pipeline" },
+        "BETTER_AUTH_SECRET": { "value": "tallyo-preview-sessions-are-public-seed-data-only" },
+        "DATABASE_URL": { "off": true },
+        "DEMO_TOKEN": { "off": true },
+        "EMBED_TOKEN": { "off": true },
+        "GOOGLE_CLIENT_ID": { "off": true },
+        "GOOGLE_CLIENT_SECRET": { "off": true },
+        "JOBS_SECRET": { "off": true },
+        "LINK_DOMAINS_TOKEN": { "off": true },
+        "LINK_ZONE_ID": { "off": true },
+        "MAIL_FROM": { "off": true },
+        "POLAR_ACCESS_TOKEN": { "off": true },
+        "POLAR_WEBHOOK_SECRET": { "off": true },
+        "SELF_TRACKING_KEY": { "off": true },
+        "VAPID_PRIVATE_KEY": { "off": true },
+        "VAPID_PUBLIC_KEY": { "off": true },
+        "WEB_RISK_API_KEY": { "off": true }
+      },
+      "scenarios": [
+        { "name": "archived-site", "path": "/settings/archived" }
+      ],
+      "landing_scenario": null
+    },
+    {
+      "name": "website",
+      "dockerfile": ".preview/website.Dockerfile",
+      "context": ".",
+      "port": 8080,
+      "memory_mb": 256,
+      "pins": [],
+      "boot": null,
+      "health_path": "/",
+      "sign_in_path": null,
+      "environment": {},
+      "scenarios": [],
+      "landing_scenario": null
+    }
+  ]
+}

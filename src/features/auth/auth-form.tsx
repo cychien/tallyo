@@ -8,6 +8,7 @@ import { Field, Input, PasswordInput } from "../../components/ui/field.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { SplitHeading, SplitNote } from "../../components/split-layout.js";
 import { messages, t } from "../../i18n/index.js";
+import { PREVIEW, previewOff } from "../../lib/preview.js";
 import { GoogleButton, OrDivider } from "./google.js";
 import { type AuthSearch, failureMessage, newPasswordError, resumesAuthorization, safeNext } from "./flow.js";
 import { useEnterApp } from "./enter-app.js";
@@ -187,6 +188,7 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
         </Button>
         {signingUp ? <TermsConsent action={m("consentAction")} className="mt-4" /> : null}
       </form>
+      {PREVIEW ? <Notice className="mt-5">{previewOff("email")}</Notice> : null}
       <SplitNote>
         {signingUp ? m("haveAccount") : m("noAccount")}{" "}
         {signingUp ? (

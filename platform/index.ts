@@ -9,7 +9,9 @@ import { cloudflareHostnames, type CustomHostnames, type LinkSafety, simulatedHo
 import { polarClient, type RevenueKit, teachableClient } from "../revenue/index.js";
 import { CALLBACK_PATH, type SearchConsoleKit, searchConsoleApi, sealer, stateSigner } from "../search-console/index.js";
 import { createTallyo, type Tallyo } from "../sdk/server.js";
+import { readEnvironment } from "./environment.js";
 import { cloudflareMailer, consoleMailer, type Mailer } from "./mailer.js";
+import { workerRuntime } from "./runtime.js";
 import { sealer as sealerFor } from "./sealer.js";
 
 /**
@@ -29,7 +31,7 @@ export interface Platform {
   readonly linkHostnames: CustomHostnames;
   /** Google Search Console, through the sign-in Google client; undefined while Google sign-in is not configured. */
   readonly searchConsole: SearchConsoleKit | undefined;
-  /** Polar and Teachable orders as sites' revenue (revenue/); undefined without the app secret. */
+  /** Polar and Teachable orders as sites' revenue (revenue/); undefined without the app secret, and in a preview. */
   readonly revenue: RevenueKit | undefined;
   /** The collector's public origin: the snippet's script, the server API, and where the app sends platform orders. */
   readonly collectOrigin: string;
@@ -100,20 +102,12 @@ export function overridePlatform(partial: Partial<Platform>): () => void {
   };
 }
 
-function env(name: string, fallback?: string): string {
-  const value = process.env[name] ?? fallback;
-  if (value === undefined) throw new Error(`Set ${name}`);
-  return value;
-}
-
 function build(): Platform {
-  const clickhouseUrl = env("CLICKHOUSE_URL", "http://127.0.0.1:18123");
-  const control = createClickHouseHttp({ url: clickhouseUrl, user: "tallyo_control", password: env("CLICKHOUSE_CONTROL_PASSWORD", "") });
+  const { clickhouse, origin, collectOrigin } = readEnvironment(process.env);
+  const control = createClickHouseHttp({ url: clickhouse.url, user: "tallyo_control", password: clickhouse.controlPassword });
   let polar: PolarApi | undefined;
-  const origin = env("PARLOR_ORIGIN", "http://localhost:5173").replace(/\/+$/, "");
-  const collectOrigin = env("COLLECT_ORIGIN", "https://t.gettallyo.com").replace(/\/+$/, "");
   return {
-    analytics: analyticsClickHouse({ url: clickhouseUrl, user: "tallyo_analytics", password: env("CLICKHOUSE_ANALYTICS_PASSWORD", "") }),
+    analytics: analyticsClickHouse({ url: clickhouse.url, user: "tallyo_analytics", password: clickhouse.analyticsPassword }),
     control,
     edge: kvEdgeStore(),
     get polar() {
@@ -142,8 +136,8 @@ function build(): Platform {
       );
       pending.add(tracked);
       void tracked.then(() => pending.delete(tracked));
-      void import("cloudflare:workers").then(
-        ({ waitUntil }) => waitUntil(work),
+      void workerRuntime().then(
+        (runtime) => runtime.waitUntil(work),
         (error: unknown) => console.error(JSON.stringify({ event: "background_unavailable", error: String(error) })),
       );
     },
@@ -170,28 +164,16 @@ function searchConsoleKit(origin: string): SearchConsoleKit | undefined {
   };
 }
 
-function revenueKit(origin: string, collectOrigin: string): RevenueKit | undefined {
-  const secret = process.env.BETTER_AUTH_SECRET;
-  if (!secret) return undefined;
+export function revenueKit(origin: string, collectOrigin: string, env: NodeJS.ProcessEnv = process.env): RevenueKit | undefined {
+  const secret = env.BETTER_AUTH_SECRET;
+  if (!secret || env.PREVIEW === "1") return undefined;
   return { appSecret: secret, sealer: sealerFor(secret, "tallyo/revenue/credential"), polar: polarClient(), teachable: teachableClient(), origin, collectOrigin };
 }
 
-interface KvBinding {
-  put(key: string, value: string): Promise<void>;
-  delete(key: string): Promise<void>;
-}
-
-/** `EDGE_CONFIG` from `cloudflare:workers`, resolved on first use (Wrangler emulates it in dev). */
+/** `EDGE_CONFIG`, resolved on first use (platform/runtime.ts). */
 function kvEdgeStore(): EdgeStore {
-  let binding: Promise<KvBinding> | undefined;
-  const kv = () =>
-    (binding ??= import("cloudflare:workers").then(({ env: bindings }) => {
-      const found = (bindings as { EDGE_CONFIG?: KvBinding }).EDGE_CONFIG;
-      if (!found) throw new Error("The EDGE_CONFIG KV binding is missing");
-      return found;
-    }));
   return {
-    put: async (key, value) => (await kv()).put(key, value),
-    delete: async (key) => (await kv()).delete(key),
+    put: async (key, value) => (await workerRuntime()).edgeConfig().put(key, value),
+    delete: async (key) => (await workerRuntime()).edgeConfig().delete(key),
   };
 }

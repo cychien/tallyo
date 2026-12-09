@@ -22,9 +22,34 @@ https://cychien.github.io/parlor/llms.txt (every page, as Markdown) before chang
 - Porting an existing app into this project? Follow https://cychien.github.io/parlor/guides/migrating/ step by step,
   and ask the person before working around anything it lists as not supported yet.
 
+## How this repository's preview boots
+
+The preview (see Previews below) has one target per entry in `.preview/app.json`: `app` (the node-server build
+with PGlite and ClickHouse at the version `infra/variables.tf` pins, booted by `scripts/preview/prepare.sh`, `seed.sh`
+and `serve.sh`) and `website` (static). `PREVIEW=1` turns preview mode on; the app's side is in `preview/` (health and
+sign-in routes, the seed and its scenarios) and `platform/environment.ts` (the environment checked at boot).
+
+- A change that adds a runtime variable, service, migration, or data a feature needs updates `.preview/` in the same
+  pull request: a new variable gets a `value`, a `test_key`, or `off` in `app.json` (and `platform/environment.ts` when
+  the server needs it); a new service starts in `scripts/preview/prepare.sh` at the version production pins; a feature
+  that shows nothing without data of its own adds a scenario to `preview/scenarios.ts` and `app.json`.
+- A third-party service a preview switches off says so where it appears (`src/lib/preview.ts`).
+- A screenshot of the website names its target: `land next --shot website:/path`.
+
 ## Commands
 
 - `pnpm dev`: runs until stopped; the app is on http://localhost:5173, on a Neon branch of production's
   Postgres and a local ClickHouse, writing nothing to production (README). `pnpm dev:local` runs it on
   empty local data.
 - `pnpm typecheck` and `pnpm test` must pass before you finish.
+
+<!-- make-preview:rule -->
+## Previews
+
+Every pull request that changes code gets a preview from `.preview/` (see `.preview/README.md`). A change that adds or
+changes a runtime variable, a service, a build or start command, or a page a feature needs updates `.preview/app.json`
+and its Dockerfile in the same pull request; the required `preview/boot` check fails the pull request that forgets.
+Name what the preview should photograph with `land next --shot <path> [<selector>]`, or say why there is nothing to see
+with `--no-shot "<reason>"`. Never edit `.preview/control/` or `.github/workflows/land-preview.yml`: `make-preview
+vendor` writes them.
+<!-- /make-preview:rule -->

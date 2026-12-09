@@ -100,6 +100,19 @@ export function authApi(): Auth["api"] {
   return instance().api;
 }
 
+/**
+ * The cookies signing in as this account sets, as the browser would get them (preview/routes.ts).
+ * The password is set back first, so one reviewer who changed it locks no other one out.
+ */
+export async function reviewerSessionCookies(email: string, password: string): Promise<readonly string[]> {
+  const context = await instance().$context;
+  const found = await context.internalAdapter.findUserByEmail(email);
+  if (!found) throw new Error(`No account ${email} is seeded`);
+  await context.internalAdapter.updatePassword(found.user.id, await context.password.hash(password));
+  const { headers } = await instance().api.signInEmail({ body: { email, password }, returnHeaders: true });
+  return headers.getSetCookie();
+}
+
 /** Google sign-in is on when both are set; the redirect URI is `<origin>/_parlor/auth/callback/google`. */
 export function googleCredentials(env: NodeJS.ProcessEnv = process.env): { clientId: string; clientSecret: string } | undefined {
   const clientId = env.GOOGLE_CLIENT_ID;

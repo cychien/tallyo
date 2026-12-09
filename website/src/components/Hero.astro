@@ -6,6 +6,7 @@ import lookoutSrc from "../assets/illustrations/lookout.webp";
 const lookout = await art(lookoutSrc, 160);
 const SHOW_TRIAL_BONUS = false;
 import { defineMessages, localeOf } from "../lib/i18n";
+import { PREVIEW } from "../lib/preview";
 
 const locale = localeOf(Astro);
 /** The zh-TW page always books a consultation on LINE; the others do from Taiwan, and on cal.com elsewhere. */
@@ -36,6 +37,7 @@ const t = defineMessages({
     expandDemo: "放大 Demo",
     collapseDemo: "收合 Demo",
     loading: "正在載入 Demo",
+    demoOff: "預覽環境不載入 Demo。",
     frameTitle: "Tallyo Demo：一間選物店的真實介面與模擬數據",
   },
   "zh-CN": {
@@ -62,6 +64,7 @@ const t = defineMessages({
     expandDemo: "放大 Demo",
     collapseDemo: "收起 Demo",
     loading: "Demo 加载中",
+    demoOff: "预览环境不加载 Demo。",
     frameTitle: "Tallyo Demo：一家生活方式选品店的真实界面与模拟数据",
   },
   en: {
@@ -88,6 +91,7 @@ const t = defineMessages({
     expandDemo: "Expand demo",
     collapseDemo: "Collapse demo",
     loading: "Loading demo",
+    demoOff: "The demo is off in previews.",
     frameTitle: "Tallyo demo: the real app with simulated data for a lifestyle store",
   },
 }).in(locale);
@@ -107,8 +111,8 @@ const t = defineMessages({
 </div>
 <div class="shot" data-demo data-expand={t("expand")} data-collapse={t("collapse")} data-expand-label={t("expandDemo")} data-collapse-label={t("collapseDemo")}>
 <button class="scrim" type="button" tabindex="-1" aria-label={t("closeDemo")} data-demo-close></button>
-<div class="winwrap"><button class="zoom" type="button" aria-expanded="false" data-demo-toggle><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>{t("expand")}</span></button><div class="win" role="region" aria-label="Tallyo Demo">
-<div class="screen"><div class="loading" aria-hidden="true"><i></i>{t("loading")}</div><iframe src={demo} title={t("frameTitle")} data-demo-frame></iframe><button class="tap" type="button" aria-label={t("expandDemo")} data-demo-open></button></div>
+<div class="winwrap">{PREVIEW ? null : <button class="zoom" type="button" aria-expanded="false" data-demo-toggle><svg class="i open" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg><svg class="i close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span>{t("expand")}</span></button>}<div class="win" role="region" aria-label="Tallyo Demo">
+{PREVIEW ? <div class="screen"><div class="loading">{t("demoOff")}</div></div> : <div class="screen"><div class="loading" aria-hidden="true"><i></i>{t("loading")}</div><iframe src={demo} title={t("frameTitle")} data-demo-frame></iframe><button class="tap" type="button" aria-label={t("expandDemo")} data-demo-open></button></div>}
 </div></div>
 </div>
 
@@ -124,77 +128,80 @@ const t = defineMessages({
 
   const shot = document.querySelector<HTMLElement>("[data-demo]")!;
   const screen = shot.querySelector<HTMLElement>(".screen")!;
-  const frame = shot.querySelector<HTMLIFrameElement>("[data-demo-frame]")!;
-  const toggle = shot.querySelector<HTMLButtonElement>("[data-demo-toggle]")!;
+  const frame = shot.querySelector<HTMLIFrameElement>("[data-demo-frame]");
 
-  // The hero shows the desktop app shrunk to fit; open, the app lays itself out for the space it has.
-  const fit = () => {
-    const width = screen.clientWidth;
-    const height = screen.clientHeight;
-    const open = shot.classList.contains("open");
-    const logical = open ? width : Math.max(width, width < 700 ? PHONE_WIDTH : DESKTOP_WIDTH);
-    const scale = width / logical;
-    frame.style.setProperty("--s", String(scale));
-    frame.style.setProperty("--w", `${logical}px`);
-    frame.style.setProperty("--h", `${height / scale}px`);
-  };
-  new ResizeObserver(fit).observe(screen);
+  // A preview build leaves the demo out (lib/preview.ts).
+  if (frame) {
+    const toggle = shot.querySelector<HTMLButtonElement>("[data-demo-toggle]")!;
+    // The hero shows the desktop app shrunk to fit; open, the app lays itself out for the space it has.
+    const fit = () => {
+      const width = screen.clientWidth;
+      const height = screen.clientHeight;
+      const open = shot.classList.contains("open");
+      const logical = open ? width : Math.max(width, width < 700 ? PHONE_WIDTH : DESKTOP_WIDTH);
+      const scale = width / logical;
+      frame.style.setProperty("--s", String(scale));
+      frame.style.setProperty("--w", `${logical}px`);
+      frame.style.setProperty("--h", `${height / scale}px`);
+    };
+    new ResizeObserver(fit).observe(screen);
 
-  // The demo says when its first page is drawn; an app that never says so is shown a while after it loads.
-  const reveal = () => screen.classList.add("ready");
-  window.addEventListener("message", (event) => {
-    if (event.source === frame.contentWindow && (event.data as { type?: unknown } | null)?.type === DEMO_READY_MESSAGE) reveal();
-  });
-  frame.addEventListener("load", () => setTimeout(reveal, 8000), { once: true });
+    // The demo says when its first page is drawn; an app that never says so is shown a while after it loads.
+    const reveal = () => screen.classList.add("ready");
+    window.addEventListener("message", (event) => {
+      if (event.source === frame.contentWindow && (event.data as { type?: unknown } | null)?.type === DEMO_READY_MESSAGE) reveal();
+    });
+    frame.addEventListener("load", () => setTimeout(reveal, 8000), { once: true });
 
-  // iOS scrolls the page behind an overflow-hidden root, so the body is pinned in place while the demo is open.
-  let pinnedAt = 0;
-  const lockScroll = (locked: boolean) => {
-    const body = document.body.style;
-    if (locked) {
-      pinnedAt = window.scrollY;
-      Object.assign(body, { position: "fixed", top: `-${pinnedAt}px`, left: "0", right: "0", overflow: "hidden" });
-    } else {
-      Object.assign(body, { position: "", top: "", left: "", right: "", overflow: "" });
-      window.scrollTo({ top: pinnedAt, behavior: "instant" });
+    // iOS scrolls the page behind an overflow-hidden root, so the body is pinned in place while the demo is open.
+    let pinnedAt = 0;
+    const lockScroll = (locked: boolean) => {
+      const body = document.body.style;
+      if (locked) {
+        pinnedAt = window.scrollY;
+        Object.assign(body, { position: "fixed", top: `-${pinnedAt}px`, left: "0", right: "0", overflow: "hidden" });
+      } else {
+        Object.assign(body, { position: "", top: "", left: "", right: "", overflow: "" });
+        window.scrollTo({ top: pinnedAt, behavior: "instant" });
+      }
+    };
+
+    // Focus moving into the demo means the visitor clicked into it, unless the page just put it there on opening.
+    let focusedByPage = 0;
+    const onBlur = () => {
+      if (document.activeElement !== frame || performance.now() - focusedByPage < 500) return;
+      track("demo_interact");
+      window.removeEventListener("blur", onBlur);
+    };
+    window.addEventListener("blur", onBlur);
+
+    const setOpen = (open: boolean, via?: string) => {
+      if (open === shot.classList.contains("open")) return;
+      if (open && via) track("demo_open", { via });
+      shot.classList.toggle("open", open);
+      lockScroll(open);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.querySelector("span")!.textContent = (open ? shot.dataset["collapse"] : shot.dataset["expand"]) ?? "";
+      toggle.setAttribute("aria-label", (open ? shot.dataset["collapseLabel"] : shot.dataset["expandLabel"]) ?? "");
+      fit();
+      if (open) {
+        focusedByPage = performance.now();
+        frame.focus();
+      }
+    };
+
+    toggle.addEventListener("click", () => setOpen(!shot.classList.contains("open"), "expand"));
+    shot.querySelector("[data-demo-close]")!.addEventListener("click", () => setOpen(false));
+    for (const opener of document.querySelectorAll<HTMLElement>("[data-demo-open]")) {
+      opener.addEventListener("click", (event) => {
+        event.preventDefault();
+        setOpen(true, "tap");
+      });
     }
-  };
-
-  // Focus moving into the demo means the visitor clicked into it, unless the page just put it there on opening.
-  let focusedByPage = 0;
-  const onBlur = () => {
-    if (document.activeElement !== frame || performance.now() - focusedByPage < 500) return;
-    track("demo_interact");
-    window.removeEventListener("blur", onBlur);
-  };
-  window.addEventListener("blur", onBlur);
-
-  const setOpen = (open: boolean, via?: string) => {
-    if (open === shot.classList.contains("open")) return;
-    if (open && via) track("demo_open", { via });
-    shot.classList.toggle("open", open);
-    lockScroll(open);
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.querySelector("span")!.textContent = (open ? shot.dataset["collapse"] : shot.dataset["expand"]) ?? "";
-    toggle.setAttribute("aria-label", (open ? shot.dataset["collapseLabel"] : shot.dataset["expandLabel"]) ?? "");
-    fit();
-    if (open) {
-      focusedByPage = performance.now();
-      frame.focus();
-    }
-  };
-
-  toggle.addEventListener("click", () => setOpen(!shot.classList.contains("open"), "expand"));
-  shot.querySelector("[data-demo-close]")!.addEventListener("click", () => setOpen(false));
-  for (const opener of document.querySelectorAll<HTMLElement>("[data-demo-open]")) {
-    opener.addEventListener("click", (event) => {
-      event.preventDefault();
-      setOpen(true, "tap");
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && shot.classList.contains("open")) setOpen(false);
     });
   }
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && shot.classList.contains("open")) setOpen(false);
-  });
 </script>
 
 <style>

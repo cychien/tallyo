@@ -15,6 +15,7 @@ import { Menu, MenuItem, MenuSeparator, Tooltip } from "../../components/ui/over
 import { Select } from "../../components/ui/select.js";
 import { messages, t } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
+import { PREVIEW, previewOff } from "../../lib/preview.js";
 import { errorMessage, formatDate } from "../../lib/format.js";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type Role } from "../../lib/roles.js";
 import { canAdmin, useCurrentOrg } from "../../lib/active-org.js";
@@ -162,7 +163,7 @@ export function InviteCard() {
   return (
     <SettingsCard
       title={m("invite")}
-      description={`${m("inviteBody")}${seats?.max != null ? m("inviteSeats", { holder: limitHolder(billing.data!.plan), n: seats.max }) : ""}`}
+      description={`${m("inviteBody")}${seats?.max != null ? m("inviteSeats", { holder: limitHolder(billing.data!.plan), n: seats.max }) : ""}${PREVIEW ? ` ${previewOff("email")}` : ""}`}
     >
       <form id={formId} onSubmit={submit} className="grid items-end gap-2 @2xl/main:grid-cols-[minmax(0,1fr)_150px_auto]">
         <Field label={t("field.email")} htmlFor={`${formId}-email`}>
