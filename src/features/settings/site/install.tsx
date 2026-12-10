@@ -3,8 +3,9 @@ import { Cursor01Icon, Globe02Icon } from "@hugeicons/core-free-icons";
 import type { SiteDetail } from "../../../../actions/sites.js";
 import { SettingsCard } from "../../../components/ui/card.js";
 import { Disclosure } from "../../../components/ui/disclosure.js";
-import { CODE, CodeBlock } from "../../../components/ui/feedback.js";
+import { CODE, CodeBlock, Notice } from "../../../components/ui/feedback.js";
 import { messages } from "../../../i18n/index.js";
+import { PREVIEW, previewOff } from "../../../lib/preview.js";
 import { SiteActivityPill } from "./site-activity.js";
 import { Snippet } from "../../../components/ui/snippet.js";
 import { EVENTS_SNIPPET, EventsSnippet } from "./snippet.js";
@@ -74,6 +75,7 @@ export function InstallSection({ site }: { readonly site: SiteDetail }) {
       description={m.rich("description", { head: <code>&lt;head&gt;</code> })}
       actions={<SiteActivityPill siteId={site.id} />}
     >
+      {PREVIEW ? <Notice>{previewOff("collect")}</Notice> : null}
       <CodeBlock title={m("snippet")} value={site.install.snippet} wrap>
         <Snippet html={site.install.snippet} />
       </CodeBlock>

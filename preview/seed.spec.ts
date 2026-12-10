@@ -4,7 +4,7 @@ import { and, count, eq, isNotNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { passwordProblem } from "../password.js";
-import { readEnvironment } from "../platform/environment.js";
+import { POLAR_SANDBOX_KEYS, PREVIEW_WEBSITE_ORIGIN, REFUSED_IN_PREVIEW_NAMES, readEnvironment } from "../platform/environment.js";
 import { platform } from "../platform/index.js";
 import { memberships, orgs, sites } from "../schema/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
@@ -33,7 +33,22 @@ describe(".preview/app.json keeps up with the code", () => {
   test("its environment, with what the workflow and the boot scripts add, boots a preview", () => {
     const declared = Object.fromEntries(Object.entries(appTarget.environment).flatMap(([name, entry]) => (entry.value === undefined ? [] : [[name, entry.value]])));
     const environment = readEnvironment({ ...declared, PREVIEW: "1", PREVIEW_REVISION: "3f2c9e1/41-1", PORT: "8080", PARLOR_ORIGIN: "https://tallyo-pr-12.fly.dev" }, { onWorkers: false });
-    expect(environment.preview).toEqual({ revision: "3f2c9e1/41-1", pipelinePassword: "preview-pipeline", seedMarker: "/var/lib/tallyo-preview/preview-seed.json" });
+    expect(environment.preview).toEqual({
+      revision: "3f2c9e1/41-1",
+      pipelinePassword: "preview-pipeline",
+      seedMarker: "/var/lib/tallyo-preview/preview-seed.json",
+      jobsSecret: appTarget.environment.JOBS_SECRET!.value,
+      jobsMarker: "/var/lib/tallyo-preview/preview-jobs.json",
+    });
+  });
+
+  test("its website is the one the preview build points the app at", () => {
+    expect(appTarget.environment.WEBSITE_ORIGIN?.value).toBe(PREVIEW_WEBSITE_ORIGIN);
+  });
+
+  test("every service it switches off is one the server refuses in a preview, but Polar, which has a sandbox", () => {
+    const off = Object.entries(appTarget.environment).flatMap(([name, entry]) => (entry.off ? [name] : []));
+    expect(off.filter((name) => !REFUSED_IN_PREVIEW_NAMES.includes(name) && !POLAR_SANDBOX_KEYS.includes(name))).toEqual([]);
   });
 
   test("its ClickHouse pin reads the version production pins", () => {

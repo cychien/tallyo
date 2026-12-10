@@ -12,6 +12,7 @@ import { Notice } from "../../components/ui/feedback.js";
 import { Dialog } from "../../components/ui/overlay.js";
 import { toast } from "../../components/ui/toast.js";
 import { locale, messages } from "../../i18n/index.js";
+import { PREVIEW, previewOff } from "../../lib/preview.js";
 import { errorMessage } from "../../lib/format.js";
 import { dataUrlToFile, download, imageDataUrl, markDataUrl, svgToPng } from "./image.js";
 import { widgetName } from "./labels.js";
@@ -173,6 +174,7 @@ export function ShareDialog({
       <div className="pt-1.5">
         <WidgetOptions spec={spec} onChange={setSpec} variant="share" />
       </div>
+      {PREVIEW ? <Notice className="mt-2">{previewOff("share")}</Notice> : null}
       {canAdmin ? null : <Notice className="mt-2">{m("adminOnly")}</Notice>}
       <div className="mt-1 grid grid-cols-7 gap-0.5 border-t border-line-2 pt-3 pb-2">
         {NETWORKS.map((network) => (

@@ -15,6 +15,7 @@ const PREVIEW_ENV = {
   CLICKHOUSE_CONTROL_PASSWORD: "preview-control",
   CLICKHOUSE_PIPELINE_PASSWORD: "preview-pipeline",
   BETTER_AUTH_SECRET: "preview-secret-that-is-long-enough-for-better-auth",
+  JOBS_SECRET: "preview-jobs",
 };
 
 function problemsOf(env: Record<string, string | undefined>, runtime: { readonly onWorkers: boolean } = OFF_WORKERS): readonly string[] {
@@ -57,7 +58,13 @@ describe("PREVIEW=1", () => {
       clickhouse: { url: "http://127.0.0.1:8123", analyticsPassword: "preview-analytics", controlPassword: "preview-control" },
       origin: "https://tallyo-pr-12.fly.dev",
       collectOrigin: "https://collect.invalid",
-      preview: { revision: "3f2c9e1/41-1", pipelinePassword: "preview-pipeline", seedMarker: "/data/preview-seed.json" },
+      preview: {
+        revision: "3f2c9e1/41-1",
+        pipelinePassword: "preview-pipeline",
+        seedMarker: "/data/preview-seed.json",
+        jobsSecret: "preview-jobs",
+        jobsMarker: "/data/preview-jobs.json",
+      },
     });
   });
 
@@ -78,6 +85,7 @@ describe("PREVIEW=1", () => {
       "Set BETTER_AUTH_SECRET: PREVIEW=1 needs it",
       "Set PREVIEW_REVISION: PREVIEW=1 needs it",
       "Set CLICKHOUSE_PIPELINE_PASSWORD: PREVIEW=1 needs it",
+      "Set JOBS_SECRET: PREVIEW=1 needs it",
     ]);
   });
 

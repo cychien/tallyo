@@ -13,6 +13,7 @@ import { toast } from "../../components/ui/toast.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
 import { errorMessage } from "../../lib/format.js";
+import { PREVIEW, previewOff } from "../../lib/preview.js";
 import { widgetName } from "./labels.js";
 import { WidgetOptions } from "./options.js";
 import { PreviewLoading } from "./preview-loading.js";
@@ -129,6 +130,7 @@ export function EmbedDialog({
         <WidgetOptions spec={spec} onChange={setSpec} variant="embed" />
       </div>
       <div className="-mx-5 mt-2 border-t border-line-2 px-5 pt-4 pb-2">
+        {PREVIEW ? <Notice className="mb-3">{previewOff("embed")}</Notice> : null}
         {canAdmin ? null : <Notice className="mb-3">{m("adminOnly")}</Notice>}
         <pre className="overflow-x-auto rounded-lg bg-sunk px-3.5 py-3 font-mono text-12 leading-[20px] whitespace-pre-wrap text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-3)]">
           <span className={CODE.punct}>&lt;</span>

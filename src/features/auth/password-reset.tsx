@@ -7,6 +7,7 @@ import { Button, ButtonLink } from "../../components/ui/button.js";
 import { Notice } from "../../components/ui/feedback.js";
 import { Field, Input, PasswordInput } from "../../components/ui/field.js";
 import { messages, t } from "../../i18n/index.js";
+import { PREVIEW, previewOff } from "../../lib/preview.js";
 import { failureMessage, newPasswordError } from "./flow.js";
 import { PasswordRules } from "./password-rules.js";
 
@@ -149,6 +150,7 @@ export function ForgotPassword({ email: prefill }: { readonly email: string | un
           {m("sendLink")}
         </Button>
       </form>
+      {PREVIEW ? <Notice className="mt-5">{previewOff("email")}</Notice> : null}
       <SplitNote>
         {m("remembered")} <Link to="/sign-in" search={{ email: prefill }}>{m("signIn")}</Link>
       </SplitNote>

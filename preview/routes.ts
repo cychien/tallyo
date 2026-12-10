@@ -4,13 +4,15 @@ import { sql } from "drizzle-orm";
 
 import type { Preview } from "../platform/environment.js";
 import type { Platform } from "../platform/index.js";
-import { readSeedMarker } from "./marker.js";
+import { readJobsMarker, readSeedMarker } from "./marker.js";
 import { sameOriginPath } from "./next.js";
 import { REVIEWER } from "./reviewer.js";
 
 export const HEALTH_PATH = "/__preview/health";
 export const SIGN_IN_PATH = "/__preview/sign-in";
 export const REVISION_HEADER = "x-preview-revision";
+/** What the health route says once only the cron's first round is missing, which the cron waits for. */
+export const JOBS_PENDING = "jobs";
 
 export interface PreviewDeps {
   readonly platform: () => Pick<Platform, "control">;
@@ -22,8 +24,9 @@ export interface PreviewDeps {
  * The preview's own routes, installed by server.ts only under `PREVIEW=1`, so without it both
  * paths are unknown to the server:
  *
- * - `GET /__preview/health`: 200 once the seed of this revision finished and PGlite and ClickHouse
- *   answer, 503 before; both carry `X-Preview-Revision`. Answers a browser's `Accept: text/html` too.
+ * - `GET /__preview/health`: 200 once the seed of this revision finished, the preview's cron ran its
+ *   first round of the pipeline's every-minute jobs without a failure, and PGlite and ClickHouse answer, 503 before;
+ *   both carry `X-Preview-Revision`. Answers a browser's `Accept: text/html` too.
  * - `GET /__preview/sign-in?next=<path>`: signs in as the seeded review account and redirects to
  *   `next`, a same-origin path (preview/next.ts), or `/`.
  */
@@ -84,6 +87,9 @@ async function notReady(preview: Preview, database: () => Promise<void>, deps: P
   } catch {
     return "clickhouse";
   }
+  const jobs = await readJobsMarker(preview.jobsMarker).catch(() => undefined);
+  if (jobs?.revision !== preview.revision) return JOBS_PENDING;
+  if (jobs.failed.length > 0) return `jobs failed: ${jobs.failed.map(({ job, error }) => `${job}: ${error}`).join("; ")}`;
   return undefined;
 }
 

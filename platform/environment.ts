@@ -22,6 +22,10 @@ export interface Preview {
   readonly pipelinePassword: string;
   /** Written by the seed once the base seed and every scenario succeeded; the health route waits for it. */
   readonly seedMarker: string;
+  /** `JOBS_SECRET`, which the preview's cron (scripts/preview/cron.ts) presents to the app's job routes. */
+  readonly jobsSecret: string;
+  /** Written by the preview's cron after its first round of the pipeline's every-minute jobs; the health route waits for it. */
+  readonly jobsMarker: string;
 }
 
 export type Variables = Readonly<Record<string, string | undefined>>;
@@ -41,6 +45,9 @@ const LOCAL_DEFAULTS: Readonly<Record<string, string>> = {
   COLLECT_ORIGIN: "https://t.gettallyo.com",
 };
 
+/** Where a preview's share links and demo would point: no live website (parlor.config.ts, .preview/app.json). */
+export const PREVIEW_WEBSITE_ORIGIN = "https://website.preview.invalid";
+
 /** A preview never holds production data or reaches a live service that has no test mode (D5, D6). */
 const REFUSED_IN_PREVIEW: Readonly<Record<string, string>> = {
   DATABASE_URL: "a preview keeps its seed data in PGlite, never in a Postgres database",
@@ -49,7 +56,19 @@ const REFUSED_IN_PREVIEW: Readonly<Record<string, string>> = {
   SELF_TRACKING_KEY: "a preview sends nothing to Tallyo's own analytics",
   LINK_DOMAINS_TOKEN: "a preview creates no custom hostnames",
   WEB_RISK_API_KEY: "a preview calls no Web Risk API",
+  LINK_ZONE_ID: "a preview creates no custom hostnames",
+  GOOGLE_CLIENT_ID: "a preview signs nobody in with Google",
+  GOOGLE_CLIENT_SECRET: "a preview signs nobody in with Google",
+  VAPID_PUBLIC_KEY: "a preview sends no push notifications",
+  VAPID_PRIVATE_KEY: "a preview sends no push notifications",
+  DEMO_TOKEN: "a preview serves no public demo to the website",
+  EMBED_TOKEN: "a preview serves no shares or embeds to the website",
 };
+
+/** Polar has a sandbox, so a preview may hold a test key of it; POLAR_SERVER=production is refused instead. */
+export const POLAR_SANDBOX_KEYS: readonly string[] = ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET"];
+
+export const REFUSED_IN_PREVIEW_NAMES: readonly string[] = Object.keys(REFUSED_IN_PREVIEW);
 
 export function readEnvironment(env: Variables, runtime: { readonly onWorkers: boolean } = { onWorkers: onCloudflareWorkers() }): Environment {
   const problems: string[] = [];
@@ -93,10 +112,13 @@ export function readEnvironment(env: Variables, runtime: { readonly onWorkers: b
       return value ?? "";
     };
     required("BETTER_AUTH_SECRET");
+    const dataDir = env.PARLOR_GENERATED_DIR?.replace(/\/+$/, "") || ".parlor";
     previewSettings = {
       revision: required("PREVIEW_REVISION"),
       pipelinePassword: required("CLICKHOUSE_PIPELINE_PASSWORD"),
-      seedMarker: `${env.PARLOR_GENERATED_DIR?.replace(/\/+$/, "") || ".parlor"}/preview-seed.json`,
+      seedMarker: `${dataDir}/preview-seed.json`,
+      jobsSecret: required("JOBS_SECRET"),
+      jobsMarker: `${dataDir}/preview-jobs.json`,
     };
   }
 

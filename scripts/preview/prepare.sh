@@ -27,7 +27,7 @@ if query "SELECT 1" >/dev/null 2>&1; then
   exit 1
 fi
 
-rm -rf "$STORE" "$DATA/pglite" "$DATA/preview-seed.json"
+rm -rf "$STORE" "$DATA/pglite" "$DATA/preview-seed.json" "$DATA/preview-jobs.json"
 mkdir -p "$STORE"
 cat >"$STORE/config.xml" <<XML
 <clickhouse>
@@ -64,4 +64,7 @@ echo "== ClickHouse $(query "SELECT version()") on port $HTTP_PORT"
 # The migrations' views run as tallyo_owner (0004), the user `ch:migrate` connects as.
 query "CREATE USER IF NOT EXISTS tallyo_owner IDENTIFIED WITH no_password"
 query "GRANT CURRENT GRANTS ON *.* TO tallyo_owner WITH GRANT OPTION"
-node_modules/.bin/tsx clickhouse/cli.ts
+# Sized as production sizes its host (infra/variables.tf): a third of the RAM and every core per dashboard query.
+CLICKHOUSE_ANALYTICS_MAX_MEMORY="$(node -p 'Math.floor(require("node:os").totalmem() / 3)')" \
+CLICKHOUSE_ANALYTICS_MAX_THREADS="$(node -p 'require("node:os").availableParallelism()')" \
+  node_modules/.bin/tsx clickhouse/cli.ts

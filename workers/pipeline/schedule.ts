@@ -20,3 +20,17 @@ export type Cron = keyof typeof SCHEDULE;
 export function jobsFor(cron: string): readonly JobName[] {
   return (SCHEDULE as Readonly<Record<string, readonly JobName[]>>)[cron] ?? [];
 }
+
+/** The crons due in the UTC minute of `at`, as Cloudflare fires them; for a host with no cron of its own. */
+export function cronsDue(at: Date): readonly Cron[] {
+  const now = [at.getUTCMinutes(), at.getUTCHours(), at.getUTCDate(), at.getUTCMonth() + 1, at.getUTCDay()];
+  return (Object.keys(SCHEDULE) as Cron[]).filter((cron) => cron.split(" ").every((field, index) => fieldMatches(field, now[index]!)));
+}
+
+function fieldMatches(field: string, value: number): boolean {
+  if (field === "*") return true;
+  const step = /^\*\/(\d+)$/.exec(field);
+  if (step) return value % Number(step[1]) === 0;
+  if (/^\d+$/.test(field)) return value === Number(field);
+  throw new Error(`Cron field ${JSON.stringify(field)} is not *, */n or a number`);
+}
