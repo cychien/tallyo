@@ -5,9 +5,11 @@ import { paceOf } from "../../../features/billing/pace.js";
 import { CurrentPlanCard, TrialHero } from "../../../features/billing/plan.js";
 import { PlanChange, PlanPicker } from "../../../features/billing/plans.js";
 import { UsageCard } from "../../../features/billing/usage.js";
+import { Notice } from "../../../components/ui/feedback.js";
 import { SettingsPaneHeader } from "../../../components/ui/settings-layout.js";
 import { messages } from "../../../i18n/index.js";
 import { useCurrentOrg } from "../../../lib/active-org.js";
+import { PREVIEW, previewOff } from "../../../lib/preview.js";
 
 const m = messages({
   "zh-TW": { title: "方案與帳單", description: "{org}的訂閱與用量。只有擁有者可以訂閱或變更方案。" },
@@ -44,6 +46,7 @@ function Billing() {
   return (
     <>
       <SettingsPaneHeader title={m("title")} description={m("description", { org: org.name })} />
+      {PREVIEW ? <Notice className="mb-4">{previewOff("billing")}</Notice> : null}
       {billing.status === "trialing" ? (
         <TrialHero billing={billing} />
       ) : (

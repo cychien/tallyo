@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/icon.js";
 import { SplitHeading, SplitLayout } from "../../components/split-layout.js";
 import { Button } from "../../components/ui/button.js";
-import { useCopy } from "../../components/ui/feedback.js";
+import { Notice, useCopy } from "../../components/ui/feedback.js";
 import { Snippet } from "../../components/ui/snippet.js";
 import { redirectIfLocked } from "../../features/billing/lock.js";
 import { engineerEmail, installPrompt, visitSummary } from "../../features/onboarding/install.js";
@@ -15,6 +15,7 @@ import { InstallArt } from "../../features/onboarding/install-art.js";
 import { OnboardingFooter, StepDots } from "../../features/onboarding/steps.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
+import { PREVIEW, previewOff } from "../../lib/preview.js";
 
 const m = messages({
   "zh-TW": {
@@ -144,6 +145,7 @@ function Install() {
           )}
         </div>
       </div>
+      {PREVIEW ? <Notice className="mt-4">{previewOff("collect")}</Notice> : null}
       {arrived ? (
         <>
           <Advance />

@@ -7,6 +7,7 @@ BOOT_CHECK = 'preview/boot'
 ENVIRONMENT_PREFIX = 'land-preview/pr-'
 TASK = 'land-preview'
 SKIP_REASONS = ('fork', 'missing-secret')
+OWNER_NO_PREVIEW = ('land:no-review', 'land:no-preview')
 DOCS_ROOT_FILE = re.compile('(?:README|CONTRIBUTING|CHANGELOG|LICENSE|AGENTS)(?:\\.(?:md|markdown|rst|txt))?')
 
 

@@ -1,14 +1,17 @@
 import { DEMO_API_PATH, DEMO_BASEPATH, DEMO_READY_MESSAGE, DEMOS } from "../demo/identity.js";
 import { locale, messages } from "./i18n/index.js";
+import { PREVIEW } from "./lib/preview.js";
 
 const m = messages({ "zh-TW": { locked: "Demo 中未開放" }, "zh-CN": { locked: "Demo 中未开放" }, en: { locked: "Not available in the demo" } });
 
 /**
  * The public demo is this app under `/demo` (demo/identity.ts), framed by the website. It reads
  * through the website's caching proxy, so it never wakes the server the app's own people use, holds
- * no session, keeps nothing in this browser's storage, and shows only the pages it may read.
+ * no session, keeps nothing in this browser's storage, and shows only the pages it may read. A preview
+ * has none: its website proxy is production's (src/routes/demo.$.tsx says so instead).
  */
-export const IN_DEMO = typeof location !== "undefined" && (location.pathname === DEMO_BASEPATH || location.pathname.startsWith(`${DEMO_BASEPATH}/`));
+export const IN_DEMO =
+  !PREVIEW && typeof location !== "undefined" && (location.pathname === DEMO_BASEPATH || location.pathname.startsWith(`${DEMO_BASEPATH}/`));
 
 export { DEMO_BASEPATH };
 

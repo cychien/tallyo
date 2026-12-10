@@ -1,11 +1,13 @@
 import { defineConfig } from "@parlor/config";
 import tailwindcss from "@tailwindcss/vite";
 
-/** The website, which frames the public demo and serves the caching proxy it reads through (demo/identity.ts). */
-const WEBSITE_ORIGIN = process.env.WEBSITE_ORIGIN ?? "https://gettallyo.com";
+import { PREVIEW_WEBSITE_ORIGIN } from "./platform/environment.js";
 
 /** A pull request's preview build (.preview/, src/lib/preview.ts): the browser reaches no live third party (D6). */
 const PREVIEW = process.env.PREVIEW === "1";
+
+/** The website, which frames the public demo and serves the caching proxy it reads through (demo/identity.ts); none in a preview. */
+const WEBSITE_ORIGIN = PREVIEW ? PREVIEW_WEBSITE_ORIGIN : (process.env.WEBSITE_ORIGIN ?? "https://gettallyo.com");
 
 /** Tallyo's own analytics (src/lib/tracking.ts): the website's site, whose domains are the website and this app. Off in a preview. */
 const SELF_TRACKING = {
