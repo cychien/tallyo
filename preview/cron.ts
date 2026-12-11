@@ -1,4 +1,4 @@
-import type { RollupGate } from "../edge/data-plane.js";
+import type { RollupGate } from "../edge/index.js";
 import { cronsDue, type JobName, jobsFor } from "../workers/pipeline/schedule.js";
 import type { JobsMarker } from "./marker.js";
 
