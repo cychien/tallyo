@@ -13,6 +13,7 @@ import { Notice, useCopy } from "../../../components/ui/feedback.js";
 import { Field, Input } from "../../../components/ui/field.js";
 import { messages } from "../../../i18n/index.js";
 import { formatDate } from "../../../lib/format.js";
+import { PREVIEW, previewOff } from "../../../lib/preview.js";
 import { SaveStatus } from "../save-status.js";
 
 const m = messages({
@@ -193,7 +194,7 @@ export function ShortLinksSection({ site, editable }: { readonly site: SiteDetai
           />
         </Field>
         {data && !data.domain && data.available ? (
-          <Field label={m("domain")} hint={m("domainHint")} htmlFor={`${formId}-domain`}>
+          <Field label={m("domain")} hint={PREVIEW ? previewOff("linkDomain") : m("domainHint")} htmlFor={`${formId}-domain`}>
             <Input
               id={`${formId}-domain`}
               placeholder={m("placeholder")}
@@ -202,7 +203,7 @@ export function ShortLinksSection({ site, editable }: { readonly site: SiteDetai
                 setDomainDraft(event.target.value);
                 setDomain.reset();
               }}
-              disabled={!editable}
+              disabled={!editable || PREVIEW}
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}

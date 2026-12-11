@@ -13,6 +13,7 @@ import { Segmented, Switch } from "../../components/ui/choice.js";
 import { Dialog } from "../../components/ui/overlay.js";
 import { messages } from "../../i18n/index.js";
 import { cx } from "../../lib/cx.js";
+import { PREVIEW, previewOff } from "../../lib/preview.js";
 import { KindIcon } from "./kind-icon.js";
 import { currentEndpoint, PushDenied, type PushPlace, pushPlace, subscribe, unsubscribe } from "./push.js";
 
@@ -190,7 +191,7 @@ export function DeliveryCard() {
           <Row
             icon={<AppIcon />}
             title={m("phone")}
-            sub={push.error ?? phoneHint(push.place)}
+            sub={push.error ?? (PREVIEW ? previewOff("push") : phoneHint(push.place))}
             error={push.error !== null}
             end={
               push.place === "ready" ? (

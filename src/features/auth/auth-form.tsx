@@ -188,7 +188,7 @@ export function AuthForm({ mode, search }: { readonly mode: "sign-in" | "sign-up
         </Button>
         {signingUp ? <TermsConsent action={m("consentAction")} className="mt-4" /> : null}
       </form>
-      {PREVIEW ? <Notice className="mt-5">{previewOff("email")}</Notice> : null}
+      {PREVIEW ? <Notice className="mt-5">{`${previewOff("google")} ${previewOff("email")}`}</Notice> : null}
       <SplitNote>
         {signingUp ? m("haveAccount") : m("noAccount")}{" "}
         {signingUp ? (

@@ -15,6 +15,10 @@ export const previewOff = messages({
     embed: "預覽環境不提供嵌入，貼到網站上的程式碼不會顯示。",
     billing: "預覽環境不串接 Polar，無法訂閱或管理方案。",
     demo: "預覽環境不開公開 Demo。",
+    google: "預覽環境不開 Google 登入，請用 Email 與密碼。",
+    searchConsole: "預覽環境不串接 Google Search Console。",
+    push: "預覽環境不送推播通知。",
+    linkDomain: "預覽環境不能設定自訂網域。",
   },
   "zh-CN": {
     badge: "预览中关闭",
@@ -26,6 +30,10 @@ export const previewOff = messages({
     embed: "预览环境不提供嵌入，贴到网站上的代码不会显示。",
     billing: "预览环境不连接 Polar，无法订阅或管理方案。",
     demo: "预览环境不开放公开 Demo。",
+    google: "预览环境不开放 Google 登录，请使用邮箱与密码。",
+    searchConsole: "预览环境不连接 Google Search Console。",
+    push: "预览环境不发送推送通知。",
+    linkDomain: "预览环境不能设置自定义域名。",
   },
   en: {
     badge: "Off in preview",
@@ -37,5 +45,9 @@ export const previewOff = messages({
     embed: "Previews serve no embeds, so a pasted snippet shows nothing.",
     billing: "Previews connect no Polar: subscribing and managing the plan are off.",
     demo: "The public demo is off in previews.",
+    google: "Google sign-in is off in previews: use email and password.",
+    searchConsole: "Previews connect no Google Search Console.",
+    push: "Previews send no push notifications.",
+    linkDomain: "Custom domains are off in previews.",
   },
 });
