@@ -4,7 +4,7 @@ import { and, count, eq, isNotNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { passwordProblem } from "../password.js";
-import { POLAR_SANDBOX_KEYS, PREVIEW_WEBSITE_ORIGIN, REFUSED_IN_PREVIEW_NAMES, readEnvironment } from "../platform/environment.js";
+import { POLAR_SANDBOX_VARIABLES, PREVIEW_WEBSITE_ORIGIN, REFUSED_IN_PREVIEW_NAMES, readEnvironment } from "../platform/environment.js";
 import { platform } from "../platform/index.js";
 import { memberships, orgs, sites } from "../schema/index.js";
 import { addUsers, startApp, type TestApp } from "../test/app.js";
@@ -48,7 +48,15 @@ describe(".preview/app.json keeps up with the code", () => {
 
   test("every service it switches off is one the server refuses in a preview, but Polar, which has a sandbox", () => {
     const off = Object.entries(appTarget.environment).flatMap(([name, entry]) => (entry.off ? [name] : []));
-    expect(off.filter((name) => !REFUSED_IN_PREVIEW_NAMES.includes(name) && !POLAR_SANDBOX_KEYS.includes(name))).toEqual([]);
+    const offByChoice = ["ALL_TIME_ROLLUPS"];
+    expect(off.filter((name) => !REFUSED_IN_PREVIEW_NAMES.includes(name) && !POLAR_SANDBOX_VARIABLES.includes(name) && !offByChoice.includes(name))).toEqual([]);
+  });
+
+  test("it declares every variable production gives the app", () => {
+    const production = [...readFileSync(new URL("../infra/deploy.sh", import.meta.url), "utf8").matchAll(/^\s*app_secret ([A-Z][A-Z0-9_]*) /gm)].map(([, name]) => name!);
+    const fromPreviewOrigin = ["PARLOR_ORIGIN"];
+    expect(production.length).toBeGreaterThan(10);
+    expect(production.filter((name) => !(name in appTarget.environment) && !fromPreviewOrigin.includes(name))).toEqual([]);
   });
 
   test("its ClickHouse pin reads the version production pins", () => {
