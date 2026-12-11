@@ -54,6 +54,7 @@ const REFUSED_IN_PREVIEW: Readonly<Record<string, string>> = {
   DATABASE_DIRECT_URL: "a preview keeps its seed data in PGlite, never in a Postgres database",
   MAIL_FROM: "a preview sends no email",
   SELF_TRACKING_KEY: "a preview sends nothing to Tallyo's own analytics",
+  SELF_TRACKING_ENDPOINT: "a preview sends nothing to Tallyo's own analytics",
   LINK_DOMAINS_TOKEN: "a preview creates no custom hostnames",
   WEB_RISK_API_KEY: "a preview calls no Web Risk API",
   LINK_ZONE_ID: "a preview creates no custom hostnames",
@@ -65,8 +66,15 @@ const REFUSED_IN_PREVIEW: Readonly<Record<string, string>> = {
   EMBED_TOKEN: "a preview serves no shares or embeds to the website",
 };
 
-/** Polar has a sandbox, so a preview may hold a test key of it; POLAR_SERVER=production is refused instead. */
-export const POLAR_SANDBOX_KEYS: readonly string[] = ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET"];
+/** Polar has a sandbox, so a preview may hold its sandbox settings; POLAR_SERVER=production is refused instead. */
+export const POLAR_SANDBOX_VARIABLES: readonly string[] = [
+  "POLAR_ACCESS_TOKEN",
+  "POLAR_WEBHOOK_SECRET",
+  "POLAR_SERVER",
+  "POLAR_PRODUCT_STARTER",
+  "POLAR_PRODUCT_GROWTH",
+  "POLAR_PRODUCT_SCALE",
+];
 
 export const REFUSED_IN_PREVIEW_NAMES: readonly string[] = Object.keys(REFUSED_IN_PREVIEW);
 
@@ -112,6 +120,9 @@ export function readEnvironment(env: Variables, runtime: { readonly onWorkers: b
       return value ?? "";
     };
     required("BETTER_AUTH_SECRET");
+    if (env.WEBSITE_ORIGIN !== PREVIEW_WEBSITE_ORIGIN) {
+      problems.push(`Set WEBSITE_ORIGIN=${PREVIEW_WEBSITE_ORIGIN}: share links would otherwise point at the live website`);
+    }
     const dataDir = env.PARLOR_GENERATED_DIR?.replace(/\/+$/, "") || ".parlor";
     previewSettings = {
       revision: required("PREVIEW_REVISION"),

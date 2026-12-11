@@ -11,6 +11,7 @@ import { SettingsCard } from "../../../components/ui/card.js";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog.js";
 import { Skeleton } from "../../../components/ui/feedback.js";
 import { messages } from "../../../i18n/index.js";
+import { PREVIEW, previewOff } from "../../../lib/preview.js";
 import { useConnectSearchConsole, useSearchConsole } from "../../distribution/search-keywords.js";
 import { SaveStatus } from "../save-status.js";
 
@@ -96,7 +97,7 @@ export function SearchConsoleSection({ site }: { readonly site: SiteDetail }) {
       description={m("description")}
       footer={
         <>
-          <SaveStatus error={connect.error ?? disconnect.error} hint={data && !data.available ? m("unavailable") : undefined} />
+          <SaveStatus error={connect.error ?? disconnect.error} hint={data && !data.available ? (PREVIEW ? previewOff("searchConsole") : m("unavailable")) : undefined} />
           {data?.available ? (
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {connected ? (

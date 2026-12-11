@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { EnvironmentError, readEnvironment } from "./environment.js";
+import { EnvironmentError, PREVIEW_WEBSITE_ORIGIN, readEnvironment } from "./environment.js";
 
 const OFF_WORKERS = { onWorkers: false } as const;
 
@@ -16,6 +16,7 @@ const PREVIEW_ENV = {
   CLICKHOUSE_PIPELINE_PASSWORD: "preview-pipeline",
   BETTER_AUTH_SECRET: "preview-secret-that-is-long-enough-for-better-auth",
   JOBS_SECRET: "preview-jobs",
+  WEBSITE_ORIGIN: PREVIEW_WEBSITE_ORIGIN,
 };
 
 function problemsOf(env: Record<string, string | undefined>, runtime: { readonly onWorkers: boolean } = OFF_WORKERS): readonly string[] {
@@ -83,6 +84,7 @@ describe("PREVIEW=1", () => {
       "Set PARLOR_ORIGIN: PREVIEW=1 takes no local default",
       "Set COLLECT_ORIGIN: PREVIEW=1 takes no local default",
       "Set BETTER_AUTH_SECRET: PREVIEW=1 needs it",
+      "Set WEBSITE_ORIGIN=https://website.preview.invalid: share links would otherwise point at the live website",
       "Set PREVIEW_REVISION: PREVIEW=1 needs it",
       "Set CLICKHOUSE_PIPELINE_PASSWORD: PREVIEW=1 needs it",
       "Set JOBS_SECRET: PREVIEW=1 needs it",
@@ -100,6 +102,12 @@ describe("PREVIEW=1", () => {
       "PREVIEW=1 refuses DATABASE_URL: a preview keeps its seed data in PGlite, never in a Postgres database",
       "PREVIEW=1 refuses MAIL_FROM: a preview sends no email",
       "PREVIEW=1 refuses POLAR_SERVER=production: Polar runs in its sandbox or not at all",
+    ]);
+  });
+
+  test("share links point at the preview's own website, never the live one", () => {
+    expect(problemsOf({ ...PREVIEW_ENV, WEBSITE_ORIGIN: "https://gettallyo.com" })).toEqual([
+      "Set WEBSITE_ORIGIN=https://website.preview.invalid: share links would otherwise point at the live website",
     ]);
   });
 

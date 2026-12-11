@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { parseRollupGate } from "../../edge/data-plane.js";
+import { parseRollupGate } from "../../edge/index.js";
 import { readEnvironment } from "../../platform/environment.js";
 import { firstRound, offInPreview, tick } from "../../preview/cron.js";
 import { writeJobsMarker } from "../../preview/marker.js";
