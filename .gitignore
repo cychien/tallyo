@@ -20,3 +20,6 @@ workers/collect/public/
 website/dist/
 website/.astro/
 sdk/dist/
+.env.preview
+.preview-bin/
+.preview-data/

@@ -46,11 +46,10 @@ sign-in routes, the seed and its scenarios) and `platform/environment.ts` (the e
 <!-- make-preview:rule -->
 ## Previews
 
-A pull request that changes code gets a preview from `.preview/` (see `.preview/README.md`) when it asks for one. A
-change that adds or changes a runtime variable, a service, a build or start command, or a page a feature needs updates
-`.preview/app.json` and its Dockerfile in the same pull request; the required `preview/boot` check fails the next pull
-request that deploys when one forgets. Hold a design or content change that matters for the owner's review with
-`land next --shot <path> [<selector>]` for each page that shows it, which deploys a preview; give everything else
-`--no-preview "<reason>"`, which deploys nothing and merges on green. Never edit `.preview/control/` or `.github/workflows/land-preview.yml`: `make-preview
-vendor` writes them.
+A pull request that changes code gets a preview on the project's Sprite from `.preview/app.json` (see
+`.preview/README.md`) when it asks for one. A change that adds or changes a runtime variable, a service, an install or
+start command, a migration, or a page a feature needs updates `.preview/app.json` and the seed in the same pull request;
+the `preview/boot` check fails the next pull request that boots when one forgets. Hold a design or content change that
+matters for the owner's review with `land next --shot <path> [<selector>]` for each page that shows it, which boots a
+preview; give everything else `--no-preview "<reason>"`, which boots nothing and merges on green.
 <!-- /make-preview:rule -->
