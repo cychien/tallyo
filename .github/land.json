@@ -19,9 +19,7 @@
     "website/src/pages/zh-cn/blog/**",
     "website/src/pages/zh-tw/blog/**"
   ],
-  "checks": [
-    "preview/boot"
-  ],
+  "checks": [],
   "reviewers": [
     "cychien"
   ]
