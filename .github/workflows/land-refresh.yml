@@ -36,14 +36,14 @@ jobs:
     if: >-
       (github.event_name != 'push' || (github.event.forced && !github.event.deleted))
       && (github.event_name != 'check_run'
-          || (github.event.check_run.name == 'preview/boot' && github.event.check_run.app.id == 0))
+          || (github.event.check_run.name == 'preview/boot' && github.event.check_run.app.id == 6004520))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Rerun the verdict
         env:
           GH_TOKEN: ${{ github.token }}
-          LAND_APP_ID: "0"
+          LAND_APP_ID: "6004520"
         run: |
           python3 - <<'LAND_POLICY'
           """The `land/policy` verdict: may this pull request merge without the owner looking at it?
@@ -84,6 +84,9 @@ jobs:
           from typing import Callable, Literal, Optional
 
           CHECK_NAME = "land/policy"
+          # Raised with every change to this file or the workflow assets (tests/test_land.py holds it to assets/gate.lock): setup
+          # refuses to replace a repository's gate with an older one.
+          GATE_VERSION = 1
           REFRESH_NAME = "land/refresh"
           LABEL_PARKED = "land:parked"
           LABEL_NO_REVIEW = "land:no-review"
